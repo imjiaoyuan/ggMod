@@ -1,0 +1,356 @@
+
+#' Parse genomic interval string
+#'
+#' @param interval Character string in format "chr:start-end" or "chr:start:end"
+#' @return List with elements chrom (character), start (integer), end (integer)
+#' @keywords internal
+parse_interval <- function(interval) {
+  # Try chr:start-end format first
+  if (grepl(":", interval)) {
+    parts <- strsplit(interval, ":")[[1]]
+    if (length(parts) == 2) {
+      coords <- strsplit(parts[2], "-")[[1]]
+      if (length(coords) == 2) {
+        start <- as.integer(coords[1])
+        end <- as.integer(coords[2])
+        if (!is.na(start) && !is.na(end) && start <= end) {
+          return(list(chrom = parts[1], start = start, end = end))
+        }
+      }
+    }
+  }
+  # If we get here, parsing failed
+  return(NULL)
+}
+
+#' Detect BGZF (blocked gzip) via the "BC" extra subfield
+#'
+#' Rsamtools tabix/random access requires BGZF; plain-gzip files lack the BC
+#' subfield and must be re-compressed before indexing.
+#' @param path Path to a file
+#' @return TRUE if the file is BGZF-compressed, FALSE otherwise
+#' @keywords internal
+is_bgzf <- function(path) {
+  f <- base::file(path, "rb")
+  on.exit(close(f), add = TRUE)
+  h <- readBin(f, "raw", n = 18L)
+  length(h) >= 18L &&
+    h[4L] == as.raw(0x04) &&                   # FLG.FEXTRA set
+    h[13L] == as.raw(0x42) && h[14L] == as.raw(0x43)  # "BC" subfield
+}
+
+#' Sort GTF lines by (chromosome, start) so tabix can index them
+#'
+#' Ensembl/UCSC GTFs are usually coordinate-sorted, but filtered/extracted
+#' GTFs may not be. Tabix requires sorted positions.
+#' @param lines Character vector of GTF lines
+#' @return Lines sorted by chrom then start (header lines kept first)
+#' @keywords internal
+sort_gtf_lines <- function(lines) {
+  .Call("C_sort_gtf_lines", as.character(lines), PACKAGE = "ggMod")
+}
+
+#' Ensure a GTF is BGZF-compressed, re-compressing plain gzip if needed
+#'
+#' @param gtf_file Path to a .gtf, .gtf.gz (BGZF or plain gzip)
+#' @return Path to a BGZF .gz file (may differ from input for plain-gzip)
+#' @keywords internal
+ensure_bgzf_gtf <- function(gtf_file) {
+  if (grepl("\\.gz$", gtf_file) && is_bgzf(gtf_file)) return(gtf_file)
+  if (!grepl("\\.gz$", gtf_file)) {
+    out <- paste0(gtf_file, ".gz")
+    if (!file.exists(out)) {
+      message("Compressing GTF (bgzip, sorted): ", gtf_file)
+      tmp <- tempfile(fileext = ".gtf")
+      writeLines(sort_gtf_lines(readLines(gtf_file)), tmp)
+      on.exit(unlink(tmp), add = TRUE)
+      Rsamtools::bgzip(tmp, out, overwrite = TRUE)
+    }
+    return(out)
+  }
+  # Plain-gzip GTF -> decompress, sort, re-compress as BGZF.
+  out <- sub("\\.gz$", ".bgz.gz", gtf_file)
+  if (!file.exists(out)) {
+    message("Re-compressing GTF as BGZF (sorted): ", gtf_file)
+    tmp <- tempfile(fileext = ".gtf")
+    writeLines(sort_gtf_lines(readLines(gzfile(gtf_file))), tmp)
+    on.exit(unlink(tmp), add = TRUE)
+    Rsamtools::bgzip(tmp, out, overwrite = TRUE)
+  }
+  out
+}
+
+#' Auto-index a GTF file with bgzip + tabix
+#'
+#' @param gtf_file Path to a .gtf or .gtf.gz file (BGZF or plain gzip)
+#' @return Path to the indexed BGZF .gtf.gz file
+#' @keywords internal
+gtf_auto_index <- function(gtf_file) {
+  if (!file.exists(gtf_file)) stop("GTF file not found: ", gtf_file)
+  gz_path <- ensure_bgzf_gtf(gtf_file)
+  tbi_path <- paste0(gz_path, ".tbi")
+  csi_path <- sub("\\.gz$", ".gz.csi", gz_path)
+  if (!file.exists(tbi_path) && !file.exists(csi_path)) {
+    message("Indexing GTF: ", gz_path)
+    Rsamtools::indexTabix(gz_path, format = "gff")
+  }
+  gz_path
+}
+
+#' Query gene coordinates from GTF annotation using C-based batch parser
+#'
+#' @param gene_name Gene symbol or identifier
+#' @param gtf_file Path to GTF/GFF file (auto-detects *.gtf.gz in working dir if NULL)
+#' @param gtf_tag GTF attribute key to match against (default: \code{"gene_name"}).
+#'   Use \code{"gene_id"} for Ensembl IDs, \code{"transcript_id"} for transcript-level
+#'   queries, or any other attribute key present in the GTF file.
+#' @return List with chrom, start, end, strand, or NULL if not found
+#' @keywords internal
+# Session-level memo for gene coordinate queries: the bigwig grid calls this
+# once per gene, and each call otherwise re-scans chromosomes of the GTF
+query_gene_coords_cache <- new.env(parent = emptyenv())
+
+query_gene_coords <- function(gene_name, gtf_file = NULL,
+                               gtf_tag = "gene_name") {
+  # Auto-detect only when no path was given: silently substituting cwd GTFs
+  # for a mistyped user path hides typos
+  if (is.null(gtf_file)) {
+    auto_gtf <- list.files(".",
+      pattern = "\\.gtf(\\.gz)?$", recursive = FALSE,
+      full.names = TRUE
+    )
+    if (length(auto_gtf) == 0) {
+      warning("No GTF file found. Use --gtf to specify annotations.")
+      return(NULL)
+    }
+    gtf_file <- auto_gtf[1]
+    message("Auto-detected GTF: ", gtf_file)
+  } else if (!file.exists(gtf_file)) {
+    warning("GTF file not found: ", gtf_file)
+    return(NULL)
+  }
+
+  cache_key <- paste(normalizePath(gtf_file), gtf_tag, gene_name, sep = "\r")
+  if (exists(cache_key, envir = query_gene_coords_cache, inherits = FALSE))
+    return(get(cache_key, envir = query_gene_coords_cache))
+
+  gz_path <- gtf_auto_index(gtf_file)
+  tbx <- Rsamtools::TabixFile(gz_path)
+  open(tbx)
+  on.exit(close(tbx), add = TRUE)
+
+  chroms <- Rsamtools::seqnamesTabix(tbx)
+  if (length(chroms) == 0) {
+    chroms <- c(
+      paste0("chr", c(1:22, "X", "Y", "M")),
+      as.character(1:22), "X", "Y", "MT"
+    )
+  }
+
+  for (chr in chroms) {
+    gr <- GenomicRanges::GRanges(chr, IRanges::IRanges(1L, 3e8L))
+    lines <- Rsamtools::scanTabix(tbx, param = gr)[[1]]
+    if (length(lines) == 0) next
+
+    # Use batch C parser instead of R-level line-by-line strsplit/grepl
+    raw <- parse_gtf_lines_cpp(lines, chr, 1L, 3e8L, gene_name, gtf_tag)
+    if (is.null(raw) || nrow(raw) == 0) next
+
+    merged <- merge_gtf_exons_cpp(raw)
+    if (is.null(merged) || nrow(merged) == 0) next
+
+    res <- list(
+      chrom  = chr,
+      start  = min(merged$gene_start),
+      end    = max(merged$gene_end),
+      strand = merged$strand[1]
+    )
+    assign(cache_key, res, envir = query_gene_coords_cache)
+    return(res)
+  }
+
+  warning("Gene not found in GTF: ", gene_name)
+  assign(cache_key, NULL, envir = query_gene_coords_cache)  # memoise misses too
+  NULL
+}
+
+# Extract one row's exon or CDS intervals from a C-grouped GTF data.frame.
+# Both merge_gtf_exons_cpp (collapse) and group_gtf_transcripts_cpp (expand)
+# share the same flat-array + offset layout (n_*, *_offset, *_starts, *_ends).
+#' @keywords internal
+extract_intervals_df <- function(df, i, cds = FALSE) {
+  if (cds) {
+    n <- df$n_cds[i]; off <- df$cds_offset[i] + 1L
+    starts <- df$cds_starts; ends <- df$cds_ends
+  } else {
+    n <- df$n_exons[i]; off <- df$exon_offset[i] + 1L
+    starts <- df$exon_starts; ends <- df$exon_ends
+  }
+  if (n == 0)
+    return(data.frame(start = integer(0), end = integer(0),
+                      stringsAsFactors = FALSE))
+  idx <- seq.int(off, off + n - 1L)
+  data.frame(start = starts[idx], end = ends[idx], stringsAsFactors = FALSE)
+}
+
+# Reduce/merge overlapping intervals in a 2-column (start, end) data.frame.
+#' @keywords internal
+reduce_interval_df <- function(df) {
+  if (is.null(df) || nrow(df) == 0)
+    return(data.frame(start = integer(0), end = integer(0),
+                      stringsAsFactors = FALSE))
+  r <- as.data.frame(IRanges::reduce(IRanges::IRanges(df$start, df$end)))
+  data.frame(start = r$start, end = r$end, stringsAsFactors = FALSE)
+}
+
+#' Load genes from a GTF file for a genomic region
+#'
+#' @param gtf_file Path to a .gtf or .gtf.gz file
+#' @param chrom Chromosome name
+#' @param region_start Region start (1-based)
+#' @param region_end Region end (1-based)
+#' @param genes Optional character vector of gene names to keep
+#' @param transcript_style \code{"collapse"} (one merged model per gene) or
+#'   \code{"expand"} (preserve every transcript/isoform). Default \code{"expand"}.
+#' @param max_transcripts Cap on transcripts per gene in expand mode
+#'   (\code{Inf} = no limit). Transcripts are kept longest-first.
+#' @return List of gene entries: id, start, end, strand, exons, cds, and (in
+#'   expand mode) a \code{transcripts} list.
+#' @keywords internal
+load_gtf_genes <- function(gtf_file, chrom, region_start, region_end,
+                           genes = NULL,
+                           transcript_style = "expand",
+                           max_transcripts = Inf,
+                           gene_biotype = NULL) {
+  if (!file.exists(gtf_file)) {
+    warning("GTF file not found: ", gtf_file)
+    return(NULL)
+  }
+
+  # Auto-index
+  gz_path <- gtf_auto_index(gtf_file)
+
+  # Query region via TabixFile
+  tbx <- Rsamtools::TabixFile(gz_path)
+  open(tbx)
+  on.exit(close(tbx), add = TRUE)
+
+  # Resolve chromosome name (handle chr prefix mismatch between BAM and GTF)
+  avail_chroms <- Rsamtools::seqnamesTabix(tbx)
+  query_chrom <- chrom
+  if (!query_chrom %in% avail_chroms) {
+    alt_chrom <- if (grepl("^chr", chrom)) sub("^chr", "", chrom) else paste0("chr", chrom)
+    if (alt_chrom %in% avail_chroms) query_chrom <- alt_chrom
+  }
+
+  gr <- GenomicRanges::GRanges(
+    query_chrom,
+    IRanges::IRanges(region_start, region_end)
+  )
+  lines <- Rsamtools::scanTabix(tbx, param = gr)[[1]]
+  if (length(lines) == 0) {
+    return(NULL)
+  }
+
+  # Delegate per-line parsing + exon merge to C (single .Call)
+  # Pass query_chrom (resolved name) so C filters match the actual GTF content
+  raw <- parse_gtf_lines_cpp(lines, query_chrom, region_start, region_end, genes)
+  if (is.null(raw) || nrow(raw) == 0) {
+    return(NULL)
+  }
+
+  # Filter rows by gene_biotype (e.g. drop Gm* pseudogenes by keeping only
+  # c("protein_coding","lncRNA")). Applied before merge/group so both
+  # transcript styles see the same filtered rows. GTFs without the attribute
+  # are left untouched (warn once) instead of silently rendering empty.
+  if (!is.null(gene_biotype) && "gene_biotype" %in% names(raw)) {
+    bt <- raw$gene_biotype
+    if (all(!nzchar(bt))) {
+      warning("GTF has no gene_biotype attributes; gene_biotype filter ignored")
+    } else {
+      keep <- nzchar(bt) & bt %in% gene_biotype
+      raw <- raw[keep, , drop = FALSE]
+      if (nrow(raw) == 0) return(NULL)
+    }
+  }
+
+  transcript_style <- match.arg(transcript_style, c("collapse", "expand"))
+
+  if (transcript_style == "collapse") {
+    # Collapse: union all transcripts per gene into one merged model (unchanged).
+    merged <- merge_gtf_exons_cpp(raw)
+    if (is.null(merged) || nrow(merged) == 0) {
+      return(NULL)
+    }
+    gene_list <- vector("list", nrow(merged))
+    for (i in seq_len(nrow(merged))) {
+      gene_list[[i]] <- list(
+        id              = merged$gene_name[i],
+        gene_id         = merged$gene_id[i],
+        gene_name       = merged$gene_name[i],
+        start           = merged$gene_start[i],
+        end             = merged$gene_end[i],
+        strand          = merged$strand[i],
+        exons           = extract_intervals_df(merged, i, cds = FALSE),
+        cds             = extract_intervals_df(merged, i, cds = TRUE),
+        transcript_name = merged$transcript_name[i]
+      )
+    }
+    return(gene_list)
+  }
+
+  # Expand: preserve each transcript's exon/CDS structure (the genome browser "RefSeq All").
+  grp <- group_gtf_transcripts_cpp(raw)
+  if (is.null(grp) || nrow(grp) == 0) {
+    return(NULL)
+  }
+
+  gene_ids <- grp$gene_id
+  gene_order <- unique(gene_ids)
+  gene_list <- vector("list", length(gene_order))
+
+  for (k in seq_along(gene_order)) {
+    rows <- which(gene_ids == gene_order[k])
+
+    transcripts <- lapply(rows, function(i) {
+      list(
+        transcript_id   = grp$transcript_id[i],
+        transcript_name = grp$transcript_name[i],
+        strand          = grp$strand[i],
+        start           = grp$tx_start[i],
+        end             = grp$tx_end[i],
+        exons           = extract_intervals_df(grp, i, cds = FALSE),
+        cds             = extract_intervals_df(grp, i, cds = TRUE)
+      )
+    })
+
+    # Longest/canonical transcripts first (matches  ranking)
+    tx_len <- vapply(transcripts, function(t) {
+      if (nrow(t$exons) > 0) sum(t$exons$end - t$exons$start + 1L) else 0L
+    }, integer(1))
+    transcripts <- transcripts[order(tx_len, decreasing = TRUE)]
+
+    # Optional cap (longest-first)
+    if (is.finite(max_transcripts) && length(transcripts) > max_transcripts) {
+      transcripts <- transcripts[seq_len(max_transcripts)]
+    }
+
+    # Top-level exons/cds = union across kept transcripts. Keeps callers that
+    # read gm$exons (e.g. pl-circular) and the collapse render path working.
+    gene_list[[k]] <- list(
+      id              = grp$gene_name[rows[1]],
+      gene_id         = gene_order[k],
+      gene_name       = grp$gene_name[rows[1]],
+      start           = min(grp$tx_start[rows]),
+      end             = max(grp$tx_end[rows]),
+      strand          = grp$strand[rows[1]],
+      exons           = reduce_interval_df(
+        do.call(rbind, lapply(transcripts, `[[`, "exons"))),
+      cds             = reduce_interval_df(
+        do.call(rbind, lapply(transcripts, `[[`, "cds"))),
+      transcript_name = transcripts[[1]]$transcript_name,
+      transcripts     = transcripts
+    )
+  }
+  gene_list
+}

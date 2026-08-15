@@ -1,0 +1,15 @@
+^\.agents$
+^\.claude$
+^\.github$
+^\.git$
+^\.gitignore$
+^\.references$
+^\.vscode$
+^CLAUDE\.md$
+^docs$
+^ggmod_output\.pdf$
+^output$
+^Rplots\.pdf$
+^skills-lock\.json$
+^test$
+^tests/run_test\.R$

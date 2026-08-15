@@ -1,0 +1,147 @@
+context("CLI flag parsing")
+
+test_that("flag_spec creates a flag specification", {
+  spec <- flag_spec("--bams", "bam_files",
+                    type = "str_list",
+                    help = "BAM files to process")
+  expect_type(spec, "list")
+  expect_equal(spec$dest, "bam_files")
+  expect_equal(spec$type, "str_list")
+  expect_true("--bams" %in% spec$flags)
+})
+
+test_that("flag_spec handles flag type (boolean)", {
+  spec <- flag_spec("--verbose", "verbose",
+                    type = "flag",
+                    default = FALSE,
+                    help = "Enable verbose output")
+  expect_equal(spec$default, FALSE)
+})
+
+test_that("flag_spec handles neg_flag type", {
+  spec <- flag_spec("--no-canonical", "show_canonical",
+                    type = "neg_flag",
+                    default = TRUE,
+                    help = "Hide canonical marks")
+  expect_equal(spec$type, "neg_flag")
+})
+
+test_that("flag_spec handles numeric type with validation range", {
+  spec <- flag_spec("--min-prob", "meth_thresh",
+                    type = "num",
+                    default = 0.8,
+                    validate = c(0, 1),
+                    help = "Minimum probability threshold")
+  expect_equal(length(spec$validate), 2)
+  expect_equal(spec$validate, c(0, 1))
+})
+
+test_that("flag_spec handles int type", {
+  spec <- flag_spec("--threads", "n_threads",
+                    type = "int",
+                    default = 1L,
+                    help = "Number of threads")
+  expect_equal(spec$default, 1L)
+})
+
+test_that("flag_spec handles str_list type", {
+  spec <- flag_spec("--mods", "mods",
+                    type = "str_list",
+                    help = "Modification types")
+  expect_equal(spec$type, "str_list")
+})
+
+test_that("flag_spec handles character vector validation", {
+  spec <- flag_spec("--smooth-func", "smooth_func",
+                    type = "str",
+                    default = "hanning",
+                    validate = c("hanning", "hamming", "flat"),
+                    help = "Smoothing window function")
+  expect_type(spec$validate, "character")
+})
+
+test_that("parse_flag_args parses string arguments", {
+  specs <- list(
+    flag_spec("--bams", "bam_files", type = "str_list",
+              help = "BAM files"),
+    flag_spec("--mods", "mods", type = "str_list",
+              help = "Modification types")
+  )
+  result <- parse_flag_args(c("--bams", "a.bam,b.bam", "--mods", "5mC"), specs)
+  expect_type(result, "list")
+  expect_equal(result$bam_files, c("a.bam", "b.bam"))
+  expect_equal(result$mods, "5mC")
+})
+
+test_that("parse_flag_args handles flag type", {
+  specs <- list(
+    flag_spec("--verbose", "verbose", type = "flag", default = FALSE,
+              help = "Verbose output")
+  )
+  result <- parse_flag_args(c("--verbose"), specs)
+  expect_true(result$verbose)
+
+  result2 <- parse_flag_args(character(0), specs)
+  expect_false(result2$verbose)
+})
+
+test_that("parse_flag_args handles neg_flag type", {
+  specs <- list(
+    flag_spec("--no-canonical", "show_canonical", type = "neg_flag",
+              default = TRUE, help = "Hide canonical")
+  )
+  result <- parse_flag_args(c("--no-canonical"), specs)
+  expect_false(result$show_canonical)
+})
+
+test_that("parse_flag_args handles numeric arguments", {
+  specs <- list(
+    flag_spec("--min-prob", "meth_thresh", type = "num", default = 0.8,
+              help = "Min probability")
+  )
+  result <- parse_flag_args(c("--min-prob", "0.7"), specs)
+  expect_equal(result$meth_thresh, 0.7)
+})
+
+test_that("parse_flag_args handles integer arguments", {
+  specs <- list(
+    flag_spec("--threads", "n_threads", type = "int", default = 1L,
+              help = "Threads")
+  )
+  result <- parse_flag_args(c("--threads", "4"), specs)
+  expect_equal(result$n_threads, 4L)
+})
+
+test_that("parse_flag_args uses defaults when flags not provided", {
+  specs <- list(
+    flag_spec("--bams", "bam_files", type = "str_list",
+              help = "BAM files"),
+    flag_spec("--mods", "mods", type = "str_list", default = "5mC",
+              help = "Mod types"),
+    flag_spec("--min-prob", "meth_thresh", type = "num", default = 0.85,
+              help = "Min prob")
+  )
+  result <- parse_flag_args(c("--bams", "test.bam"), specs)
+  expect_equal(result$bam_files, "test.bam")
+  expect_equal(result$mods, "5mC")
+  expect_equal(result$meth_thresh, 0.85)
+})
+
+test_that("parse_flag_args errors on unknown flags", {
+  specs <- list(
+    flag_spec("--bams", "bam_files", type = "str_list", help = "BAM files")
+  )
+  expect_error(
+    parse_flag_args(c("--unknown-flag", "value"), specs),
+    "Unknown flag"
+  )
+})
+
+test_that("parse_flag_args handles num_list type", {
+  specs <- list(
+    flag_spec("--thresholds", "thresholds", type = "num_list",
+              help = "Threshold values")
+  )
+  result <- parse_flag_args(c("--thresholds", "0.5,0.8"), specs)
+  expect_equal(result$thresholds, c(0.5, 0.8))
+})

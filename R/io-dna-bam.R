@@ -1,0 +1,74 @@
+# DNA BAM I/O — reads nanopore DNA modification BAM files.
+# DNA-specific logic for reading MM/ML tags and classifying modified bases.
+# Core parsing is delegated to io-bam-core.R; RNA BAM reading lives in io-rna-bam.R.
+
+#' Read modification data from a nanopore DNA BAM file
+#'
+#' Reads nanopore BAM MM/ML tags and returns per-call modification data.
+#' For C/T substitution data (EM-seq), set \code{ct_bam = TRUE}.
+#'
+#' @param bam_path Path to the BAM file
+#' @param chroms Chromosomes to include (NULL = all)
+#' @param max_reads Maximum number of reads to process (NULL = all)
+#' @param ct_bam If TRUE, parse as C/T substitution data (no MM/ML tags needed)
+#' @param mods Optional character vector of modification types to keep (NULL = all)
+#' @param meth_thresh Modified base probability threshold (default: 0.8).
+#' @param can_thresh Canonical base probability threshold (default: 0.8).
+#' @param keep_ambiguous If TRUE, also keep ambiguous calls (default: FALSE)
+#' @param verbose Print progress information
+#' @return A data.frame with columns: read_id, chr, pos, strand, read_pos,
+#'   mod_name, call, probability, mod_code
+#' @seealso [plot_locus()], [run_segmeth()], [write_wgmeth()]
+#' @export
+read_mod_bam <- function(bam_path, chroms = NULL, max_reads = NULL,
+                         meth_thresh = 0.8, can_thresh = 0.8,
+                         ct_bam = FALSE, mods = NULL,
+                         keep_ambiguous = FALSE, verbose = TRUE) {
+  if (!file.exists(bam_path)) {
+    stop("BAM file not found: ", bam_path)
+  }
+
+  assert_bam_index(bam_path)
+
+  # Setup scan parameters - Windows-safe path handling
+  what_fields <- c("qname", "flag", "rname", "pos", "cigar", "seq")
+  # Include quality scores for CT substitution mode
+  if (ct_bam) what_fields <- c(what_fields, "qual")
+  sbp <- Rsamtools::ScanBamParam(
+    what = what_fields,
+    tag  = if (ct_bam) character(0) else mod_tag_fields()
+  )
+
+  # Filter by chromosome if specified (NULL = all chromosomes)
+  if (!is.null(chroms)) {
+    which_gr <- GenomicRanges::GRanges(
+      seqnames = chroms,
+      ranges   = IRanges::IRanges(start = 1, end = 3e8)
+    )
+    Rsamtools::bamWhich(sbp) <- which_gr
+  }
+
+  if (verbose) message("  Modification types expected: ",
+                       paste(names(MOD_CONSTANTS$MOD_NAMES), collapse = ", "))
+
+  result <- read_bam_chunked(
+    bam_path, sbp, max_reads,
+    process_chunk = function(chunk) process_bam_chunk(
+      chunk, meth_thresh, can_thresh,
+      ct_bam = ct_bam, mods = mods, keep_ambiguous = keep_ambiguous
+    ),
+    empty_result  = empty_mod_data(),
+    empty_warn_msg = "No modification data found in BAM file",
+    verbose = verbose,
+    scan_msg = "Scanning BAM file: "
+  )
+
+  if (verbose && nrow(result) > 0) {
+    message(
+      "  Modification types found: ",
+      paste(unique(result$mod_name), collapse = ", ")
+    )
+  }
+
+  result
+}

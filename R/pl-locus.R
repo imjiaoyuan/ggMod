@@ -1,0 +1,2640 @@
+
+#' Per-read nanopore methylation visualization (locus plot)
+#'
+#' Renders per-read methylation data from nanopore BAM files as a multi-panel
+#' locus plot, replicating its locus command. Supports
+#' multi-sample comparison, gene annotation, mod-space coordinate
+#' transformation, sliding window smoothing, and motif filtering.
+#'
+#' @section Data input:
+#' @param bam_files Character vector of BAM file paths with MM/ML tags.
+#' @param region Genomic region in `"chr:start-end"` format
+#'   (e.g. `"chr8:105535000-105650000"`).
+#' @param modcalls Path to .modcalls directory for pre-extracted mod data.
+#'   When set, skips BAM reading and uses tabix random access instead.
+#' @param bedmethyl_files Optional modkit pileup `bedMethyl.gz` file(s) —
+#'   per-position aggregate methylation (no per-read data). Each file is one
+#'   sample; reads/mod-link/raw-prob panels are disabled, smooth + coverage +
+#'   gene panels render. Mutually exclusive with `bam_files`/`ctbam_files`/
+#'   `modcalls`. See also [read_bedmethyl()].
+#' @param ctbam_files Character vector of C/T substitution BAM paths.
+#' @param mods Modification types to display (e.g. `"5mC"`). `NULL` shows all.
+#' @param meth_thresh Probability threshold for modified calls (0-1).
+#' @param can_thresh Probability threshold for canonical calls (0-1).
+#'   Calls between `1 - can_thresh` and `meth_thresh` are filtered as ambiguous.
+#' @param colors Sample color vector (hex). Recycled if shorter than n_samples.
+#' @param labels Sample display labels. Defaults to BAM filenames.
+#' @param max_reads Maximum reads to display per sample. `NULL` for all.
+#' @param min_mapq Minimum mapping quality. Reads below this are filtered out.
+#' @param min_calls_per_read Minimum modification calls per read.
+#' @param min_mods_frac Minimum fraction of modified calls per read.
+#' @param max_mods_frac Maximum fraction of modified calls per read.
+#'
+#' @section Reads panel (`panel_reads`):
+#' @param skip_align_plot Hide read alignment panel entirely.
+#' @param show_canonical Show canonical (unmodified) marks.
+#' @param read_linewidth Read backbone line width.
+#' @param read_alpha Read backbone transparency.
+#' @param read_line_type Read backbone line type (`"solid"`, `"dashed"`, etc.).
+#' @param read_line_color Read backbone colour (default `NULL` = per-sample
+#'   colours, matching the frequency panel). Pass a single colour (e.g.
+#'   `"#555555"`) for uniform gray backbones.
+#' @param show_read_lines Draw read backbone lines.
+#' @param reads_mask Comma-separated intervals to mask reads (e.g.
+#'   `"1000-2000,3000-4000"`).
+#' @param shape Global marker shape: `"circle"`, `"triangle"`, or `"square"`.
+#' @param read_marker_size Modification marker size. Auto if `NULL`.
+#' @param marker_alpha Marker transparency.
+#' @param sample_box Logical; draw translucent per-sample background rectangles
+#'   behind each sample's read group ( `--samplebox` equivalent).
+#' @param read_newstyle Logical; accessible-chromatin colouring mode — modified
+#'   marks red filled, canonical marks blue hollow (see `newstyle_*` params).
+#' @param newstyle_meth_fill Fill colour for modified marks in `read_newstyle`
+#'   mode (default `"#DC267F"`).
+#' @param meth_shape Shape for modified marks. `NULL` uses the global `shape`.
+#' @param unmeth_shape Shape for unmodified marks. `NULL` uses the global `shape`.
+#' @param meth_fill Fill colour for modified marks. `NULL` uses auto mod colours.
+#' @param unmeth_fill Fill colour for unmodified marks.
+#' @param meth_color Outline colour for modified marks. `NULL` uses auto.
+#' @param unmeth_alpha Transparency for unmodified marks.
+#' @param unmeth_size Size for unmodified marks. `NULL` uses `read_marker_size`.
+#' @param can_marker_color Canonical marker colour.
+#' @param sample_label_size Sample label font size.
+#' @param sample_label_family Sample label font family.
+#' @param sample_label_face Sample label font face (`"plain"`, `"bold"`,
+#'   `"italic"`, `"bold.italic"`).
+#' @param sample_label_angle Sample label rotation angle.
+#' @param sample_label_position `"left"` or `"none"`.
+#' @param sample_label_hjust Sample label horizontal justification.
+#' @param sample_label_vjust Sample label vertical justification.
+#'
+#' @section Smoothed frequency panel (`panel_smooth`):
+#' @param show_smoothed Show smoothed frequency panel.
+#' @param show_heatmap When \code{TRUE}, render smoothed panel as heatmap
+#'   (geom_tile) instead of line plot. Each sample gets a horizontal strip.
+#' @param smooth_window_size Smoothing window size. Auto if `NULL`.
+#' @param smooth_window_step Sliding window step.
+#' @param smooth_func Window function: `"hanning"`, `"hamming"`,
+#'   `"bartlett"`, `"blackman"`, or `"flat"`.
+#' @param smooth_alpha Smoothed line transparency.
+#' @param smooth_linewidth Smoothed line width.
+#' @param window Frequency window size in bp.
+#' @param ymin Frequency panel y-axis lower bound.
+#' @param ymax Frequency panel y-axis upper bound. `NA` for auto.
+#' @param mask_cutoff Minimum reads per position for the smoothed panel.
+#' @param nomask Skip low-coverage masking entirely.
+#' @param max_masked_frac Maximum allowable masked fraction per window
+#'   (0-1). Windows exceeding this are hidden in the smoothed panel.
+#'
+#' @section Mod-link panel (`panel_mod_link`):
+#' @param show_mod_link Show mod-space link panel.
+#' @param min_calls Minimum modification calls per mod-space position.
+#'
+#' @section Raw probability panel (`panel_raw_prob`):
+#' @param show_raw_stat Show raw probability panel.
+#' @param stat_name Label for the raw probability panel. `NULL` uses sample name.
+#'
+#' @section Coverage panel (`panel_coverage`):
+#' @param plot_coverage BAM path(s) for the coverage track. Defaults to the
+#'   sample BAMs themselves, drawing one coverage line per sample (
+#'   `--plot_coverage` style). Pass a vector to use separate BAMs (lines are
+#'   then labelled by file basename).
+#' @param log_coverage Log-transform coverage.
+#' @param show_coverage Draw the coverage panel (default FALSE — opt in, like
+#'    `-c`). With BAM input, coverage defaults to one line per
+#'   sample BAM; for bedMethyl input it derives per-sample coverage from the
+#'   pileup counts.
+#'   panel (off by default — bedMethyl is already a per-position aggregate, so
+#'   coverage is redundant). Set `TRUE` to show it. No effect on BAM-path plots
+#'   (use `plot_coverage` there).
+#' @param coverage_binsize Coverage track number of bins (default: 500).
+#' @param cover_palette Coverage colour palette name.
+#' @param coverage_color Coverage track fill colour.
+#' @param coverage_ymin Coverage track y-axis minimum.
+#' @param coverage_ymax Coverage track y-axis maximum.
+#'
+#' @section Gene panel (`panel_genes`):
+#' @param show_gene Show gene annotation panel.
+#' @param gtf_file Path to GTF/GFF annotation file (auto-indexed with tabix).
+#' @param genes Character vector of gene names to filter the gene track.
+#'   `NULL` shows all genes overlapping the region.
+#' @param hide_gene_labels Hide gene name labels.
+#' @param gene_label Column to use for gene labels (e.g. `"gene_name"`,
+#'   `"gene_id"`).
+#' @param gene_color Named colour vector for gene-level colour mapping
+#'   (e.g. `c("BRCA1" = "red", "TP53" = "blue")`).
+#' @param gene_palette Gene colour palette name.
+#' @param exon_height Exon rectangle height (fraction of track).
+#' @param cds_height_ratio UTR height relative to CDS height (default 0.5,
+#'   the the genome browser/ value — UTR is half the CDS height).
+#' @param exon_width Exon rectangle line width. `NULL` uses auto.
+#' @param exon_fill Exon fill colour. `NULL` uses gene_palette.
+#' @param exon_color Exon outline colour. `NULL` uses auto.
+#' @param exon_color_by Column to colour exons by (e.g. `"gene_name"`,
+#'   `"gene_id"`).
+#' @param intron_width Intron line width.
+#' @param intron_color Intron line colour (`NULL` = inherit exon fill).
+#' @param intron_style Intron line style (`"solid"`, `"dashed"`, etc.).
+#' @param arrow_size Arrow marker size for strand direction.
+#' @param arrow_color Arrow colour (`NULL` = inherit exon fill).
+#' @param arrow_type Arrowhead style: `"open"` (hollow, the genome browser default) or `"closed"`.
+#' @param arrow_break Arrow density (0 = hide, smaller = more arrows;
+#'   -style: 0.1 = 10 arrows along gene body).
+#' @param arrow_height_ratio Chevron height as a fraction of the CDS block
+#'   height (default 1.0). Chevrons scale with each block and stay a consistent
+#'   shape across genes; lower (e.g. 0.5) for smaller marks.
+#' @param transcript_style `"collapse"` or `"expand"`.
+#' @param transcript_label `"collapse"` or `"expand"`.
+#' @param max_transcripts Max transcripts per gene in expand mode
+#' @param gene_biotype Keep only genes with these GTF `gene_biotype` values
+#'   (e.g. \code{c("protein_coding","lncRNA")}); NULL keeps all. Ignored with a
+#'   warning when the GTF lacks the attribute.
+#'   (\code{Inf} = no limit; longest first).
+#'
+#' @section Annotations:
+#' @param bed_file Path to BED annotation track.
+#' @param hide_bed_label Hide BED annotation labels.
+#' @param highlight Highlight region in `"chr:start-end"` format.
+#' @param highlight_regions Multiple highlight regions (file path, character
+#'   vector, or comma-separated string of `"start-end"` pairs).
+#' @param highlight_palette Highlight colour palette name.
+#' @param highlight_alpha Highlight fill transparency.
+#'
+#' @section Motif filtering:
+#' @param ref_fasta Path to reference genome FASTA (indexed) for motif
+#'   verification.
+#' @param motif Expected motif sequence (e.g. `"CG"`). Requires `ref_fasta`.
+#' @param motif_size Motif length in bp.
+#'
+#' @section Phasing:
+#' @param phased Split reads by haplotype using the HP tag.
+#' @param color_by_hp Colour reads by haplotype.
+#' @param phasediff Highlight phase-switch positions (placeholder).
+#' @param ignore_ps Ignore PS tag when scanning haplotypes; read HP only.
+#' @param color_by_phase Colour palette name for phase groups.
+#' @param phase_labels Custom phase labels in `"key=label"` format (e.g.
+#'   `c("HP1=Maternal","HP2=Paternal")`).
+#' @param include_unphased Include unphased (HP=0) reads when `phased = TRUE`.
+#'
+#' @section Variant highlighting:
+#' @param vcf_file Path to VCF file for variant highlighting.
+#' @param splitvar Variant ID to split reads into ref/alt virtual samples.
+#' @param variant_palette Variant marker colour palette name.
+#' @param variant_size Variant marker size.
+#'
+#' @section Layout & display:
+#' @param panel_ratios Relative panel heights (6-element numeric). `NULL` for
+#'   defaults.
+#' @param theme ggplot2 theme: `"bw"`, `"classic"`, `"minimal"`, `"dark"`,
+#'   `"light"`, `"void"`, `"nanopre"`, `"track"`, or `"chrom"`.
+#' @param no_text Remove all text labels from the plot.
+#' @param shuffle_samples Shuffle sample display order.
+#' @param plot_width Plot width in inches. Auto if `NULL`.
+#' @param plot_height Plot height in inches. Auto if `NULL`.
+#' @param base_size Base font size for all text (axis ticks, legend, titles).
+#'   Auto-sizes the whole plot — raise it (e.g. 12–14) for larger, more legible
+#'   labels on wide/long regions. Default 10.
+#' @param output_csv Export smoothed data to CSV at this path.
+#' @param x_limits X-axis limits. `NULL` uses the queried region bounds.
+#' @param x_breaks Numeric vector of x-axis tick positions.
+#' @param x_axis_label X-axis title. `NULL` uses default.
+#' @param x_axis_label_size X-axis title font size.
+#' @param x_axis_text_size X-axis tick label font size.
+#' @param x_axis_text_angle X-axis tick label rotation angle.
+#' @param x_axis_line_type X-axis line type:
+#'   `"solid"`, `"dashed"`, `"dotted"`, `"dotdash"`, `"longdash"`,
+#'   `"twodash"`, or `"blank"`.
+#' @param x_axis_line_width X-axis line width.
+#' @param x_axis_position X-axis position: `"bottom"` or `"top"`.
+#'
+#' @return A ggplot object with attributes `width` and `height`.
+#'
+#' @details
+#' `plot_locus()` is a convenience wrapper that stacks six panel functions
+#' in a vertical layout:
+#' \enumerate{
+#'   \item \code{\link{panel_genes}} — gene models + BED annotations
+#'   \item \code{\link{panel_reads}} — per-read alignments with modification marks
+#'   \item \code{\link{panel_mod_link}} — genomic to mod-space tick mapping
+#'   \item \code{\link{panel_raw_prob}} — per-read raw modification probabilities (optional)
+#'   \item \code{\link{panel_smooth}} — smoothed methylation fraction (line or heatmap)
+#'   \item \code{\link{panel_coverage}} — read coverage track (optional)
+#' }
+#' Use \code{\link{custom_mod_plot}()} + layer functions for custom compositions.
+#' Each panel function can also be used standalone for maximum control.
+#'
+#' Mod-space coordinates use dense-rank transform to compress non-modification
+#' regions. Canonical marks are shown as unfilled markers by default.
+#'
+#' @seealso [panel_reads()], [panel_smooth()], [panel_mod_link()],
+#'   [panel_raw_prob()], [panel_coverage()], [panel_genes()],
+#'   [custom_mod_plot()], [plot_composite()], [plot_bigwig()]
+#'
+#' @examples
+#' \dontrun{
+#' # Single sample
+#' plot_locus("test.bam", "chr8:105535000-105570000", mods = "5mC")
+#'
+#' # Two-sample comparison
+#' plot_locus(c("nc.bam", "ptfe.bam"), "chr8:105535000-105650000",
+#'   mods = "5mC", labels = c("NC", "PTFE"),
+#'   colors = c("#1F77B4", "#FF7F0E")
+#' )
+#' }
+#'
+#' @export
+plot_locus <- function(
+  bam_files = NULL, region = NULL,
+  modcalls = NULL,
+  bedmethyl_files = NULL,
+  ctbam_files = NULL,
+  mods = NULL,
+  meth_thresh = 0.8,
+  can_thresh = 0.8,
+  window = 100,
+  panel_ratios = NULL,
+  read_linewidth = 0.6,
+  read_alpha = 0.4,
+  shape = c("circle", "triangle", "square"),
+  colors = NULL,
+  labels = NULL,
+  ymin = 0,
+  ymax = NA_real_,
+  highlight = NULL,
+  show_gene = TRUE,
+  gtf_file = NULL,
+  smooth_window_size = NULL,
+  smooth_window_step = 1,
+  smooth_func = c("hanning", "hamming", "bartlett", "blackman", "flat"),
+  show_canonical = TRUE,
+  show_mod_link = TRUE,
+  show_raw_stat = FALSE,
+  show_smoothed = TRUE,
+  show_heatmap = FALSE,
+  skip_align_plot = FALSE,
+  plot_coverage = NULL,
+  log_coverage = FALSE,
+  show_coverage = FALSE,
+  panel_label_size = 3.5,
+  cover_palette = "mako",
+  bed_file = NULL,
+  hide_bed_label = FALSE,
+  highlight_regions = NULL,
+  highlight_palette = "highlight",
+  highlight_alpha = 0.25,
+  genes = NULL,
+  hide_gene_labels = FALSE,
+  exon_height = 0.8,
+  cds_height_ratio = 0.5,
+  gene_palette = "viridis",
+  exon_width = NULL,
+  exon_fill = NULL,
+  exon_color = NULL,
+  exon_color_by = NULL,
+  intron_width = 0.3,
+  intron_color = NULL,
+  intron_style = "solid",
+  arrow_size = 0.3,
+  arrow_color = NULL,
+  arrow_type = "open",
+  arrow_break = 0.1,
+  arrow_height_ratio = 1.0,
+  gene_label = "gene_name",
+  transcript_style = "expand",
+  transcript_label = "collapse",
+  max_transcripts = Inf,
+  gene_biotype = NULL,
+  gene_color = NULL,
+  read_marker_size = NULL,
+  marker_alpha = 1.0,
+  can_marker_color = "#000000",
+  meth_shape = NULL,
+  unmeth_shape = NULL,
+  meth_fill = NULL,
+  unmeth_fill = "#000000",
+  meth_color = NULL,
+  unmeth_alpha = 0.3,
+  unmeth_size = NULL,
+  show_read_lines = TRUE,
+  read_line_type = "solid",
+  read_line_color = NULL,
+  sample_box = FALSE,
+  read_newstyle = FALSE,
+  newstyle_meth_fill = "#DC267F",
+  newstyle_unmeth_fill = "#648FFF",
+  newstyle_meth_shape = 19L,
+  newstyle_unmeth_shape = 1L,
+  newstyle_size = NULL,
+  newstyle_alpha = 0.8,
+  reads_mask = NULL,
+  sample_label_size = 7,
+  sample_label_family = "",
+  sample_label_face = "plain",
+  sample_label_angle = 0,
+  sample_label_position = "none",
+  sample_label_hjust = 1,
+  sample_label_vjust = 0.5,
+  smooth_alpha = 1.0,
+  smooth_linewidth = 1.0,
+  mask_cutoff = 1,
+  nomask = FALSE,
+  min_calls = 0,
+  shuffle_samples = FALSE,
+  ref_fasta = NULL,
+  motif = NULL,
+  motif_size = 2,
+  phased = FALSE,
+  color_by_hp = FALSE,
+  phasediff = FALSE,
+  ignore_ps = FALSE,
+  color_by_phase = NULL,
+  phase_labels = NULL,
+  include_unphased = FALSE,
+  vcf_file = NULL,
+  splitvar = NULL,
+  variant_palette = "Set1",
+  variant_size = 4,
+  min_mapq = 0L,
+  min_calls_per_read = NULL,
+  min_mods_frac = NULL,
+  max_mods_frac = NULL,
+  stat_name = NULL,
+  no_text = FALSE,
+  plot_width = NULL,
+  plot_height = NULL,
+  base_size = 10,
+  output_csv = NULL,
+  x_limits = NULL,
+  x_breaks = NULL,
+  x_axis_label = NULL,
+  x_axis_label_size = 10,
+  x_axis_text_size = 8,
+  x_axis_text_angle = 0,
+  x_axis_line_type = "solid",
+  x_axis_line_width = 0.3,
+  x_axis_position = c("top", "bottom"),
+  theme = c("classic", "bw", "minimal", "dark", "light", "void", "nanopre", "track", "chrom"),
+  coverage_binsize = 500L,
+  coverage_color = NULL,
+  coverage_ymin = NULL,
+  coverage_ymax = NULL,
+  max_masked_frac = NULL,
+  rna_mode = FALSE
+) {
+  shape <- match.arg(shape)
+  SHAPE <- c(circle = 16L, triangle = 17L, square = 15L)[shape]
+  smooth_func <- match.arg(smooth_func)
+  theme <- match.arg(theme)
+  x_axis_pos <- match.arg(x_axis_position)
+
+  if (rna_mode) {
+    .env_mod_colors <- RNA_MOD_COLORS
+    .env_mod_shapes <- RNA_MOD_SHAPES
+  } else {
+    .env_mod_colors <- MOD_COLORS
+    .env_mod_shapes <- MOD_SHAPES
+  }
+
+  # RNA mode: pre-load exon regions once (before the per-read loop) so the
+  # post-hoc exon filter inside the loop has them available. Defer until after
+  # `parsed` exists so we can scope the scan to the plotted chromosome.
+  rna_gtf_file <- if (rna_mode && !is.null(gtf_file) && file.exists(gtf_file))
+    gtf_file else NULL
+
+  n_native <- length(bam_files)
+  bam_paths <- bam_files
+  is_ct <- rep(FALSE, n_native)
+  if (!is.null(ctbam_files) && length(ctbam_files) > 0) {
+    bam_paths <- c(bam_paths, ctbam_files)
+    is_ct <- c(is_ct, rep(TRUE, length(ctbam_files)))
+  }
+  n_samples <- length(bam_paths)
+
+  # .modcalls mode: one virtual sample when no BAM files given
+  if (!is.null(modcalls) && n_samples == 0L) {
+    bam_paths <- "modcalls"
+    n_samples <- 1L
+  }
+
+  # .bedMethyl mode: per-position aggregate source (modkit pileup). Each file
+  # is one virtual sample. It carries no per-read data, so it is mutually
+  # exclusive with the BAM/.modcalls read-level sources.
+  use_bedmethyl <- !is.null(bedmethyl_files) && length(bedmethyl_files) > 0L
+  if (use_bedmethyl) {
+    if (n_samples > 0L || !is.null(modcalls)) {
+      stop("bedmethyl_files cannot be combined with bam_files/ctbam_files/modcalls")
+    }
+    bam_paths <- bedmethyl_files
+    n_samples <- length(bedmethyl_files)
+    # No per-read data: disable read-level panels (smooth + coverage + gene
+    # remain). Panel-ratio logic zeroes these when their flags are off.
+    skip_align_plot <- TRUE
+    show_mod_link <- FALSE
+    show_raw_stat <- FALSE
+    show_heatmap <- FALSE
+  }
+
+  if (is.null(colors)) {
+    base_colors <- c("#1F77B4", "#FF7F0E", "#2CA02C", "#D62728", "#9467BD",
+                     "#8C564B", "#E377C2", "#7F7F7F", "#BCBD22", "#17BECF")
+    if (n_samples <= length(base_colors)) {
+      colors <- base_colors[1:n_samples]
+    } else {
+      colors <- grDevices::colorRampPalette(base_colors)(n_samples)
+    }
+  }
+  labels <- labels %||% default_labels(bam_paths)
+  if (is.null(names(colors))) names(colors) <- labels
+  if (is.null(read_marker_size)) read_marker_size <- if (n_samples == 1) 2.0 else 1.5
+
+  parsed <- parse_interval(region)
+  if (is.null(parsed)) {
+    stop("Invalid region format: '", region %||% "NULL", "'. Expected chr:start-end (e.g. chr8:105535000-105650000)")
+  }
+  # Declared-but-unimplemented placeholders: surface only when the user
+  # actually sets a non-default value, not on every call (the working
+  # phasing entry point is `phased`)
+  if (!identical(window, 100))
+    warning("`window` is not yet implemented; ignoring (see smooth_window_size).")
+  if (!identical(color_by_hp, FALSE) || !identical(phasediff, FALSE) ||
+      !is.null(color_by_phase))
+    warning("color_by_hp/phasediff/color_by_phase are not yet implemented; ",
+            "ignoring (the working phasing entry point is `phased`).")
+  chrom <- parsed$chrom
+  r_start <- parsed$start
+  r_end <- parsed$end
+
+  rna_exons <- NULL
+  if (!is.null(rna_gtf_file)) {
+    rna_exons <- load_exon_regions(rna_gtf_file, chroms = chrom)
+    if (!is.null(rna_exons))
+      message("RNA exon filtering: ", nrow(rna_exons), " exon regions loaded")
+  }
+
+  mask_intervals <- NULL
+  if (!is.null(reads_mask) && nchar(reads_mask) > 0) {
+    parts <- strsplit(reads_mask, ",")[[1]]
+    mask_intervals <- lapply(parts, function(p) {
+      se <- as.integer(strsplit(p, "-")[[1]])
+      if (length(se) == 2) se else NULL
+    })
+    mask_intervals <- mask_intervals[!vapply(mask_intervals, is.null, logical(1))]
+  }
+
+  mod_colors <- .env_mod_colors
+
+  ref_fa <- NULL
+  if (!is.null(ref_fasta) && !is.null(motif) && file.exists(ref_fasta)) {
+    if (!file.exists(paste0(ref_fasta, ".fai"))) Rsamtools::indexFa(ref_fasta)
+    ref_fa <- Rsamtools::FaFile(ref_fasta)
+    open(ref_fa)
+    on.exit(close(ref_fa), add = TRUE)
+    message(sprintf("Motif filtering: %s (motif=%s)", basename(ref_fasta), motif))
+  }
+  use_motif_filter <- !is.null(ref_fa) && !is.null(motif)
+
+  variants <- NULL
+  allele_groups <- list()
+  use_splitvar <- !is.null(vcf_file) && !is.null(splitvar)
+  if (!is.null(vcf_file) && file.exists(vcf_file)) {
+    variants <- read_vcf_region(vcf_file, chrom, r_start, r_end)
+    if (!is.null(variants)) {
+      message(sprintf("VCF: %d variant(s) in region", nrow(variants)))
+      if (is.null(splitvar)) {
+        # Palette for variant markers
+        n_vars <- nrow(variants)
+        variants$color <- palette_colors(variant_palette, n_vars)[seq_len(n_vars)]
+      }
+    }
+    # If splitvar: find and use variant for sample splitting
+    if (use_splitvar && !is.null(variants)) {
+      split_idx <- which(variants$vid == splitvar)
+      if (length(split_idx) == 0) {
+        warning("splitvar ID not found in VCF: ", splitvar)
+        use_splitvar <- FALSE
+      } else {
+        message(sprintf(
+          "  splitvar: %s (pos=%d, ref=%s/%s)",
+          splitvar, variants$pos[split_idx[1]],
+          variants$ref[split_idx[1]], variants$alt[split_idx[1]]
+        ))
+        # Classify reads per BAM by allele
+        for (s in seq_len(n_samples)) {
+          allele_groups[[bam_paths[s]]] <- get_variant_reads(
+            bam_paths[s], chrom, r_start, r_end, variants[split_idx, , drop = FALSE]
+          )
+        }
+        # Expand sample list: ref/alt per original sample
+        n_split <- n_samples * 2L
+        split_bams <- character(n_split)
+        split_labels <- character(n_split)
+        split_colors <- character(n_split)
+        idx <- 1L
+        for (s in seq_len(n_samples)) {
+          for (allele in c("ref", "alt")) {
+            split_bams[idx] <- bam_paths[s]
+            split_labels[idx] <- paste(labels[s], allele, sep = "_")
+            split_colors[idx] <- colors[s]
+            idx <- idx + 1L
+          }
+        }
+        bam_paths <- split_bams
+        labels <- split_labels
+        colors <- split_colors
+        n_samples <- length(bam_paths)
+        message(sprintf("  splitvar: %d virtual samples", n_samples))
+      }
+    }
+  }
+
+  if (phased) {
+    message("Phasing enabled -- scanning HP tags")
+    hp_by_read <- list()
+    phased_chunks <- list()
+
+    for (s in seq_len(n_samples)) {
+      result <- scan_phased_bam(bam_paths[s], chrom, r_start, r_end,
+                                ignore_ps = ignore_ps, min_mapq = min_mapq)
+      phased_chunks[[bam_paths[s]]] <- result$chunk
+      hp_by_read[[bam_paths[s]]] <- result$hp_map
+    }
+
+    groups <- build_haplotype_groups(hp_by_read, labels, colors, bam_paths,
+                                     include_unphased = include_unphased,
+                                     phase_labels = phase_labels)
+    bam_paths <- groups$bam_paths
+    labels <- groups$labels
+    colors <- groups$colors
+    n_samples <- length(bam_paths)
+    hp_label_map <- groups$hp_label_map
+    message(sprintf(
+      "  %d haplotype groups across %d BAM(s)", n_samples,
+      length(unique(bam_paths))
+    ))
+  }
+
+  all_data <- list()
+  pack_base <- 0L
+  all_meth_for_modspace <- list()
+
+  # .modcalls path: read pre-extracted data once, skip per-sample BAM scanning
+  modcalls_data <- NULL
+  if (!is.null(modcalls)) {
+    if (!dir.exists(modcalls)) stop("modcalls directory not found: ", modcalls)
+    message(sprintf("[modcalls] %s (%s:%d-%d)", modcalls, chrom, r_start, r_end))
+    modcalls_data <- read_modcalls_region(modcalls, chrom, r_start, r_end, mods)
+  }
+
+  # .bedMethyl path: build smooth + coverage panels directly from per-position
+  # counts. The per-read loop below is skipped; combined_meth stays empty so
+  # the per-read-derived smoothing section is skipped too.
+  smooth_data <- NULL
+  coverage_data <- NULL
+  multi_mod <- FALSE
+  if (use_bedmethyl) {
+    message(sprintf("[bedMethyl] %d file(s), region %s:%d-%d",
+      n_samples, chrom, r_start, r_end))
+    sd_list <- list()
+    cov_list <- list()
+    for (s in seq_len(n_samples)) {
+      bdf <- read_bedmethyl(bam_paths[s], chrom, r_start, r_end,
+        mods = mods, min_coverage = 1L, rna_mode = rna_mode)
+      if (is.null(bdf) || nrow(bdf) == 0L) {
+        message(sprintf("  [%d/%d] %s: no positions in region",
+          s, n_samples, labels[s]))
+        next
+      }
+      message(sprintf("  [%d/%d] %s: %d positions (%s)",
+        s, n_samples, labels[s], nrow(bdf),
+        paste(unique(bdf$mod_name), collapse = ",")))
+      sd_list[[length(sd_list) + 1L]] <- data.frame(
+        genomic_pos = bdf$pos,
+        meth_frac   = bdf$meth_frac,
+        cov         = bdf$coverage,
+        sample      = labels[s],
+        mod_name    = bdf$mod_name,
+        stringsAsFactors = FALSE, row.names = NULL)
+      cov_list[[length(cov_list) + 1L]] <- data.frame(
+        pos = bdf$pos, count = bdf$coverage, sample = labels[s],
+        stringsAsFactors = FALSE, row.names = NULL)
+    }
+    # Bin per-position meth_frac into genomic windows for a clean track.
+    # Dense modkit bedMethyl data (all C/A positions) renders as noise unless
+    # aggregated; this mirrors how  / genome browsers render it.
+    # smooth_window_size = bin width in bp (default scales with the region);
+    # set to 1 for raw per-position values.
+    bin_w <- if (is.null(smooth_window_size))
+      as.integer(max(10, round((r_end - r_start + 1) / 400))) else
+      as.integer(smooth_window_size)
+    if (is.na(bin_w) || bin_w < 1L) bin_w <- 1L
+
+    if (length(sd_list) > 0L) {
+      smooth_data <- do.call(rbind, sd_list)
+      multi_mod <- length(unique(smooth_data$mod_name)) > 1L
+      if (bin_w >= 2L && nrow(smooth_data) > 1L) {
+        smooth_data$bin <- smooth_data$genomic_pos %/% bin_w
+        # Coverage-weighted mean per (bin, sample, mod) in one rowsum pass —
+        # one data.frame per cell via split/lapply is 10^5-10^6 allocations
+        # on dense all-C bedMethyl input
+        key <- paste(smooth_data$bin, smooth_data$sample,
+                     smooth_data$mod_name, sep = "\r")
+        sum_cov <- rowsum(smooth_data$cov, key)
+        sum_wf  <- rowsum(smooth_data$meth_frac * smooth_data$cov, key)
+        # rowsum emits sorted-key rows: map back to first occurrence per group
+        ord <- match(rownames(sum_cov), key)
+        smooth_data <- data.frame(
+          genomic_pos = smooth_data$bin[ord] * bin_w + bin_w %/% 2L,
+          meth_frac   = sum_wf / sum_cov,
+          sample      = smooth_data$sample[ord],
+          mod_name    = smooth_data$mod_name[ord],
+          stringsAsFactors = FALSE)
+      } else {
+        smooth_data$cov <- NULL
+      }
+      # Methylation fraction is definitionally 0-1; default to a fixed 0-1 axis
+      # (matches ). Auto-scaling to max(meth_frac) amplifies noise
+      # and makes low-methylation regions look highly methylated.
+      if (is.na(ymax)) ymax <- 1
+    }
+    if (length(cov_list) > 0L) {
+      coverage_data <- do.call(rbind, cov_list)
+      if (bin_w >= 2L && nrow(coverage_data) > 1L) {
+        coverage_data$bin <- coverage_data$pos %/% bin_w
+        coverage_data <- do.call(rbind, lapply(
+          split(coverage_data, list(coverage_data$bin, coverage_data$sample)),
+          function(d)
+            data.frame(pos = d$bin[1L] * bin_w + bin_w %/% 2L,
+                       count = mean(d$count), sample = d$sample[1L],
+                       stringsAsFactors = FALSE)))
+      }
+      coverage_data <- coverage_data[order(coverage_data$pos), c("pos", "count", "sample")]
+    }
+    # Empty per-read placeholders so the reads-panel machinery (skipped via
+    # skip_align_plot) has valid structure to no-op on.
+    all_data <- vector("list", n_samples)
+    for (s in seq_len(n_samples)) {
+      all_data[[s]] <- list(
+        label = labels[s], color = colors[s],
+        reads = data.frame(), meth = data.frame(),
+        n_reads = 0L, n_rows = 0L)
+    }
+  }
+
+  if (!use_bedmethyl) for (s in seq_len(n_samples)) {
+    # .modcalls path: use pre-extracted data, skip scanBam + C parsing
+    if (!is.null(modcalls_data)) {
+      message(sprintf("[%d/%d] %s", s, n_samples, labels[s]))
+      reads <- modcalls_data$reads
+      meth_df <- modcalls_data$meth
+      meth_df <- meth_df[, c("id", "pos", "call", "mod_name", "probability")]
+    } else {
+    bam <- bam_paths[s]
+    message(sprintf("[%d/%d] %s", s, n_samples, labels[s]))
+
+    hp_filter <- if (phased) resolve_hp_filter(labels[s], hp_label_map) else NULL
+    ct_bam <- is_ct[s]
+    if (ct_bam) message("  C/T substitution mode: inferring methylation from C/T ratio")
+
+    # scanBam
+    if (phased && !is.null(phased_chunks[[bam]])) {
+      chunk <- phased_chunks[[bam]]
+    } else {
+      what_fields <- c("qname", "flag", "pos", "cigar", "seq")
+      tag_fields <- if (ct_bam) character(0) else c(mod_tag_fields(), "HP")
+      if (ct_bam) what_fields <- c(what_fields, "qual")
+      if (min_mapq > 0L) what_fields <- c(what_fields, "mapq")
+      sbp <- Rsamtools::ScanBamParam(
+        what = what_fields,
+        which = GenomicRanges::GRanges(chrom, IRanges::IRanges(r_start, r_end)),
+        tag = tag_fields
+      )
+      chunk <- Rsamtools::scanBam(bam, param = sbp)[[1]]
+      chunk$tag <- coalesce_mod_tags(chunk$tag)
+    }
+    N <- length(chunk$qname)
+
+    if (phased && !is.null(hp_filter) && !is.null(chunk$tag$HP)) {
+      hp_vals <- chunk$tag$HP
+      hp_vals[is.na(hp_vals)] <- 0L
+      keep_reads <- hp_vals == hp_filter
+    } else {
+      keep_reads <- rep(TRUE, N)
+    }
+
+    if (use_splitvar && !is.null(allele_groups[[bam]])) {
+      split_allele <- strsplit(labels[s], "_")[[1]]
+      split_allele <- split_allele[length(split_allele)]
+      ag <- allele_groups[[bam]]
+      keep_reads <- keep_reads & (as.character(chunk$qname) %in% names(ag)[ag == split_allele])
+    }
+
+    reads <- data.frame(
+      id = as.character(chunk$qname), flag = chunk$flag,
+      start = chunk$pos, cigar = as.character(chunk$cigar),
+      seq = as.character(chunk$seq), stringsAsFactors = FALSE
+    )
+    if (!is.null(chunk$mapq)) {
+      reads$mapq <- chunk$mapq
+      reads <- reads[reads$mapq >= min_mapq, , drop = FALSE]
+    }
+    reads$end <- reads$start + cigar_ref_span_batch(reads$cigar) - 1L
+    reads <- reads[reads$end >= r_start & reads$start <= r_end, ]
+
+    if (phased && !is.null(hp_filter) && "id" %in% names(reads)) {
+      reads <- reads[keep_reads[match(reads$id, as.character(chunk$qname))] == TRUE, , drop = FALSE]
+      if (nrow(reads) == 0) {
+        all_data[[s]] <- list(
+          label = labels[s], color = colors[s],
+          reads = data.frame(), meth = data.frame(),
+          n_reads = 0L, n_rows = 0L
+        )
+        all_meth_for_modspace[[s]] <- data.frame(
+          id = character(0), pos = numeric(0), call = character(0),
+          mod_name = character(0), probability = numeric(0),
+          sample = labels[s], color = colors[s], call_code = integer(0),
+          stringsAsFactors = FALSE
+        )
+        message("  0 reads (HP filter)"); next
+      }
+    }
+
+    # Extract modifications
+    if (ct_bam) {
+      ct_result <- parse_ct_bam_chunk(chunk,
+        meth_thresh = meth_thresh, can_thresh = can_thresh)
+      if (!is.null(ct_result) && nrow(ct_result) > 0) {
+        ct_result <- ct_result[ct_result$call != "ambiguous", , drop = FALSE]
+        ct_result <- ct_result[ct_result$pos >= r_start &
+                                 ct_result$pos <= r_end, , drop = FALSE]
+        ct_result <- ct_result[ct_result$id %in% reads$id, , drop = FALSE]
+        meth_df <- if (nrow(ct_result) > 0) {
+          ct_result[, c("id", "pos", "call", "mod_name", "probability")]
+        } else {
+          data.frame(
+            id = character(0), pos = numeric(0), call = character(0),
+            mod_name = character(0), probability = numeric(0)
+          )
+        }
+      } else {
+        meth_df <- data.frame(
+          id = character(0), pos = numeric(0), call = character(0),
+          mod_name = character(0), probability = numeric(0)
+        )
+      }
+    } else {
+      # In RNA mode, do NOT filter by mod inside C (it matches DNA names like
+      # "6mA"); pass NULL here and filter on RNA names after the rename below.
+      mods_for_c <- if (rna_mode) NULL else mods
+      meth_df <- process_locus_chunk_full(
+        chunk$qname, chunk$seq, chunk$flag, chunk$tag$MM, chunk$tag$ML,
+        chunk$cigar, chunk$pos, mods_for_c, meth_thresh, can_thresh, FALSE
+      )
+      if (is.null(meth_df) || nrow(meth_df) == 0) {
+        meth_df <- data.frame(
+          id = character(0), pos = numeric(0), call = character(0),
+          mod_name = character(0), probability = numeric(0)
+        )
+      } else {
+        meth_df <- meth_df[meth_df$pos >= r_start & meth_df$pos <= r_end, , drop = FALSE]
+        if (nrow(meth_df) == 0) {
+          meth_df <- data.frame(
+            id = character(0), pos = numeric(0), call = character(0),
+            mod_name = character(0), probability = numeric(0)
+          )
+        } else {
+          meth_df <- meth_df[meth_df$id %in% reads$id, , drop = FALSE]
+          if (use_motif_filter && nrow(meth_df) > 0) {
+            meth_df <- meth_df[check_motif(ref_fa, chrom, meth_df$pos,
+              motif, motif_size = motif_size, is_reverse = meth_df$strand == "-"), ,
+              drop = FALSE]
+          }
+          # Keep mod_code through the RNA rename below; drop it for DNA.
+          keep_cols <- if (rna_mode)
+            c("id", "pos", "call", "mod_name", "probability", "mod_code")
+          else c("id", "pos", "call", "mod_name", "probability")
+          keep_cols <- intersect(keep_cols, names(meth_df))
+          meth_df <- meth_df[, keep_cols, drop = FALSE]
+        }
+      }
+    }
+    }  # end of BAM path
+
+    # RNA post-processing: rename mod codes, filter on RNA names, filter to exons
+    if (rna_mode && nrow(meth_df) > 0) {
+      if (!is.null(meth_df$mod_code)) {
+        new_names <- rna_mod_name(meth_df$mod_code)
+        has_name <- !is.na(new_names)
+        if (any(has_name)) meth_df$mod_name[has_name] <- new_names[has_name]
+      }
+      # Filter on RNA names (m6A/m5C/...) AFTER the rename — C was asked not
+      # to filter above, so `--rna --mods m6A` now works.
+      if (!is.null(mods)) {
+        meth_df <- meth_df[meth_df$mod_name %in% mods, , drop = FALSE]
+      }
+      if (!is.null(rna_exons)) {
+        # process_locus_chunk_full returns no `chr` column (8-col output); add it
+        # so filter_to_exons can build a GRanges. Mirrors io-bam-core.R process_bam_chunk.
+        if (is.null(meth_df$chr)) meth_df$chr <- chrom
+        meth_df <- filter_to_exons(meth_df, rna_exons)
+      }
+      # Drop the helper column before downstream panels consume meth_df.
+      if (!is.null(meth_df$mod_code))
+        meth_df <- meth_df[, setdiff(names(meth_df), "mod_code"), drop = FALSE]
+    }
+
+    # Filter to visible x-range before packing so only visible reads
+    # consume y-positions and no data overflows with clip="off".
+    if (!is.null(x_limits)) {
+      reads <- reads[reads$end >= x_limits[1] & reads$start <= x_limits[2], , drop = FALSE]
+      if (nrow(meth_df) > 0) {
+        meth_df <- meth_df[meth_df$pos >= x_limits[1] & meth_df$pos <= x_limits[2], , drop = FALSE]
+      }
+    }
+
+    # Read packing: shared by BAM and .modcalls paths
+    packed <- pack_reads(reads)
+    packed$ypos <- packed$ypos + pack_base
+    n_rows <- if (nrow(packed) > 0) max(packed$ypos) - pack_base + 1L else 0L
+    pack_base <- pack_base + n_rows + 1L
+
+    # Add numeric call code for smoother
+    if (nrow(meth_df) > 0) {
+      code_map <- c("modified" = 1L, "canonical" = -1L, "ambiguous" = 0L)
+      meth_df$call_code <- code_map[as.character(meth_df$call)]
+      meth_df$call_code[is.na(meth_df$call_code)] <- 0L
+    } else {
+      meth_df$call_code <- integer(0)
+    }
+
+    # Per-read modification filtering
+    if (nrow(meth_df) > 0 && (!is.null(min_calls_per_read) || !is.null(min_mods_frac) || !is.null(max_mods_frac))) {
+      meth_df <- filter_by_read(meth_df,
+        min_calls = min_calls_per_read,
+        min_frac  = min_mods_frac,
+        max_frac  = max_mods_frac
+      )
+    }
+
+    # Collect for mod-space
+    if (nrow(meth_df) > 0) {
+      meth_df$sample <- labels[s]
+      meth_df$color <- colors[s]
+    }
+    all_meth_for_modspace[[s]] <- meth_df
+
+    all_data[[s]] <- list(
+      label = labels[s], color = colors[s], reads = packed,
+      meth = meth_df, n_reads = nrow(reads), n_rows = n_rows
+    )
+    message(sprintf("  %d reads, %d marks, %d rows", nrow(reads), nrow(meth_df), n_rows))
+  }
+
+  # Multi-mod + single sample: expand mods into virtual samples so the entire
+  # downstream multi-sample path (reads stacking, panel_reads black-dot/hollow
+  # rendering, sample labels/boxes, smooth/coverage lines) is reused verbatim,
+  # keyed by mod instead of by sample. Multi-sample input keeps the legacy
+  # overlay (all mods on one backbone per sample).
+  mod_lanes <- FALSE
+  if (n_samples == 1L && length(all_data) == 1L) {
+    ad <- all_data[[1]]
+    if (!is.null(ad$meth) && "mod_name" %in% names(ad$meth) && nrow(ad$meth) > 0) {
+      mods_present <- intersect(names(mod_colors), unique(ad$meth$mod_name))
+      if (length(mods_present) > 1L) {
+        block <- ad$n_rows + 1L
+        new_all <- vector("list", length(mods_present))
+        for (k in seq_along(mods_present)) {
+          mn <- mods_present[k]
+          rd <- ad$reads
+          if (nrow(rd) > 0) rd$ypos <- rd$ypos + (k - 1L) * block
+          mk <- ad$meth[ad$meth$mod_name == mn, , drop = FALSE]
+          if (nrow(mk) > 0) mk$sample <- mn
+          new_all[[k]] <- list(
+            label = mn, color = mod_colors[[mn]],
+            reads = rd, meth = mk,
+            n_reads = nrow(rd), n_rows = ad$n_rows
+          )
+        }
+        all_data <- new_all
+        # Mirror into all_meth_for_modspace so combined_meth (built from it)
+        # carries mod-name sample labels — the smooth/coverage panels filter
+        # by sample==labels[s] (now mod names) and the colour scale matches
+        all_meth_for_modspace <- lapply(seq_along(mods_present), function(k) {
+          mn <- mods_present[k]
+          mk <- ad$meth[ad$meth$mod_name == mn, , drop = FALSE]
+          if (nrow(mk) > 0) mk$sample <- mn
+          mk
+        })
+        n_samples <- length(all_data)
+        labels <- as.character(mods_present)
+        colors <- mod_colors[mods_present]  # keep names so scale_color_manual matches the sample (mod) levels
+        sample_order <- seq_len(n_samples)
+        pack_base <- length(mods_present) * block  # reflect all mod blocks
+        mod_lanes <- TRUE
+      }
+    }
+  }
+
+  total_reads <- sum(vapply(all_data, `[[`, 0L, "n_reads"))
+  if (total_reads == 0L && !use_bedmethyl) {
+    stop(
+      sprintf(
+        "No reads found in region %s:%d-%d across %d sample(s). ",
+        chrom, r_start, r_end, n_samples
+      ),
+      "Check that the BAM file(s) are indexed and the region is correct."
+    )
+  }
+  total_marks <- sum(vapply(all_meth_for_modspace, nrow, 0L))
+  if (total_marks == 0L && !use_bedmethyl) {
+    warning(
+      sprintf(
+        "%d read(s) in region %s:%d-%d, but no modification calls. ",
+        total_reads, chrom, r_start, r_end
+      ),
+      "Possible causes: no MM/ML tags in BAM, all calls filtered by ",
+      "thresholds, or --mods excludes all calls."
+    )
+  }
+
+  total_rows <- pack_base
+
+  combined_meth <- if (use_bedmethyl) {
+    # bedMethyl has no per-call data; keep a valid empty frame so downstream
+    # combined_meth references (raw-stat, mod-space, clipping) no-op cleanly.
+    data.frame(
+      id = character(0), pos = numeric(0), call = character(0),
+      mod_name = character(0), probability = numeric(0),
+      stringsAsFactors = FALSE)
+  } else {
+    do.call(rbind, all_meth_for_modspace)
+  }
+  if (!use_bedmethyl && (is.null(combined_meth) || nrow(combined_meth) == 0)) {
+    stop(
+      sprintf(
+        "No modification data in region %s:%d-%d. ",
+        chrom, r_start, r_end
+      ),
+      "Possible causes: no reads in region, all reads filtered by ",
+      "thresholds (meth_thresh=", meth_thresh,
+      ", can_thresh=", can_thresh, "), or no MM/ML tags in BAM. ",
+      "Try lowering --meth-thresh or checking --mods."
+    )
+  }
+
+  mod_map <- NULL
+  # Preserve bedMethyl-prebuilt smooth_data (the per-call smoothing block
+  # below is skipped because combined_meth is empty).
+  smooth_data <- if (use_bedmethyl) smooth_data else NULL
+
+  # Detect multi-mod types for per-mod smoothed-frequency splitting
+  multi_mod <- if (use_bedmethyl) multi_mod else
+    (length(unique(combined_meth$mod_name)) > 1L)
+  # Mod-lane mode already expanded mods into virtual samples, so the per-mod
+  # dimension is now the sample dimension — force the single-mod code path so
+  # reads/smooth/coverage reuse the multi-sample rendering verbatim (black
+  # dots, hollow canonical, per-block stacking) instead of the mod overlay.
+  if (mod_lanes) multi_mod <- FALSE
+
+  if (nrow(combined_meth) > 0) {
+    combined_meth$mod_space <- NA_integer_
+    combined_meth$orig_loc <- combined_meth$pos
+  }
+
+  if (nrow(combined_meth) > 0 && show_smoothed) {
+    mod_positions <- sort(unique(combined_meth$pos))
+    mod_map <- build_mod_space_map(mod_positions)
+
+    # Filter by min_calls — now using C for counting+filter+rank
+    if (min_calls > 0 && nrow(mod_map) > 0) {
+      ms <- mod_space_assign_cpp(combined_meth$pos, as.integer(min_calls))
+      mod_map <- data.frame(
+        genomic_pos = ms$unique_positions,
+        mod_space_pos = ms$mod_space_positions,
+        stringsAsFactors = FALSE
+      )
+      combined_meth$mod_space <- ms$per_call_mod_space
+    } else if (!is.null(mod_map) && nrow(mod_map) > 0) {
+      # Map each meth call to mod-space
+      combined_meth$mod_space <- mod_map$mod_space_pos[
+        match(combined_meth$pos, mod_map$genomic_pos)
+      ]
+    }
+
+    # Smoothing runs after mod-space assignment (either path above)
+    if (!is.null(mod_map) && nrow(mod_map) > 0 &&
+        !is.null(combined_meth$mod_space)) {
+      # Calculate smoothed meth fraction per sample
+      modspace_n <- nrow(mod_map)
+      sw_size <- if (is.null(smooth_window_size)) {
+        auto_smooth_window_size(modspace_n)
+      } else {
+        as.integer(smooth_window_size)
+      }
+      if (sw_size %% 2 != 0) sw_size <- sw_size + 1
+
+      # Per-mod smoothing split
+      all_mod_names <- unique(combined_meth$mod_name)
+
+      smooth_list <- list()
+      if (multi_mod) {
+        for (mn in all_mod_names) {
+          cm_mod <- combined_meth[combined_meth$mod_name == mn, ]
+          mod_col <- mod_color(mn)
+          for (s in seq_len(n_samples)) {
+            sm <- slide_window(cm_mod, labels[s],
+              width = sw_size, step = as.integer(smooth_window_step)
+            )
+            if (length(sm) > 0) {
+              smooth_list[[length(smooth_list) + 1]] <- data.frame(
+                genomic_pos = as.numeric(names(sm)),
+                meth_frac = as.numeric(sm),
+                sample = labels[s],
+                color = mod_col,
+                mod_name = mn,
+                stringsAsFactors = FALSE, row.names = NULL
+              )
+            }
+          }
+        }
+      } else {
+        for (s in seq_len(n_samples)) {
+          sm <- slide_window(combined_meth, labels[s],
+            width = sw_size, step = as.integer(smooth_window_step)
+          )
+          if (length(sm) > 0) {
+            smooth_list[[length(smooth_list) + 1]] <- data.frame(
+              genomic_pos = as.numeric(names(sm)),
+              meth_frac = as.numeric(sm),
+              sample = labels[s],
+              color = colors[s],
+              stringsAsFactors = FALSE, row.names = NULL
+            )
+          }
+        }
+      }
+      if (length(smooth_list) > 0) {
+        smooth_data <- do.call(rbind, smooth_list)
+
+        # Split key: either "sample" or c("sample","mod_name") for multi-mod
+        split_cols <- if (multi_mod) c("sample", "mod_name") else "sample"
+
+        # Split once into per-group lists; smooth, mask, and recombine in one
+        # pass instead of split/rbind three separate times over the frame
+        sd_split <- split(smooth_data, smooth_data[, split_cols], drop = TRUE)
+        cm_split <- NULL
+        if (!nomask && mask_cutoff > 1)
+          cm_split <- split(combined_meth, combined_meth[, split_cols], drop = TRUE)
+
+        sd_split <- lapply(names(sd_split), function(key) {
+          sd <- sd_split[[key]]
+          if (sw_size >= 3 && sw_size < nrow(mod_map) && nrow(sd) >= 2)
+            sd$meth_frac <- smooth_np(sd$meth_frac, sw_size, smooth_func)
+          if (!is.null(cm_split)) {
+            cm <- cm_split[[key]]
+            if (!is.null(cm) && nrow(cm) > 0) {
+              pos_counts <- table(cm$orig_loc)
+              pos_cov <- as.numeric(pos_counts[as.character(sd$genomic_pos)])
+              sd$meth_frac[pos_cov < mask_cutoff] <- NA_real_
+            }
+          }
+          sd
+        })
+        smooth_data <- do.call(rbind, unname(sd_split))
+        if (!is.null(max_masked_frac) && max_masked_frac < 1) {
+          # tapply over the precomputed character key always returns a named
+          # vector (multi-column factors yield an unnamed matrix, which
+          # silently dropped every group and emptied the panel)
+          group_key <- do.call(paste, c(smooth_data[, split_cols, drop = FALSE], sep = "|"))
+          masked <- tapply(smooth_data$meth_frac, group_key,
+                           function(x) sum(is.na(x)) / length(x))
+          keep_groups <- names(masked)[masked <= max_masked_frac]
+          smooth_data <- smooth_data[group_key %in% keep_groups, , drop = FALSE]
+        }
+        smooth_data <- smooth_data[!is.na(smooth_data$meth_frac), , drop = FALSE]
+      }
+
+      # Output CSV if requested
+      if (!is.null(output_csv) && !is.null(smooth_data) && nrow(smooth_data) > 0) {
+        csv_path <- if (output_csv == "auto") {
+          paste0("ggmod_smoothed_", chrom, "_", r_start, "_", r_end, ".csv")
+        } else {
+          output_csv
+        }
+        write.csv(smooth_data, csv_path, row.names = FALSE)
+        message("Smoothed data written to: ", csv_path)
+      }
+    }
+  }
+
+  gene_model <- NULL
+
+  # RNA exon regions are pre-loaded above (before the per-read loop).
+
+  if (show_gene) {
+    if (!is.null(gtf_file) && file.exists(gtf_file)) {
+      gene_model <- load_gtf_genes(gtf_file, chrom, r_start, r_end, genes,
+        transcript_style = transcript_style, max_transcripts = max_transcripts,
+        gene_biotype = gene_biotype)
+    } else {
+      # Auto-find GTF in current directory
+      auto_gtf <- list.files(".",
+        pattern = "\\.gtf\\.gz$|\\.gtf$",
+        recursive = FALSE, full.names = TRUE
+      )
+      if (length(auto_gtf) > 0) {
+        message("Auto-detected GTF: ", auto_gtf[1])
+        gene_model <- load_gtf_genes(auto_gtf[1], chrom, r_start, r_end, genes,
+          transcript_style = transcript_style, max_transcripts = max_transcripts,
+          gene_biotype = gene_biotype)
+      }
+    }
+    # Clip genes to the viewed window so structures and labels don't stick
+    # out past the panel edges (the locus coord uses clip = "off" for labels;
+    # plot_bigwig already clips this way). Also filters later via
+    # clip_panels_to_xlim when x_limits zooms in.
+    gene_model <- clip_genes_to_view(gene_model, r_start, r_end)
+  }
+
+  bed_data <- NULL
+  if (!is.null(bed_file) && file.exists(bed_file)) {
+    bed_data <- read_bed_annotations(bed_file, chrom, r_start, r_end)
+    if (nrow(bed_data) > 0) {
+      bed_data <- pack_bed_annotations(bed_data, r_start)
+    }
+  }
+
+  hilites <- parse_locus_highlights(
+    highlight = highlight, highlight_regions = highlight_regions,
+    highlight_palette = highlight_palette, chrom = chrom,
+    r_start = r_start, r_end = r_end
+  )
+
+  # Coverage panel: one line per sample,  --plot_coverage style.
+  # cover_bams defaults to the sample BAMs themselves (so show_coverage = TRUE
+  # alone is enough); plot_coverage can override with a per-sample vector or a
+  # separate BAM (then that file's basename labels the line).
+  if (!use_bedmethyl) {
+    coverage_data <- NULL
+    if ((show_coverage || !is.null(plot_coverage)) && !skip_align_plot) {
+      cover_bams <- if (!is.null(plot_coverage)) plot_coverage else bam_paths
+      if (length(cover_bams) > 0) {
+        cov_list <- list()
+        for (ci in seq_along(cover_bams)) {
+          message("Computing coverage from: ", cover_bams[ci])
+          cdat <- calculate_bam_coverage(
+            cover_bams[ci], chrom, r_start, r_end,
+            n_bins = coverage_binsize, log = log_coverage
+          )
+          if (is.null(cdat)) next
+          cdat$sample <- if (identical(cover_bams, bam_paths) && ci <= n_samples) {
+            labels[ci]
+          } else {
+            sub("\\.[Bb][Aa][Mm]$", "", basename(cover_bams[ci]))
+          }
+          cov_list[[length(cov_list) + 1L]] <- cdat
+        }
+        if (length(cov_list) > 0) coverage_data <- do.call(rbind, cov_list)
+      }
+    }
+  } else if (!show_coverage) {
+    coverage_data <- NULL   # bedMethyl coverage is opt-in (off by default)
+  }
+
+  # Panel ratios (gene, reads, mod_link, raw_stat, smoothed, coverage)
+  # Dynamically scaled to actual data density
+  n_read_rows <- total_rows
+  n_genes_shown <- if (!is.null(gene_model) && show_gene) length(gene_model) else 0L
+  # Rows in the gene panel: 1 per gene (collapse) or 1 per transcript (expand).
+  # Drives the gene-panel height so multi-transcript genes get enough room.
+  if (n_genes_shown > 0 && identical(transcript_style, "expand") &&
+      !is.null(gene_model[[1]]$transcripts)) {
+    n_gene_rows <- sum(vapply(gene_model, function(gm) {
+      nt <- length(gm$transcripts)
+      if (is.finite(max_transcripts)) as.integer(min(nt, max_transcripts)) else nt
+    }, integer(1)))
+  } else {
+    n_gene_rows <- n_genes_shown
+  }
+  # A BED annotation track shares the gene panel; with no genes it still needs
+  # a (small) panel of its own, otherwise the annotations silently vanish.
+  bed_only <- n_genes_shown == 0L && !is.null(bed_data) && nrow(bed_data) > 0
+
+  ratios <- rep(0, 6)
+  ratios[1] <- if (n_gene_rows > 0) min(max(0.6, n_gene_rows * 0.5), 6) else 0
+  ratios[2] <- if (!skip_align_plot) min(max(4, n_read_rows * 0.08), 30) else 0
+  ratios[3] <- if (show_mod_link) 0.8 else 0
+  ratios[4] <- if (show_raw_stat) 1.5 else 0
+  ratios[5] <- if (show_smoothed) max(3, n_samples * 0.8) else 0
+  ratios[6] <- if (!is.null(coverage_data)) 2 else 0
+  # Apply user panel_ratios only when explicitly set and enough values provided
+  if (!is.null(panel_ratios) && length(panel_ratios) >= sum(ratios > 0)) {
+    ri <- 1
+    for (i in seq_along(ratios)) {
+      if (ratios[i] > 0) {
+        ratios[i] <- panel_ratios[ri]
+        ri <- ri + 1
+      }
+    }
+  }
+
+  # Label headroom: gene-name labels have a fixed physical size (mm) while
+  # transcript rows scale with the panel, so dense gene panels otherwise draw
+  # the top row hard against the panel border with its label overlapping both.
+  # Reserve the label height (in panel units) above the rows and ensure the
+  # panel is tall enough for headroom + at least ~0.1in per row.
+  gene_headroom <- 0
+  if (bed_only) {
+    ratios[1] <- if (ratios[1] > 0) ratios[1] else 0.6
+    n_gene_rows <- max(n_gene_rows, 1L)
+  }
+  if (ratios[1] > 0) {
+    label_sz <- if (n_genes_shown > 5) 1.5 else 2.2   # matches panel_genes
+    n_active <- sum(ratios > 0)
+    prov_total <- sum(ratios[ratios > 0]) * 0.25 + 0.06 * (n_active - 1) + 0.4
+    in_per_unit <- max(3, prov_total + 0.5) / prov_total
+    gene_headroom <- min((label_sz / 25.4) * 1.6 * in_per_unit,
+                         ratios[1] * 0.25 * 0.4)
+    if (is.null(panel_ratios)) {
+      need <- gene_headroom + n_gene_rows * (0.10 * in_per_unit)
+      if (need > ratios[1] * 0.25)
+        ratios[1] <- min(need / 0.25, 8)
+    }
+  }
+
+  unit_h <- 0.25
+  active_panels <- which(ratios > 0)
+  n_active <- length(active_panels)
+
+  if (n_active == 0) {
+    # Fallback: at least show reads
+    ratios[2] <- 6
+    ratios[5] <- 3
+    active_panels <- c(2, 5)
+    n_active <- 2
+  }
+
+  # Panel height computation (unit_h = 0.25)
+  gene_h <- ratios[1] * unit_h
+  reads_h_raw <- ratios[2] * unit_h
+  modlink_h <- ratios[3] * unit_h
+  rawstat_h <- ratios[4] * unit_h
+  smoothed_h <- ratios[5] * unit_h
+  coverage_h <- ratios[6] * unit_h
+
+  # Read panel: adjust row height with internal padding
+  reads_pad <- reads_h_raw * 0.04
+  row_h <- reads_h_raw * 0.92 / max(total_rows, 1)
+  reads_h <- reads_h_raw
+  GAP <- 0.06
+
+  # Build y-offsets
+  y_offsets <- numeric(6)
+  current_y <- 0
+  for (i in c(5, 4, 3, 2, 1, 6)) { # bottom-up: smoothed, raw, modlink, reads, gene, cov
+    if (ratios[i] > 0) {
+      if (i == 2) {
+        y_offsets[i] <- current_y
+        current_y <- current_y + reads_h + GAP
+      } else {
+        y_offsets[i] <- current_y
+        current_y <- current_y + ratios[i] * unit_h + GAP
+      }
+    }
+  }
+  total_h <- current_y + 0.4
+
+  y_reads_base <- y_offsets[2]
+  for (s in seq_len(n_samples)) {
+    rd <- all_data[[s]]$reads
+    if (nrow(rd) > 0) {
+      all_data[[s]]$reads$yplot <- y_reads_base + reads_pad + rd$ypos * row_h
+    }
+    if (nrow(all_data[[s]]$meth) > 0) {
+      all_data[[s]]$meth$yplot <- all_data[[s]]$reads$yplot[
+        match(all_data[[s]]$meth$id, all_data[[s]]$reads$id)
+      ]
+    }
+  }
+
+  y_smooth_base <- y_offsets[5]
+
+  # smax fallback: guard against divide-by-zero when smooth_data is empty
+  smax <- if (is.na(ymax)) 1 else ymax
+  if (!is.null(smooth_data) && nrow(smooth_data) > 0) {
+    smax <- if (is.na(ymax)) max(smooth_data$meth_frac, na.rm = TRUE) else ymax
+    if (is.na(smax) || smax <= ymin) smax <- ymin + 1
+    smooth_data$meth_frac <- pmax(ymin, pmin(smax, smooth_data$meth_frac))
+    if (!show_heatmap) {
+      smooth_data$yplot <- y_smooth_base +
+        (smooth_data$meth_frac - ymin) / (smax - ymin) * smoothed_h
+    }
+  }
+  if (is.na(smax) || smax <= ymin) smax <- ymin + 1
+
+  y_rawstat_base <- y_offsets[4]
+  if (show_raw_stat && nrow(combined_meth) > 0 && "probability" %in% names(combined_meth)) {
+    combined_meth$y_rawstat <- y_rawstat_base +
+      combined_meth$probability * rawstat_h
+  }
+
+  y_modlink_base <- y_offsets[3]
+  link_data <- build_locus_link_data(
+    mod_map = mod_map, smooth_data = smooth_data, show_mod_link = show_mod_link,
+    y_modlink_base = y_modlink_base, modlink_h = modlink_h, GAP = GAP,
+    r_start = r_start, r_end = r_end
+  )
+
+  y_coverage_base <- y_offsets[6]
+
+  if (shuffle_samples && n_samples > 1) {
+    sample_order <- sample(seq_len(n_samples))
+  } else {
+    sample_order <- seq_len(n_samples)
+  }
+
+  # Effective x-axis extent: use user-specified limits when zooming,
+  # otherwise use the queried region bounds directly (no data-driven
+  # tightening — that causes out-of-sync positioning with panel elements
+  # like frequency ticks and gene labels that reference r_start/r_end).
+  eff_xlim <- if (is.null(x_limits)) c(r_start, r_end) else x_limits
+
+  L <- list()
+
+  # Clip link endpoints to visible x-range and to the actual smooth-data
+  # extent (prevents dangling links to positions with no frequency curve).
+  if (nrow(link_data) > 0) {
+    link_data <- link_data[
+      link_data$x_top >= eff_xlim[1] & link_data$x_top <= eff_xlim[2] &
+      link_data$x_bot >= eff_xlim[1] & link_data$x_bot <= eff_xlim[2], , drop = FALSE
+    ]
+  }
+
+  # Map highlight regions to mod-space for smooth panel: links are
+  # diagonal (x_top ≠ x_bot), so the smooth-panel highlight must use
+  # the x_bot range of CLIPPED links whose x_top falls within the highlight.
+  smooth_hilites <- list()
+  if (length(hilites) > 0 && nrow(link_data) > 0) {
+    for (h in hilites) {
+      in_hl <- link_data$x_top >= h$start & link_data$x_top <= h$end
+      if (any(in_hl)) {
+        smooth_hilites[[length(smooth_hilites) + 1]] <- data.frame(
+          start = min(link_data$x_bot[in_hl]),
+          end   = max(link_data$x_bot[in_hl]),
+          color = h$color,
+          stringsAsFactors = FALSE
+        )
+      }
+    }
+  }
+
+  # Clip all panel data to visible x-range (prevents overflow with clip="off")
+  clipped <- clip_panels_to_xlim(
+    x_limits = x_limits, eff_xlim = eff_xlim, smooth_data = smooth_data,
+    combined_meth = combined_meth, coverage_data = coverage_data,
+    gene_model = gene_model
+  )
+  smooth_data   <- clipped$smooth_data
+  combined_meth <- clipped$combined_meth
+  coverage_data <- clipped$coverage_data
+  gene_model    <- clipped$gene_model
+
+  if (show_smoothed) {
+    sl <- panel_smooth(smooth_data, sample_order, labels, colors,
+      r_start, r_end, y_smooth_base, y_smooth_base + smoothed_h,
+      ymin, smax, smoothed_h,
+      frame_xlim = eff_xlim,
+      hilites = smooth_hilites, highlight_alpha = highlight_alpha,
+      show_heatmap = show_heatmap,
+      smooth_linewidth = smooth_linewidth, smooth_alpha = smooth_alpha,
+      multi_mod = multi_mod, no_text = no_text, mod_colors = mod_colors)
+    for (ly in sl) L[[length(L) + 1]] <- ly
+  }
+
+  if (show_raw_stat && nrow(combined_meth) > 0) {
+    rl <- panel_raw_prob(combined_meth, r_start, r_end,
+      y_rawstat_base, y_rawstat_base + rawstat_h,
+      frame_xlim = eff_xlim,
+      hilites = hilites, highlight_alpha = highlight_alpha,
+      stat_name = stat_name %||% "LLR/Prob", no_text = no_text)
+    for (ly in rl) L[[length(L) + 1]] <- ly
+  }
+
+  if (show_mod_link && nrow(link_data) > 0) {
+    ll <- panel_mod_link(link_data, r_start, r_end,
+      y_modlink_base, y_modlink_base + modlink_h,
+      hilites = hilites, highlight_alpha = highlight_alpha)
+    for (ly in ll) L[[length(L) + 1]] <- ly
+  }
+
+  if (!skip_align_plot) {
+    rl <- panel_reads(all_data, sample_order, labels, colors,
+      r_start, r_end, y_reads_base, y_reads_base + reads_h, reads_h,
+      frame_xlim = eff_xlim,
+      hilites = hilites, highlight_alpha = highlight_alpha,
+      read_linewidth = read_linewidth, read_alpha = read_alpha,
+      read_line_color = read_line_color, show_read_lines = show_read_lines,
+      sample_box = sample_box,
+      read_newstyle = read_newstyle,
+      multi_mod = multi_mod,
+      mod_colors = mod_colors, mod_shapes = .env_mod_shapes,
+      xlim = x_limits,
+      newstyle_meth_fill = newstyle_meth_fill,
+      newstyle_unmeth_fill = newstyle_unmeth_fill,
+      newstyle_meth_shape = newstyle_meth_shape,
+      newstyle_unmeth_shape = newstyle_unmeth_shape,
+      newstyle_size = newstyle_size,
+      newstyle_alpha = newstyle_alpha,
+      read_marker_size = read_marker_size, marker_alpha = marker_alpha,
+      SHAPE = SHAPE, meth_shape = meth_shape, unmeth_shape = unmeth_shape,
+      meth_color = meth_color, meth_fill = meth_fill,
+      unmeth_fill = unmeth_fill, unmeth_alpha = unmeth_alpha,
+      unmeth_size = unmeth_size, can_marker_color = can_marker_color,
+      show_canonical = show_canonical,
+      sample_label_size = sample_label_size,
+      sample_label_family = sample_label_family,
+      sample_label_face = sample_label_face,
+      sample_label_position = sample_label_position,
+      variants = variants, variant_size = variant_size,
+      no_text = no_text)
+    for (ly in rl) L[[length(L) + 1]] <- ly
+  }
+
+  if ((!is.null(gene_model) && show_gene) || bed_only) {
+    gl <- panel_genes(if (bed_only && is.null(gene_model)) list() else gene_model,
+      bed_data,
+      r_start, r_end, y_offsets[1], y_offsets[1] + gene_h, gene_h,
+      frame_xlim = eff_xlim,
+      hilites = hilites, highlight_alpha = highlight_alpha,
+      gene_palette = gene_palette, gene_color = gene_color,
+      exon_fill = exon_fill, exon_color = exon_color,
+      exon_width = exon_width, exon_height = exon_height,
+      cds_height_ratio = cds_height_ratio,
+      exon_color_by = exon_color_by,
+      intron_color = intron_color, intron_width = intron_width,
+      intron_style = intron_style,
+      arrow_color = arrow_color, arrow_size = arrow_size,
+      arrow_type = arrow_type, arrow_break = arrow_break,
+      arrow_height_ratio = arrow_height_ratio,
+      gene_label = gene_label, hide_gene_labels = hide_gene_labels,
+      transcript_style = transcript_style,
+      transcript_label = transcript_label,
+      max_transcripts = max_transcripts,
+      label_headroom = gene_headroom,
+      hide_bed_label = hide_bed_label, no_text = no_text,
+      panel_label_size = panel_label_size,
+      panel_name = if (bed_only) "BED" else "Genes")
+    for (ly in gl) L[[length(L) + 1]] <- ly
+  }
+
+  if (!is.null(coverage_data) && nrow(coverage_data) > 0) {
+    cl <- panel_coverage(coverage_data, r_start, r_end,
+      y_coverage_base, y_coverage_base + coverage_h, coverage_h,
+      frame_xlim = eff_xlim,
+      hilites = hilites, highlight_alpha = highlight_alpha,
+      coverage_color = coverage_color, cover_palette = cover_palette,
+      coverage_ymin = coverage_ymin, coverage_ymax = coverage_ymax,
+      no_text = no_text, panel_label_size = panel_label_size,
+      cov_colors = if (multi_mod || n_samples < 1) NULL else {
+        # Reuse the sample colours when the coverage lines are the plot samples
+        cov_s <- unique(as.character(coverage_data$sample))
+        if (identical(sort(cov_s), sort(labels[seq_len(n_samples)]))) {
+          cols <- colors[seq_len(n_samples)]; names(cols) <- labels[seq_len(n_samples)]
+          cols
+        } else NULL
+      })
+    for (ly in cl) L[[length(L) + 1]] <- ly
+  }
+
+  if (!multi_mod && n_samples > 0) {
+    names(colors) <- labels
+  }
+
+  region_kb <- (r_end - r_start) / 1000
+  # Cap the auto width at 16in: wider defaults (e.g. 30in for a 500kb region)
+  # shrink text and marks to unreadable sizes on screen. Users can still pass
+  # plot_width explicitly for genuinely read-dense wide regions.
+  plot_w <- if (!is.null(plot_width)) plot_width else max(10, min(16, region_kb / 8))
+  plot_h <- if (!is.null(plot_height)) plot_height else max(3, total_h + 0.5)
+
+
+  # Theme dispatch
+  base_theme <- switch(theme,
+    bw       = ggplot2::theme_bw(base_size = base_size),
+    classic  = ggplot2::theme_classic(base_size = base_size),
+    minimal  = ggplot2::theme_minimal(base_size = base_size),
+    dark     = ggplot2::theme_dark(base_size = base_size),
+    light    = ggplot2::theme_light(base_size = base_size),
+    void     = ggplot2::theme_void(base_size = base_size),
+    nanopre  = theme_ggmod("nanopre", base_size = base_size),
+    track    = theme_ggmod("track", base_size = base_size),
+    chrom    = theme_ggmod("chrom", base_size = base_size)
+  )
+
+  # Adaptive margins for text drawn outside panel edges (clip="off")
+  left_texts <- character(0)
+  left_sizes <- numeric(0)
+  if (show_smoothed && !no_text) {
+    # Frequency tick labels (e.g., "0.00") at size=2.2, hjust=1
+    left_texts <- c(left_texts, "0.00")
+    left_sizes <- c(left_sizes, 2.2)
+  }
+  if (!no_text) {
+    # Panel labels rotated 90° - horizontal extent ≈ text height, small
+    if (show_smoothed)      { left_texts <- c(left_texts, ""); left_sizes <- c(left_sizes, panel_label_size) }
+    if (!is.null(gene_model) && show_gene) { left_texts <- c(left_texts, "Genes"); left_sizes <- c(left_sizes, panel_label_size) }
+    if (!is.null(coverage_data)) { left_texts <- c(left_texts, "Coverage"); left_sizes <- c(left_sizes, panel_label_size) }
+    if (!skip_align_plot)   { left_texts <- c(left_texts, "Reads"); left_sizes <- c(left_sizes, panel_label_size) }
+    if (show_raw_stat)      { left_texts <- c(left_texts, ""); left_sizes <- c(left_sizes, panel_label_size) }
+  }
+  left_margin_pt <- 12L
+  if (length(left_texts) > 0) {
+    est_widths <- vapply(seq_along(left_texts), function(i) {
+      # ggplot2 size in mm -> approximate strwidth cex
+      mm_to_pt <- 2.8346
+      cex_val  <- left_sizes[i] * mm_to_pt / 10  # base_size=10 -> cex
+      if (nchar(left_texts[i]) == 0) {
+        # Rotated text: horizontal extent ≈ text height ≈ size in pt
+        return(left_sizes[i] * mm_to_pt)
+      }
+      graphics::strwidth(left_texts[i], units = "inches", cex = cex_val) * 72.27
+    }, numeric(1))
+    left_margin_pt <- max(left_margin_pt, ceiling(max(est_widths) + 4))
+  }
+
+  # Right side: reserve space for sample labels drawn outside the reads panel
+  # and for x-axis tick labels that may extend beyond the panel edge.
+  right_texts <- character(0)
+  right_sizes <- numeric(0)
+  # Estimate right-label width: longest sample label at sample_label_size
+  if (!no_text && !skip_align_plot) {
+    max_lab <- if (length(labels) > 0) labels[which.max(nchar(labels))] else ""
+    if (nchar(max_lab) > 0) {
+      right_texts <- c(right_texts, max_lab)
+      right_sizes <- c(right_sizes, sample_label_size * 0.42)
+    }
+  }
+  right_margin_pt <- 36L  # generous default for tick labels + sample labels
+  if (length(right_texts) > 0) {
+    est_widths <- vapply(seq_along(right_texts), function(i) {
+      mm_to_pt <- 2.8346
+      cex_val  <- right_sizes[i] * mm_to_pt / 10
+      graphics::strwidth(right_texts[i], units = "inches", cex = cex_val) * 72.27
+    }, numeric(1))
+    right_margin_pt <- max(right_margin_pt, ceiling(max(est_widths) + 12))
+  }
+  # Keep the two sides visually balanced: the left margin carries the rotated
+  # panel labels and frequency ticks, which reads as extra whitespace unless
+  # the right margin matches it.
+  right_margin_pt <- max(right_margin_pt, left_margin_pt)
+
+  # X-axis configuration
+  region_label <- sprintf("%s:%s-%s", chrom,
+    format(r_start, big.mark = ",", scientific = FALSE),
+    format(r_end, big.mark = ",", scientific = FALSE))
+
+  # Adaptive x-axis label formatting: use kb for regions <500kb, Mb otherwise
+  region_span <- r_end - r_start
+  if (region_span < 5e5) {
+    x_label_fmt <- function(x) sprintf("%.1f kb", x / 1e3)
+  } else {
+    x_label_fmt <- function(x) sprintf("%.2f Mb", x / 1e6)
+  }
+  x_axis_title <- if (!is.null(x_axis_label)) {
+    x_axis_label
+  } else if (region_span < 5e5) {
+    paste(chrom, "(kb)")
+  } else {
+    paste(chrom, "(Mb)")
+  }
+
+  # Compute x-axis breaks — strictly inside plot boundaries, no edge labels
+  if (!is.null(x_breaks)) {
+    x_breaks_vals <- if (is.character(x_breaks)) {
+      as.numeric(strsplit(x_breaks, ",")[[1]])
+    } else {
+      as.numeric(x_breaks)
+    }
+  } else {
+    n_brks <- 5L
+    xrng <- if (!is.null(x_limits)) x_limits else c(r_start, r_end)
+    brk_step <- (xrng[2] - xrng[1]) / (n_brks + 1L)
+    x_breaks_vals <- round(xrng[1] + brk_step * seq_len(n_brks))
+  }
+
+  p <- ggplot2::ggplot() +
+    L +
+    ggplot2::labs(title = region_label, x = x_axis_title, y = NULL) +
+    ggplot2::scale_x_continuous(
+      expand = c(0, 0),
+      breaks = x_breaks_vals,
+      labels = x_label_fmt,
+      position = x_axis_pos
+    ) +
+    ggplot2::scale_y_continuous(expand = c(0.01, 0.01)) +
+    base_theme +
+    ggplot2::theme(
+      plot.title = ggplot2::element_text(
+        size = 9, face = "plain", color = "#333333",
+        margin = ggplot2::margin(b = 6)
+      ),
+      axis.line.y       = ggplot2::element_blank(),
+      axis.line.y.right  = ggplot2::element_blank(),
+      axis.line.x        = ggplot2::element_line(
+        linetype = x_axis_line_type, linewidth = x_axis_line_width, color = "#333333"
+      ),
+      axis.line.x.top    = if (x_axis_pos == "bottom") ggplot2::element_line(
+        linetype = x_axis_line_type, linewidth = x_axis_line_width, color = "#333333"
+      ) else ggplot2::element_blank(),
+      axis.line.x.bottom = if (x_axis_pos == "top") ggplot2::element_line(
+        linetype = x_axis_line_type, linewidth = x_axis_line_width, color = "#333333"
+      ) else ggplot2::element_blank(),
+      axis.title.x     = ggplot2::element_text(
+        size = x_axis_label_size, margin = ggplot2::margin(t = 4)
+      ),
+      axis.title.x.top = ggplot2::element_text(
+        size = x_axis_label_size, margin = ggplot2::margin(b = 4)
+      ),
+      axis.text.x      = ggplot2::element_text(
+        size = x_axis_text_size, color = "#333333",
+        angle = x_axis_text_angle,
+        hjust = if (x_axis_text_angle != 0) 1 else 0.5
+      ),
+      axis.text.x.top  = ggplot2::element_text(
+        size = x_axis_text_size, color = "#333333",
+        angle = x_axis_text_angle,
+        hjust = if (x_axis_text_angle != 0) 1 else 0.5
+      ),
+      axis.ticks.x     = ggplot2::element_line(color = "#666666", linewidth = 0.25),
+      axis.ticks.x.top = ggplot2::element_line(color = "#666666", linewidth = 0.25),
+      axis.text.y      = ggplot2::element_blank(),
+      axis.ticks.y     = ggplot2::element_blank(),
+      panel.grid       = ggplot2::element_blank(),
+      legend.position      = "bottom",
+      legend.justification = "center",
+      legend.direction     = "horizontal",
+      legend.box           = "horizontal",
+      legend.key           = ggplot2::element_blank(),
+      plot.margin      = ggplot2::margin(18, right_margin_pt, 18, left_margin_pt)
+    ) +
+    ggplot2::coord_cartesian(
+      clip = "off",
+      xlim = x_limits
+    ) +
+    ggplot2::theme(legend.position = "bottom")
+
+  if (!multi_mod && n_samples > 0) {
+    p <- p + ggplot2::scale_color_manual(
+      values = colors,
+      guide = ggplot2::guide_legend(direction = "horizontal", title = NULL))
+  }
+
+  # Color legend — not shown (locus plot uses per-sample labels in reads panel)
+
+  # No text mode
+  if (no_text) {
+    p <- p + ggplot2::theme(
+      axis.title.x     = ggplot2::element_blank(),
+      axis.title.x.top = ggplot2::element_blank(),
+      axis.text.x      = ggplot2::element_blank(),
+      axis.text.x.top  = ggplot2::element_blank(),
+      axis.ticks.x     = ggplot2::element_blank(),
+      axis.ticks.x.top = ggplot2::element_blank(),
+      legend.position  = "none"
+    )
+  }
+
+  attr(p, "width") <- plot_w
+  attr(p, "height") <- plot_h
+  p
+}
+
+
+
+#' Create custom modification plot from scratch
+#'
+#' Layer-composable ggplot2 API for building custom methylation plots. Unlike
+#' \code{\link{plot_locus}()} (fixed 6-panel layout), this returns a bare plot
+#' that you compose by adding layer and panel functions with \code{+}.
+#'
+#' @section Layer functions:
+#' Add these with \code{+} to build tracks:
+#' \itemize{
+#'   \item \code{\link{layer_read_segments}()} — read backbone lines
+#'   \item \code{\link{layer_mod_marks}()} — modification mark points
+#'   \item \code{\link{layer_frequency_track}()} — raw frequency line
+#'   \item \code{\link{layer_smoothed_frequency}()} — smoothed methylation line
+#'   \item \code{\link{layer_smoothed_heatmap}()} — smoothed methylation heatmap
+#'   \item \code{\link{layer_raw_probability}()} — raw probability tile
+#'   \item \code{\link{layer_coverage}()} — coverage bar
+#'   \item \code{\link{layer_gene_model}()} — gene annotation
+#'   \item \code{\link{layer_mod_link}()} — genomic-to-mod-space ticks
+#'   \item \code{\link{layer_bed_annotations}()} — BED annotation track
+#' }
+#'
+#' @section Panel functions:
+#' Pre-built panels for standalone use or composition:
+#' \itemize{
+#'   \item \code{\link{panel_reads}()} — reads + modification marks
+#'   \item \code{\link{panel_smooth}()} — smoothed methylation fraction
+#'   \item \code{\link{panel_mod_link}()} — mod-space link
+#'   \item \code{\link{panel_raw_prob}()} — raw probability
+#'   \item \code{\link{panel_coverage}()} — coverage track
+#'   \item \code{\link{panel_genes}()} — gene models
+#' }
+#'
+#' @section Data preparation:
+#' \itemize{
+#'   \item \code{\link{prepare_per_read_data}()} — per-read data for layer_read_segments
+#'   \item \code{\link{create_frequency_data}()} — binned frequency for layer_frequency_track
+#' }
+#'
+#' @param mod_data Modification data from read_mod_bam()
+#' @param chrom Chromosome name
+#' @param start Region start
+#' @param end Region end
+#' @param ... Additional parameters passed to layer functions (see Details).
+#'
+#' @return A ggplot object.
+#'
+#' @details
+#' \preformatted{
+#' ## Basic example:
+#' custom_mod_plot(data, "chr1", 1000, 5000) +
+#'   layer_read_segments(reads) +
+#'   layer_mod_marks(mods) +
+#'   theme_nanopre()
+#' }
+#'
+#' @seealso [plot_locus()], [panel_reads()], [layer_mod_marks()]
+#' @export
+custom_mod_plot <- function(mod_data, chrom, start, end, ...) {
+  args <- list(...)
+  mod_colors <- args$mod_colors %||% MOD_COLORS
+
+  # Prepare data
+  prepared <- prepare_per_read_data(mod_data, chrom, start, end,
+    max_reads = args$max_reads,
+    sample_label = args$sample_label
+  )
+
+  # Build plot
+  p <- ggplot() +
+    # Add read segments
+    layer_read_segments(prepared$reads,
+      color = args$read_color %||% "#374151",
+      linewidth = args$read_linewidth %||% 0.6,
+      alpha = args$read_alpha %||% 0.4
+    ) +
+    # Add modification marks
+    layer_mod_marks(prepared$mods,
+      mod_colors = mod_colors,
+      shape = args$shape %||% 16,
+      size = args$mod_size %||% 1,
+      alpha = args$mod_alpha %||% 0.7
+    ) +
+    # Color scale for modification marks
+    ggplot2::scale_color_manual(
+      values = args$mod_colors %||% mod_colors, name = "Modification"
+    ) +
+    # Scales
+    scale_x_continuous(
+      limits = c(start, end),
+      labels = function(x) {
+        if ((end - start) < 5e5) sprintf("%.1f kb", x / 1e3)
+        else sprintf("%.2f Mb", x / 1e6)
+      }
+    ) +
+    labs(x = if ((end - start) < 5e5) paste(chrom, "(kb)") else paste(chrom, "(Mb)"), y = NULL) +
+    theme_minimal() +
+    theme(
+      axis.text.y = element_blank(),
+      axis.ticks.y = element_blank(),
+      panel.grid = element_blank()
+    )
+
+  p
+}
+
+
+# ── 6-panel locus plot: panel functions ──
+
+#' Smoothed methylation fraction panel
+#'
+#' @param smooth_data data.frame with genomic_pos, meth_frac, sample, yplot columns.
+#' @param sample_order Character vector of sample display order.
+#' @param labels Named character vector mapping sample IDs to display labels.
+#' @param colors Named character vector mapping sample IDs to colors.
+#' @param r_start,r_end Region bounds for x-axis.
+#' @param yb,yt Panel y bounds (bottom, top).
+#' @param ymin,smax Methylation fraction axis range.
+#' @param smoothed_h Panel height in plot units.
+#' @param show_heatmap If TRUE, render as geom_tile instead of geom_line.
+#' @param smooth_linewidth,smooth_alpha Line styling.
+#' @param no_text If TRUE, suppress panel labels.
+#' @return A list of ggplot2 layers.
+#' @export
+#' @keywords internal
+panel_smooth <- function(smooth_data, sample_order, labels, colors,
+    r_start, r_end, yb, yt, ymin, smax, smoothed_h,
+    frame_xlim = NULL,
+    hilites = NULL, highlight_alpha = 0.25,
+    show_heatmap = FALSE, smooth_linewidth = 1, smooth_alpha = 1,
+    multi_mod = FALSE, no_text = FALSE, mod_colors = MOD_COLORS) {
+  L <- list()
+
+  # Highlight background rects
+  for (h in hilites) {
+    L[[length(L) + 1]] <- ggplot2::annotate("rect",
+      xmin = h$start, xmax = h$end, ymin = yb, ymax = yt,
+      fill = h$color, alpha = highlight_alpha)
+  }
+
+  fx1 <- frame_xlim[1] %||% r_start
+  fx2 <- frame_xlim[2] %||% r_end
+
+  if (!is.null(smooth_data) && nrow(smooth_data) > 0) {
+    L[[length(L) + 1]] <- ggplot2::annotate("segment",
+      x = fx1, xend = fx2, y = yb, yend = yb,
+      color = "#666666", linewidth = 0.25)
+
+    if (show_heatmap) {
+      hl <- layer_smoothed_heatmap(smooth_data, yb, yt, sample_order = sample_order)
+      for (hlayer in hl) L[[length(L) + 1]] <- hlayer
+    } else {
+      f_ticks <- pretty(c(ymin, smax), n = 5)
+      f_ticks <- f_ticks[f_ticks > ymin + 0.001 & f_ticks < smax - 0.001]
+      for (ft in f_ticks) {
+        fy_pos <- yb + (ft - ymin) / (smax - ymin) * smoothed_h
+        L[[length(L) + 1]] <- ggplot2::geom_hline(yintercept = fy_pos, color = "#EEEEEE", linewidth = 0.15)
+        L[[length(L) + 1]] <- ggplot2::annotate("segment",
+          x = r_start - (r_end - r_start) * 0.005, xend = r_start,
+          y = fy_pos, yend = fy_pos, color = "#666666", linewidth = 0.25)
+        L[[length(L) + 1]] <- ggplot2::annotate("text",
+          x = r_start - (r_end - r_start) * 0.008, y = fy_pos,
+          label = sprintf("%.2f", ft), hjust = 1, size = 2.2, color = "#333333")
+      }
+      if (multi_mod) {
+        for (mn in unique(smooth_data$mod_name)) {
+          sd_smooth <- smooth_data[smooth_data$mod_name == mn, , drop = FALSE]
+          if (nrow(sd_smooth) > 0) {
+            sd_smooth$yplot <- pmax(yb + smoothed_h * 0.04, pmin(yt - smoothed_h * 0.04, sd_smooth$yplot))
+            L[[length(L) + 1]] <- ggplot2::geom_line(
+              data = sd_smooth,
+              ggplot2::aes(x = .data$genomic_pos,
+                           y = .data$yplot,
+                           color = .data$mod_name,
+                           linetype = .data$sample),
+              linewidth = smooth_linewidth, alpha = smooth_alpha)
+          }
+        }
+        L[[length(L) + 1]] <- ggplot2::scale_color_manual(
+          values = mod_colors, name = "Modification", drop = TRUE,
+          )
+      } else {
+        for (s in sample_order) {
+          sd_smooth <- smooth_data[smooth_data$sample == labels[s], , drop = FALSE]
+          if (nrow(sd_smooth) > 0) {
+            sd_smooth$yplot <- pmax(yb + smoothed_h * 0.04, pmin(yt - smoothed_h * 0.04, sd_smooth$yplot))
+            L[[length(L) + 1]] <- ggplot2::geom_line(
+              data = sd_smooth,
+              ggplot2::aes(x = .data$genomic_pos, y = .data$yplot, color = .data$sample),
+              linewidth = smooth_linewidth, alpha = smooth_alpha)
+          }
+        }
+      }
+    }
+    L[[length(L) + 1]] <- ggplot2::annotate("rect",
+      xmin = frame_xlim[1] %||% r_start, xmax = frame_xlim[2] %||% r_end,
+      ymin = yb, ymax = yt,
+      fill = NA, color = "#444444", linewidth = 0.3)
+  } else {
+    L[[length(L) + 1]] <- ggplot2::annotate("segment",
+      x = fx1, xend = fx2, y = yb, yend = yb,
+      color = "#666666", linewidth = 0.25)
+    L[[length(L) + 1]] <- ggplot2::annotate("rect",
+      xmin = frame_xlim[1] %||% r_start, xmax = frame_xlim[2] %||% r_end,
+      ymin = yb, ymax = yt,
+      fill = NA, color = "#444444", linewidth = 0.3)
+    if (!no_text) {
+      L[[length(L) + 1]] <- ggplot2::annotate("text",
+        x = (r_start + r_end) / 2, y = (yb + yt) / 2,
+        label = "Insufficient coverage", size = 3, color = "#666666", hjust = 0.5)
+    }
+  }
+
+  L
+}
+
+
+#' Raw probability / LLR panel
+#'
+#' @param meth_data data.frame with pos, probability, y_rawstat columns.
+#' @param r_start,r_end Region bounds.
+#' @param yb,yt Panel y bounds.
+#' @param stat_name Y-axis label text.
+#' @param no_text If TRUE, suppress label.
+#' @return A list of ggplot2 layers.
+#' @export
+#' @keywords internal
+panel_raw_prob <- function(meth_data, r_start, r_end, yb, yt,
+    frame_xlim = NULL,
+    hilites = NULL, highlight_alpha = 0.25,
+    stat_name = "LLR/Prob", no_text = FALSE) {
+  L <- list()
+
+  for (h in hilites) {
+    L[[length(L) + 1]] <- ggplot2::annotate("rect",
+      xmin = h$start, xmax = h$end, ymin = yb, ymax = yt,
+      fill = h$color, alpha = highlight_alpha)
+  }
+
+  raw_data <- meth_data[!is.na(meth_data$y_rawstat), , drop = FALSE]
+  if (nrow(raw_data) > 0) {
+    L[[length(L) + 1]] <- ggplot2::geom_point(
+      data = raw_data,
+      ggplot2::aes(x = .data$pos, y = .data$y_rawstat, alpha = .data$probability),
+      size = 0.6, shape = 19, color = "#D7301F")
+  }
+  L[[length(L) + 1]] <- ggplot2::annotate("rect",
+    xmin = frame_xlim[1] %||% r_start, xmax = frame_xlim[2] %||% r_end,
+    ymin = yb, ymax = yt,
+    fill = NA, color = "#444444", linewidth = 0.3)
+  if (!no_text) {
+    L[[length(L) + 1]] <- ggplot2::annotate("text",
+      x = r_start - (r_end - r_start) * 0.008, y = (yb + yt) / 2,
+      label = stat_name, angle = 90, size = 2.8, color = "#333333", hjust = 0.5)
+  }
+
+  L
+}
+
+
+#' Mod-space link panel
+#'
+#' Draws diagonal gray connector lines between the reads panel (genomic
+#' coordinates, top) and the smoothed-frequency panel (mod-space
+#' compressed coordinates, bottom).  This replicates its
+#' ConnectionPatch behaviour: the top edge of the link panel aligns
+#' with genomic positions while the bottom edge follows the compressed
+#' mod-space rank positions, creating the characteristic diagonal
+#' "fan" pattern.
+#'
+#' @param link_data data.frame with x_top, x_bot, yb, yt columns.
+#' @param r_start,r_end Region bounds.
+#' @param yb,yt Panel y bounds.
+#' @return A list of ggplot2 layers.
+#' @export
+#' @keywords internal
+panel_mod_link <- function(link_data, r_start, r_end, yb, yt,
+    hilites = NULL, highlight_alpha = 0.25) {
+  L <- list()
+
+  if (nrow(link_data) > 0) {
+    # Split links: those with x_top inside any highlight region get
+    # recoloured with the highlight tint; the rest stay gray.
+    in_hl <- rep(FALSE, nrow(link_data))
+    hl_color <- rep(NA_character_, nrow(link_data))
+    for (h in hilites) {
+      mask <- link_data$x_top >= h$start & link_data$x_top <= h$end
+      in_hl <- in_hl | mask
+      hl_color[mask] <- h$color
+    }
+
+    if (any(!in_hl)) {
+      L[[length(L) + 1]] <- ggplot2::geom_segment(
+        data = link_data[!in_hl, , drop = FALSE],
+        ggplot2::aes(x = .data$x_top, xend = .data$x_bot,
+                     y = .data$yt,  yend = .data$yb),
+        color = "#AAAAAA", alpha = 0.5, linewidth = 0.25)
+    }
+    if (any(in_hl)) {
+      hl_df <- link_data[in_hl, , drop = FALSE]
+      hl_df$hl_color <- hl_color[in_hl]
+      L[[length(L) + 1]] <- ggplot2::geom_segment(
+        data = hl_df,
+        ggplot2::aes(x = .data$x_top, xend = .data$x_bot,
+                     y = .data$yt,  yend = .data$yb,
+                     color = I(.data$hl_color)),
+        alpha = 0.8, linewidth = 0.3)
+    }
+  }
+
+  L
+}
+
+
+#' Coverage track panel
+#'
+#' @param coverage_data data.frame with pos, count, and optionally sample
+#'   columns (a sample column switches the panel to per-sample lines).
+#' @param r_start,r_end Region bounds.
+#' @param yb,yt Panel y bounds.
+#' @param coverage_h Panel height.
+#' @param coverage_color Fill/line color override.
+#' @param cover_palette Palette name for auto-color.
+#' @param coverage_ymin,coverage_ymax Y-axis range override.
+#' @param no_text If TRUE, suppress label.
+#' @return A list of ggplot2 layers.
+#' @export
+#' @keywords internal
+panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
+    frame_xlim = NULL,
+    hilites = NULL, highlight_alpha = 0.25,
+    coverage_color = NULL, cover_palette = "mako",
+    coverage_ymin = NULL, coverage_ymax = NULL, no_text = FALSE,
+    panel_label_size = 3.5, cov_colors = NULL) {
+  L <- list()
+
+  for (h in hilites) {
+    L[[length(L) + 1]] <- ggplot2::annotate("rect",
+      xmin = h$start, xmax = h$end, ymin = yb, ymax = yt,
+      fill = h$color, alpha = highlight_alpha)
+  }
+
+  cov_data <- coverage_data
+  cov_max <- if (!is.null(coverage_ymax) && is.finite(coverage_ymax)) coverage_ymax else max(cov_data$count, 1)
+  cov_min <- if (!is.null(coverage_ymin) && is.finite(coverage_ymin)) coverage_ymin else 0
+  cov_range <- max(cov_max - cov_min, 1)
+  cov_data$yplot <- yb + ((cov_data$count - cov_min) / cov_range) * coverage_h
+
+  if ("sample" %in% names(cov_data) &&
+      length(unique(cov_data$sample)) > 1) {
+    # Per-sample coverage lines ( --plot_coverage style): one
+    # coloured line per sample. Drawn with FIXED colours (one geom per
+    # sample) rather than a mapped colour aesthetic, because the smoothed
+    # panel already owns the plot's single colour scale (per-sample for
+    # single-mod, per-mod for multi-mod).
+    cov_samples <- unique(as.character(cov_data$sample))
+    n_cov <- length(cov_samples)
+    if (is.null(cov_colors)) cov_colors <- palette_colors(cover_palette, n_cov)
+    if (length(cov_colors) < n_cov) cov_colors <- rep(cov_colors, length.out = n_cov)
+    names(cov_colors) <- cov_samples
+    for (cs in cov_samples) {
+      sd <- cov_data[cov_data$sample == cs, , drop = FALSE]
+      L[[length(L) + 1]] <- ggplot2::geom_line(
+        data = sd,
+        ggplot2::aes(x = .data$pos, y = .data$yplot),
+        color = cov_colors[[cs]], linewidth = 0.4, na.rm = TRUE)
+    }
+  } else {
+    cov_col <- if (!is.null(coverage_color)) coverage_color else palette_colors(cover_palette, 1)[1]
+    L[[length(L) + 1]] <- ggplot2::geom_area(
+      data = cov_data,
+      ggplot2::aes(x = .data$pos, y = .data$yplot),
+      fill = cov_col, alpha = 0.15)
+    L[[length(L) + 1]] <- ggplot2::geom_line(
+      data = cov_data,
+      ggplot2::aes(x = .data$pos, y = .data$yplot),
+      color = cov_col, linewidth = 0.3)
+  }
+  L[[length(L) + 1]] <- ggplot2::annotate("rect",
+    xmin = frame_xlim[1] %||% r_start, xmax = frame_xlim[2] %||% r_end,
+    ymin = yb, ymax = yt,
+    fill = NA, color = "#444444", linewidth = 0.3)
+  if (!no_text) {
+    L[[length(L) + 1]] <- ggplot2::annotate("text",
+      x = r_start - (r_end - r_start) * 0.008, y = (yb + yt) / 2,
+      label = "Coverage", angle = 90, size = panel_label_size, color = "#333333", hjust = 0.5)
+  }
+
+  L
+}
+
+
+#' Gene model + BED annotation panel
+#'
+#' @param gene_model List of gene model data from load_gtf_genes().
+#' @param bed_data BED annotation data.frame (or NULL).
+#' @param r_start,r_end Region bounds.
+#' @param yb,yt Panel y bounds.
+#' @param gene_h Panel height in plot units.
+#' @param gene_palette Palette name for gene colors.
+#' @param gene_color Named vector of gene-to-color mapping.
+#' @param exon_fill,exon_color Exon styling.
+#' @param exon_width,exon_height Exon dimensions.
+#' @param exon_color_by Color exons by "gene_name", "gene_id", "transcript_name".
+#' @param intron_color,intron_width,intron_style Intron styling.
+#' @param arrow_color,arrow_size,arrow_type,arrow_break Strand arrow styling.
+#' @param gene_label Label type: "gene_name", "gene_id", "transcript_name", "none".
+#' @param transcript_style "collapse" or "expand".
+#' @param transcript_label Label behavior for expanded transcripts.
+#' @param hide_bed_label If TRUE, suppress BED labels.
+#' @param no_text If TRUE, suppress panel labels.
+#' @return A list of ggplot2 layers.
+#' @export
+#' @keywords internal
+panel_genes <- function(gene_model, bed_data = NULL,
+    r_start, r_end, yb, yt, gene_h,
+    frame_xlim = NULL,
+    hilites = NULL, highlight_alpha = 0.25,
+    gene_palette = "viridis", gene_color = NULL,
+    exon_fill = NULL, exon_color = NULL,
+    exon_width = NULL, exon_height = 0.8,
+    cds_height_ratio = 0.5,
+    exon_color_by = NULL,
+    intron_color = NULL, intron_width = 0.3,
+    intron_style = "solid",
+    arrow_color = NULL, arrow_size = 0.3,
+    arrow_type = "open", arrow_break = 0.1,
+    arrow_height_ratio = 1.0,
+    gene_label = "gene_name", hide_gene_labels = FALSE,
+    text_pos = "middle", rel_text_dist = 0.4,
+    transcript_style = "expand", transcript_label = "collapse",
+    max_transcripts = Inf,
+    label_headroom = 0,
+    hide_bed_label = FALSE, no_text = FALSE,
+    panel_label_size = 3.5,
+    panel_name = "Genes") {
+  L <- list()
+
+  for (h in hilites) {
+    L[[length(L) + 1]] <- ggplot2::annotate("rect",
+      xmin = h$start, xmax = h$end, ymin = yb, ymax = yt,
+      fill = h$color, alpha = highlight_alpha)
+  }
+
+  gene_cols <- palette_colors(gene_palette, length(gene_model))
+  if (!is.null(gene_color)) {
+    gene_names <- vapply(gene_model, `[[`, character(1), "gene_name")
+    named_cols <- gene_color[gene_names]
+    named_cols[is.na(named_cols)] <- gene_cols[seq_along(gene_names)][is.na(named_cols)]
+    gene_cols <- unname(named_cols)
+  }
+  gene_fill <- if (!is.null(exon_fill)) exon_fill else gene_cols
+
+  gene_layers <- layer_gene_model(gene_model,
+    y_position = yb, gene_height = gene_h,
+    exon_fill = gene_fill, exon_color = exon_color,
+    exon_width = exon_width, exon_height = exon_height,
+    cds_height_ratio = cds_height_ratio,
+    intron_color = intron_color, intron_width = intron_width,
+    intron_style = intron_style,
+    arrow_color = arrow_color, arrow_size = arrow_size,
+    arrow_type = arrow_type, arrow_break = arrow_break,
+    arrow_height_ratio = arrow_height_ratio,
+    gene_label = if (hide_gene_labels) "none" else gene_label,
+    label_size = if (length(gene_model) > 5) 1.5 else 2.2,
+    text_pos = text_pos, rel_text_dist = rel_text_dist,
+    view_start = r_start, view_end = r_end,
+    exon_color_by = exon_color_by,
+    transcript_style = transcript_style,
+    transcript_label = transcript_label,
+    max_transcripts = max_transcripts,
+    label_headroom = label_headroom)
+  for (gl in gene_layers) L[[length(L) + 1]] <- gl
+
+  # Panel border
+  L[[length(L) + 1]] <- ggplot2::annotate("rect",
+    xmin = frame_xlim[1] %||% r_start, xmax = frame_xlim[2] %||% r_end,
+    ymin = yb, ymax = yt,
+    fill = NA, color = "#444444", linewidth = 0.3)
+  if (!no_text) {
+    L[[length(L) + 1]] <- ggplot2::annotate("text",
+      x = r_start - (r_end - r_start) * 0.008, y = (yb + yt) / 2,
+      label = panel_name, angle = 90, size = panel_label_size, color = "#333333", hjust = 0.5)
+  }
+
+  if (!is.null(bed_data) && nrow(bed_data) > 0) {
+    # Stack BED rows at fixed spacing within the panel: pack returns integer
+    # row indices (ypos 0,1,2,...) which must be scaled to panel units or
+    # multi-row annotations spread one full data-unit apart (outside the panel).
+    bed_plot <- bed_data
+    bed_plot$ypos <- bed_data$ypos * gene_h * 0.2
+    bed_layers <- layer_bed_annotations(bed_plot,
+      height = gene_h * 0.15,
+      show_labels = !hide_bed_label)
+    for (bl in bed_layers) L[[length(L) + 1]] <- bl
+  }
+
+  L
+}
+
+
+#' Read alignment + modification marks panel
+#'
+#' @param all_data List of per-sample data (each has $reads, $meth, $label, $color, $n_reads).
+#' @param sample_order Character vector of sample display order.
+#' @param labels Named character vector mapping sample IDs to display labels.
+#' @param colors Named character vector mapping sample IDs to display colors.
+#' @param r_start,r_end Region bounds.
+#' @param yb,yt Panel y bounds.
+#' @param reads_h Panel height in plot units.
+#' @param read_linewidth,read_alpha,read_line_color,read_line_type Read backbone styling.
+#' @param show_read_lines If FALSE, hide read backbones.
+#' @param read_marker_size,marker_alpha Mod marker size and alpha.
+#' @param SHAPE Mapped shape integer for modified marks.
+#' @param meth_shape,unmeth_shape Shape names ("circle","triangle","square").
+#' @param meth_color,meth_fill Uniform color overrides for modified marks.
+#' @param unmeth_fill,unmeth_alpha,unmeth_size Canonical mark styling.
+#' @param can_marker_color Canonical mark color.
+#' @param show_canonical If FALSE, hide canonical marks.
+#' @param sample_label_size,sample_label_family,sample_label_face,sample_label_angle Label styling.
+#' @param sample_label_position "left" or "none".
+#' @param sample_label_hjust,sample_label_vjust Label justification.
+#' @param variants Variant data.frame (or NULL).
+#' @param variant_size Variant marker size.
+#' @param no_text If TRUE, suppress panel labels.
+#' @return A list of ggplot2 layers.
+#' @export
+#' @keywords internal
+panel_reads <- function(all_data, sample_order, labels, colors,
+    r_start, r_end, yb, yt, reads_h,
+    frame_xlim = NULL,
+    hilites = NULL, highlight_alpha = 0.25,
+    read_linewidth = 0.6, read_alpha = 0.4,
+    read_line_color = NULL, read_line_type = "solid",
+    show_read_lines = TRUE,
+    sample_box = FALSE,
+    read_newstyle = FALSE,
+    multi_mod = FALSE,
+    mod_colors = MOD_COLORS, mod_shapes = MOD_SHAPES,
+    xlim = NULL,
+    newstyle_meth_fill = "#DC267F",
+    newstyle_unmeth_fill = "#648FFF",
+    newstyle_meth_shape = 19L,
+    newstyle_unmeth_shape = 1L,
+    newstyle_size = NULL,
+    newstyle_alpha = 0.8,
+    read_marker_size = NULL, marker_alpha = 1,
+    SHAPE = 16L,
+    meth_shape = NULL, unmeth_shape = NULL,
+    meth_color = NULL, meth_fill = NULL,
+    unmeth_fill = "#000000", unmeth_alpha = 0.3, unmeth_size = NULL,
+    can_marker_color = "#000000",
+    show_canonical = TRUE,
+    sample_label_size = 7, sample_label_family = "",
+    sample_label_face = "plain", sample_label_angle = 0,
+    sample_label_position = "none",
+    sample_label_hjust = 1, sample_label_vjust = 0.5,
+    variants = NULL, variant_size = 4,
+    no_text = FALSE) {
+  L <- list()
+
+  SHAPE_MAP <- c(circle = 16L, triangle = 17L, square = 15L)
+  m_shape <- if (!is.null(meth_shape)) SHAPE_MAP[meth_shape] else SHAPE
+  u_shape <- if (!is.null(unmeth_shape)) SHAPE_MAP[unmeth_shape] else 1L
+  marker_size <- read_marker_size %||% 2
+  u_size <- if (!is.null(unmeth_size)) unmeth_size else marker_size * 0.55
+
+
+  # Collect read backbones and mod marks across all samples
+  all_reads <- list()
+  all_marks <- list()
+  for (s in sample_order) {
+    sd <- all_data[[s]]
+    rd <- sd$reads
+    if (nrow(rd) == 0) next
+    rd$start <- pmax(rd$start, r_start)
+    rd$end   <- pmin(rd$end, r_end)
+    # Clip reads to display limits when user zooms (otherwise reads overflow
+    # the panel border with clip="off").
+    if (!is.null(xlim)) {
+      rd$start <- pmax(rd$start, xlim[1])
+      rd$end   <- pmin(rd$end, xlim[2])
+      # Drop reads that are completely outside xlim (no visible segment)
+      rd <- rd[rd$start <= rd$end, , drop = FALSE]
+    }
+    rd$sample <- sd$label
+    all_reads[[length(all_reads) + 1]] <- rd
+    if (nrow(sd$meth) > 0) {
+      mk <- sd$meth
+      mk$sample <- sd$label
+      all_marks[[length(all_marks) + 1]] <- mk
+    }
+  }
+
+  # Highlight background rects — drawn behind reads
+  for (h in hilites) {
+    L[[length(L) + 1]] <- ggplot2::annotate("rect",
+      xmin = h$start, xmax = h$end, ymin = yb, ymax = yt,
+      fill = h$color, alpha = highlight_alpha)
+  }
+
+  # Sample background boxes — drawn behind reads
+  if (sample_box) {
+    for (s in sample_order) {
+      sd <- all_data[[s]]
+      if (sd$n_reads == 0) next
+      rd <- sd$reads
+      if (nrow(rd) == 0) next
+      y_min <- min(rd$yplot, na.rm = TRUE)
+      y_max <- max(rd$yplot, na.rm = TRUE)
+      y_pad <- if (y_max > y_min) (y_max - y_min) * 0.1 else 0.3
+      L[[length(L) + 1]] <- ggplot2::annotate("rect",
+        xmin = r_start, xmax = r_end,
+        ymin = y_min - y_pad, ymax = y_max + y_pad,
+        fill = sd$color, alpha = 0.08, color = NA)
+    }
+  }
+
+  # Read backbone lines
+  if (show_read_lines && length(all_reads) > 0) {
+    backbone_lw <- read_linewidth * 0.4
+    if (is.null(read_line_color)) {
+      for (i in seq_along(all_reads)) {
+        rd <- all_reads[[i]]
+        samp_color <- colors[match(rd$sample[1], labels)]
+        L[[length(L) + 1]] <- layer_read_segments(
+          data = rd,
+          color = samp_color,
+          linewidth = backbone_lw,
+          alpha = read_alpha)
+      }
+    } else {
+      combined_reads <- do.call(rbind, all_reads)
+      L[[length(L) + 1]] <- layer_read_segments(
+        data = combined_reads,
+        color = read_line_color,
+        linewidth = backbone_lw,
+        alpha = read_alpha)
+    }
+  }
+
+  # Modification marks — -style rendering:
+  #   1. Canonical marks: hollow circles with sample-specific edge color, white fill
+  #   2. Modified marks: black filled circles rendered ON TOP of canonicals
+  #   Read backbones carry sample identity via colour (already done above).
+  if (length(all_marks) > 0) {
+    combined_marks <- do.call(rbind, all_marks)
+    # Clip mark positions to panel bounds so dots don't exceed frame
+    xlim1 <- if (!is.null(xlim)) xlim[1] else r_start
+    xlim2 <- if (!is.null(xlim)) xlim[2] else r_end
+    x_margin <- (xlim2 - xlim1) * 0.003
+    y_margin <- (yt - yb) * 0.04
+    combined_marks$pos <- pmax(xlim1 + x_margin,
+                               pmin(xlim2 - x_margin, combined_marks$pos))
+    combined_marks$yplot <- pmax(yb + y_margin,
+                                  pmin(yt - y_margin, combined_marks$yplot))
+    # Drop marks outside the visible x-range when zoomed
+    if (!is.null(xlim)) {
+      combined_marks <- combined_marks[
+        combined_marks$pos >= xlim1 & combined_marks$pos <= xlim2, , drop = FALSE
+      ]
+    }
+
+    if (read_newstyle) {
+      ns_size <- newstyle_size %||% (marker_size * 0.55)
+      meth_mod <- combined_marks[combined_marks$call == "modified", , drop = FALSE]
+      if (nrow(meth_mod) > 0) {
+        L[[length(L) + 1]] <- ggplot2::geom_point(
+          data = meth_mod,
+          ggplot2::aes(x = .data$pos, y = .data$yplot),
+          size = ns_size, alpha = newstyle_alpha,
+          shape = newstyle_meth_shape,
+          color = newstyle_meth_fill)
+      }
+      if (show_canonical) {
+        meth_can <- combined_marks[combined_marks$call == "canonical", , drop = FALSE]
+        if (nrow(meth_can) > 0) {
+          L[[length(L) + 1]] <- ggplot2::geom_point(
+            data = meth_can,
+            ggplot2::aes(x = .data$pos, y = .data$yplot),
+            size = ns_size, alpha = newstyle_alpha * 0.4,
+            shape = newstyle_unmeth_shape,
+            color = newstyle_unmeth_fill, stroke = 0.3)
+        }
+      }
+    } else {
+      # Default rendering: -style
+      # Step 1 — canonical (unmodified) marks: hollow circles with sample edge colour
+      meth_can <- combined_marks[combined_marks$call == "canonical", , drop = FALSE]
+      if (show_canonical && nrow(meth_can) > 0) {
+        meth_can$edge_color <- colors[match(meth_can$sample, labels)]
+        L[[length(L) + 1]] <- ggplot2::geom_point(
+          data = meth_can,
+          ggplot2::aes(x = .data$pos, y = .data$yplot),
+          color = meth_can$edge_color,
+          size = u_size, alpha = unmeth_alpha,
+          shape = 1L, fill = NA, stroke = 0.5)
+      }
+
+      # Step 2 — modified marks: black filled, shape-differentiated by mod type
+      meth_mod <- combined_marks[combined_marks$call == "modified", , drop = FALSE]
+      if (nrow(meth_mod) > 0) {
+        if (multi_mod) {
+          meth_mod$mod_name <- factor(meth_mod$mod_name,
+            levels = intersect(names(mod_colors), unique(meth_mod$mod_name)))
+          shapes <- mod_shapes[levels(meth_mod$mod_name)]
+          shapes <- shapes[!is.na(shapes)]
+          if (length(shapes) == 0) shapes <- c(`default` = 19L)
+          L[[length(L) + 1]] <- ggplot2::geom_point(
+            data = meth_mod,
+            ggplot2::aes(x = .data$pos, y = .data$yplot, shape = .data$mod_name),
+            size = marker_size * 0.55, alpha = marker_alpha,
+            color = "#000000", fill = "#000000")
+          L[[length(L) + 1]] <- ggplot2::scale_shape_manual(
+            values = shapes, name = "Modification", drop = TRUE,
+            )
+        } else {
+          L[[length(L) + 1]] <- ggplot2::geom_point(
+            data = meth_mod,
+            ggplot2::aes(x = .data$pos, y = .data$yplot),
+            size = marker_size * 0.55, alpha = marker_alpha,
+            shape = 19L, color = "#000000")
+        }
+      }
+    }
+  }
+
+  # Panel border
+  L[[length(L) + 1]] <- ggplot2::annotate("rect",
+    xmin = frame_xlim[1] %||% r_start, xmax = frame_xlim[2] %||% r_end,
+    ymin = yb, ymax = yt,
+    fill = NA, color = "#444444", linewidth = 0.3)
+
+  # Reads panel y-axis label
+  if (!no_text) {
+    L[[length(L) + 1]] <- ggplot2::annotate("text",
+      x = r_start - (r_end - r_start) * 0.008, y = (yb + yt) / 2,
+      label = "Reads", angle = 90, size = 2.8, color = "#333333", hjust = 0.5)
+  }
+
+  # Sample labels — placed outside the reads panel frame (no white background)
+  if (sample_label_position != "none") {
+    n_visible <- sum(vapply(all_data, function(x) x$n_reads > 0, logical(1)))
+    if (n_visible > 0) {
+      n_samples <- length(all_data)
+      pad_y <- (yt - yb) * 0.04
+      lab_h <- (yt - yb) * 0.055
+      # Labels stack vertically at the right edge, outside the panel box
+      lab_x <- r_end + (r_end - r_start) * 0.008
+      for (s in seq_len(n_samples)) {
+        sd <- all_data[[s]]
+        if (sd$n_reads == 0) next
+        vis_below <- sum(vapply(
+          all_data[seq_len(s - 1)], function(x) x$n_reads > 0, logical(1)
+        ))
+        lab_y <- yb + pad_y + (n_visible - 1 - vis_below) * lab_h
+        L[[length(L) + 1]] <- ggplot2::annotate("point",
+          x = lab_x, y = lab_y, size = 2.5, shape = 1L,
+          color = sd$color, fill = NA, stroke = 0.8)
+        L[[length(L) + 1]] <- ggplot2::annotate("text",
+          x = lab_x + (r_end - r_start) * 0.012, y = lab_y,
+          label = sd$label,
+          size = sample_label_size * 0.42, family = sample_label_family,
+          fontface = sample_label_face,
+          hjust = 0, vjust = 0.5, color = "#333333")
+      }
+    }
+  }
+
+  # Variant markers
+  if (!is.null(variants) && nrow(variants) > 0) {
+    marker_y <- yb - (yt - yb) * 0.02
+    if (!"color" %in% names(variants)) {
+      variants$color <- "#E41A1C"
+    }
+    L[[length(L) + 1]] <- ggplot2::geom_point(
+      data = variants,
+      ggplot2::aes(x = .data$pos, y = marker_y),
+      fill = variants$color,
+      shape = 25, size = variant_size, color = "#333333", stroke = 0.3)
+  }
+
+  L
+}
+
+
+# ---- plot_locus private helpers (factored from the body) ----
+
+# Parse highlight specifiers (single string / file / CSV / list) into a uniform
+# list of data.frame(start, end, color).
+parse_locus_highlights <- function(highlight = NULL, highlight_regions = NULL,
+                                    highlight_palette = "Set1",
+                                    chrom = NULL, r_start = NULL, r_end = NULL) {
+  hilites <- list()
+  if (!is.null(highlight)) {
+    # Backward compat: single highlight string "chr:start-end"
+    parts <- strsplit(highlight, ":")[[1]]
+    if (length(parts) == 2) {
+      coords <- as.integer(strsplit(parts[2], "-")[[1]])
+      if (!any(is.na(coords))) {
+        hilites[[length(hilites) + 1]] <- data.frame(
+          start = coords[1], end = coords[2],
+          color = palette_colors(highlight_palette, 1)[1],
+          stringsAsFactors = FALSE
+        )
+      }
+    }
+  }
+  if (!is.null(highlight_regions)) {
+    if (is.character(highlight_regions)) {
+      # If it's a single file path, read as BED
+      if (length(highlight_regions) == 1 && file.exists(highlight_regions)) {
+        bed_df <- read_bed_annotations(highlight_regions, chrom, r_start, r_end)
+        if (nrow(bed_df) > 0) {
+          hl_colors <- palette_colors(highlight_palette, nrow(bed_df))
+          for (i in seq_len(nrow(bed_df))) {
+            hilites[[length(hilites) + 1]] <- data.frame(
+              start = bed_df$start[i], end = bed_df$end[i],
+              color = hl_colors[i], stringsAsFactors = FALSE
+            )
+          }
+        }
+      } else {
+        # Comma-separated list of "start-end" or "chr:start-end"
+        regions <- strsplit(highlight_regions, ",")[[1]]
+        hl_colors <- palette_colors(highlight_palette, length(regions))
+        for (i in seq_along(regions)) {
+          r <- regions[i]
+          if (grepl(":", r)) r <- strsplit(r, ":")[[1]][2]
+          coords <- as.integer(strsplit(r, "-")[[1]])
+          if (!any(is.na(coords)) && coords[1] < coords[2]) {
+            hilites[[length(hilites) + 1]] <- data.frame(
+              start = coords[1], end = coords[2], color = hl_colors[i],
+              stringsAsFactors = FALSE
+            )
+          }
+        }
+      }
+    } else if (is.list(highlight_regions)) {
+      hl_colors <- palette_colors(highlight_palette, length(highlight_regions))
+      for (i in seq_along(highlight_regions)) {
+        h <- highlight_regions[[i]]
+        hilites[[length(hilites) + 1]] <- data.frame(
+          start = h[1], end = h[2], color = hl_colors[i],
+          stringsAsFactors = FALSE
+        )
+      }
+    }
+  }
+  hilites
+}
+
+
+# Build the mod-link fan: map mod-space ranks proportionally into the
+# smoothed-frequency x-range (so the fan aligns with the smooth curve) and
+# attach the link panel y-coordinates.
+build_locus_link_data <- function(mod_map, smooth_data, show_mod_link,
+                                  y_modlink_base, modlink_h, GAP,
+                                  r_start, r_end) {
+  if (!show_mod_link || is.null(mod_map) || nrow(mod_map) == 0) {
+    return(data.frame(
+      x_top = numeric(0), x_bot = numeric(0),
+      yt = numeric(0), yb = numeric(0)
+    ))
+  }
+  max_rank <- max(mod_map$mod_space_pos, na.rm = TRUE)
+  bot_min <- if (!is.null(smooth_data) && nrow(smooth_data) > 0) {
+    min(smooth_data$genomic_pos, na.rm = TRUE)
+  } else {
+    r_start
+  }
+  bot_max <- if (!is.null(smooth_data) && nrow(smooth_data) > 0) {
+    max(smooth_data$genomic_pos, na.rm = TRUE)
+  } else {
+    r_end
+  }
+  positions <- mod_map$genomic_pos
+  bot_map <- bot_min + (mod_map$mod_space_pos / max_rank) * (bot_max - bot_min)
+  names(bot_map) <- as.character(mod_map$genomic_pos)
+  x_bot <- bot_map[as.character(positions)]
+  data.frame(
+    x_top = positions,
+    x_bot = x_bot,
+    yt    = y_modlink_base + modlink_h + GAP,
+    yb    = y_modlink_base - GAP,
+    stringsAsFactors = FALSE
+  )
+}
+
+
+# Clip panel data to the visible x-range (prevents overflow with clip="off").
+# Returns a list(smooth_data, combined_meth, coverage_data, gene_model).
+clip_panels_to_xlim <- function(x_limits, eff_xlim, smooth_data, combined_meth,
+                                coverage_data, gene_model) {
+  if (is.null(x_limits)) {
+    return(list(smooth_data = smooth_data, combined_meth = combined_meth,
+                coverage_data = coverage_data, gene_model = gene_model))
+  }
+  if (!is.null(smooth_data) && nrow(smooth_data) > 0) {
+    smooth_data <- smooth_data[
+      smooth_data$genomic_pos >= eff_xlim[1] &
+      smooth_data$genomic_pos <= eff_xlim[2], , drop = FALSE
+    ]
+  }
+  if (nrow(combined_meth) > 0) {
+    combined_meth <- combined_meth[
+      combined_meth$pos >= eff_xlim[1] & combined_meth$pos <= eff_xlim[2], , drop = FALSE
+    ]
+  }
+  if (!is.null(coverage_data) && nrow(coverage_data) > 0) {
+    coverage_data <- coverage_data[
+      coverage_data$pos >= eff_xlim[1] & coverage_data$pos <= eff_xlim[2], , drop = FALSE
+    ]
+  }
+  if (!is.null(gene_model)) {
+    gene_model <- Filter(function(g) {
+      if (is.null(g$exons) || nrow(g$exons) == 0) return(FALSE)
+      g$exons <- g$exons[g$exons$end >= eff_xlim[1] & g$exons$start <= eff_xlim[2], , drop = FALSE]
+      if (nrow(g$exons) == 0) return(FALSE)
+      g$start       <- max(g$start, eff_xlim[1])
+      g$end         <- min(g$end,   eff_xlim[2])
+      g$exons$start <- pmax(g$exons$start, eff_xlim[1])
+      g$exons$end   <- pmin(g$exons$end,   eff_xlim[2])
+      TRUE
+    }, gene_model)
+  }
+  list(smooth_data = smooth_data, combined_meth = combined_meth,
+       coverage_data = coverage_data, gene_model = gene_model)
+}

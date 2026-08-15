@@ -1,0 +1,261 @@
+# CLI Reference
+
+ggMod has **4 modes**, run via `Rscript ggMod.R [subcommand] [options]`:
+
+| Mode | Command | Core function |
+|------|---------|---------------|
+| Locus (default) | `Rscript ggMod.R <bams> <region>` | `plot_locus()` |
+| Segmeth | `Rscript ggMod.R segmeth <bams> --intervals BED` | `run_segmeth()` |
+| Wgmeth | `Rscript ggMod.R wgmeth <bam>` | `write_wgmeth()` |
+| Bigwig | `Rscript ggMod.R bigwig <bws> <region>` | `plot_bigwig()` |
+
+Run `Rscript ggMod.R --help` or `Rscript ggMod.R <subcommand> --help` for the exhaustive flag list (locus alone has ~100 flags; the tables below cover the commonly used ones). Unrecognised flags and out-of-range values raise an error, not a silent skip.
+
+---
+
+## 1. Locus mode (default)
+
+Per-read methylation visualisation at single-locus resolution → 6-panel ggplot2 figure.
+
+```bash
+Rscript ggMod.R <bam1,bam2,...> <chr:start-end> [options]
+Rscript ggMod.R <bam1,bam2,...> --gene NAME --gtf annot.gtf [options]
+```
+
+### Input & region
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `<bams>` | str_list | — | BAM file(s), comma-separated (positional) |
+| `<region>` | str | — | `chr:start-end` (positional) |
+| `--ctbams` | str_list | — | C/T substitution BAM(s) (WGBS/EM-seq) |
+| `--modcalls` | str | — | Pre-extracted `.modcalls` directory (tabix access, skips BAM read) |
+| `--rna` | flag | FALSE | RNA mode (m6A/m5C naming + exon filter) |
+| `--gene` | str | — | Gene name lookup (needs `--gtf`, auto-sets region) |
+| `--gtf` | str | auto | GTF/GFF annotation |
+| `--bed` | str | — | BED annotation track |
+| `--ref` | str | — | Reference FASTA (indexed; for `--motif`) |
+
+### Thresholds & filtering
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `--mods` | str_list | auto | Modification types (e.g. `5mC,5hmC,6mA`) |
+| `--meth-thresh` | num | 0.8 | `prob ≥` this → modified |
+| `--can-thresh` | num | 0.8 | `prob ≤ 1 − this` → canonical |
+| `--min-prob` | num | — | Legacy: sets `meth-thresh N, can-thresh 1.0` |
+| `--motif` | str | — | Motif filter (e.g. `CG`; needs `--ref`) |
+| `--motif-size` | int | 2 | Motif length |
+| `--variants` | str | — | VCF (`.vcf.gz` + `.tbi`) for variant markers |
+| `--splitvar` | str | — | Split reads by variant allele |
+| `--min-mapq` | int | 0 | Minimum mapping quality |
+
+Dual-threshold filtering:
+
+```
+prob ≥ meth-thresh      → "modified"   (filled marks)
+prob ≤ 1 − can-thresh   → "canonical"  (open marks)
+otherwise               → "ambiguous"  (dropped)
+```
+
+### Display
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `--labels` | str_list | filename | Sample labels |
+| `--colors` | str_list | auto | Sample colours |
+| `--smooth-func` | str | hanning | `hanning`/`hamming`/`bartlett`/`blackman`/`flat` |
+| `--smooth-window-size` | int | auto | Smoothing window (2–1000) |
+| `--raw-stat` / `--no-raw-stat` | flag | off | Per-read probability panel |
+| `--no-canonical` | neg_flag | — | Hide canonical marks |
+| `--mod-link` / `--no-mod-link` | flag | on | Mod-space link panel |
+| `--heatmap` / `--no-heatmap` | flag | off | Smoothed heatmap mode |
+| `--plot-coverage` | str | — | BAM path for coverage track |
+| `--log-coverage` | flag | off | Log-scale coverage |
+| `--no-gene` | flag | — | Hide gene panel |
+| `--read-newstyle` | flag | off | Accessible-chromatin mark colours |
+| `--sample-box` | flag | off | Per-sample background box |
+| `--shape` | str | circle | Read mark shape (`circle`/`triangle`/`square`) |
+| `--x-limits` | num_list | — | Zoom x-axis to `start,end` |
+
+### Highlight, phasing, output
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `--highlight` | str | — | Highlight `chr:start-end` |
+| `--highlight-bed` | str | — | BED of highlight regions |
+| `--highlight-palette` | str | Blues | Highlight colour palette |
+| `--phased` | flag | off | Split reads by haplotype (HP tag) |
+| `--color-by-hp` | flag | off | Colour reads by HP |
+| `--theme` | str | classic | `classic`/`bw`/`minimal`/`dark`/`light`/`void`/`nanopre`/`track`/`chrom` |
+| `--width` / `--height` | num | auto | Plot dimensions (inches) |
+| `--svg` | flag | off | SVG output |
+| `--output` | str | auto | Output file |
+
+### Examples
+
+```bash
+# Basic locus plot
+Rscript ggMod.R sample.bam chr8:105535000-105650000 --mods 5mC
+
+# Multi-sample, canonical marks + raw probability panel
+Rscript ggMod.R ctl.bam,treat.bam chr8:105535000-105650000 \
+    --mods 5mC --no-canonical --raw-stat \
+    --labels ctl,treat --colors '#1F77B4,#FF7F0E'
+
+# Gene lookup + CpG motif filter
+Rscript ggMod.R sample.bam --gene Agrp --mods 5mC --gtf mm10.gtf --ref mm10.fa --motif CG
+
+# RNA mode
+Rscript ggMod.R rna.bam chr1:1000-50000 --rna --mods m6A --gtf genes.gtf.gz
+
+# Variant highlighting + split by allele
+Rscript ggMod.R sample.bam chr8:105535000-105650000 --mods 5mC \
+    --variants snps.vcf.gz --splitvar sample1
+```
+
+---
+
+## 2. Segmeth mode
+
+Aggregates methylation over BED intervals → TSV. Optionally predicts DMRs with a per-interval GMM.
+
+```bash
+Rscript ggMod.R segmeth <bam1,bam2,...> --intervals regions.bed [options]
+```
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `--intervals` | str | (required) | BED3+ intervals (tab-separated) |
+| `--mods` | str_list | auto | Modification types |
+| `--meth-thresh` / `--can-thresh` | num | 0.8 | Dual thresholds |
+| `--min-prob` | num | — | Legacy (sets `meth-thresh N, can-thresh 1.0`) |
+| `--labels` | str_list | filename | Sample labels |
+| `--max-reads` | int | — | Cap reads per sample |
+| `--min-mapq` | int | 0 | Minimum mapping quality |
+| `--predict-dmr` | flag | off | GMM-based DMR prediction |
+| `--dmr-minreads` | int | 8 | Min reads per DMR component |
+| `--dmr-minratio` | num | 0.05 | Min component-size ratio |
+| `--dmr-maxoverlap` | num | 0.15 | Max GMM overlap |
+| `--dmr-mindiff` | num | 0.3 | Min methylation difference |
+| `--output` | str | auto | Output TSV |
+
+**Output columns**: `seg_id`, `seg_chrom`, `seg_start`, `seg_end`, `seg_name`, `seg_strand`; then per sample×mod: `{sample}_{mod}_meth_calls`, `_unmeth_calls`, `_no_calls`, `_methfrac`, `_readcount`. With `--predict-dmr`: `is_dmr`, `means`, `groups`, `diff`, `cohens_d`, `overlap`, `ratio`.
+
+```bash
+Rscript ggMod.R segmeth ctl.bam,treat.bam --intervals regions.bed --mods 5mC --predict-dmr
+```
+
+---
+
+## 3. Wgmeth mode
+
+Genome-wide per-site methylation → bedMethyl or DSS.
+
+```bash
+Rscript ggMod.R wgmeth <bam> [options]
+```
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `--mods` | str_list | all | Modification types |
+| `--meth-thresh` / `--can-thresh` | num | 0.8 | Dual thresholds |
+| `--min-prob` | num | — | Legacy (sets `meth-thresh N, can-thresh 1.0`) |
+| `--window` | int | 1 | Position binning window |
+| `--min-coverage` | int | 1 | Min coverage per site |
+| `--chroms` | str_list | all | Chromosomes to process |
+| `--dss` | flag | off | DSS format instead of bedMethyl |
+| `--output` | str | auto | Output TSV |
+
+**bedMethyl columns**: `chrom`, `start`, `end`, `mod_name`, `n_valid`, `n_mod`, `meth_frac`. `--dss` emits the simplified format used by the DSS R package.
+
+```bash
+Rscript ggMod.R wgmeth sample.bam --mods 5mC --chroms chr8 --dss
+```
+
+---
+
+## 4. Bigwig mode
+
+Multi-track bigWig browser with optional gene track, BED peaks, chromatin links, heatmap mode, and highlights.
+
+```bash
+Rscript ggMod.R bigwig <bw1,bw2,...> <chr:start-end> [options]
+Rscript ggMod.R bigwig --bw bw1.bw,bw2.bw --chrom chr1 --start N --end N [options]
+Rscript ggMod.R bigwig --bw bw1.bw --region chr:start-end [options]
+Rscript ggMod.R bigwig --bw bw1.bw --gene NAME --gtf annot.gtf [options]
+```
+
+### Input & region
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `--bw` | str_list | (required) | bigWig file(s) |
+| `--chrom` / `--start` / `--end` | str/int | — | Region (1-based) |
+| `--region` | str | — | browser-style `chr:start-end` |
+| `--gene` | str | — | Gene name lookup (needs `--gtf`) |
+| `--gtf` | str | — | GTF (bgzip+tabix) |
+| `--upstream` / `--downstream` | int | 1000 | Extend beyond gene bounds |
+| `--bed` | str_list | — | BED peak track(s) |
+| `--bed-color` | str_list | — | BED fill colours |
+
+### Display
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `--labels` | str_list | filename | Track labels |
+| `--colors` | str_list | auto | Fill colours |
+| `--alpha` | num | 0.7 | Fill transparency (0–1) |
+| `--bin-size` | int | auto | Bin size (0 = full resolution) |
+| `--ylim` | num_list | auto | Y-axis range (supports negatives) |
+| `--y-scale` | str | free | `free` (per-track) or `fixed` |
+| `--sample-order` | str_list | — | Track order |
+| `--x-label` | str | auto | X-axis label |
+| `--label-pos` | str | strip | `strip`/`inside`/`none` |
+| `--label-color` | str | auto | Track label colour |
+| `--show-ylim` / `--no-show-ylim` | flag | on | Y-range text inside tracks |
+| `--back-color` / `--no-back-color` | flag | off | Per-track background shading |
+| `--back-alpha` | num | 0.15 | Background transparency |
+| `--baseline-width` | num | 0.3 | y=0 baseline width |
+| `--track-space` | num | 0.5 | Vertical spacing between tracks (cm) |
+| `--panel-ratio` | num_list | — | Panel height ratios |
+
+### Highlight, gene, heatmap, output
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `--highlight-region` | str_list | — | Highlight intervals (`start-end`, comma-sep) |
+| `--highlight-color` | str_list | #FFE066 | Highlight colour |
+| `--highlight-alpha` | num | 0.25 | Highlight transparency |
+| `--show-genes` | str_list | all | Filter genes by name |
+| `--no-gene-track` | neg_flag | — | Hide gene panel |
+| `--gene-track-pos` | str | top | `top`/`bottom` |
+| `--gene-arrow-break` | num | 3 | Strand arrow density (0 = off) |
+| `--heatmap` | flag | off | Render heatmap tiles instead of bars |
+| `--heatmap-low` / `--heatmap-high` | str | #FFF7EC / #1A1A6B | Heatmap colour range |
+| `--x-axis-size` / `--x-axis-angle` | num | — | X tick size / angle |
+| `--x-axis-breaks` | str | — | X break interval or comma-sep positions |
+| `--theme` | str | classic | Same set as locus mode |
+| `--width` / `--height` | num | 10 / auto | Plot dimensions (inches) |
+| `--svg` | flag | off | SVG output |
+| `--output` | str | auto | Output file |
+
+### Examples
+
+```bash
+# Single track
+Rscript ggMod.R bigwig H3K4me3.bw chr1:1000000-2000000
+
+# Two tracks + highlight + styling
+Rscript ggMod.R bigwig ChIP.bw,Input.bw chr1:1000000-2000000 \
+    --labels ChIP,Input --colors '#E41A1C,#377EB8' \
+    --highlight-region 1000500-1001500,1001600-1002000 --highlight-color '#FFE066'
+
+# Negative fold-change, fixed y, inside labels
+Rscript ggMod.R bigwig foldchange.bw chr1:1000000-2000000 \
+    --ylim -3,3 --y-scale fixed --label-pos inside
+
+# Gene track + heatmap mode
+Rscript ggMod.R bigwig H3K4me3.bw chr17:50277393-50295620 --gtf genes.gtf.gz
+Rscript ggMod.R bigwig H3K4me3.bw chr1:1000000-2000000 --heatmap --heatmap-high '#E41A1C'
+```

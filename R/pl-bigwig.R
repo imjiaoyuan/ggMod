@@ -1,0 +1,1365 @@
+#' Multi-track bigwig signal browser plot
+#'
+#' Reads one or more bigWig files and renders a stacked track view with
+#' optional gene annotation track. Each bigwig file becomes a horizontal
+#' signal track with its own y-scale. Uses ggplot2 facet_wrap for clean
+#' per-track layout (inspired by  trackVis).
+#'
+#' @param bw_files Character vector of paths to bigWig files (.bw / .bigwig).
+#' @param chrom Chromosome name (e.g. \code{"chr10"}).
+#' @param start Region start (1-based).
+#' @param end Region end (1-based).
+#' @param region browser-style region string \code{"chr:start-end"} as an
+#'   alternative to \code{chrom, start, end} separately.
+#' @param bw_labels Character vector of display labels (default: file basenames
+#'   without extension).
+#' @param bw_colors Character vector of fill colours (default: Set1 palette).
+#' @param binSize Target bin size in bp for aggregation (default: NULL,
+#'   uses finest bigwig zoom level).
+#' @param bw_alpha Fill transparency (default: 0.7).
+#' @param ylim Global Y-axis range as \code{c(min, max)}. When set, the view
+#'   is clamped to exactly this window in every track (both \code{"free"} and
+#'   \code{"fixed"} \code{y_scale}); data outside the range is clipped.
+#'   Supports negative values.
+#' @param y_scale \code{"free"} (per-track) or \code{"fixed"} (shared scale).
+#' @param sample_order Character vector of label names in desired display
+#'   order (top to bottom).
+#' @param baseline_width Line width for the y=0 baseline (default: 0.3).
+#' @param gtf_file Path to GTF/GFF annotation file (bgzip+tabix indexed).
+#' @param gene Query region by gene name (requires \code{gtf_file}).
+#' @param upstream Upstream extension (bp) applied only when \code{gene}
+#'   is given (default: 1000). Ignored when a region is supplied via
+#'   \code{region} / \code{chrom}+\code{start}+\code{end}.
+#' @param downstream Downstream extension (bp) applied only when \code{gene}
+#'   is given (default: 1000). Ignored when a region is supplied via
+#'   \code{region} / \code{chrom}+\code{start}+\code{end}.
+#' @param show_genes Character vector of gene names to display (NULL = all).
+#' @param show_gene_track Render the gene annotation panel (default: TRUE).
+#' @param gene_track_pos \code{"top"} (above signals) or \code{"bottom"}.
+#' @param gene_arrow_break Arrow density (0=hide, smaller=more arrows)
+#'   (default: 3, 0 = no arrows).
+#' @param transcript_style Gene transcript display: \code{"expand"} (all
+#'   isoforms, the genome browser "RefSeq All") or \code{"collapse"} (merged). Default
+#'   \code{"expand"}.
+#' @param transcript_label In expand mode, also draw per-transcript names
+#'   (\code{"expand"}) or only the gene-level label (\code{"collapse"}).
+#' @param max_transcripts Cap on transcripts per gene in expand mode
+#' @param gene_biotype Keep only genes with these GTF \code{gene_biotype}
+#'   values (e.g. \code{c("protein_coding","lncRNA")}); NULL keeps all.
+#'   Ignored with a warning when the GTF lacks the attribute.
+#'   (\code{Inf} = no limit; longest first).
+#' @param cds_height_ratio UTR height relative to CDS height (default 0.5,
+#'   the the genome browser/ value — UTR is half the CDS height).
+#' @param gene_palette Palette name for per-gene fill colours (default
+#'   \code{"viridis"}, matching \code{plot_locus}). One colour per gene.
+#' @param panel_ratio Numeric vector of relative panel heights (signal, and any
+#'   of bed/link/gene in display order). \code{NULL} (default) uses auto ratios.
+#' @param bed_files BED file path(s) for a peak/annotation track below the signal.
+#' @param bed_color Fill colour(s) for the BED track rectangles (default red).
+#' @param link_data Chromatin loops/links: a file path, a data.frame with
+#'   \code{start}/\code{end} columns, or a list of such data.frames.
+#' @param link_color Colour for the link arcs (default \code{"#333333"}).
+#' @param link_curvature Apex height of each link arc in panel units
+#'   (default 0.5; clamped to a visible-safe range).
+#' @param heatmap Render as heatmap tiles instead of filled bars.
+#' @param heatmap_low Low colour for heatmap gradient.
+#' @param heatmap_high High colour for heatmap gradient.
+#' @param highlight_region Genomic interval(s) to highlight. Accepts:
+#'   a single \code{"start-end"} string, a character vector of intervals,
+#'   or a data.frame with \code{xmin}, \code{xmax} columns (and optional
+#'   \code{color}, \code{alpha} columns for per-region styling).
+#' @param highlight_color Fill colour for highlight regions (default:
+#'   \code{"#FFE066"}). Overridden by per-row \code{color} column when
+#'   \code{highlight_region} is a data.frame.
+#' @param highlight_alpha Alpha transparency for highlight regions
+#'   (default: 0.25).
+#' @param x_label X-axis label (default: chromosome coordinates). When
+#'   \code{x_label_pos = "top"}, promoted to a centred plot title and the
+#'   auto region subtitle (\code{chr:start-end}) is dropped.
+#' @param x_label_pos X-axis label position: \code{"bottom"} (default, axis
+#'   title), \code{"top"} (centred plot title), or \code{"none"}. Mirrors
+#'   \code{x_axis_pos}; \code{"top"} lets \code{x_label} (e.g. a coordinate
+#'   string) headline the plot in place of the top-left region subtitle.
+#' @param label_pos Label display mode: \code{"strip"} (facet strip text,
+#'   default), \code{"inside"} (in-track text), or \code{"none"}.
+#' @param label_color Track label colour (default: \code{"black"}).
+#' @param label_pos_ratio X,Y position as fraction of panel for in-track
+#'   labels (default: \code{c(0.99, 0.8)}). Only used when
+#'   \code{label_pos = "inside"}.
+#' @param x_axis_angle X-axis text angle in degrees (default: 0).
+#' @param x_axis_breaks X-axis breaks: \code{NULL} (auto), an integer
+#'   (exact number of evenly-spaced tick marks), or a numeric vector
+#'   (exact positions).
+#' @param x_axis_pos X-axis position: \code{"bottom"}, \code{"top"},
+#'   or \code{"none"}.
+#' @param grid Show panel grid lines? Default \code{FALSE}, so every theme
+#'   (including \code{"bw"}, \code{"gray"}, \code{"light"}) renders a clean
+#'   blank background like \code{"classic"}. Set \code{TRUE} to keep each
+#'   theme's native grid.
+#' @param show_ylim Show y-axis range text inside each track
+#'   (e.g. \code{"[0-123]"}). Default: \code{TRUE}.
+#' @param ylim_pos_ratio X,Y position of y-axis range text as fraction of
+#'   panel (default: \code{c(0.01, 0.8)}).
+#' @param back_color Add alternating per-track background shading
+#'   (default: FALSE).
+#' @param back_alpha Background shading transparency (default: 0.15).
+#' @param track_space Vertical spacing between tracks in cm (default: 0.5).
+#' @param base_size Base font size (default: 10). The single font-size knob:
+#'   all in-track text (track labels, y-range text, gene labels) and axis
+#'   text are derived from this.
+#' @param width Plot width in inches (default: 10).
+#' @param height Plot height in inches (default: auto).
+#' @param theme ggplot2 theme name. Built-in: \code{"classic"} (default),
+#'   \code{"bw"}, \code{"minimal"}, \code{"gray"}, \code{"dark"},
+#'   \code{"light"}, \code{"void"}, \code{"nanopre"}, \code{"track"}.
+#' @param .return_panels Internal. When \code{TRUE}, return the un-assembled
+#'   component panels (a list with \code{signal}, \code{gene}, \code{bed},
+#'   \code{link} ggplots plus \code{region_label} and \code{heights_by_type})
+#'   instead of an assembled plot. Used by \code{\link{plot_bigwig_grid}} to
+#'   recompose regions into a flat design matrix for cross-region alignment.
+#' @param regions Character vector of region strings (\code{"chr:start-end"}) or
+#'   a data.frame with \code{chrom}/\code{start}/\code{end} columns. When given
+#'   (or when \code{genes} is given), enters multi-region grid mode and delegates
+#'   to \code{\link{plot_bigwig_grid}}; single-region params are then ignored.
+#' @param genes Character vector of gene names (requires \code{gtf_file}).
+#'   Triggers multi-region grid mode, like \code{regions}.
+#' @param gtf_tag GTF attribute tag for gene lookup (default \code{"gene_name"}).
+#'   Grid mode only.
+#' @param ncol Number of columns in the grid (default: 1). Grid mode only.
+#' @param facet_yscale Y-axis scale across regions: \code{"free"} or
+#'   \code{"fixed"} (default \code{"free"}). Grid mode only.
+#' @param row_space Vertical spacer between stacked region bands (default 0.5).
+#'   Grid mode only.
+#' @param col_space Horizontal spacer between side-by-side region columns
+#'   (default 0.08; only when \code{ncol > 1}). Grid mode only.
+#' @param region_colors Optional per-region colours (mutually exclusive with
+#'   \code{bw_colors}). Grid mode only.
+#'
+#' @return A ggplot2 object assembled by \code{patchwork}, with attributes
+#'   \code{width} and \code{height}.
+#' @seealso [plot_locus()], [plot_circos()]
+#' @export
+plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
+                          region = NULL,
+                          bw_labels = NULL, bw_colors = NULL,
+                          binSize = NULL,
+                          baseline_width = 0.3, bw_alpha = 0.7,
+                          x_label = NULL,
+                          label_color = "black",
+                          base_size = 10,
+                          theme = c("classic", "bw", "minimal", "gray",
+                                    "dark", "light", "void", "nanopre", "track"),
+                          grid = FALSE,
+                          width = 10, height = NULL,
+                          ylim = NULL, y_scale = c("free", "fixed"),
+                          highlight_region = NULL,
+                          highlight_color = "#FFE066",
+                          highlight_alpha = 0.25,
+                          sample_order = NULL,
+                          gtf_file = NULL,
+                          gene = NULL,
+                          upstream = 1000,
+                          downstream = 1000,
+                          show_genes = NULL,
+                          show_gene_track = TRUE,
+                          gene_track_pos = c("bottom", "top"),
+                          gene_arrow_break = 0.1,
+                          transcript_style = "expand",
+                          transcript_label = "collapse",
+                          max_transcripts = Inf,
+                          gene_biotype = NULL,
+                          cds_height_ratio = 0.5,
+                          gene_palette = "viridis",
+                          panel_ratio = NULL,
+                          bed_files = NULL,
+                          bed_color = NULL,
+                          link_data = NULL,
+                          link_color = "#333333",
+                          link_curvature = 0.5,
+                          heatmap = FALSE,
+                          heatmap_low = "#FFF7EC",
+                          heatmap_high = "#1A1A6B",
+                          back_color = FALSE,
+                          back_alpha = 0.15,
+                          show_ylim = TRUE,
+                          ylim_pos_ratio = c(0.01, 0.8),
+                          label_pos = c("strip", "inside", "none"),
+                          label_pos_ratio = c(0.99, 0.8),
+                          x_axis_angle = 0,
+                          x_axis_pos = c("bottom", "top", "none"),
+                          x_label_pos = c("bottom", "top", "none"),
+                          x_axis_breaks = NULL,
+                          track_space = 0.5,
+                          regions = NULL,
+                          genes = NULL,
+                          gtf_tag = "gene_name",
+                          ncol = 1L,
+                          facet_yscale = c("free", "fixed"),
+                          row_space = 0.5,
+                          col_space = 0.08,
+                          region_colors = NULL,
+                          .return_panels = FALSE) {
+  if (length(bw_files) == 0) stop("No bigwig files provided.")
+
+  y_scale <- match.arg(y_scale)
+  label_pos <- match.arg(label_pos)
+  gene_track_pos <- match.arg(gene_track_pos)
+  x_axis_pos <- match.arg(x_axis_pos)
+  x_label_pos <- match.arg(x_label_pos)
+  theme <- match.arg(theme)
+
+  # Multi-region / multi-gene mode: delegate to the grid assembler. Callers that
+  # specify chrom/start/end, region, or gene (single-region) skip this and
+  # use the path below unchanged.
+  if (!is.null(regions) || !is.null(genes)) {
+    return(plot_bigwig_grid(
+      regions = regions, genes = genes,
+      gtf_file = gtf_file, gtf_tag = gtf_tag,
+      ncol = ncol, upstream = upstream, downstream = downstream,
+      facet_yscale = match.arg(facet_yscale),
+      row_space = row_space, col_space = col_space,
+      region_colors = region_colors,
+      width = width, height = height,
+      bw_files = bw_files, bw_labels = bw_labels, bw_colors = bw_colors,
+      binSize = binSize, baseline_width = baseline_width, bw_alpha = bw_alpha,
+      x_label = x_label, label_color = label_color, base_size = base_size,
+      theme = theme, ylim = ylim,
+      highlight_region = highlight_region, highlight_color = highlight_color,
+      highlight_alpha = highlight_alpha, sample_order = sample_order,
+      show_genes = show_genes, show_gene_track = show_gene_track,
+      gene_track_pos = gene_track_pos, gene_arrow_break = gene_arrow_break,
+      gene_biotype = gene_biotype,
+      panel_ratio = panel_ratio, bed_files = bed_files, bed_color = bed_color,
+      link_data = link_data, link_color = link_color,
+      link_curvature = link_curvature, heatmap = heatmap,
+      heatmap_low = heatmap_low, heatmap_high = heatmap_high,
+      back_color = back_color, back_alpha = back_alpha,
+      show_ylim = show_ylim, ylim_pos_ratio = ylim_pos_ratio,
+      label_pos = label_pos,
+      label_pos_ratio = label_pos_ratio,
+      y_scale = y_scale, x_label_pos = x_label_pos, grid = grid,
+      x_axis_angle = x_axis_angle, x_axis_pos = x_axis_pos,
+      x_axis_breaks = x_axis_breaks, track_space = track_space
+    ))
+  }
+
+  if (!is.null(region)) {
+    parts <- strsplit(region, ":")[[1]]
+    if (length(parts) != 2) stop("Invalid region format. Use: chr:start-end")
+    chrom <- parts[1]
+    coords <- as.integer(strsplit(parts[2], "-")[[1]])
+    if (length(coords) != 2 || any(is.na(coords)))
+      stop("Invalid region coordinates. Use: chr:start-end")
+    start <- coords[1]
+    end   <- coords[2]
+  }
+
+  if (!is.null(gene)) {
+    if (is.null(gtf_file)) stop("--gtf is required when --gene is used.")
+    gcoords <- query_gene_coords(gene, gtf_file)
+    if (is.null(gcoords)) stop("Gene '", gene, "' not found in GTF.")
+    chrom  <- gcoords$chrom
+    start  <- max(1L, gcoords$start - upstream)
+    end    <- gcoords$end + downstream
+  }
+
+  if (is.null(chrom) || is.null(start) || is.null(end) ||
+      is.na(start) || is.na(end))
+    stop("Region required. Use region=\"chr:start-end\" or chrom, start, end.")
+
+  if (is.null(bw_labels)) {
+    bw_labels <- sub("\\.[bB][wW]$", "", sub("\\.[bB][iI][gG][wW][iI][gG]$", "",
+                                             basename(bw_files)))
+  }
+  if (length(bw_labels) != length(bw_files)) {
+    stop("Length of bw_labels must match length of bw_files.")
+  }
+  if (anyDuplicated(bw_labels)) {
+    # Duplicate labels (e.g. same basename from different dirs) silently
+    # overwrite tracks keyed by label
+    stop("bw_labels must be unique; duplicates: ",
+         paste(unique(bw_labels[duplicated(bw_labels)]), collapse = ", "))
+  }
+
+  region_width <- end - start + 1L
+
+  if (is.null(binSize) || binSize <= 0) {
+    bins <- min(max(region_width, 1L), 10000L)
+  } else {
+    bins <- min(max(ceiling(region_width / binSize), 1L), 10000L)
+  }
+
+  if (!is.null(sample_order)) {
+    file_levels <- intersect(sample_order, bw_labels)
+    file_levels <- c(file_levels, setdiff(bw_labels, file_levels))
+  } else {
+    file_levels <- bw_labels
+  }
+
+  # Reconcile the query chromosome against the bigWig's actual chromosomes.
+  # Handles the common Ensembl ("8") vs UCSC ("chr8") naming mismatch, which
+  # otherwise silently empties the signal panel when the region comes from a GTF
+  # gene query. Only the bigWig read uses the resolved name; the GTF gene panel
+  # and the displayed region label keep the original chromosome name.
+  bw_chrom <- reconcile_chrom(chrom, bw_files[1])
+  if (bw_chrom != chrom)
+    message("plot_bigwig: chromosome '", chrom, "' not found in bigWig; using '",
+            bw_chrom, "'.")
+
+  # -- Read bigWig data --
+  track_data <- list()
+  track_max  <- numeric(0)
+  track_min  <- numeric(0)
+  for (i in seq_along(bw_files)) {
+    df <- read_bigwig(bw_files[i], bw_chrom, start, end, bins = bins)
+    if (!is.null(df) && nrow(df) > 0) {
+      df$file <- factor(bw_labels[i], levels = file_levels)
+      track_data[[bw_labels[i]]] <- df
+      track_max[bw_labels[i]] <- max(df$score, na.rm = TRUE)
+      track_min[bw_labels[i]] <- min(df$score, na.rm = TRUE)
+      if (is.infinite(track_max[bw_labels[i]])) track_max[bw_labels[i]] <- 0
+      if (is.infinite(track_min[bw_labels[i]])) track_min[bw_labels[i]] <- 0
+    } else {
+      # Use a zero-score dummy row instead of empty data.frame so rbind
+      # does not introduce NA coordinates that trigger geom_rect warnings.
+      track_data[[bw_labels[i]]] <- data.frame(
+        start = start, end = end, score = 0,
+        file = factor(bw_labels[i], levels = file_levels),
+        stringsAsFactors = FALSE
+      )
+      track_max[bw_labels[i]] <- 0
+      track_min[bw_labels[i]] <- 0
+    }
+  }
+
+  bw_combined <- do.call(rbind, unname(track_data))
+  if (is.null(bw_combined) || nrow(bw_combined) == 0) {
+    stop("No signal data for ", chrom, ":", start, "-", end)
+  }
+  bw_combined$file <- factor(bw_combined$file, levels = file_levels)
+
+  # Clip bin coordinates to the requested region so edge bins stay visible
+  bw_combined$start <- pmax(bw_combined$start, start)
+  bw_combined$end   <- pmin(bw_combined$end, end)
+
+  # Pad any file level absent from the data with a zero-score dummy row
+  missing <- setdiff(file_levels, as.character(bw_combined$file))
+  if (length(missing) > 0) {
+    dummies <- lapply(missing, function(fn) data.frame(
+      start = start, end = end, score = 0,
+      file = factor(fn, levels = file_levels),
+      stringsAsFactors = FALSE
+    ))
+    bw_combined <- do.call(rbind, c(list(bw_combined), dummies))
+  }
+
+  if (nrow(bw_combined) == 0) {
+    stop("All signal values are zero in ", chrom, ":", start, "-", end)
+  }
+
+  if (is.null(bw_colors)) {
+    bw_colors <- palette_colors("Set1", length(bw_files))
+  }
+  if (length(bw_colors) != length(bw_files)) {
+    bw_colors <- rep(bw_colors, length.out = length(bw_files))
+  }
+  names(bw_colors) <- bw_labels
+
+  # Resolve label colours uniformly
+  label_colors <- rep(label_color, length.out = length(bw_files))
+  names(label_colors) <- bw_labels
+
+  # Native facet strip text carries a single colour for every strip, so per-track
+  # strip colours need a manual coloured-text layer (see "Multi-colour strip
+  # labels" below). Single-colour strips keep using the native facet strip.
+  multi_color_strip <- label_pos == "strip" && length(unique(label_colors)) > 1
+
+  # -- Global y-scale --
+  if (y_scale == "fixed") {
+    data_min <- min(track_min, na.rm = TRUE)
+    data_max <- max(track_max, na.rm = TRUE)
+  }
+  if (!is.null(ylim)) {
+    # ylim is authoritative: clamp the view to exactly [ylim[1], ylim[2]]
+    y_min <- ylim[1]
+    y_max <- ylim[2]
+  } else if (y_scale == "fixed") {
+    y_min <- if (is.finite(data_min)) data_min else 0
+    y_max <- if (is.finite(data_max) && data_max > y_min) data_max else y_min + 1
+  }
+
+  # When ylim clamps the view, cap the plotted signal at the clamp window so the
+  # ribbon is truncated instead of overflowing past the limit. The coord keeps
+  # clip = "off" (in-plot / strip labels are drawn in the margin), so the coord
+  # alone cannot clip the ribbon. score_plot stays equal to score when no ylim.
+  bw_combined$score_plot <- bw_combined$score
+  if (!is.null(ylim)) {
+    bw_combined$score_plot <- pmin(pmax(bw_combined$score_plot, y_min), y_max)
+  }
+
+  # -- Resolve x_label --
+  if (is.null(x_label)) {
+    x_label <- paste0("Position on ", chrom, " (bp)")
+  }
+
+  # ============================================================
+  # Build signal tracks plot (facet_wrap)
+  # ============================================================
+  region_range <- range(bw_combined$start, bw_combined$end, na.rm = TRUE)
+
+  # Background shading data (one row per track)
+  dback <- data.frame(
+    file = factor(file_levels, levels = file_levels),
+    stringsAsFactors = FALSE
+  )
+
+  p_signal <- ggplot2::ggplot(bw_combined)
+
+  # Optional per-track background shading
+  if (back_color) {
+    p_signal <- p_signal +
+      ggplot2::geom_rect(
+        data = dback,
+        ggplot2::aes(xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = Inf,
+                     fill = .data$file),
+        show.legend = FALSE, alpha = back_alpha
+      )
+  }
+
+  # Signal rendering
+  if (heatmap) {
+    tile_w <- region_width / max(2, bins)
+    bw_combined$bin_mid <- (bw_combined$start + bw_combined$end) / 2
+    p_signal <- p_signal +
+      ggplot2::geom_tile(
+        data = bw_combined,
+        ggplot2::aes(x = .data$bin_mid, y = 0.5,
+                     fill = .data$score, height = 0.9),
+        width = tile_w
+      )
+  } else {
+    # Ribbon mode — continuous filled polygon (pygenometracks-style smooth rendering)
+    bw_combined$bin_mid <- (bw_combined$start + bw_combined$end) / 2
+    p_signal <- p_signal +
+      ggplot2::geom_ribbon(
+        data = bw_combined,
+        ggplot2::aes(x = .data$bin_mid, ymin = 0, ymax = .data$score_plot,
+                     fill = .data$file),
+        alpha = bw_alpha, show.legend = FALSE
+      )
+    # Baseline at y=0
+    p_signal <- p_signal +
+      ggplot2::annotate("segment",
+        x = region_range[1], xend = region_range[2],
+        y = 0, yend = 0,
+        linewidth = baseline_width, color = "#333333")
+  }
+
+  # Facet for per-track panels
+  if (heatmap) {
+    p_signal <- p_signal +
+      ggplot2::facet_wrap(~file, ncol = 1, strip.position = "left",
+                          scales = "free_y")
+  } else {
+    scales_facet <- if (y_scale == "fixed") "fixed" else "free_y"
+    p_signal <- p_signal +
+      ggplot2::facet_wrap(~file, ncol = 1, strip.position = "left",
+                          scales = scales_facet)
+  }
+
+  # Y-axis break control for "fixed" mode (clipping via coord_cartesian below)
+  if (y_scale == "fixed") {
+    p_signal <- p_signal +
+      ggplot2::scale_y_continuous(
+        breaks = pretty(c(y_min, y_max), n = 4)
+      )
+  }
+
+  # Color scales
+  if (heatmap) {
+    p_signal <- p_signal +
+      ggplot2::scale_fill_gradientn(
+        colors = c(heatmap_low, heatmap_high),
+        na.value = "#E8E8E8", name = "Signal"
+      )
+  } else {
+    p_signal <- p_signal +
+      ggplot2::scale_fill_manual(values = bw_colors)
+  }
+
+  # -- Highlight regions (span all tracks) --
+  if (!is.null(highlight_region)) {
+    hl_regions <- parse_highlight_regions(highlight_region,
+                                           highlight_color, highlight_alpha)
+    if (!is.null(hl_regions) && nrow(hl_regions) > 0) {
+      for (i in seq_len(nrow(hl_regions))) {
+        p_signal <- p_signal +
+          ggplot2::annotate("rect",
+            xmin = hl_regions$xmin[i], xmax = hl_regions$xmax[i],
+            ymin = -Inf, ymax = Inf,
+            fill = hl_regions$color[i],
+            alpha = hl_regions$alpha[i], color = NA)
+      }
+    }
+  }
+
+  # -- Pre-compute per-track max/min values (used by show_ylim and label_pos) --
+  if (show_ylim || label_pos == "inside" || multi_color_strip) {
+    per_max_free <- if (y_scale == "free") {
+      vapply(file_levels, function(fn) {
+        sd <- bw_combined[bw_combined$file == fn, , drop = FALSE]
+        if (nrow(sd) > 0) max(sd$score, na.rm = TRUE) else 0
+      }, numeric(1))
+    } else {
+      NULL
+    }
+    per_min_free <- if (y_scale == "free") {
+      vapply(file_levels, function(fn) {
+        sd <- bw_combined[bw_combined$file == fn, , drop = FALSE]
+        if (nrow(sd) > 0) min(sd$score, na.rm = TRUE) else 0
+      }, numeric(1))
+    } else {
+      NULL
+    }
+    # When ylim clamps the view, anchor in-plot text to the clamp window —
+    # per_max_free may exceed ylim[2] and would otherwise render off-screen
+    free_anchor_max <- if (!is.null(ylim)) ylim[2] else per_max_free
+  }
+
+  # -- In-plot y-axis range text (show_ylim) --
+  if (show_ylim) {
+    if (y_scale == "fixed") {
+      yinfo <- data.frame(
+        label = paste0("[", round(y_min, 1), "-", round(y_max, 1), "]"),
+        x = region_range[1] + ylim_pos_ratio[1] *
+          (region_range[2] - region_range[1]),
+        y = ylim_pos_ratio[2] * y_max,
+        stringsAsFactors = FALSE
+      )
+      p_signal <- p_signal +
+        ggplot2::geom_text(
+          data = yinfo,
+          ggplot2::aes(x = .data$x, y = .data$y, label = .data$label),
+          size = base_size / ggplot2::.pt, hjust = 0, inherit.aes = FALSE
+        )
+    } else {
+      yinfo <- data.frame(
+        label = paste0("[", round(per_min_free, 1), "-",
+                        round(per_max_free, 1), "]"),
+        file = factor(file_levels, levels = file_levels),
+        x = region_range[1] + ylim_pos_ratio[1] *
+          (region_range[2] - region_range[1]),
+        y = ylim_pos_ratio[2] * free_anchor_max,
+        stringsAsFactors = FALSE
+      )
+      p_signal <- p_signal +
+        ggplot2::geom_text(
+          data = yinfo,
+          ggplot2::aes(x = .data$x, y = .data$y, label = .data$label),
+          size = base_size / ggplot2::.pt, hjust = 0, inherit.aes = FALSE
+        )
+    }
+  }
+
+  # -- In-plot sample labels (label_pos = "inside") --
+  if (label_pos == "inside") {
+    label_pos_ratio <- rep(label_pos_ratio, length.out = 2)
+    label_x_ratio <- label_pos_ratio[1]
+    label_y_ratio <- label_pos_ratio[2]
+    if (y_scale == "fixed") {
+      labelinfo <- data.frame(
+        file = factor(file_levels, levels = file_levels),
+        label = file_levels,
+        x = region_range[1] + label_x_ratio *
+          (region_range[2] - region_range[1]),
+        y = label_y_ratio * y_max,
+        label_color = label_colors[file_levels],
+        stringsAsFactors = FALSE
+      )
+    } else {
+      labelinfo <- data.frame(
+        file = factor(file_levels, levels = file_levels),
+        label = file_levels,
+        x = region_range[1] + label_x_ratio *
+          (region_range[2] - region_range[1]),
+        y = label_y_ratio * free_anchor_max,
+        label_color = label_colors[file_levels],
+        stringsAsFactors = FALSE
+      )
+    }
+    p_signal <- p_signal +
+      ggplot2::geom_text(
+        data = labelinfo,
+        ggplot2::aes(x = .data$x, y = .data$y, label = .data$label,
+                     color = .data$label_color),
+        size = base_size / ggplot2::.pt, hjust = 1,
+        fontface = "bold",
+        show.legend = FALSE, inherit.aes = FALSE
+      ) +
+      ggplot2::scale_color_identity()
+  }
+
+  # -- Multi-colour strip labels (native strip text supports only one colour) --
+  if (multi_color_strip) {
+    if (y_scale == "fixed") {
+      strip_label_info <- data.frame(
+        file = factor(file_levels, levels = file_levels),
+        label = file_levels,
+        x = start,
+        y = (y_min + y_max) / 2,
+        label_color = label_colors[file_levels],
+        stringsAsFactors = FALSE
+      )
+    } else {
+      strip_label_info <- data.frame(
+        file = factor(file_levels, levels = file_levels),
+        label = file_levels,
+        x = start,
+        y = (per_min_free + per_max_free) / 2,
+        label_color = label_colors[file_levels],
+        stringsAsFactors = FALSE
+      )
+    }
+    p_signal <- p_signal +
+      ggplot2::geom_text(
+        data = strip_label_info,
+        ggplot2::aes(x = .data$x, y = .data$y, label = .data$label,
+                     color = .data$label_color),
+        size = base_size / ggplot2::.pt, fontface = "bold",
+        hjust = 1, vjust = 0.5,
+        show.legend = FALSE, inherit.aes = FALSE
+      ) +
+      ggplot2::scale_color_identity()
+  }
+
+  # -- Base theme --
+  base_theme <- switch(theme,
+    classic  = ggplot2::theme_classic(base_size = base_size),
+    bw       = ggplot2::theme_bw(base_size = base_size),
+    minimal  = ggplot2::theme_minimal(base_size = base_size),
+    gray     = ggplot2::theme_gray(base_size = base_size),
+    dark     = ggplot2::theme_dark(base_size = base_size),
+    light    = ggplot2::theme_light(base_size = base_size),
+    void     = ggplot2::theme_void(base_size = base_size),
+    nanopre  = theme_ggmod("nanopre", base_size = base_size),
+    track    = theme_ggmod("track", base_size = base_size, grid = FALSE)
+  )
+
+  # Strip text: hidden for inside/none and for multi-colour strip (the manual
+  # coloured-text layer above draws those labels into the left margin).
+  if (label_pos %in% c("inside", "none") || multi_color_strip) {
+    strip_text <- ggplot2::element_blank()
+  } else {
+    strip_text <- ggplot2::element_text(angle = 0, face = "bold",
+                                         size = base_size,
+                                         hjust = 1, vjust = 0.5,
+                                         color = label_color[1])
+  }
+
+  # Left margin: widen when multi-colour strip labels are drawn outside the
+  # panel. The labels are geom_text at x = start, hjust = 1 (right-aligned),
+  # spilling left into this margin. Text height ~= base_size pt, and a bold
+  # proportional glyph averages ~0.65x its height in width, so reserve ~0.8x
+  # base_size per character (headroom for wide glyphs M/W and the boldest
+  # faces) to avoid the leftmost characters being clipped at the plot edge.
+  margin_l <- if (multi_color_strip)
+    max(12, ceiling(max(nchar(file_levels)) * base_size * 0.8)) else 12
+
+  # Horizontal margins: the x-axis uses expand = 0, so endpoint breaks sit at
+  # the very panel edge and their centred tick labels (e.g. "86,000 kb")
+  # overflow half a label width into the margins. Measure that half-width
+  # precisely (strwidth at the axis font size) instead of guessing, so the
+  # labels clear the canvas edge on BOTH sides.
+  axis_lab_str <- paste0(
+    format(round(max(abs(start), abs(end)) / 1e3), big.mark = ",",
+           scientific = FALSE), " kb")
+  half_lab_pt <- tryCatch({
+    cex_val <- base_size / 12
+    graphics::strwidth(axis_lab_str, units = "inches", cex = cex_val) * 72 / 2
+  }, error = function(e) base_size * 2.2)
+  margin_axis <- max(10, ceiling(half_lab_pt + 16))
+  margin_l <- max(margin_l, margin_axis)
+  margin_r <- margin_axis
+  # A visible left facet strip sits between panel and margin, so the LEFT
+  # endpoint label effectively ends further from the canvas edge than the
+  # right one. Add the estimated strip width to the right margin so both
+  # sides carry the same whitespace.
+  strip_shown <- label_pos == "strip" && !multi_color_strip
+  if (strip_shown) {
+    strip_w <- max(nchar(file_levels)) * 0.62 * base_size + 10
+    margin_r <- margin_r + strip_w
+  }
+
+  # -- Region subtitle --
+  region_label <- sprintf("%s:%s-%s",
+    chrom,
+    format(start, big.mark = ",", scientific = FALSE),
+    format(end,   big.mark = ",", scientific = FALSE))
+
+  # Build bigwig-specific overrides on top of base_theme
+  p_signal <- p_signal + base_theme +
+    ggplot2::ylab("") +
+    # x_label as bottom axis title only when x_label_pos = "bottom". "top"
+    # promotes it to a centred plot title (added on the top panel below);
+    # "none" shows no x-axis label. axis.title.x is blanked above for the
+    # non-bottom cases, so the bottom title simply isn't drawn then.
+    (if (x_label_pos == "bottom") ggplot2::xlab(x_label) else NULL) +
+    ggplot2::coord_cartesian(
+      xlim = c(start, end),
+      ylim = if (y_scale == "fixed" || !is.null(ylim)) c(y_min, y_max) else NULL,
+      expand = FALSE, clip = "off"
+    ) +
+    ggplot2::scale_x_continuous(
+      expand = c(0, 0),
+      position = if (x_axis_pos == "top") "top" else "bottom",
+      breaks = if (is.null(x_axis_breaks)) {
+        ggplot2::waiver()
+      } else if (length(x_axis_breaks) == 1 && is.numeric(x_axis_breaks) &&
+                 x_axis_breaks <= 100 && x_axis_breaks == as.integer(x_axis_breaks)) {
+        # Exactly N evenly-spaced breaks. pretty_breaks(n=) treats n only as a
+        # hint and returns a different count when the range isn't "nicely"
+        # divisible (e.g. it yields 9 breaks for both n=6 and n=10 here).
+        function(limits) round(seq(limits[1], limits[2], length.out = x_axis_breaks))
+      } else {
+        x_axis_breaks
+      },
+      labels = scales::label_number(scale = 1e-3, suffix = " kb")
+    ) +
+    ggplot2::theme(
+      strip.text.y.left  = strip_text,
+      strip.placement    = "outside",
+      strip.background   = ggplot2::element_rect(fill = NA, colour = NA),
+      panel.spacing      = ggplot2::unit(track_space, "cm"),
+      legend.position    = "none",
+      axis.ticks.y       = ggplot2::element_blank(),
+      axis.text.y        = ggplot2::element_blank(),
+      axis.title.y       = ggplot2::element_blank(),
+      axis.text.x        = if (x_axis_pos == "none") {
+        ggplot2::element_blank()
+      } else {
+        ggplot2::element_text(
+          size = base_size,
+          angle = x_axis_angle,
+          hjust = if (x_axis_angle > 0) 1 else 0.5
+        )
+      },
+      axis.ticks.x       = if (x_axis_pos == "none")
+        ggplot2::element_blank() else ggplot2::element_line(),
+      axis.title.x       = if (x_axis_pos == "none" || x_label_pos != "bottom")
+        ggplot2::element_blank() else ggplot2::element_text(),
+      # grid = FALSE (default) blanks panel grid for a clean track background
+      # regardless of the base theme (bw/gray/light all ship grids), so theme
+      # = "bw" renders as a blank white panel + dark frame, like "classic".
+      # grid = TRUE defers to the base theme's panel.grid as before.
+      panel.grid.major  = if (grid) NULL else ggplot2::element_blank(),
+      panel.grid.minor  = if (grid) NULL else ggplot2::element_blank(),
+      # Center the region subtitle + (when x_label_pos = "top") the top title.
+      plot.subtitle     = ggplot2::element_text(hjust = 0.5),
+      plot.title        = ggplot2::element_text(hjust = 0.5, face = "bold"),
+      # only blank the x-axis line when the x-axis itself is suppressed.
+      axis.line.x        = if (x_axis_pos == "none")
+        ggplot2::element_blank() else NULL,
+      plot.margin        = ggplot2::margin(t = 8, r = margin_r, b = 4, l = margin_l)
+    )
+
+  # ============================================================
+  # Build gene annotation track (if requested)
+  # ============================================================
+  gene_model <- NULL
+  n_tx <- 1L
+  if (!is.null(gtf_file) && show_gene_track) {
+    gene_model <- load_gtf_genes(gtf_file, chrom, start, end,
+                                  genes = show_genes,
+                                  transcript_style = transcript_style,
+                                  max_transcripts = max_transcripts,
+                                  gene_biotype = gene_biotype)
+    # Drop genes that only poke into the window at an edge and clip the rest to
+    # the view, so structures don't stick out past the panel (the gene panel
+    # uses clip = "off" to keep labels visible).
+    gene_model <- clip_genes_to_view(gene_model, start, end)
+    # Total transcript rows in the gene panel (capped). Collapse = 1 per gene.
+    if (!is.null(gene_model) && length(gene_model) > 0) {
+      n_tx <- if (!is.null(gene_model[[1]]$transcripts)) {
+        sum(vapply(gene_model, function(gm) {
+          nt <- length(gm$transcripts)
+          if (is.finite(max_transcripts)) as.integer(min(nt, max_transcripts)) else nt
+        }, integer(1)))
+      } else length(gene_model)
+    }
+  }
+
+  # ============================================================
+  # Build auxiliary panels (gene, BED, link)
+  # ============================================================
+
+  # -- Gene panel --
+  p_gene <- NULL
+  if (!is.null(gene_model) && length(gene_model) > 0) {
+    # Scale the gene panel with transcript count: one row per transcript,
+    # fixed row height, so multi-transcript genes get a taller panel.
+    bw_row_h <- 0.5
+    bw_gene_h <- bw_row_h * n_tx
+    p_gene <- ggplot2::ggplot() +
+      layer_gene_model(gene_model, y_position = 0.1, gene_height = bw_gene_h,
+                       exon_height = 0.3,
+                       exon_fill = palette_colors(gene_palette, length(gene_model)),
+                       arrow_break = gene_arrow_break,
+                       transcript_style = transcript_style,
+                       transcript_label = transcript_label,
+                       max_transcripts = max_transcripts,
+                       cds_height_ratio = cds_height_ratio,
+                       gene_label = "gene_name",
+                       label_size = base_size / ggplot2::.pt,
+                       show_gene_len = FALSE,
+                       view_start = start, view_end = end) +
+      ggplot2::coord_cartesian(xlim = c(start, end),
+                               ylim = c(0, 0.1 + bw_gene_h + 0.3),
+                               expand = FALSE, clip = "off") +
+      ggplot2::scale_x_continuous(expand = c(0, 0)) +
+      ggplot2::theme_void() +
+      ggplot2::theme(
+        plot.margin = ggplot2::margin(t = 2, r = 8, b = 0, l = 4))
+  }
+
+  # -- BED panel --
+  p_bed <- NULL
+  if (!is.null(bed_files) && length(bed_files) > 0) {
+    bed_list <- lapply(bed_files, function(bf) {
+      x <- read_bed_annotations(bf, chrom, start, end)
+      if (is.null(x) || nrow(x) == 0) return(NULL)
+      x
+    })
+    bed_list <- bed_list[!vapply(bed_list, is.null, logical(1))]
+    if (length(bed_list) > 0) {
+      bed_df <- do.call(rbind, bed_list)
+      bed_df <- bed_df[bed_df$end >= start & bed_df$start <= end, , drop = FALSE]
+      if (nrow(bed_df) > 0) {
+        bcols <- if (!is.null(bed_color)) rep(bed_color, length.out = nrow(bed_df))
+                 else rep("#E41A1C4D", nrow(bed_df))
+        p_bed <- ggplot2::ggplot(bed_df) +
+          ggplot2::geom_rect(
+            ggplot2::aes(xmin = .data$start, xmax = .data$end),
+            ymin = 0, ymax = 1, fill = bcols, color = NA) +
+          ggplot2::coord_cartesian(xlim = c(start, end), expand = FALSE) +
+          ggplot2::scale_x_continuous(expand = c(0, 0)) +
+          ggplot2::theme_void() +
+          ggplot2::theme(
+            plot.margin = ggplot2::margin(t = 2, r = 8, b = 0, l = 4))
+      }
+    }
+  }
+
+  # -- Link panel --
+  p_link <- NULL
+  if (!is.null(link_data)) {
+    # Accept file paths, data.frame, or a list of data.frames
+    ld <- link_data
+    if (is.character(ld)) {
+      ld_list <- lapply(ld, function(f) {
+        x <- read_bed_annotations(f, chrom, start, end)
+        if (!is.null(x) && nrow(x) > 0) x else NULL
+      })
+      ld_list <- ld_list[!vapply(ld_list, is.null, logical(1))]
+      if (length(ld_list) > 0) ld <- do.call(rbind, ld_list)
+      else ld <- NULL
+    }
+    if (is.data.frame(ld) && nrow(ld) > 0) {
+      # Normalized half-ellipse arcs: apex fixed at link_curvature (capped to
+      # stay inside the panel), independent of span so wide loops aren't
+      # clipped. geom_curve's apex scales with x-span and gets cut off by the
+      # fixed panel ylim — the loop-display bug this replaces.
+      # apex = arc top height in panel units; clamp so arcs stay visible
+      # (>=0.1) and inside the panel (<=0.55, under the 0.6 ylim cap)
+      link_apex <- max(0.1, min(link_curvature, 0.55))
+      arcs <- make_link_arcs(ld$start, ld$end, apex = link_apex)
+      p_link <- ggplot2::ggplot(arcs) +
+        ggplot2::geom_path(
+          ggplot2::aes(x = .data$x, y = .data$y, group = .data$.id),
+          color = link_color, linewidth = 0.5) +
+        ggplot2::coord_cartesian(xlim = c(start, end), expand = FALSE,
+                                 ylim = c(-0.1, 0.6)) +
+        ggplot2::scale_x_continuous(expand = c(0, 0)) +
+        ggplot2::theme_void() +
+        ggplot2::theme(
+          plot.margin = ggplot2::margin(t = 2, r = 8, b = 0, l = 4))
+    }
+  }
+
+  # ============================================================
+  # Assemble panels (order: signal → BED → link → gene)
+  # ============================================================
+  # Gene panel height scales with transcript rows (capped at 12 ratio units)
+  # but must not dwarf the signal tracks — over a multi-transcript gene the
+  # ribbon panel otherwise collapses to a sliver where the peaks are easy to
+  # miss. Boost the signal ratio so it keeps >= ~55% of the stacked height
+  # (bounded at 3x its track-count minimum to keep plots from growing huge).
+  sig_ratio <- max(2, length(file_levels))
+  gene_ratio <- min(max(1, n_tx * 0.5), 12)
+  sig_ratio <- max(sig_ratio, min(gene_ratio * 1.25, sig_ratio * 3))
+  auto_ratio <- c(
+    signal = sig_ratio,
+    bed    = 0.2,
+    link   = 0.5,
+    gene   = gene_ratio
+  )
+
+  # Internal hook: return the component panels (un-assembled) so callers like
+  # plot_bigwig_grid() can recompose them into a flat design matrix for
+  # cross-region alignment. Single-region rendering skips this branch.
+  if (.return_panels) {
+    return(list(
+      signal         = p_signal,
+      gene           = p_gene,
+      bed            = p_bed,
+      link           = p_link,
+      region_label   = region_label,
+      heights_by_type = auto_ratio
+    ))
+  }
+
+  # Build panel list: signal → BED → link → gene (gene at bottom by default)
+  panels <- list(signal = p_signal)
+  panel_heights <- c(signal = if (!is.null(panel_ratio))
+    panel_ratio[1] else auto_ratio["signal"])
+  ri <- if (!is.null(panel_ratio)) 2L else 1L
+
+  # Gene at top (rare) — insert before signal
+  if (!is.null(p_gene) && gene_track_pos == "top") {
+    panels <- c(list(gene = p_gene), panels)
+    gh <- if (!is.null(panel_ratio) && length(panel_ratio) >= ri)
+      panel_ratio[ri] else auto_ratio["gene"]
+    panel_heights <- c(gene = gh, panel_heights)
+    ri <- ri + 1L
+  }
+
+  if (!is.null(p_bed)) {
+    panels <- c(panels, list(bed = p_bed))
+    bh <- if (!is.null(panel_ratio) && length(panel_ratio) >= ri)
+      panel_ratio[ri] else auto_ratio["bed"]
+    panel_heights <- c(panel_heights, bed = bh)
+    ri <- ri + 1L
+  }
+  if (!is.null(p_link)) {
+    panels <- c(panels, list(link = p_link))
+    lh <- if (!is.null(panel_ratio) && length(panel_ratio) >= ri)
+      panel_ratio[ri] else auto_ratio["link"]
+    panel_heights <- c(panel_heights, link = lh)
+    ri <- ri + 1L
+  }
+  # Gene at bottom (default)
+  if (!is.null(p_gene) && gene_track_pos != "top") {
+    panels <- c(panels, list(gene = p_gene))
+    gh <- if (!is.null(panel_ratio) && length(panel_ratio) >= ri)
+      panel_ratio[ri] else auto_ratio["gene"]
+    panel_heights <- c(panel_heights, gene = gh)
+  }
+
+  # -- Region label / x_label placement on the top panel --
+  # x_label_pos = "top" promotes x_label to a centred plot title and drops the
+  # auto region subtitle (the user's label owns the top margin, e.g. when they
+  # pass the coordinate string themselves via x_label). "bottom"/"none" keep
+  # the region subtitle, now centred (plot.subtitle hjust = 0.5 above).
+  if (x_label_pos == "top") {
+    panels[[1]] <- panels[[1]] + ggplot2::labs(title = x_label)
+  } else {
+    panels[[1]] <- panels[[1]] + ggplot2::labs(subtitle = region_label)
+  }
+
+  # -- Hide x-axis on all but bottom panel --
+  if (length(panels) > 1) {
+    for (i in seq_len(length(panels) - 1)) {
+      panels[[i]] <- panels[[i]] +
+        ggplot2::theme(
+          axis.text.x  = ggplot2::element_blank(),
+          axis.ticks.x = ggplot2::element_blank(),
+          axis.title.x = ggplot2::element_blank(),
+          axis.line.x  = ggplot2::element_blank()
+        )
+    }
+  }
+
+  # -- Final assembly --
+  if (length(panels) == 1) {
+    p <- panels[[1]]
+  } else {
+    p <- patchwork::wrap_plots(panels, ncol = 1, heights = panel_heights)
+  }
+
+  total_h <- sum(panel_heights) * 1.1
+  attr(p, "width")  <- width
+  attr(p, "height") <- if (!is.null(height)) height
+                       else max(3, total_h)
+  p
+}
+
+
+#' Plot bigwig tracks for multiple regions or genes in a grid
+#'
+#' Renders each region / gene as a column of tracks (signal +/- BED +/- link +/-
+#' gene) and assembles them with a flat \code{patchwork} design matrix, so the
+#' signal tracks and gene tracks of neighbouring columns align on a shared
+#' baseline. Shared parameters (\code{bw_files}, \code{bw_colors}, etc.) are passed
+#' through \code{...} to \code{\link{plot_bigwig}}.
+#'
+#' A gene-structure track is shown by default whenever a GTF is available
+#' (via \code{gtf_file} or \code{--gtf} in \code{...}); pass
+#' \code{show_gene_track = FALSE} in \code{...} to suppress it.
+#'
+#' @param regions Data frame with columns \code{chrom}, \code{start},
+#'   \code{end}, or a character vector of browser-style region strings
+#'   (\code{"chr:start-end"}).
+#' @param genes Character vector of gene names (requires \code{gtf_file}).
+#' @param gtf_file Path to a bgzip+tabix indexed GTF file (required
+#'   when \code{genes} is used).
+#' @param gtf_tag GTF attribute tag to match genes against (default:
+#'   \code{"gene_name"}). Use \code{"gene_id"} for Ensembl IDs,
+#'   \code{"transcript_id"} for transcript-level queries, or any other
+#'   tag present in your GTF attributes column.
+#' @param ncol Number of columns in the grid (default: 1).
+#' @param upstream Upstream extension (bp) when resolving \code{genes} to
+#'   coordinates (default: 1000). Only used with \code{genes}; ignored for
+#'   \code{regions}.
+#' @param downstream Downstream extension (bp) when resolving \code{genes} to
+#'   coordinates (default: 1000). Only used with \code{genes}; ignored for
+#'   \code{regions}.
+#' @param facet_yscale Y-axis scale mode across panels: \code{"free"}
+#'   (each panel auto-scaled) or \code{"fixed"} (shared y-range across
+#'   all regions). Default: \code{"free"}.
+#' @param row_space Vertical spacing between stacked region bands, as the
+#'   relative height of an empty spacer row (default: \code{0.5}). Set to
+#'   \code{0} to remove inter-band spacing.
+#' @param col_space Horizontal spacing between side-by-side region columns,
+#'   as the relative width of an empty spacer column (default: \code{0.08}).
+#'   Only used when \code{ncol > 1}; set to \code{0} for flush columns or
+#'   increase (e.g. \code{0.3}) for wider separation.
+#' @param region_colors Per-region fill colours, applied to all files within
+#'   each region. When set, file-level \code{bw_colors} are overridden and
+#'   tracks within a region share the same colour. Cannot be used together
+#'   with \code{bw_colors}.
+#' @param ... Other arguments passed to \code{\link{plot_bigwig}} for
+#'   every region (e.g. \code{bw_files}, \code{bw_colors}, \code{gtf_file},
+#'   \code{show_gene_track}).
+#' @return A ggplot2 object assembled by \code{patchwork}, with
+#'   attributes \code{width} and \code{height}.
+#' @seealso [plot_bigwig()]
+#' @export
+plot_bigwig_grid <- function(regions = NULL, genes = NULL,
+                              gtf_file = NULL,
+                              gtf_tag = "gene_name",
+                              ncol = 1,
+                              upstream = 1000,
+                              downstream = 1000,
+                              facet_yscale = c("free", "fixed"),
+                              row_space = 0.5,
+                              col_space = 0.08,
+                              region_colors = NULL, ...) {
+  facet_yscale <- match.arg(facet_yscale)
+  region_list <- list()
+
+  if (!is.null(genes)) {
+    if (is.null(gtf_file))
+      stop("gtf_file is required when using genes.")
+    for (gn in genes) {
+      gcoords <- query_gene_coords(gn, gtf_file, gtf_tag = gtf_tag)
+      if (is.null(gcoords)) {
+        warning("Gene '", gn, "' not found in GTF (field: ", gtf_tag, "), skipping.")
+        next
+      }
+      region_list[[gn]] <- list(
+        chrom = gcoords$chrom,
+        start = max(1L, gcoords$start - upstream),
+        end   = gcoords$end + downstream
+      )
+    }
+  }
+
+  if (!is.null(regions)) {
+    if (is.character(regions)) {
+      for (r in regions) {
+        parsed <- parse_interval(r)
+        if (is.null(parsed)) {
+          warning("Invalid region '", r, "', skipping.")
+          next
+        }
+        region_list[[r]] <- parsed
+      }
+    } else if (is.data.frame(regions)) {
+      stopifnot(all(c("chrom", "start", "end") %in% names(regions)))
+      for (i in seq_len(nrow(regions))) {
+        rname <- rownames(regions)[i]
+        if (is.null(rname) || rname == as.character(i))
+          rname <- sprintf("%s:%d-%d",
+            regions$chrom[i], regions$start[i], regions$end[i])
+        region_list[[rname]] <- list(
+          chrom = as.character(regions$chrom[i]),
+          start = as.integer(regions$start[i]),
+          end   = as.integer(regions$end[i])
+        )
+      }
+    }
+  }
+
+  if (length(region_list) == 0)
+    stop("No valid regions or genes provided.")
+
+  # Build per-region plots
+  dots <- list(...)
+
+  # Validate region_colors vs bw_colors
+  if (!is.null(region_colors) && !is.null(dots$bw_colors)) {
+    stop("`region_colors` and `bw_colors` cannot be used together. ",
+         "Use `region_colors` to colour by region, or `bw_colors` to colour by file.")
+  }
+
+  if (facet_yscale == "fixed") dots$y_scale <- "fixed"
+
+  # Default: show the gene track whenever a GTF is available, so gene-name
+  # and annotated queries render gene structure without forcing the flag.
+  resolved_gtf <- dots$gtf_file %||% gtf_file
+  dots$show_gene_track <- dots$show_gene_track %||% !is.null(resolved_gtf)
+  dots$gtf_file <- resolved_gtf
+
+  # The design matrix needs identical row structure across region columns, so
+  # the gene track is forced to the bottom in grid mode.
+  if (!is.null(dots$gene_track_pos) && !isTRUE(dots$gene_track_pos == "bottom")) {
+    warning("plot_bigwig_grid forces gene_track_pos = 'bottom'; '",
+            dots$gene_track_pos, "' ignored.")
+  }
+  dots$gene_track_pos <- "bottom"
+
+  # Pull grid-only params out of dots (not plot_bigwig() args).
+  grid_ylim   <- dots$ylim
+  grid_height <- dots$height
+  grid_width  <- dots$width
+  dots$ylim   <- NULL
+  dots$height <- NULL
+  dots$width  <- NULL
+
+  # Per-region ratio overrides may be passed as a list (one entry per region),
+  # mirroring grid_ylim. Pull them out of dots and resolve element i in the
+  # build loop below so each region can get its own label/ylim text position.
+  grid_label_ratio <- dots$label_pos_ratio
+  grid_ylim_ratio  <- dots$ylim_pos_ratio
+  dots$label_pos_ratio <- NULL
+  dots$ylim_pos_ratio  <- NULL
+
+  # Fixed y-scale: unify the y-range across regions UP FRONT by pre-scanning
+  # the data, then build every panel once on the global range. This keeps
+  # in-track text (anchored to the y-range) and gridline breaks consistent
+  # across columns. It replaces the old post-hoc coord replacement, which
+  # stretched the coord after the fact and left text positioned by per-region
+  # max (vertical drift) plus mismatched gridline spacing under the new coord.
+  if (facet_yscale == "fixed" && is.null(grid_ylim)) {
+    gmin <- Inf; gmax <- -Inf
+    bwf <- dots$bw_files
+    if (!is.null(bwf) && length(bwf) > 0) {
+      # Enable the call-scoped read cache and match the panel build's default
+      # bin count, so the build loop below hits the cache instead of
+      # decompressing every (file, region) cell a second time
+      if (is.null(bigwig_read_cache)) {
+        bigwig_read_cache <<- new.env(parent = emptyenv())
+        on.exit(bigwig_read_cache <<- NULL, add = TRUE)
+      }
+      for (r in region_list) {
+        for (f in bwf) {
+          nb <- min(max(r$end - r$start + 1L, 1L), 10000L)
+          df <- read_bigwig(f, reconcile_chrom(r$chrom, f), r$start, r$end, bins = nb)
+          if (!is.null(df) && nrow(df) > 0) {
+            gmin <- min(gmin, min(df$score, na.rm = TRUE))
+            gmax <- max(gmax, max(df$score, na.rm = TRUE))
+          }
+        }
+      }
+      if (is.finite(gmin) && is.finite(gmax) && gmax > gmin) {
+        dots$ylim <- c(gmin, gmax + (gmax - gmin) * 0.05)
+      }
+    }
+  }
+
+  n_regions    <- length(region_list)
+  region_names <- names(region_list)
+  if (!is.null(region_colors)) {
+    region_colors <- rep(region_colors, length.out = n_regions)
+  }
+
+  # -- Build component panels per region (un-assembled, via .return_panels) --
+  panels_list <- vector("list", n_regions)
+  for (i in seq_len(n_regions)) {
+    r <- region_list[[i]]
+    args <- c(list(chrom = r$chrom, start = r$start, end = r$end), dots)
+    if (!is.null(region_colors)) {
+      n_files <- length(dots$bw_files %||% character(0))
+      if (n_files > 0) args$bw_colors <- rep(region_colors[i], n_files)
+    }
+    if (!is.null(grid_ylim)) {
+      args$ylim <- if (is.list(grid_ylim))
+        grid_ylim[[min(i, length(grid_ylim))]] else grid_ylim
+    }
+    if (!is.null(grid_label_ratio)) {
+      args$label_pos_ratio <- if (is.list(grid_label_ratio))
+        grid_label_ratio[[min(i, length(grid_label_ratio))]] else grid_label_ratio
+    }
+    if (!is.null(grid_ylim_ratio)) {
+      args$ylim_pos_ratio <- if (is.list(grid_ylim_ratio))
+        grid_ylim_ratio[[min(i, length(grid_ylim_ratio))]] else grid_ylim_ratio
+    }
+    panels_list[[i]] <- tryCatch(
+      do.call(plot_bigwig, c(args, list(.return_panels = TRUE))),
+      error = function(e) {
+        warning("Region '", region_names[i], "' failed: ", e$message)
+        NULL
+      }
+    )
+  }
+
+  ok <- !vapply(panels_list, is.null, logical(1))
+  panels_list   <- panels_list[ok]
+  region_names  <- region_names[ok]
+  if (!is.null(region_colors)) region_colors <- region_colors[ok]
+  n_regions <- length(panels_list)
+  if (n_regions == 0) stop("No regions could be plotted.")
+
+  # -- Determine which panel types are present (assume uniform across regions) --
+  has_gene <- any(vapply(panels_list, function(x) !is.null(x$gene),  logical(1)))
+  has_bed  <- any(vapply(panels_list, function(x) !is.null(x$bed),   logical(1)))
+  has_link <- any(vapply(panels_list, function(x) !is.null(x$link),  logical(1)))
+  type_order <- c("signal")
+  if (has_bed)  type_order <- c(type_order, "bed")
+  if (has_link) type_order <- c(type_order, "link")
+  if (has_gene) type_order <- c(type_order, "gene")
+  n_types <- length(type_order)
+  # Size each panel-type row by the MAXIMUM across regions, so a gene row is tall
+  # enough for the gene with the most transcripts in any column (not just region 1).
+  type_heights <- vapply(type_order, function(ty)
+    max(vapply(panels_list, function(x) x$heights_by_type[[ty]], numeric(1)),
+        na.rm = TRUE), numeric(1))
+
+  # -- Build a flat patchwork design matrix: rows = panel types, cols =
+  #    regions, so sub-panels align across columns. Empty '#' cells are
+  #    inter-column gaps (width = col_space) and inter-band spacers
+  #    (height = row_space). --
+  use_gap_col <- col_space > 0 && ncol > 1
+  n_dcols <- if (use_gap_col) ncol + (ncol - 1) else ncol
+  plot_col <- if (use_gap_col) seq(1, n_dcols, by = 2) else seq_len(ncol)
+
+  n_bands <- ceiling(n_regions / ncol)
+  use_band_gap <- row_space > 0 && n_bands > 1
+
+  # patchwork string designs cap at 26 areas; fall back to area() beyond that.
+  use_area <- n_regions * n_types > 26L
+
+  widths <- if (use_gap_col) c(1, rep(c(col_space, 1), ncol - 1)) else rep(1, ncol)
+
+  design_rows <- character()
+  heights     <- numeric()
+  plot_list   <- list()
+  area_list   <- list()
+  li <- 1L
+  cur_row <- 0L
+
+  for (b in seq_len(n_bands)) {
+    if (use_band_gap && b > 1) {
+      design_rows <- c(design_rows, strrep("#", n_dcols))
+      heights <- c(heights, row_space)
+      cur_row <- cur_row + 1L
+    }
+    band_regs <- seq((b - 1) * ncol + 1L, min(b * ncol, n_regions))
+    for (ty in type_order) {
+      cur_row <- cur_row + 1L
+      heights <- c(heights, type_heights[[ty]])
+      row_chars <- rep("#", n_dcols)
+      for (ji in seq_along(band_regs)) {
+        gi <- band_regs[ji]
+        p <- panels_list[[gi]][[ty]]
+        if (is.null(p)) next
+        col <- plot_col[ji]
+        if (ty == "signal")
+          p <- p + ggplot2::labs(subtitle = region_names[gi])
+        if (use_area) {
+          area_list[[length(area_list) + 1L]] <-
+            patchwork::area(cur_row, col, cur_row, col)
+          plot_list[[length(plot_list) + 1L]] <- p
+        } else {
+          lt <- LETTERS[li]; li <- li + 1L
+          row_chars[col] <- lt
+          plot_list[[lt]] <- p
+        }
+      }
+      if (!use_area) design_rows <- c(design_rows, paste(row_chars, collapse = ""))
+    }
+  }
+
+  if (use_area) {
+    p <- do.call(patchwork::wrap_plots,
+                 c(plot_list, list(design = area_list,
+                                   heights = heights, widths = widths)))
+  } else {
+    p <- do.call(patchwork::wrap_plots,
+                 c(plot_list, list(design = paste(design_rows, collapse = "\n"),
+                                   heights = heights, widths = widths)))
+  }
+
+  n_drows <- length(heights)
+  attr(p, "width")  <- grid_width  %||% (3 + 3 * ncol)
+  # Scale height with the summed row heights (content-driven), not just the row
+  # count, so gene-heavy grids (many transcript rows) get enough vertical room
+  # instead of compressing every track into a short fixed height.
+  attr(p, "height") <- grid_height %||% max(3, sum(heights) * 1.1)
+  p
+}
+
+
+#' Parse highlight region specifications
+#'
+#' Normalises \code{highlight_region} to a data.frame with columns
+#' \code{xmin}, \code{xmax}, \code{color}, \code{alpha}.
+#'
+#' @param x A string \code{"start-end"}, a character vector of intervals,
+#'   or a data.frame with \code{xmin}/\code{xmax} columns.
+#' @param default_color Default fill colour.
+#' @param default_alpha Default alpha transparency.
+#' @return A data.frame with columns xmin, xmax, color, alpha, or NULL.
+#' @keywords internal
+parse_highlight_regions <- function(x, default_color = "#FFE066",
+                                     default_alpha = 0.25) {
+  if (is.null(x)) return(NULL)
+
+  # Character vector of "start-end" strings
+  if (is.character(x)) {
+    if (length(x) == 0) return(NULL)
+    xmin <- integer(0)
+    xmax <- integer(0)
+    for (s in x) {
+      parts <- as.integer(strsplit(s, "[-:]")[[1]])
+      if (length(parts) >= 2 && !any(is.na(parts))) {
+        xmin <- c(xmin, parts[1])
+        xmax <- c(xmax, parts[2])
+      }
+    }
+    if (length(xmin) == 0) return(NULL)
+    return(data.frame(
+      xmin  = xmin,
+      xmax  = xmax,
+      color = rep(default_color, length(xmin)),
+      alpha = rep(default_alpha, length(xmin)),
+      stringsAsFactors = FALSE
+    ))
+  }
+
+  # Data frame form
+  if (is.data.frame(x)) {
+    if (!all(c("xmin", "xmax") %in% names(x))) {
+      if (all(c("start", "end") %in% names(x))) {
+        x$xmin <- x$start
+        x$xmax <- x$end
+      } else {
+        stop("highlight_region data.frame must have 'xmin' and 'xmax' columns")
+      }
+    }
+    if (!"color" %in% names(x)) x$color <- default_color
+    if (!"alpha" %in% names(x)) x$alpha <- default_alpha
+    return(x[, c("xmin", "xmax", "color", "alpha"), drop = FALSE])
+  }
+
+  stop("highlight_region must be a string, character vector, or data.frame")
+}

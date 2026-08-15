@@ -1,0 +1,117 @@
+# Core plotting function
+export(plot_locus)
+export(plot_circos)
+
+# Data input/output
+export(read_mod_bam)
+export(read_ct_bam)
+export(read_rna_bam)
+export(read_modcalls)
+export(write_modcalls)
+export(read_modpos)
+export(write_modpos)
+export(read_bedmethyl)
+export(clear_bedmethyl_cache)
+export(summarize_mod_positions)
+export(write_wgmeth)
+export(run_pipeline)
+
+# Summary visualization functions
+export(plot_mod_frequency)
+export(plot_mod_density)
+export(plot_mod_composition)
+export(plot_mod_landscape)
+export(plot_genome_track)
+export(plot_metagene)
+export(plot_cooccurrence)
+export(plot_summary_composite)
+export(plot_segplot)
+export(plot_scoredist)
+export(plot_scatter)
+export(plot_meth_heatmap)
+export(plot_haplotype)
+export(plot_correlation)
+export(plot_composite)
+export(run_segmeth)
+export(write_segmeth)
+
+# Themes
+export(theme_ggmod)
+export(theme_nanopre)
+export(theme_track)
+export(theme_chrom)
+
+# CLI
+export(ggMod_cli)
+
+# ggplot2 extension interface
+export(layer_mod_marks)
+export(layer_frequency_track)
+export(layer_read_segments)
+export(layer_gene_model)
+export(layer_mod_link)
+export(layer_smoothed_frequency)
+export(layer_smoothed_heatmap)
+export(layer_raw_probability)
+export(layer_coverage)
+export(prepare_per_read_data)
+export(create_frequency_data)
+export(custom_mod_plot)
+
+# Panel functions (6-panel locus plot)
+export(panel_genes)
+export(panel_reads)
+export(panel_mod_link)
+export(panel_raw_prob)
+export(panel_smooth)
+export(panel_coverage)
+
+# Mod-space utilities (used by internal tests)
+export(to_mod_space)
+export(build_mod_space_map)
+export(mod_to_genomic)
+export(build_mod_space_link_data)
+export(auto_mod_space)
+export(subsample_mod_space)
+
+# Smoothing utilities (used by internal tests)
+export(generate_window)
+export(smooth_np)
+export(slide_window)
+export(mask_meth_frac)
+export(auto_smooth_window_size)
+
+# Coverage utilities
+export(calculate_bam_coverage)
+
+# Save utilities
+export(save_plot)
+
+
+# BED annotation utilities
+export(read_bed_annotations)
+export(pack_bed_annotations)
+export(layer_bed_annotations)
+
+# Bigwig utilities
+export(read_bigwig)
+export(bigwig_chroms)
+export(plot_bigwig)
+export(plot_bigwig_grid)
+
+# BED track and link visualization
+export(plot_bed)
+export(plot_link)
+
+useDynLib(ggMod, .registration = TRUE)
+
+import(ggplot2)
+import(patchwork)
+import(Rsamtools)
+import(GenomicRanges)
+import(IRanges)
+importFrom(stats, aggregate, as.formula, density, reshape, setNames)
+importFrom(utils, read.table, write.csv, write.table)
+importFrom(grDevices, adjustcolor, colorRampPalette)
+importFrom(S4Vectors, queryHits)
+importFrom(scales, label_number)

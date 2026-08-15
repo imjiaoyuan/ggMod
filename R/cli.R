@@ -1,0 +1,1725 @@
+#' Define a CLI flag specification
+#'
+#' @param flags Character vector of flag names (e.g. "--mods", or
+#' @param dest Destination name in the result list
+#' @param type Value type: "flag", "neg_flag", "str", "num", "int",
+#' @param default Default value (NULL if not specified)
+#' @param help Help text (used by format_help_from_specs)
+#' @param validate Optional validation: numeric(2) for range c(min, max),
+#' @param category Help-text grouping label (e.g. "Basic", "Smoothing").
+#' @return A named list with keys: flags, dest, type, default, help,
+#' @keywords internal
+flag_spec <- function(
+  flags, dest, type = c(
+    "flag", "neg_flag", "str",
+    "num", "int", "str_list", "num_list"
+  ), default = NULL,
+  help = "", validate = NULL, category = ""
+) {
+  type <- match.arg(type)
+  structure(list(
+    flags    = flags,
+    dest     = dest,
+    type     = type,
+    default  = default,
+    help     = help,
+    validate = validate,
+    category = category
+  ), class = "flag_spec")
+}
+
+# Shared flag specs used by multiple subcommands.
+# Returns a flag_spec directly (not wrapped in list), so callers can
+# splice it into any list(...) call without nesting.
+shared_specs <- function() {
+  list(
+    flag_spec(
+      "--min-prob", "min_prob", "num", NULL,
+      "[legacy] Shorthand for --meth-thresh"
+    ),
+    flag_spec(
+      "--rna", "rna_mode", "flag", FALSE,
+      "RNA modification mode (uses RNA mod naming: m6A, m5C, etc.)"
+    )
+  )
+}
+
+#' Parse CLI arguments according to flag specifications
+#'
+#' @param args Character vector of CLI arguments
+#' @param specs List of flag_spec entries
+#' @param start_idx Integer index in args to start parsing from
+#' @return A named list of parsed argument values
+#' @keywords internal
+parse_flag_args <- function(args, specs, start_idx = 1L) {
+  # Flatten nested lists (shared_specs() returns a list that gets embedded)
+  flat_specs <- list()
+  for (s in specs) {
+    if (inherits(s, "flag_spec")) {
+      flat_specs[[length(flat_specs) + 1L]] <- s
+    } else if (is.list(s)) {
+      for (ss in s) flat_specs[[length(flat_specs) + 1L]] <- ss
+    }
+  }
+  specs <- flat_specs
+  # Initialize result with defaults (first spec per dest wins)
+  result <- list()
+  for (s in specs) {
+    if (!s$dest %in% names(result)) {
+      result[[s$dest]] <- s$default
+    }
+  }
+
+  # Build flag-to-spec mapping
+  flag_map <- list()
+  for (s in specs) {
+    for (f in s$flags) {
+      flag_map[[f]] <- s
+    }
+  }
+
+  i <- start_idx
+  while (i <= length(args)) {
+    arg <- args[i]
+
+    if (arg %in% names(flag_map)) {
+      s <- flag_map[[arg]]
+
+      if (s$type == "flag") {
+        result[[s$dest]] <- TRUE
+        i <- i + 1L
+      } else if (s$type == "neg_flag") {
+        result[[s$dest]] <- FALSE
+        i <- i + 1L
+      } else {
+        # Consume next argument as value
+        if (i + 1L > length(args)) {
+          stop("Missing value for flag: ", arg, call. = FALSE)
+        }
+        val <- args[i + 1L]
+
+        # Parse value according to type
+        parsed <- switch(s$type,
+          str      = val,
+          num      = as.numeric(val),
+          int      = as.integer(val),
+          str_list = strsplit(val, ",")[[1]],
+          num_list = as.numeric(strsplit(val, ",")[[1]]),
+          val
+        )
+        result[[s$dest]] <- parsed
+        i <- i + 2L
+      }
+    } else {
+      if (grepl("^--", arg)) {
+        stop("Unknown flag: ", arg, call. = FALSE)
+      }
+      i <- i + 1L
+    }
+  }
+
+  # Validate — invalid values produce a warning followed by stop().
+  # This prevents silent propagation of illegal arguments to downstream code.
+  for (s in specs) {
+    val <- result[[s$dest]]
+    if (is.null(val) || is.null(s$validate)) next
+
+    if (is.function(s$validate)) {
+      if (!s$validate(val)) {
+        stop(
+          "Invalid value for ", paste(s$flags, collapse = "/"),
+          ": ", val, call. = FALSE
+        )
+      }
+    } else if (is.numeric(s$validate) && length(s$validate) == 2) {
+      if (val < s$validate[1] || val > s$validate[2]) {
+        stop(
+          "Value for ", paste(s$flags, collapse = "/"),
+          " (", val, ") must be in [", s$validate[1], ", ", s$validate[2], "]",
+          call. = FALSE
+        )
+      }
+    } else if (is.character(s$validate)) {
+      if (!val %in% s$validate) {
+        stop(
+          "Value for ", paste(s$flags, collapse = "/"),
+          " must be one of: ", paste(s$validate, collapse = ", "),
+          call. = FALSE
+        )
+      }
+    }
+  }
+
+  result
+}
+
+#' Format a single flag spec for help output
+#' @param s A flag_spec object
+#' @return Character string
+#' @keywords internal
+format_one_spec <- function(s) {
+  flags_str <- paste(s$flags, collapse = ", ")
+  def_str <- format_default(s$default, s$type)
+  sprintf(
+    "  %-30s %s", flags_str,
+    if (nchar(def_str) > 0) {
+      paste0(s$help, " [", def_str, "]")
+    } else {
+      s$help
+    }
+  )
+}
+
+#' Format a default value for display
+#' @param val Default value
+#' @param type Flag type string
+#' @return Formatted string
+#' @keywords internal
+format_default <- function(val, type) {
+  if (is.null(val)) {
+    return("")
+  }
+  if (length(val) == 1 && is.na(val)) {
+    return("")
+  }
+  if (is.logical(val)) {
+    return(if (val) "on" else "off")
+  }
+  if (is.character(val) && length(val) > 1) {
+    return(paste(val, collapse = ","))
+  }
+  if (is.numeric(val) && length(val) > 1) {
+    return(paste(val, collapse = ","))
+  }
+  as.character(val)
+}
+
+#' Format help text from flag specifications
+#'
+#' @param title Help text title
+#' @param usage Usage line
+#' @param specs List of flag_spec entries
+#' @param footer Optional footer text
+#' @param file Output file ("" = stdout)
+#' @keywords internal
+format_help_from_specs <- function(title, usage, specs, footer = NULL, file = "") {
+  # Flatten nested lists (shared_specs() returns a list embedded inside locus_specs)
+  is_spec <- function(x) is.list(x) && !is.null(x$flags)
+  specs <- unlist(lapply(specs, function(x) if (is_spec(x)) list(x) else x),
+                  recursive = FALSE)
+
+  cat(title, "\n\n", file = file)
+  cat("Usage:\n  ", usage, "\n\n", file = file)
+  cat("Options:\n", file = file)
+
+  # Group by category
+  cats <- vapply(specs, function(s) s$category %||% NA_character_, character(1))
+  seen_cats <- character(0)
+
+  for (i in seq_along(specs)) {
+    cat_i <- cats[i]
+    if (nchar(cat_i) > 0 && !cat_i %in% seen_cats) {
+      cat("\n", cat_i, ":\n", file = file)
+      seen_cats <- c(seen_cats, cat_i)
+    }
+    cat(format_one_spec(specs[[i]]), "\n", file = file)
+  }
+
+  if (!is.null(footer)) cat("\n", footer, "\n", file = file)
+}
+
+#' Resolve output path with SVG support
+#'
+#' @param output User-specified output path (NULL = auto-generate)
+#' @param svg_output If TRUE, prefer SVG extension
+#' @param default_stem Default filename stem
+#' @param default_ext Default extension (".pdf")
+#' @return Resolved output path
+#' @keywords internal
+resolve_output_path <- function(output, svg_output = FALSE,
+                                default_stem = "ggmod_output",
+                                default_ext = ".pdf") {
+  if (!is.null(output) && nchar(output) > 0) {
+    return(output)
+  }
+  ext <- if (isTRUE(svg_output)) ".svg" else default_ext
+  file.path(getwd(), paste0(default_stem, ext))
+}
+
+#' Save a ggplot object using its width/height attributes
+#'
+#' @param plot A ggplot object with optional \code{width} and \code{height} attributes.
+#' @param output Output file path.
+#' @param ... Additional arguments passed to \code{ggplot2::ggsave()}.
+#' @return Invisibly returns the output path.
+#' @export
+save_plot <- function(plot, output, ...) {
+  width  <- attr(plot, "width")  %||% 10
+  height <- attr(plot, "height") %||% 8
+  dir.create(dirname(output), showWarnings = FALSE, recursive = TRUE)
+  suppressMessages(ggplot2::ggsave(output, plot,
+    width = width, height = height, limitsize = FALSE, ...))
+  message(sprintf("Saved: %s (%.1f\"x%.1f\")", output, width, height))
+  invisible(output)
+}
+
+#' Locus mode CLI flag specifications
+#'
+#' @return List of flag_spec entries
+#' @keywords internal
+locus_specs <- function() {
+  list(
+    flag_spec("--bams", "bam_files", "str_list", NULL,
+      "BAM files (comma-separated)",
+      category = "Input"
+    ),
+    flag_spec("--ctbams", "ctbam_files", "str_list", NULL,
+      "C/T substitution BAM(s)",
+      category = "Input"
+    ),
+    flag_spec("--modcalls", "modcalls", "str", NULL,
+      "Path to .modcalls directory (pre-extracted mod data)",
+      category = "Input"
+    ),
+    flag_spec("--bedMethyl", "bedmethyl_files", "str_list", NULL,
+      paste("modkit pileup bedMethyl .gz file(s) (per-position aggregate;",
+            "no reads panel)"),
+      category = "Input"
+    ),
+
+    flag_spec("--mods", "mods", "str_list", NULL,
+      "Mod types: 5mC,6mA,...",
+      category = "Basic"
+    ),
+    flag_spec("--meth-thresh", "meth_thresh", "num", 0.8,
+      "Modified base threshold",
+      validate = c(0, 1), category = "Basic"
+    ),
+    flag_spec("--can-thresh", "can_thresh", "num", 0.8,
+      "Canonical base threshold",
+      validate = c(0, 1), category = "Basic"
+    ),
+    flag_spec("--colors", "colors", "str_list", NULL,
+      "Sample colors (HEX,...)",
+      category = "Basic"
+    ),
+    flag_spec("--labels", "labels", "str_list", NULL,
+      "Sample labels",
+      category = "Basic"
+    ),
+    flag_spec("--window", "window", "int", 100L,
+      "Frequency window bp",
+      validate = c(1, 1e7), category = "Basic"
+    ),
+    flag_spec("--panel-ratios", "panel_ratios", "num_list", NULL,
+      "Panel height ratios",
+      category = "Basic"
+    ),
+    flag_spec("--read-linewidth", "read_linewidth", "num", 0.6,
+      "Read line width",
+      validate = c(0, 10), category = "Basic"
+    ),
+    flag_spec("--read-alpha", "read_alpha", "num", 0.4,
+      "Read transparency",
+      validate = c(0, 1), category = "Basic"
+    ),
+    flag_spec("--shape", "shape", "str", "circle",
+      "Mod mark shape",
+      validate = c("circle", "triangle", "square"),
+      category = "Basic"
+    ),
+    flag_spec("--ymin", "ymin", "num", 0,
+      "Freq track y-min",
+      category = "Basic"
+    ),
+    flag_spec("--ymax", "ymax", "num", NA_real_,
+      "Freq track y-max",
+      category = "Basic"
+    ),
+    flag_spec("--highlight", "highlight", "str", NULL,
+      "Highlight region (chr:start-end)",
+      category = "Basic"
+    ),
+    flag_spec("--no-gene", "no_gene", "flag", FALSE,
+      "Skip gene model",
+      category = "Basic"
+    ),
+    flag_spec("--gtf", "gtf_file", "str", NULL,
+      "GTF/GFF annotation file",
+      category = "Basic"
+    ),
+    flag_spec("--output", "output", "str", NULL,
+      "Output file",
+      category = "Basic"
+    ),
+
+    flag_spec("--smooth-window-size", "smooth_window_size", "int", NULL,
+      "Smoothing window size",
+      validate = c(2, 10000), category = "Smoothing"
+    ),
+    flag_spec("--smooth-window-step", "smooth_window_step", "int", 1L,
+      "Sliding window step",
+      validate = c(1, 1000), category = "Smoothing"
+    ),
+    flag_spec("--smooth-func", "smooth_func", "str", "hanning",
+      "Window function",
+      validate = c("hanning", "hamming", "bartlett", "blackman", "flat"),
+      category = "Smoothing"
+    ),
+    flag_spec(c("--show-canonical", "--canonical"), "show_canonical", "flag", TRUE,
+      "Show unmodified marks",
+      category = "Smoothing"
+    ),
+    flag_spec("--no-canonical", "show_canonical", "neg_flag", FALSE,
+      "Hide unmodified marks",
+      category = "Smoothing"
+    ),
+    flag_spec("--smoothed", "show_smoothed", "flag", TRUE,
+      "Show smoothed meth panel",
+      category = "Smoothing"
+    ),
+    flag_spec("--no-smoothed", "show_smoothed", "neg_flag", FALSE,
+      "Hide smoothed meth panel",
+      category = "Smoothing"
+    ),
+    flag_spec("--heatmap", "show_heatmap", "flag", FALSE,
+      "Show smoothed meth as heatmap (tile) instead of lines",
+      category = "Smoothing"
+    ),
+    flag_spec("--no-heatmap", "show_heatmap", "neg_flag", FALSE,
+      "Show smoothed meth as lines (default)",
+      category = "Smoothing"
+    ),
+    flag_spec("--smoothed-csv", "output_csv", "str", NULL,
+      "Export smoothed data to CSV",
+      category = "Smoothing"
+    ),
+    flag_spec("--mask-cutoff", "mask_cutoff", "int", 1L,
+      "Min read coverage for smoothed panel",
+      validate = c(1, 1e6), category = "Smoothing"
+    ),
+    flag_spec("--nomask", "nomask", "flag", FALSE,
+      "Skip low-coverage masking",
+      category = "Smoothing"
+    ),
+    flag_spec("--min-calls", "min_calls", "int", 0L,
+      "Min calls per mod-space position",
+      validate = c(0, 1e6), category = "Smoothing"
+    ),
+    flag_spec("--max-masked-frac", "max_masked_frac", "num", NULL,
+      "Max fraction of masked positions per sample",
+      validate = c(0, 1), category = "Smoothing"
+    ),
+    # --sliding-window-size removed: it forwarded a `sliding_window_size`
+    # param that plot_locus() does not accept (hard crash). The live flag is
+    # --smooth-window-size above.
+
+    flag_spec("--raw-stat", "show_raw_stat", "flag", FALSE,
+      "Show raw probability panel",
+      category = "Panels"
+    ),
+    flag_spec("--no-raw-stat", "show_raw_stat", "neg_flag", FALSE,
+      "Hide raw probability panel",
+      category = "Panels"
+    ),
+    flag_spec("--mod-link", "show_mod_link", "flag", TRUE,
+      "Show mod-space link panel",
+      category = "Panels"
+    ),
+    flag_spec("--no-mod-link", "show_mod_link", "neg_flag", FALSE,
+      "Hide mod-space link panel",
+      category = "Panels"
+    ),
+    flag_spec("--skip-align-plot", "skip_align_plot", "flag", FALSE,
+      "Hide read alignment panel",
+      category = "Panels"
+    ),
+    flag_spec("--plot-coverage", "plot_coverage", "str", NULL,
+      "Coverage track BAM(s); omit to use the sample BAMs (one line per sample)",
+      category = "Panels"
+    ),
+    flag_spec("--show-coverage", "show_coverage", "flag", FALSE,
+      "Draw the per-sample coverage panel",
+      category = "Panels"
+    ),
+    flag_spec("--log-coverage", "log_coverage", "flag", FALSE,
+      "Log-transform coverage",
+      category = "Panels"
+    ),
+    flag_spec("--cover-palette", "cover_palette", "str", "mako",
+      "Coverage palette name",
+      category = "Panels"
+    ),
+    flag_spec("--raw-signal-label", "stat_name", "str", NULL,
+      "Raw signal y-axis label",
+      category = "Panels"
+    ),
+    flag_spec("--coverage-binsize", "coverage_binsize", "int", 500L,
+      "Coverage bin size",
+      validate = c(1, 10000), category = "Panels"
+    ),
+    flag_spec("--coverage-color", "coverage_color", "str", NULL,
+      "Coverage fill color",
+      category = "Panels"
+    ),
+    flag_spec("--coverage-ymin", "coverage_ymin", "num", NULL,
+      "Coverage y-axis minimum",
+      category = "Panels"
+    ),
+    flag_spec("--coverage-ymax", "coverage_ymax", "num", NULL,
+      "Coverage y-axis maximum",
+      category = "Panels"
+    ),
+    flag_spec("--bed", "bed_file", "str", NULL,
+      "BED annotation track (BED3+)",
+      category = "Annotations"
+    ),
+    flag_spec("--hide-bed-label", "hide_bed_label", "flag", FALSE,
+      "Hide BED labels",
+      category = "Annotations"
+    ),
+    flag_spec("--highlight-bed", "highlight_regions", "str", NULL,
+      "Multiple highlights from BED",
+      category = "Annotations"
+    ),
+    flag_spec("--highlight-palette", "highlight_palette", "str", "Blues",
+      "Highlight color palette",
+      category = "Annotations"
+    ),
+    flag_spec("--highlight-alpha", "highlight_alpha", "num", 0.25,
+      "Highlight transparency",
+      validate = c(0, 1), category = "Annotations"
+    ),
+    flag_spec("--genes", "genes", "str_list", NULL,
+      "Filter genes by name",
+      category = "Annotations"
+    ),
+    flag_spec("--hide-gene-labels", "hide_gene_labels", "flag", FALSE,
+      "Hide gene name labels",
+      category = "Annotations"
+    ),
+    flag_spec("--exon-height", "exon_height", "num", 0.8,
+      "Exon rectangle height",
+      validate = c(0, 5), category = "Annotations"
+    ),
+    flag_spec("--exon-width", "exon_width", "num", NULL,
+      "Exon rectangle width",
+      validate = c(0, 5), category = "Annotations"
+    ),
+    flag_spec("--exon-fill", "exon_fill", "str", NULL,
+      "Exon fill color",
+      category = "Annotations"
+    ),
+    flag_spec("--exon-color", "exon_color", "str", NULL,
+      "Exon border color",
+      category = "Annotations"
+    ),
+    flag_spec("--exon-color-by", "exon_color_by", "str", NULL,
+      "Color exons by gene/transcript",
+      validate = c("gene_name", "gene_id", "transcript_name"), category = "Annotations"
+    ),
+    flag_spec("--intron-width", "intron_width", "num", 0.3,
+      "Intron line width",
+      validate = c(0, 10), category = "Annotations"
+    ),
+    flag_spec("--intron-color", "intron_color", "str", "#999999",
+      "Intron line color",
+      category = "Annotations"
+    ),
+    flag_spec("--intron-style", "intron_style", "str", "solid",
+      "Intron line type",
+      validate = c("solid", "dashed", "dotted", "dotdash", "longdash", "twodash"), category = "Annotations"
+    ),
+    flag_spec("--arrow-size", "arrow_size", "num", 0.6,
+      "Strand arrow size",
+      validate = c(0.1, 5), category = "Annotations"
+    ),
+    flag_spec("--arrow-color", "arrow_color", "str", "#666666",
+      "Strand arrow color",
+      category = "Annotations"
+    ),
+    flag_spec("--arrow-type", "arrow_type", "str", "closed",
+      "Arrow head style",
+      validate = c("closed", "open"), category = "Annotations"
+    ),
+    flag_spec("--arrow-break", "arrow_break", "num", 0.1,
+      "Arrow density (0=hide, smaller=more arrows)",
+      validate = c(0, 1), category = "Annotations"
+    ),
+    flag_spec("--gene-label", "gene_label", "str", "gene_name",
+      "Gene label type",
+      validate = c("gene_name", "gene_id", "transcript_name", "none"), category = "Annotations"
+    ),
+    flag_spec("--transcript-style", "transcript_style", "str", "expand",
+      "Transcript display: expand = all isoforms (the genome browser RefSeq All), collapse = merged",
+      validate = c("expand", "collapse"), category = "Annotations"
+    ),
+    flag_spec("--transcript-label", "transcript_label", "str", "collapse",
+      "Label behavior for expanded transcripts",
+      validate = c("collapse", "expand"), category = "Annotations"
+    ),
+    flag_spec("--max-transcripts", "max_transcripts", "int", 0L,
+      "Max transcripts per gene in expand mode (0 = unlimited)",
+      validate = c(0, 1000), category = "Annotations"
+    ),
+    flag_spec("--gene-biotype", "gene_biotype", "str_list", NULL,
+      "Keep only genes with these GTF gene_biotype values (comma-separated, e.g. protein_coding,lncRNA)",
+      category = "Annotations"
+    ),
+    flag_spec("--cds-height-ratio", "cds_height_ratio", "num", 0.5,
+      "UTR height relative to CDS height (default 0.5, the genome browser/)",
+      validate = c(0, 1), category = "Annotations"
+    ),
+    flag_spec("--gene-palette", "gene_palette", "str", "viridis",
+      "Gene color palette",
+      category = "Annotations"
+    ),
+    flag_spec("--gene-color", "gene_color", "str", NULL,
+      "Gene-to-color mapping (Gene=#RRGGBB,...)",
+      category = "Annotations"
+    ),
+
+    flag_spec("--read-marker-size", "read_marker_size", "num", NULL,
+      "Modification marker size",
+      validate = c(0, 20), category = "Display"
+    ),
+    flag_spec("--marker-alpha", "marker_alpha", "num", 1.0,
+      "Marker transparency",
+      validate = c(0, 1), category = "Display"
+    ),
+    flag_spec("--can-marker-color", "can_marker_color", "str", "#000000",
+      "Canonical marker color",
+      category = "Display"
+    ),
+    flag_spec("--meth-shape", "meth_shape", "str", NULL,
+      "Modified mark shape",
+      validate = c("circle", "triangle", "square"), category = "Display"
+    ),
+    flag_spec("--unmeth-shape", "unmeth_shape", "str", NULL,
+      "Unmodified mark shape",
+      validate = c("circle", "triangle", "square"), category = "Display"
+    ),
+    flag_spec("--meth-fill", "meth_fill", "str", NULL,
+      "Modified mark fill color",
+      category = "Display"
+    ),
+    flag_spec("--unmeth-fill", "unmeth_fill", "str", "#000000",
+      "Unmodified mark fill color",
+      category = "Display"
+    ),
+    flag_spec("--meth-color", "meth_color", "str", NULL,
+      "Modified mark border color",
+      category = "Display"
+    ),
+    flag_spec("--unmeth-alpha", "unmeth_alpha", "num", 0.3,
+      "Unmodified mark transparency",
+      validate = c(0, 1), category = "Display"
+    ),
+    flag_spec("--unmeth-size", "unmeth_size", "num", NULL,
+      "Unmodified mark size",
+      validate = c(0, 20), category = "Display"
+    ),
+    flag_spec("--show-read-lines", "show_read_lines", "flag", TRUE,
+      "Draw read backbone lines",
+      category = "Display"
+    ),
+    flag_spec("--no-read-lines", "show_read_lines", "neg_flag", FALSE,
+      "Hide read backbone lines",
+      category = "Display"
+    ),
+    flag_spec("--read-line-type", "read_line_type", "str", "solid",
+      "Read line type",
+      validate = c("solid", "dashed", "dotted", "dotdash", "longdash", "twodash"), category = "Display"
+    ),
+    flag_spec("--read-line-color", "read_line_color", "str", NULL,
+      "Read backbone colour override (default: per-sample colours)",
+      category = "Display"
+    ),
+    flag_spec("--read-newstyle", "read_newstyle", "flag", FALSE,
+      "Accessible-chromatin colouring mode",
+      category = "Display"
+    ),
+    flag_spec("--newstyle-meth-fill", "newstyle_meth_fill", "str", "#DC267F",
+      "Newstyle modified mark fill colour",
+      category = "Display"
+    ),
+    flag_spec("--newstyle-unmeth-fill", "newstyle_unmeth_fill", "str", "#648FFF",
+      "Newstyle canonical mark colour",
+      category = "Display"
+    ),
+    flag_spec("--reads-mask", "reads_mask", "str", NULL,
+      "Mask read sub-intervals",
+      category = "Display"
+    ),
+    flag_spec("--smooth-alpha", "smooth_alpha", "num", 1.0,
+      "Smooth line transparency",
+      validate = c(0, 1), category = "Display"
+    ),
+    flag_spec("--smooth-linewidth", "smooth_linewidth", "num", 1.0,
+      "Smooth line width",
+      validate = c(0, 10), category = "Display"
+    ),
+    flag_spec("--shuffle", "shuffle_samples", "flag", FALSE,
+      "Shuffle sample display order",
+      category = "Display"
+    ),
+
+    flag_spec("--sample-box", "sample_box", "flag", FALSE,
+      "Draw per-sample grouping box behind reads",
+      category = "Labels"
+    ),
+    flag_spec("--sample-label-size", "sample_label_size", "num", 7,
+      "Sample label font size",
+      validate = c(1, 100), category = "Labels"
+    ),
+    flag_spec("--sample-label-family", "sample_label_family", "str", "",
+      "Sample label font family",
+      category = "Labels"
+    ),
+    flag_spec("--sample-label-face", "sample_label_face", "str", "plain",
+      "Sample label font face",
+      validate = c("plain", "bold", "italic", "bold.italic"), category = "Labels"
+    ),
+    flag_spec("--sample-label-angle", "sample_label_angle", "num", 0,
+      "Sample label angle",
+      validate = c(0, 360), category = "Labels"
+    ),
+    flag_spec("--sample-label-position", "sample_label_position", "str", "left",
+      "Sample label position",
+      validate = c("left", "none"), category = "Labels"
+    ),
+    flag_spec("--sample-label-hjust", "sample_label_hjust", "num", 1,
+      "Sample label hjust",
+      validate = c(0, 1), category = "Labels"
+    ),
+    flag_spec("--sample-label-vjust", "sample_label_vjust", "num", 0.5,
+      "Sample label vjust",
+      validate = c(0, 1), category = "Labels"
+    ),
+
+    flag_spec("--no-text", "no_text", "flag", FALSE,
+      "Remove all text",
+      category = "Output"
+    ),
+    flag_spec("--x-limits", "x_limits", "num_list", NULL,
+      "X-axis limits (min,max)",
+      category = "Output"
+    ),
+    flag_spec("--x-breaks", "x_breaks", "str", NULL,
+      "X-axis tick breaks",
+      category = "Output"
+    ),
+    flag_spec("--x-axis-label", "x_axis_label", "str", NULL,
+      "X-axis title",
+      category = "Output"
+    ),
+    flag_spec("--x-axis-label-size", "x_axis_label_size", "num", 10,
+      "X-axis title size",
+      category = "Output"
+    ),
+    flag_spec("--x-axis-text-size", "x_axis_text_size", "num", 8,
+      "X-axis tick label size",
+      category = "Output"
+    ),
+    flag_spec("--x-axis-text-angle", "x_axis_text_angle", "num", 0,
+      "X-axis tick label angle",
+      validate = c(0, 360), category = "Output"
+    ),
+    flag_spec("--x-axis-line-type", "x_axis_line_type", "str", "solid",
+      "X-axis line type",
+      validate = c("solid", "dashed", "dotted", "dotdash", "longdash", "twodash", "blank"),
+      category = "Output"
+    ),
+    flag_spec("--x-axis-line-width", "x_axis_line_width", "num", 0.3,
+      "X-axis line width",
+      validate = c(0, 5), category = "Output"
+    ),
+    flag_spec("--x-axis-position", "x_axis_position", "str", "top",
+      "X-axis position",
+      validate = c("bottom", "top"), category = "Output"
+    ),
+    flag_spec("--width", "plot_width", "num", NULL,
+      "Plot width in inches",
+      validate = c(1, 200), category = "Output"
+    ),
+    flag_spec("--height", "plot_height", "num", NULL,
+      "Plot height in inches",
+      validate = c(1, 200), category = "Output"
+    ),
+    flag_spec("--base-size", "base_size", "num", 10,
+      "Base font size for all text (raise for larger labels on wide regions)",
+      validate = c(4, 40), category = "Output"
+    ),
+    flag_spec("--svg", "svg_output", "flag", FALSE,
+      "Output SVG format",
+      category = "Output"
+    ),
+    flag_spec("--theme", "theme", "str", "bw",
+      "ggplot2 theme",
+      validate = c("bw", "classic", "minimal", "dark", "light", "void", "nanopre", "track", "chrom"),
+      category = "Output"
+    ),
+
+    flag_spec("--ref", "ref_fasta", "str", NULL,
+      "Reference genome FASTA",
+      category = "Motif"
+    ),
+    flag_spec("--motif", "motif", "str", NULL,
+      "Expected motif (e.g. CG)",
+      category = "Motif"
+    ),
+    flag_spec("--motif-size", "motif_size", "int", 2L,
+      "Motif size",
+      validate = c(1, 10), category = "Motif"
+    ),
+
+    flag_spec("--gene", "gene_name", "str", NULL,
+      "Auto-query gene coordinates",
+      category = "Gene/CT"
+    ),
+    flag_spec("--variants", "vcf_file", "str", NULL,
+      "VCF file with variants",
+      category = "Variants"
+    ),
+    flag_spec("--splitvar", "splitvar", "str", NULL,
+      "Variant ID for sample splitting",
+      category = "Variants"
+    ),
+    flag_spec("--variant-palette", "variant_palette", "str", "Set1",
+      "Variant marker color palette",
+      category = "Variants"
+    ),
+    flag_spec("--variant-size", "variant_size", "num", 4,
+      "Size of variant markers",
+      validate = c(0.1, 20), category = "Variants"
+    ),
+
+    flag_spec("--phased", "phased", "flag", FALSE,
+      "Split reads by haplotype (HP)",
+      category = "Advanced"
+    ),
+    flag_spec("--color-by-hp", "color_by_hp", "flag", FALSE,
+      "Color by HP value",
+      category = "Advanced"
+    ),
+    flag_spec("--phasediff", "phasediff", "flag", FALSE,
+      "Show phase difference curve",
+      category = "Advanced"
+    ),
+    flag_spec("--ignore-ps", "ignore_ps", "flag", FALSE,
+      "Ignore PS tag",
+      category = "Advanced"
+    ),
+    flag_spec("--color-by-phase", "color_by_phase", "str", NULL,
+      "Color by phase group",
+      validate = c("hp", "sample"), category = "Advanced"
+    ),
+    flag_spec("--phase-labels", "phase_labels", "str_list", NULL,
+      "HP label mapping (HP1=Name1,HP2=Name2)",
+      category = "Advanced"
+    ),
+    flag_spec("--include-unphased", "include_unphased", "flag", FALSE,
+      "Include unphased reads",
+      category = "Advanced"
+    ),
+    flag_spec("--min-mapq", "min_mapq", "int", 0L,
+      "Min mapping quality",
+      validate = c(0, 60), category = "Advanced"
+    ),
+    flag_spec("--min-calls-per-read", "min_calls_per_read", "int", NULL,
+      "Min mod calls per read",
+      validate = c(1, 1e6), category = "Advanced"
+    ),
+    flag_spec("--min-mod-frac", "min_mods_frac", "num", NULL,
+      "Min modified fraction per read",
+      validate = c(0, 1), category = "Advanced"
+    ),
+    flag_spec("--max-mod-frac", "max_mods_frac", "num", NULL,
+      "Max modified fraction per read",
+      validate = c(0, 1), category = "Advanced"
+    ),
+
+    shared_specs()
+  )
+}
+
+#' Print locus mode help text
+#' @keywords internal
+print_locus_help <- function() {
+  format_help_from_specs(
+    title = "ggMod  -- per-read methylation plots (locus mode)",
+    usage = "Rscript ggMod.R [--bams bam1,bam2] <chr:start-end> [options]",
+    specs = locus_specs(),
+    footer = "Dual-threshold filtering:
+  prob >= meth-thresh -> modified (colored marks)
+  prob <= 1-can-thresh -> canonical (gray marks)
+  Otherwise -> ambiguous, filtered out
+
+Legacy backward-compat: --min-prob N sets meth_thresh=N, can_thresh=1.0
+
+Examples:
+  # Basic locus plot
+  Rscript ggMod.R chr8:105535000-105650000 \\
+      --bams test/NC.bam --mods 5mC
+
+  # Multi-sample
+  Rscript ggMod.R chr8:105535000-105650000 \\
+      --bams test/NC.bam,test/PTFE.bam \\
+      --mods 5mC --smooth-window-size 38 --smooth-func hanning \\
+      --show-canonical --raw-stat \\
+      --labels 'NC,PTFE 400' --colors '#1F77B4,#FF7F0E'
+
+  # Gene lookup
+  Rscript ggMod.R --bams test/NC.bam --gene Agrp --mods 5mC --gtf annot.gtf
+
+  # Native + C/T substitution (WGBS/EM-seq)
+  Rscript ggMod.R chr8:105535000-105650000 \\
+      --bams native.bam --ctbams ct_data.bam --mods 5mC
+
+  # Variant highlighting
+  Rscript ggMod.R chr8:105535000-105650000 \\
+      --bams test/NC.bam --mods 5mC --variants test/variants.vcf.gz
+"
+  )
+}
+
+#' Parse CLI arguments for locus (default) mode
+#'
+#' @param args Character vector of CLI arguments (subcommand already stripped)
+#' @return A named list suitable for do.call(plot_locus, ...) with an extra
+#'   \code{$output} entry for the output path.
+#' @keywords internal
+parse_locus_args <- function(args) {
+  if (length(args) < 1) {
+    stop("Usage: Rscript ggMod.R [--bams bam1,bam2] <chr:start-end> [options]")
+  }
+
+  chrom <- NULL
+  r_start <- NULL
+  r_end <- NULL
+  pos_bams <- NULL
+
+  # Find where flag options start (first --arg)
+  opt_idx <- 1L
+  for (i in seq_along(args)) {
+    if (grepl("^--", args[i])) { opt_idx <- i; break }
+  }
+
+  # Scan only the positional prefix for chr:start-end — scanning flag VALUES
+  # too let e.g. --highlight chr1:100-200 hijack the main region
+  if (opt_idx > 1L) {
+    for (i in seq_len(opt_idx - 1L)) {
+      if (grepl(":", args[i]) && grepl("-", args[i])) {
+        parsed <- parse_interval(args[i])
+        if (!is.null(parsed)) {
+          chrom <- parsed$chrom
+          r_start <- parsed$start
+          r_end <- parsed$end
+          break
+        }
+      }
+    }
+  }
+  # Fallback: chr start end
+  if (is.null(chrom) && length(args) >= 3L) {
+    chr_idx <- which(grepl("^chr", args) & !grepl(":", args))[1]
+    if (!is.na(chr_idx) && chr_idx <= length(args) - 2L) {
+      chrom <- args[chr_idx]
+      r_start <- as.integer(args[chr_idx + 1L])
+      r_end <- as.integer(args[chr_idx + 2L])
+    }
+  }
+  # Collect positional BAM files (args before the first flag)
+  if (opt_idx > 1L) {
+    pre_args <- args[1:(opt_idx - 1L)]
+    bam_candidates <- pre_args[!grepl(":", pre_args) & !grepl("^chr", pre_args)]
+    if (length(bam_candidates) > 0) pos_bams <- unlist(strsplit(bam_candidates, ","))
+  }
+
+  specs <- locus_specs()
+
+  opt <- parse_flag_args(args, specs, start_idx = opt_idx)
+
+  if (!is.null(opt$min_prob)) {
+    # Check whether --meth-thresh was explicitly set
+    has_explicit_meth <- any(grepl("^--meth-thresh$", args))
+    if (!has_explicit_meth) {
+      opt$meth_thresh <- as.numeric(opt$min_prob)
+      if (is.na(opt$meth_thresh))
+        stop("Invalid numeric value for --min-prob: ", opt$min_prob)
+    }
+    # For backward compat, --min-prob also sets can_thresh=1.0
+    has_explicit_can <- any(grepl("^--can-thresh$", args))
+    if (!has_explicit_can) {
+      opt$can_thresh <- 1.0
+    }
+  }
+  opt$min_prob <- NULL # not a plot_locus parameter
+
+  # Parse --gene-color "GeneA=#FF0000,GeneB=#0000FF" into named vector
+  if (!is.null(opt$gene_color) && is.character(opt$gene_color) && length(opt$gene_color) == 1) {
+    pairs <- strsplit(opt$gene_color, ",")[[1]]
+    gc <- character(0)
+    for (pair in pairs) {
+      kv <- strsplit(pair, "=")[[1]]
+      if (length(kv) == 2) gc[trimws(kv[1])] <- trimws(kv[2])
+    }
+    opt$gene_color <- if (length(gc) > 0) gc else NULL
+  }
+
+  bam_files <- if (!is.null(opt$bam_files)) opt$bam_files else pos_bams
+  ctbam_files <- opt$ctbam_files
+  opt$bam_files <- NULL
+  opt$ctbam_files <- NULL # pass separately
+  bedmethyl_files <- opt$bedmethyl_files
+  modcalls <- opt$modcalls
+  if ((is.null(bam_files) || length(bam_files) == 0) &&
+      (is.null(ctbam_files) || length(ctbam_files) == 0) &&
+      (is.null(modcalls) || nchar(modcalls) == 0) &&
+      (is.null(bedmethyl_files) || length(bedmethyl_files) == 0)) {
+    stop("No input provided. Use --bams, --ctbams, --modcalls, --bedMethyl, or a positional BAM arg.")
+  }
+
+  if (is.null(chrom) && !is.null(opt$gene_name)) {
+    message("Looking up gene: ", opt$gene_name)
+    gene_coords <- query_gene_coords(opt$gene_name, opt$gtf_file)
+    if (!is.null(gene_coords)) {
+      chrom <- gene_coords$chrom
+      r_start <- gene_coords$start
+      r_end <- gene_coords$end
+      message(sprintf(
+        "  Found: %s:%d-%d (strand: %s)",
+        chrom, r_start, r_end, gene_coords$strand
+      ))
+    } else {
+      stop("Gene not found: ", opt$gene_name)
+    }
+  }
+
+  if (is.null(chrom) || is.null(r_start) || is.null(r_end)) {
+    stop(
+      "Could not parse genomic region. ",
+      "Expected format: chr:start-end, ",
+      "or use --gene NAME"
+    )
+  }
+
+  opt$output <- resolve_output_path(opt$output, opt$svg_output,
+    default_stem = "ggmod_output"
+  )
+
+  # Remove output-specific keys that plot_locus() doesn't accept
+  output <- opt$output
+  svg_output <- opt$svg_output
+  opt$output <- NULL
+  opt$svg_output <- NULL
+
+  # Read --highlight-bed BED file into structured highlight regions
+  if (!is.null(opt$highlight_regions) && is.character(opt$highlight_regions) &&
+      length(opt$highlight_regions) == 1 && file.exists(opt$highlight_regions)) {
+    bed_df <- read_bed_annotations(opt$highlight_regions, chrom, r_start, r_end)
+    if (nrow(bed_df) > 0) {
+      opt$highlight_regions <- lapply(seq_len(nrow(bed_df)), function(i) {
+        c(bed_df$start[i], bed_df$end[i])
+      })
+    } else {
+      opt$highlight_regions <- NULL
+    }
+  }
+
+  # Build parameter list — opt already has most plot_locus() params
+  params <- opt
+  # Override the few special mappings
+  params$bam_files <- bam_files
+  params$ctbam_files <- ctbam_files
+  params$region <- sprintf("%s:%d-%d", chrom, r_start, r_end)
+  params$show_gene <- !opt$no_gene
+  # Remove CLI-only keys not in plot_locus() signature
+  cli_only <- c("no_gene", "min_prob",
+    "bw_files", "intervals_bed", "highlight_bed", "mark_region_str",
+    "output", "svg_output", "gene_name")
+  for (k in cli_only) params[[k]] <- NULL
+  # --max-transcripts 0 means unlimited on the CLI; plot_locus wants Inf
+  if (is.null(params$max_transcripts) || params$max_transcripts == 0) {
+    params$max_transcripts <- Inf
+  }
+  params$output <- output
+  params
+}
+
+bigwig_specs <- function() {
+  list(
+    flag_spec("--bw", "bw_files", "str_list", NULL,
+      "Bigwig files (comma-separated)",
+      category = "Input"
+    ),
+    flag_spec("--chrom", "chrom", "str", NULL,
+      "Chromosome name",
+      category = "Region"
+    ),
+    flag_spec("--start", "start", "int", NULL,
+      "Region start (1-based)",
+      category = "Region"
+    ),
+    flag_spec("--end", "end", "int", NULL,
+      "Region end (1-based)",
+      category = "Region"
+    ),
+    flag_spec("--region", "region", "str", NULL,
+      "browser-style region string (chr:start-end)",
+      category = "Region"
+    ),
+    flag_spec("--gtf", "gtf_file", "str", NULL,
+      "GTF annotation file for gene track",
+      category = "Annotations"
+    ),
+    flag_spec("--gene", "gene", "str", NULL,
+      "Gene name for coordinate lookup (requires --gtf)",
+      category = "Region"
+    ),
+    flag_spec("--upstream", "upstream", "int", 1000,
+      "Upstream extension (bp); only used with --gene, ignored with a region",
+      validate = c(0, 1e7), category = "Region"
+    ),
+    flag_spec("--downstream", "downstream", "int", 1000,
+      "Downstream extension (bp); only used with --gene, ignored with a region",
+      validate = c(0, 1e7), category = "Region"
+    ),
+    flag_spec("--show-genes", "show_genes", "str_list", NULL,
+      "Filter genes by name (comma-separated)",
+      category = "Annotations"
+    ),
+    flag_spec("--no-gene-track", "show_gene_track", "neg_flag", TRUE,
+      "Hide gene annotation panel",
+      category = "Annotations"
+    ),
+    flag_spec("--gene-track-pos", "gene_track_pos", "str", "bottom",
+      "Gene track position: top or bottom",
+      validate = c("top", "bottom"), category = "Annotations"
+    ),
+    flag_spec("--gene-arrow-break", "gene_arrow_break", "num", 0.1,
+      "Arrow density on gene body (0=hide, smaller=more arrows)",
+      validate = c(0, 1), category = "Annotations"
+    ),
+    flag_spec("--transcript-style", "transcript_style", "str", "expand",
+      "Gene transcript display: expand = all isoforms (the genome browser RefSeq All), collapse = merged",
+      validate = c("expand", "collapse"), category = "Annotations"
+    ),
+    flag_spec("--transcript-label", "transcript_label", "str", "collapse",
+      "Per-transcript labels in expand mode",
+      validate = c("collapse", "expand"), category = "Annotations"
+    ),
+    flag_spec("--max-transcripts", "max_transcripts", "int", 0L,
+      "Max transcripts per gene in expand mode (0 = unlimited)",
+      validate = c(0, 1000), category = "Annotations"
+    ),
+    flag_spec("--gene-biotype", "gene_biotype", "str_list", NULL,
+      "Keep only genes with these GTF gene_biotype values (comma-separated, e.g. protein_coding,lncRNA)",
+      category = "Annotations"
+    ),
+    flag_spec("--cds-height-ratio", "cds_height_ratio", "num", 0.5,
+      "UTR height relative to CDS height (default 0.5, the genome browser/)",
+      validate = c(0, 1), category = "Annotations"
+    ),
+    flag_spec("--bed", "bed_files", "str_list", NULL,
+      "BED annotation files (comma-separated)",
+      category = "Annotations"
+    ),
+    flag_spec("--bed-color", "bed_color", "str_list", NULL,
+      "BED track fill colour(s)",
+      category = "Annotations"
+    ),
+    flag_spec("--bw-labels", "bw_labels", "str_list", NULL,
+      "Display labels (comma-separated)",
+      category = "Display"
+    ),
+    flag_spec("--bw-colors", "bw_colors", "str_list", NULL,
+      "Fill colours (comma-separated hex or names)",
+      category = "Display"
+    ),
+    flag_spec("--bin-size", "binSize", "int", NULL,
+      "Bin size for aggregation (NULL = full resolution)",
+      validate = c(0, 1e6), category = "Processing"
+    ),
+    flag_spec("--bw-alpha", "bw_alpha", "num", 0.7,
+      "Fill transparency (0-1)",
+      validate = c(0, 1), category = "Display"
+    ),
+    flag_spec("--x-label", "x_label", "str", NULL,
+      "X-axis label",
+      category = "Display"
+    ),
+    flag_spec("--label-color", "label_color", "str_list", "black",
+      "Track label colour (one per track, comma-separated)",
+      category = "Display"
+    ),
+    flag_spec("--theme", "theme", "str", "classic",
+      "ggplot2 theme (classic/bw/minimal/gray/dark/light/void/nanopre/track)",
+      validate = c("classic", "bw", "minimal", "gray", "dark", "light",
+                   "void", "nanopre", "track"),
+      category = "Display"
+    ),
+    flag_spec("--output", "output", "str", NULL,
+      "Output file path (.pdf/.svg)",
+      category = "Output"
+    ),
+    flag_spec("--width", "width", "num", 10,
+      "Plot width in inches",
+      category = "Output"
+    ),
+    flag_spec("--height", "height", "num", NULL,
+      "Plot height in inches (auto if NULL)",
+      category = "Output"
+    ),
+    flag_spec("--svg", "svg_output", "flag", FALSE,
+      "Output as SVG",
+      category = "Output"
+    ),
+    flag_spec("--ylim", "ylim", "num_list", NULL,
+      "Y-axis range (min,max). Supports negative values",
+      category = "Display"
+    ),
+    flag_spec("--y-scale", "y_scale", "str", "free",
+      "Y-axis scale: free (per-track) or fixed (shared)",
+      validate = c("free", "fixed"), category = "Display"
+    ),
+    flag_spec("--highlight-region", "highlight_region", "str_list", NULL,
+      "Highlight intervals (comma-separated start-end pairs)",
+      category = "Annotations"
+    ),
+    flag_spec("--highlight-color", "highlight_color", "str_list", "#FFE066",
+      "Highlight region colour(s)",
+      category = "Annotations"
+    ),
+    flag_spec("--highlight-alpha", "highlight_alpha", "num", 0.25,
+      "Highlight region transparency (0-1)",
+      validate = c(0, 1), category = "Annotations"
+    ),
+    flag_spec("--sample-order", "sample_order", "str_list", NULL,
+      "Track display order (comma-separated labels)",
+      category = "Display"
+    ),
+    flag_spec("--baseline-width", "baseline_width", "num", 0.3,
+      "Line width for the y=0 baseline",
+      category = "Display"
+    ),
+    flag_spec("--heatmap", "heatmap", "flag", FALSE,
+      "Render as heatmap tiles instead of bars",
+      category = "Display"
+    ),
+    flag_spec("--heatmap-low", "heatmap_low", "str", "#FFF7EC",
+      "Heatmap low colour",
+      category = "Display"
+    ),
+    flag_spec("--heatmap-high", "heatmap_high", "str", "#1A1A6B",
+      "Heatmap high colour",
+      category = "Display"
+    ),
+    flag_spec("--back-color", "back_color", "flag", FALSE,
+      "Add per-track background shading",
+      category = "Display"
+    ),
+    flag_spec("--no-back-color", "back_color", "neg_flag", FALSE,
+      "No background shading",
+      category = "Display"
+    ),
+    flag_spec("--back-alpha", "back_alpha", "num", 0.15,
+      "Background shading transparency (0-1)",
+      validate = c(0, 1), category = "Display"
+    ),
+    flag_spec("--show-ylim", "show_ylim", "flag", TRUE,
+      "Show y-axis range text inside each track",
+      category = "Display"
+    ),
+    flag_spec("--no-show-ylim", "show_ylim", "neg_flag", FALSE,
+      "No in-track y-axis text",
+      category = "Display"
+    ),
+    flag_spec("--label-pos", "label_pos", "str", "strip",
+      "Label position: strip, inside, or none",
+      validate = c("strip", "inside", "none"), category = "Display"
+    ),
+    flag_spec("--x-axis-pos", "x_axis_pos", "str", "bottom",
+      "X-axis position: bottom, top, or none",
+      validate = c("bottom", "top", "none"), category = "Display"
+    ),
+    flag_spec("--x-label-pos", "x_label_pos", "str", "bottom",
+      "X-axis label position: bottom, top, or none. 'top' promotes the",
+      "x-label to a centred title and hides the region subtitle",
+      validate = c("bottom", "top", "none"), category = "Display"
+    ),
+    flag_spec("--grid", "grid", "flag", FALSE,
+      "Show panel grid lines (default off: clean background)",
+      category = "Display"
+    ),
+    flag_spec("--x-axis-angle", "x_axis_angle", "num", 0,
+      "X-axis text angle (degrees)",
+      validate = c(0, 90), category = "Display"
+    ),
+    flag_spec("--x-axis-breaks", "x_axis_breaks", "str", NULL,
+      "X-axis breaks: integer N or comma-separated positions",
+      category = "Display"
+    ),
+    flag_spec("--track-space", "track_space", "num", 0.5,
+      "Vertical spacing between tracks (cm)",
+      category = "Display"
+    ),
+    flag_spec("--panel-ratio", "panel_ratio", "num_list", NULL,
+      "Panel height ratios (comma-separated)",
+      category = "Display"
+    )
+  )
+}
+
+
+#' @keywords internal
+print_bigwig_help <- function() {
+  format_help_from_specs(
+    title = "ggMod bigwig -- UCSC-style bigwig track browser",
+    usage = "Rscript ggMod.R bigwig <bw1,bw2,...> <chrom:start-end> [options]",
+    specs = bigwig_specs(),
+    footer = "Examples:\n  Rscript ggMod.R bigwig bw1.bw,bw2.bw chr10:93692000-93776000\n  Rscript ggMod.R bigwig --bw bw1.bw --chrom chr10 --start 93692000 --end 93776000"
+  )
+}
+
+
+#' Parse CLI arguments for bigwig mode
+#' @param args Character vector of CLI arguments (subcommand already stripped)
+#' @return Named list for do.call(plot_bigwig, ...) + $output
+#' @keywords internal
+parse_bigwig_args <- function(args) {
+  if (length(args) < 1) {
+    stop("Usage: Rscript ggMod.R bigwig <bw1,bw2,...> <chrom:start-end> [options]")
+  }
+
+  # Try positional: bw1,bw2 chrom:start-end
+  bw_paths <- NULL
+  region_str <- NULL
+  flag_start <- 1L
+
+  if (!grepl("^--", args[1])) {
+    bw_paths <- strsplit(args[1], ",")[[1]]
+    if (length(args) >= 2 && !grepl("^--", args[2])) {
+      region_str <- args[2]
+      flag_start <- 3L
+    } else {
+      flag_start <- 2L
+    }
+  }
+
+  opt <- parse_flag_args(args, bigwig_specs(), start_idx = flag_start)
+  if (is.null(bw_paths)) bw_paths <- opt$bw_files
+  opt$bw_files <- NULL
+
+  # Parse region string (positional overrides --region / --chrom/--start/--end)
+  if (!is.null(region_str)) {
+    opt$region <- region_str
+  }
+
+  if (is.null(bw_paths) || length(bw_paths) == 0) {
+    stop("No bigwig files provided. Use: --bw file1.bw,file2.bw")
+  }
+
+  # Resolve binSize: 0 -> NULL (full resolution)
+  binSize <- opt$binSize
+  if (identical(binSize, 0L)) binSize <- NULL
+
+  # Resolve x_axis_breaks: string -> numeric (single int or comma-sep vector)
+  xab <- opt$x_axis_breaks
+  if (!is.null(xab) && is.character(xab)) {
+    # Parse precisely; malformed input is a hard error, not a silent NULL fallback
+    xab <- if (grepl(",", xab)) {
+      v <- as.numeric(strsplit(xab, ",", fixed = TRUE)[[1]])
+      if (anyNA(v)) stop("invalid --x-axis-breaks (comma-separated numbers): ", xab)
+      v
+    } else {
+      v <- suppressWarnings(as.integer(xab))
+      if (is.na(v)) stop("invalid --x-axis-breaks (single integer): ", xab)
+      v
+    }
+  }
+
+  # Resolve highlight_region: CLI returns str_list (already comma-split);
+  # if a single string contains commas, split it further
+  hr <- opt$highlight_region
+  if (!is.null(hr) && length(hr) == 1 && grepl(",", hr)) {
+    hr <- unlist(strsplit(hr, ","))
+  }
+
+  # Resolve highlight_color: if str_list, use as-is; if single, wrap
+  hc <- opt$highlight_color
+
+  params <- list(
+    bw_files          = bw_paths,
+    chrom             = opt$chrom,
+    start             = opt$start,
+    end               = opt$end,
+    region            = opt$region,
+    bw_labels         = opt$bw_labels,
+    bw_colors         = opt$bw_colors,
+    binSize           = binSize,
+    baseline_width    = opt$baseline_width %||% 0.3,
+    bw_alpha          = opt$bw_alpha %||% 0.7,
+    x_label           = opt$x_label,
+    label_color       = opt$label_color %||% "black",
+    theme             = opt$theme %||% "classic",
+    width             = opt$width %||% 10,
+    height            = opt$height,
+    ylim              = opt$ylim,
+    y_scale           = opt$y_scale %||% "free",
+    highlight_region  = hr,
+    highlight_color   = hc,
+    highlight_alpha   = opt$highlight_alpha %||% 0.25,
+    sample_order      = opt$sample_order,
+    gtf_file          = opt$gtf_file,
+    gene              = opt$gene,
+    upstream          = opt$upstream %||% 1000,
+    downstream        = opt$downstream %||% 1000,
+    show_genes        = opt$show_genes,
+    show_gene_track   = opt$show_gene_track,
+    gene_track_pos    = opt$gene_track_pos %||% "bottom",
+    gene_arrow_break  = opt$gene_arrow_break %||% 0.1,
+    bed_files         = opt$bed_files,
+    bed_color         = opt$bed_color,
+    heatmap           = opt$heatmap %||% FALSE,
+    heatmap_low       = opt$heatmap_low %||% "#FFF7EC",
+    heatmap_high      = opt$heatmap_high %||% "#1A1A6B",
+    back_color        = opt$back_color %||% FALSE,
+    back_alpha        = opt$back_alpha %||% 0.15,
+    show_ylim         = opt$show_ylim,
+    label_pos         = opt$label_pos %||% "strip",
+    x_axis_pos        = opt$x_axis_pos %||% "bottom",
+    x_label_pos       = opt$x_label_pos %||% "bottom",
+    grid              = opt$grid %||% FALSE,
+    x_axis_angle      = opt$x_axis_angle %||% 0,
+    x_axis_breaks     = xab,
+    track_space       = opt$track_space %||% 0.5,
+    panel_ratio       = opt$panel_ratio,
+    transcript_style  = opt$transcript_style %||% "expand",
+    transcript_label  = opt$transcript_label %||% "collapse",
+    gene_biotype      = opt$gene_biotype,
+    # --max-transcripts 0 means unlimited on the CLI; plot_bigwig wants Inf
+    max_transcripts   = if (is.null(opt$max_transcripts) ||
+                            opt$max_transcripts == 0) Inf else opt$max_transcripts,
+    cds_height_ratio  = opt$cds_height_ratio %||% 0.5
+  )
+
+  # show_ylim: spec default is TRUE, so params$show_ylim is never NULL here
+  # (the fallback `if (is.null(...)) <- TRUE` was unreachable)
+
+  params$output <- resolve_output_path(opt$output, opt$svg_output,
+    default_stem = "ggmod_bigwig"
+  )
+  params
+}
+
+segmeth_specs <- function() {
+  list(
+    flag_spec("--bams", "bam_files", "str_list", NULL,
+      "BAM files (comma-separated)",
+      category = "Input"
+    ),
+    flag_spec("--intervals", "intervals_bed", "str", NULL,
+      "BED file with intervals (required)",
+      category = "Required"
+    ),
+    flag_spec("--mods", "mods", "str_list", NULL,
+      "Mod types",
+      category = "Basic"
+    ),
+    flag_spec("--meth-thresh", "meth_thresh", "num", 0.8,
+      "Modified threshold",
+      validate = c(0, 1), category = "Basic"
+    ),
+    flag_spec("--can-thresh", "can_thresh", "num", 0.8,
+      "Canonical threshold",
+      validate = c(0, 1), category = "Basic"
+    ),
+    shared_specs(),
+    flag_spec("--labels", "labels", "str_list", NULL,
+      "Sample labels",
+      category = "Basic"
+    ),
+    flag_spec("--max-reads", "max_reads", "int", NULL,
+      "Max reads per interval",
+      validate = c(1, 1e7), category = "Basic"
+    ),
+    flag_spec("--predict-dmr", "predict_dmr", "flag", FALSE,
+      "Predict differentially methylated regions",
+      category = "DMR"
+    ),
+    flag_spec("--dmr-minreads", "dmr_minreads", "int", 8L,
+      "Min reads for DMR",
+      validate = c(1, 1e6), category = "DMR"
+    ),
+    flag_spec("--dmr-minratio", "dmr_minratio", "num", 0.05,
+      "Min ratio for DMR",
+      validate = c(0, 1), category = "DMR"
+    ),
+    flag_spec("--dmr-maxoverlap", "dmr_maxoverlap", "num", 0.15,
+      "Max overlap for DMR",
+      validate = c(0, 1), category = "DMR"
+    ),
+    flag_spec("--dmr-mindiff", "dmr_mindiff", "num", 0.3,
+      "Min difference for DMR",
+      validate = c(0, 1), category = "DMR"
+    ),
+    flag_spec("--output", "output", "str", NULL,
+      "Output TSV file",
+      category = "Output"
+    )
+  )
+}
+
+#' Print segmeth mode help text
+#' @keywords internal
+print_segmeth_help <- function() {
+  format_help_from_specs(
+    title = "ggMod segmeth -- aggregate methylation over BED intervals",
+    usage = "Rscript ggMod.R segmeth <bam1,bam2> --intervals BED [options]",
+    specs = segmeth_specs(),
+    footer = "Legacy backward-compat: --min-prob N sets meth_thresh=N, can_thresh=1.0"
+  )
+}
+
+#' Parse CLI arguments for segmeth mode
+#' @param args Character vector of CLI arguments (subcommand already stripped)
+#' @return Named list with bam_paths, intervals_bed, output + run_segmeth params
+#' @keywords internal
+parse_segmeth_args <- function(args) {
+  if (length(args) < 1) {
+    stop("Usage: Rscript ggMod.R segmeth <bam1,bam2> --intervals BED [options]")
+  }
+
+  if (grepl("^--", args[1])) {
+    bam_paths <- NULL
+    flag_start <- 1L
+  } else {
+    bam_paths <- strsplit(args[1], ",")[[1]]
+    flag_start <- 2L
+  }
+
+  opt <- parse_flag_args(args, segmeth_specs(), start_idx = flag_start)
+  if (is.null(bam_paths)) bam_paths <- opt$bam_files
+  opt$bam_files <- NULL
+
+  if (!is.null(opt$min_prob)) {
+    if (!any(grepl("^--meth-thresh$", args))) {
+      opt$meth_thresh <- as.numeric(opt$min_prob)
+      if (is.na(opt$meth_thresh))
+        stop("Invalid numeric value for --min-prob: ", opt$min_prob)
+    }
+    if (!any(grepl("^--can-thresh$", args))) {
+      opt$can_thresh <- 1.0
+    }
+  }
+  opt$min_prob <- NULL
+
+  if (is.null(opt$intervals_bed)) {
+    stop("Error: --intervals BED required")
+  }
+
+  if (is.null(opt$output)) {
+    opt$output <- file.path(
+      getwd(),
+      paste0("segmeth_", gsub("\\..*", "", basename(opt$intervals_bed)), ".tsv")
+    )
+  }
+  opt$output <- normalizePath(opt$output, mustWork = FALSE)
+
+  output <- opt$output
+  opt$output <- NULL
+
+  params <- list(
+    bam_paths = bam_paths,
+    intervals_bed = opt$intervals_bed,
+    labels = opt$labels,
+    mods = opt$mods,
+    meth_thresh = opt$meth_thresh,
+    can_thresh = opt$can_thresh,
+    max_reads = opt$max_reads,
+    predict_dmr = opt$predict_dmr,
+    dmr_minreads = opt$dmr_minreads,
+    dmr_minratio = opt$dmr_minratio,
+    dmr_maxoverlap = opt$dmr_maxoverlap,
+    dmr_mindiff = opt$dmr_mindiff,
+    rna_mode = isTRUE(opt$rna_mode),
+    gtf_file = opt$gtf_file
+  )
+  params$output <- output
+  params
+}
+
+wgmeth_specs <- function() {
+  list(
+    flag_spec("--bam", "bam_path", "str", NULL,
+      "BAM file",
+      category = "Input"
+    ),
+    flag_spec("--mods", "mods", "str_list", NULL,
+      "Mod types",
+      category = "Basic"
+    ),
+    flag_spec("--meth-thresh", "meth_thresh", "num", 0.8,
+      "Modified threshold",
+      validate = c(0, 1), category = "Basic"
+    ),
+    flag_spec("--can-thresh", "can_thresh", "num", 0.8,
+      "Canonical threshold",
+      validate = c(0, 1), category = "Basic"
+    ),
+    shared_specs(),
+    flag_spec("--window", "window", "int", 1L,
+      "Window size for binning",
+      validate = c(1, 1e7), category = "Basic"
+    ),
+    flag_spec("--min-coverage", "min_coverage", "int", 1L,
+      "Min coverage per site",
+      validate = c(1, 1e6), category = "Basic"
+    ),
+    flag_spec("--chroms", "chroms", "str_list", NULL,
+      "Chromosomes to process",
+      category = "Basic"
+    ),
+    flag_spec("--dss", "dss", "flag", FALSE,
+      "Output DSS format instead of bedMethyl",
+      category = "Output"
+    ),
+    flag_spec("--output", "output", "str", NULL,
+      "Output TSV file",
+      category = "Output"
+    )
+  )
+}
+
+#' Print wgmeth mode help text
+#' @keywords internal
+print_wgmeth_help <- function() {
+  format_help_from_specs(
+    title = "ggMod wgmeth -- genome-wide bedMethyl/DSS output",
+    usage = "Rscript ggMod.R wgmeth <bam> [options]",
+    specs = wgmeth_specs(),
+    footer = "Legacy backward-compat: --min-prob N sets meth_thresh=N, can_thresh=1.0"
+  )
+}
+
+#' Parse CLI arguments for wgmeth mode
+#' @param args Character vector of CLI arguments (subcommand already stripped)
+#' @return Named list with bam_path, output + write_wgmeth params
+#' @keywords internal
+parse_wgmeth_args <- function(args) {
+  if (length(args) < 1) {
+    stop("Usage: Rscript ggMod.R wgmeth <bam> [options]")
+  }
+
+  if (grepl("^--", args[1])) {
+    bam_path <- NULL
+    flag_start <- 1L
+  } else {
+    bam_path <- args[1]
+    flag_start <- 2L
+  }
+
+  opt <- parse_flag_args(args, wgmeth_specs(), start_idx = flag_start)
+  if (is.null(bam_path)) bam_path <- opt$bam_path
+  opt$bam_path <- NULL
+
+  if (!is.null(opt$min_prob)) {
+    if (!any(grepl("^--meth-thresh$", args))) {
+      opt$meth_thresh <- as.numeric(opt$min_prob)
+      if (is.na(opt$meth_thresh))
+        stop("Invalid numeric value for --min-prob: ", opt$min_prob)
+    }
+    if (!any(grepl("^--can-thresh$", args))) {
+      opt$can_thresh <- 1.0
+    }
+  }
+  opt$min_prob <- NULL
+
+  if (is.null(opt$output)) {
+    opt$output <- file.path(getwd(), "ggmod_wgmeth.tsv")
+  }
+  opt$output <- normalizePath(opt$output, mustWork = FALSE)
+
+  output <- opt$output
+  opt$output <- NULL
+
+  params <- list(
+    bam_path     = bam_path,
+    mods         = opt$mods,
+    meth_thresh  = opt$meth_thresh,
+    can_thresh   = opt$can_thresh,
+    window       = opt$window,
+    min_coverage = opt$min_coverage,
+    chroms       = opt$chroms,
+    format       = if (isTRUE(opt$dss)) "dss" else "bedmethyl",
+    rna_mode     = isTRUE(opt$rna_mode),
+    gtf_file     = opt$gtf_file
+  )
+  params$output <- output
+  params
+}
+
+#' Run the ggMod CLI
+#'
+#' @param args Character vector of CLI arguments (default: commandArgs(TRUE))
+#' @return Invisibly returns NULL. Output is written to files.
+#' @export
+ggMod_cli <- function(args = commandArgs(trailingOnly = TRUE)) {
+  SUBCOMMANDS <- c("segmeth", "wgmeth", "bigwig")
+
+  HELP_FUNS <- list(
+    segmeth = print_segmeth_help,
+    wgmeth  = print_wgmeth_help,
+    bigwig  = print_bigwig_help
+  )
+
+  subcommand <- NULL
+  if (length(args) >= 1L && args[1L] %in% SUBCOMMANDS) {
+    subcommand <- args[1L]
+    args <- args[-1L]
+  }
+
+  if (any(c("--help", "-h") %in% args)) {
+    if (is.null(subcommand)) {
+      print_locus_help()
+    } else if (!is.null(HELP_FUNS[[subcommand]])) {
+      HELP_FUNS[[subcommand]]()
+    }
+    return(invisible(NULL))
+  }
+
+  if (is.null(subcommand)) {
+    if (length(args) < 2L) {
+      print_locus_help()
+      return(invisible(NULL))
+    }
+    parsed <- parse_locus_args(args)
+    output <- parsed$output
+    parsed$output <- NULL
+    p <- do.call(plot_locus, parsed)
+    save_plot(p, output)
+
+  } else if (subcommand == "segmeth") {
+    parsed <- parse_segmeth_args(args)
+    output <- parsed$output
+    parsed$output <- NULL
+    result <- do.call(run_segmeth, parsed)
+    write_segmeth(result, output)
+
+  } else if (subcommand == "wgmeth") {
+    parsed <- parse_wgmeth_args(args)
+    output <- parsed$output
+    parsed$output <- NULL
+    do.call(write_wgmeth, c(parsed, list(output_path = output)))
+
+  } else if (subcommand == "bigwig") {
+    parsed <- parse_bigwig_args(args)
+    output <- parsed$output
+    parsed$output <- NULL
+    p <- do.call(plot_bigwig, parsed)
+    save_plot(p, output)
+  }
+
+  invisible(NULL)
+}

@@ -1,0 +1,357 @@
+#' Shared BAM I/O utilities — used by both DNA and RNA modification pipelines.
+#'
+#' Core functions for MM/ML tag parsing, chunk processing, and coverage
+#' calculation.  DNA-specific logic lives in \code{io-dna-bam.R}; RNA-specific
+#' logic lives in \code{io-rna-bam.R}.
+#'
+#' @keywords internal
+
+#' Assert that a BAM index (.bai) exists, with Windows path fallback
+#'
+#' @param bam_path Path to BAM file
+#' @return The resolved .bai path (invisible)
+#' @keywords internal
+assert_bam_index <- function(bam_path) {
+  bai_path <- paste0(bam_path, ".bai")
+  if (file.exists(bai_path)) return(invisible(bai_path))
+  alt_bai <- sub("\\.bam$", ".bai", bam_path)
+  if (file.exists(alt_bai)) return(invisible(alt_bai))
+  stop(
+    "BAM index not found: ", bai_path, ".\n",
+    "Run: samtools index ", shQuote(bam_path)
+  )
+}
+
+#' Empty modification calls data.frame
+#'
+#' Returns a zero-row data.frame with the standard mod-data column schema.
+#' @return A zero-row data.frame
+#' @keywords internal
+empty_mod_data <- function() {
+  data.frame(
+    read_id = character(0), chr = character(0), pos = integer(0),
+    strand = character(0), mod_code = character(0), mod_name = character(0),
+    probability = numeric(0), read_pos = integer(0), call = character(0),
+    stringsAsFactors = FALSE
+  )
+}
+
+#' Modification tag names to request from scanBam
+#'
+#' SAM mod tags are case-sensitive: uppercase \code{MM}/\code{ML} (2021 spec
+#' draft, dorado/guppy default) and lowercase \code{Mm}/\code{Ml} (current SAM
+#' spec, samtools >= 1.13 rewrite output) are DISTINCT tags. Request both so
+#' either flavour parses; \code{\link{coalesce_mod_tags}} merges them.
+#' @return Character vector of tag names
+#' @keywords internal
+mod_tag_fields <- function() c("MM", "Mm", "ML", "Ml")
+
+#' Coalesce lowercase Mm/Ml tags into MM/ML
+#'
+#' scanBam tag matching is case-sensitive, so a BAM whose reads carry
+#' \code{Mm}/\code{Ml} (current SAM spec) yields an all-NA \code{MM} and the
+#' C parsers silently find no modifications. After requesting both variants
+#' (see \code{\link{mod_tag_fields}}), fold the lowercase flavour into the
+#' uppercase names when the uppercase one is entirely absent.
+#'
+#' @param tag The \code{$tag} list from a scanBam chunk
+#' @return The tag list with \code{MM}/\code{ML} populated and the lowercase
+#'   entries removed
+#' @keywords internal
+coalesce_mod_tags <- function(tag) {
+  if (is.null(tag)) return(tag)
+  for (pair in list(c("MM", "Mm"), c("ML", "Ml"))) {
+    up <- pair[1]; lo <- pair[2]
+    if (!is.null(tag[[lo]])) {
+      # Per-read merge: a chunk can mix flavours (merged BAMs), so filling
+      # only where the uppercase entry is missing keeps every read's calls
+      up_vec <- tag[[up]]
+      miss <- if (is.null(up_vec)) rep(TRUE, length(tag[[lo]])) else
+        vapply(up_vec, function(e) length(e) == 0L || is.na(e), logical(1))
+      if (is.null(up_vec)) {
+        tag[[up]] <- tag[[lo]]
+      } else {
+        tag[[up]][miss] <- tag[[lo]][miss]
+      }
+      tag[[lo]] <- NULL
+    }
+  }
+  tag
+}
+
+#' Drive a chunked BAM scan + rbind loop
+#'
+#' Shared skeleton for read_mod_bam / read_rna_bam / read_ct_bam: opens the BAM
+#' with a yield size, repeatedly scanBam-chunks it, applies \code{process_chunk}
+#' to each chunk, and rbinds the non-empty results. \code{process_chunk(chunk)}
+#' must return a data.frame (possibly 0-row) or NULL; NULL/0-row chunks are
+#' skipped. \code{total_reads} counts every scanned chunk's reads (DNA/RNA
+#' semantics) and the \code{max_reads} cap is checked every iteration.
+#'
+#' @param bam_path BAM file path (index already asserted by caller)
+#' @param sbp ScanBamParam to use
+#' @param max_reads Soft cap on reads scanned (NULL = all)
+#' @param process_chunk function(chunk) -> data.frame | NULL
+#' @param empty_result Value returned when no chunk produced data
+#' @param empty_warn_msg Warning text emitted in that case
+#' @param verbose Print progress messages
+#' @param scan_msg Prefix for the "scanning" message
+#' @return Combined data.frame, or \code{empty_result}
+#' @keywords internal
+read_bam_chunked <- function(bam_path, sbp, max_reads, process_chunk,
+                             empty_result, empty_warn_msg, verbose = TRUE,
+                             scan_msg = "Scanning BAM file: ") {
+  bf <- Rsamtools::BamFile(bam_path)
+  Rsamtools::yieldSize(bf) <-
+    if (!is.null(max_reads)) min(max_reads, 10000L) else 50000L
+  open(bf)
+  on.exit(close(bf), add = TRUE)
+
+  all_data <- list()
+  chunk_idx <- 0L
+  total_reads <- 0L
+  if (verbose) message(scan_msg, bam_path)
+
+  repeat {
+    chunk <- Rsamtools::scanBam(bf, param = sbp)[[1]]
+    if (length(chunk$qname) == 0) break
+    chunk$tag <- coalesce_mod_tags(chunk$tag)
+    if (verbose) message("  Processing ", length(chunk$qname), " reads...")
+
+    dat <- process_chunk(chunk)
+    total_reads <- total_reads + length(chunk$qname)
+    if (!is.null(dat) && nrow(dat) > 0) {
+      chunk_idx <- chunk_idx + 1L
+      all_data[[chunk_idx]] <- dat
+    }
+    if (!is.null(max_reads) && total_reads >= max_reads) break
+  }
+
+  if (chunk_idx == 0L) {
+    warning(empty_warn_msg)
+    return(empty_result)
+  }
+
+  result <- do.call(rbind, all_data)
+  rownames(result) <- NULL
+  if (verbose) {
+    message("Done. Extracted ", nrow(result),
+            " modification calls from ", total_reads, " reads.")
+  }
+  result
+}
+
+#' Process a single chunk of BAM data
+#'
+#' @param chunk List from scanBam
+#' @param meth_thresh Modified base probability threshold (prob >= this -> "modified")
+#' @param can_thresh Canonical base probability threshold (prob <= 1-this -> "canonical")
+#' @param ct_bam If TRUE, parse as C/T substitution data (no MM/ML tags)
+#' @param mods Optional character vector of modification types to keep (NULL = all)
+#' @param keep_ambiguous If TRUE, also keep ambiguous calls
+#' @return data.frame or NULL
+#' @keywords internal
+process_bam_chunk <- function(chunk, meth_thresh = 0.8, can_thresh = 0.8,
+                              ct_bam = FALSE, mods = NULL,
+                              keep_ambiguous = FALSE) {
+  n <- length(chunk$qname)
+
+  # C/T substitution path: use parse_ct_bam_chunk()
+  if (ct_bam) {
+    ct_data <- parse_ct_bam_chunk(chunk,
+      meth_thresh = meth_thresh,
+      can_thresh = can_thresh
+    )
+    if (nrow(ct_data) == 0) {
+      return(empty_mod_data())
+    }
+
+    # Filter ambiguous calls unless keep_ambiguous is TRUE
+    if (!keep_ambiguous) {
+      ct_data <- ct_data[ct_data$call != "ambiguous", , drop = FALSE]
+      if (nrow(ct_data) == 0) {
+        return(empty_mod_data())
+      }
+    }
+
+    # Add chromosome column (from chunk)
+    if (!is.null(chunk$rname) && length(chunk$rname) > 0) {
+      # Map each call's qname back to its chromosome via read index.
+      # NB: match() returns first occurrence — paired-end reads with the same
+      # qname on different chromosomes will get the first mate's chromosome.
+      # This is correct for single-end data and the vast majority of paired-end
+      # data where both mates map to the same chromosome.
+      read_idx <- match(as.character(ct_data$id), as.character(chunk$qname))
+      if (anyNA(read_idx)) {
+        stop("CT BAM: some read IDs in CT data not found in chunk qnames")
+      }
+      ct_data$chr <- as.character(chunk$rname[read_idx])
+    } else {
+      ct_data$chr <- "unknown"
+    }
+
+    # Reorder columns to match expected output
+    result <- data.frame(
+      read_id = ct_data$id,
+      chr = ct_data$chr,
+      pos = ct_data$pos,
+      strand = ct_data$strand,
+      mod_code = ct_data$mod_code,
+      mod_name = ct_data$mod_name,
+      probability = ct_data$probability,
+      read_pos = ct_data$read_pos,
+      call = ct_data$call,
+      stringsAsFactors = FALSE
+    )
+    # Filter by mods if specified (CT BAMs always return 5mC)
+    if (!is.null(mods)) {
+      result <- result[result$mod_name %in% mods, , drop = FALSE]
+    }
+    return(result)
+  }
+
+  # Standard MM/ML-based path — batch C processing with CIGAR→genomic
+  # mapping so `pos` is a reference coordinate, not a read-relative one.
+  result <- process_locus_chunk_full(
+    qnames      = as.character(chunk$qname),
+    seqs        = as.character(chunk$seq),
+    flags       = chunk$flag,
+    mm_tags     = chunk$tag$MM,
+    ml_tags     = chunk$tag$ML,
+    cigars      = as.character(chunk$cigar),
+    ref_starts  = chunk$pos,
+    mods        = mods,
+    meth_thresh = meth_thresh,
+    can_thresh  = can_thresh,
+    keep_ambiguous = keep_ambiguous
+  )
+
+  if (is.null(result) || nrow(result) == 0) {
+    return(empty_mod_data())
+  }
+
+  # Add chromosome column (from chunk)
+  # NB: match() returns first occurrence — paired-end reads with the same
+  # qname on different chromosomes will get the first mate's chromosome.
+  read_idx <- match(as.character(result$id), as.character(chunk$qname))
+  result$chr <- as.character(chunk$rname[read_idx])
+
+  # Rename id→read_id and reorder columns by reference (no data copy).
+  # C_process_locus_chunk_full returns: id, pos, call, mod_name, probability,
+  # mod_code, read_pos, strand — we add chr and reorder.
+  names(result)[names(result) == "id"] <- "read_id"
+  keep_cols <- c("read_id", "chr", "pos", "strand", "mod_code",
+                 "mod_name", "probability", "read_pos", "call")
+  return(result[, keep_cols, drop = FALSE])
+}
+
+
+#' Parse ML tag into probability values
+#'
+#' @param ml_values Raw integer vector from ML:B:C tag
+#' @return Numeric vector of probabilities in [0, 1]
+#' @keywords internal
+parse_ml_tag <- function(ml_values) {
+  if (is.null(ml_values) || length(ml_values) == 0) {
+    return(numeric(0))
+  }
+  # Convert to probability: midpoint of the interval
+  (ml_values + 0.5) / 256
+}
+
+
+#' Convert delta values to read-position indices for a given base type
+#'
+#' @param seq Read sequence (character string, 5'->3')
+#' @param base Target canonical base (e.g., "A", "C")
+#' @param deltas Integer vector of delta (skip count) values
+#' @param from_three_prime If TRUE, count bases from 3' end (for reverse strand MM)
+#' @return Integer vector of 1-based positions in the sequence
+#' @keywords internal
+deltas_to_positions <- function(seq, base, deltas, from_three_prime = FALSE) {
+  if (length(deltas) == 0) {
+    return(integer(0))
+  }
+  deltas_to_positions_cpp(as.character(seq), as.character(base),
+                          as.integer(deltas), isTRUE(from_three_prime))
+}
+
+
+#' Parse all modifications from a single BAM record
+#'
+#' @param seq Read sequence (from SEQ field)
+#' @param flag SAM flag (for strand determination)
+#' @param mm_string MM tag value
+#' @param ml_values ML tag values (raw integer vector)
+#' @return data.frame with columns: read_pos, mod_code, mod_name, probability,
+#' @keywords internal
+parse_read_mods <- function(seq, flag, mm_string, ml_values) {
+  result <- parse_read_mods_cpp(
+    as.character(seq), as.integer(flag),
+    as.character(mm_string), as.integer(ml_values)
+  )
+
+  if (is.null(result) || nrow(result) == 0) {
+    return(NULL)
+  }
+
+  # Map mod codes to full names (e.g., "m" -> "5mC")
+  result$mod_name <- mod_name(result$mod_code)
+  result$mod_name[is.na(result$mod_name)] <- result$mod_code[is.na(result$mod_name)]
+
+  # Remove NA positions (beyond sequence length)
+  result <- result[!is.na(result$read_pos), , drop = FALSE]
+  if (nrow(result) == 0) {
+    return(NULL)
+  }
+  rownames(result) <- NULL
+  result
+}
+
+
+#' Calculate read coverage from a BAM file over a genomic region
+#'
+#' Bins aligned read start positions to produce a coverage profile.
+#'
+#' @param bam_path Path to indexed BAM file.
+#' @param chrom Chromosome name.
+#' @param start Region start (1-based).
+#' @param end Region end (1-based).
+#' @param n_bins Number of bins for coverage profile (default: 500, clamped to
+#'   the number of unique positions).
+#' @param log Logical; if TRUE, log2-transform coverage (default: FALSE).
+#' @return A data.frame with columns \code{pos} (bin midpoint) and
+#'   \code{count} (number of reads starting in the bin), or NULL if
+#'   no reads found.
+#' @export
+calculate_bam_coverage <- function(bam_path, chrom, start, end,
+                                   n_bins = 500L, log = FALSE) {
+  if (length(bam_path) > 1) bam_path <- bam_path[1]
+  sbp <- Rsamtools::ScanBamParam(
+    what = c("pos"),
+    which = GenomicRanges::GRanges(chrom, IRanges::IRanges(start, end))
+  )
+  chunk <- Rsamtools::scanBam(bam_path, param = sbp)[[1]]
+  if (length(chunk$pos) == 0) {
+    return(NULL)
+  }
+
+  positions <- chunk$pos
+  positions <- positions[positions >= start & positions <= end]
+  if (length(positions) == 0) {
+    return(NULL)
+  }
+
+  n_bins <- min(n_bins, length(positions))
+
+  # Call C implementation
+  cpp_result <- calculate_bam_coverage_cpp(positions, start, end, n_bins)
+
+  result <- data.frame(
+    pos   = cpp_result[[1]],
+    count = cpp_result[[2]],
+    stringsAsFactors = FALSE
+  )
+  if (log) result$count <- log2(result$count + 1)
+  result
+}

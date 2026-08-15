@@ -1,0 +1,8 @@
+# ggMod Documentation
+
+- [Data Requirements](data-requirements.md) — input files needed for each mode
+- [Pipeline](pipeline.md) — guided tour: read → QC → locus → segmeth → scoredist → wgmeth → bigwig → layer API
+- [Module Reference](modules.md) — every function grouped by module prefix, with signatures
+- [CLI Reference](cli-reference.md) — the 4 CLI modes (locus, segmeth, wgmeth, bigwig) with all flags and defaults
+
+The authoritative developer reference is `CLAUDE.md` (repo-local, not shipped). For function-level help in R, see `?plot_locus`, `?plot_bigwig`, `?run_segmeth`, etc.

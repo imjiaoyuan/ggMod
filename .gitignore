@@ -1,0 +1,17 @@
+Rplots.pdf
+output/
+test/
+.references/
+skills-lock.json
+.vscode/
+.agents/
+.claude/
+src/*.o
+src/*.so
+src/symbols.rds
+..Rcheck/
+*.pdf
+TODO.md
+docs/audit-report.md
+# Added by code-review-graph
+.code-review-graph/

@@ -1,0 +1,107 @@
+context("RNA BAM I/O and rna_mode")
+
+# RNA BAM fixtures: no real RNA BAM ships with the repo, but the MM/ML tag
+# format is identical to DNA, so the DNA caps_MM_ML BAM exercises the RNA code
+# path (rename, exon filter, post-rename mod filter). Skip when data is absent.
+rna_fixtures <- function() {
+  root <- "."
+  if (!file.exists(file.path(root, "test"))) root <- "../.."
+  bam <- file.path(root, "test/human/dna_bam/MCF7_ATCC.modification_tags.caps_MM_ML.bam")
+  gtf <- file.path(root, "test/human/gtf/Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz")
+  bed <- file.path(root, "test/human/bed/MCF7.example.segments.bed")
+  if (!file.exists(bam) || !file.exists(gtf) || !file.exists(bed)) return(NULL)
+  list(bam = bam, gtf = gtf, bed = bed, region = "chr19:56172382-56187168")
+}
+
+test_that("rna_mod_name maps SAM mod codes to RNA display names", {
+  # DNA/RNA-ambiguous letter codes -> RNA names
+  expect_equal(rna_mod_name(c("m", "a")), c("m5C", "m6A"))
+  # Numeric ChEBI codes -> canonical RNA names (Inosine/pseU/2'Ome)
+  expect_equal(rna_mod_name(c("17596", "17802", "19228")),
+               c("Inosine", "pseU", "2OmeC"))
+  # DNA-only codes resolve to their (DNA) name — no data loss in RNA mode
+  expect_equal(rna_mod_name(c("h", "o")), c("5hmC", "8oxoG"))
+  # Truly unknown codes -> NA
+  expect_true(all(is.na(rna_mod_name(c("Z", "")))))
+})
+
+test_that("read_rna_bam renames mod codes to RNA names", {
+  fx <- rna_fixtures()
+  skip_if(is.null(fx), "RNA/DNA test BAM not available")
+  md <- read_rna_bam(fx$bam, chroms = "chr19", max_reads = 100, verbose = FALSE)
+  expect_s3_class(md, "data.frame")
+  expect_true("mod_code" %in% names(md))
+  expect_true("mod_name" %in% names(md))
+  # mod_code 'm' (5mC in DNA) must surface as the RNA name 'm5C'
+  if (any(md$mod_code == "m")) {
+    expect_true(all(md$mod_name[md$mod_code == "m"] == "m5C"))
+  }
+})
+
+test_that("read_rna_bam filters on RNA names AFTER rename", {
+  fx <- rna_fixtures()
+  skip_if(is.null(fx), "test BAM not available")
+  # `mods = "m5C"` (RNA name) must return rows — proves the filter runs
+  # post-rename (a pre-rename DNA filter on "m5C" would return nothing).
+  md <- read_rna_bam(fx$bam, chroms = "chr19", mods = "m5C",
+                     max_reads = 100, verbose = FALSE)
+  expect_true(!is.null(md) && nrow(md) > 0)
+  expect_true(all(md$mod_name == "m5C"))
+})
+
+test_that("filter_to_exons restricts calls to exon intervals", {
+  fx <- rna_fixtures()
+  skip_if(is.null(fx), "test BAM/GTF not available")
+  exons <- load_exon_regions(fx$gtf)
+  expect_s3_class(exons, "data.frame")
+  expect_true(all(c("chrom", "start", "end") %in% names(exons)))
+  md <- read_rna_bam(fx$bam, chroms = "chr19", max_reads = 100, verbose = FALSE)
+  if (!is.null(md) && nrow(md) > 0) {
+    md_chr19 <- md[md$chr == "chr19", , drop = FALSE]
+    if (nrow(md_chr19) > 0) {
+      filtered <- filter_to_exons(md_chr19, exons[exons$chrom == "chr19", ])
+      expect_lte(nrow(filtered), nrow(md_chr19))  # never more than input
+    }
+  }
+})
+
+test_that("plot_locus renders in rna_mode without crashing", {
+  fx <- rna_fixtures()
+  skip_if(is.null(fx), "test BAM not available")
+  p <- plot_locus(fx$bam, region = fx$region, rna_mode = TRUE, mods = "m5C")
+  expect_s3_class(p, "ggplot")
+  # DNA mode is unaffected (regression guard)
+  p_dna <- plot_locus(fx$bam, region = fx$region, mods = "5mC")
+  expect_s3_class(p_dna, "ggplot")
+})
+
+test_that("plot_locus rna_mode + gtf renders (chr-column regression)", {
+  fx <- rna_fixtures()
+  skip_if(is.null(fx), "test BAM/GTF not available")
+  # Regression: process_locus_chunk_full returns no `chr` column, so the exon
+  # filter crashed with a GRanges seqnames-length error. Setting meth_df$chr
+  # before filter_to_exons fixes it.
+  p <- plot_locus(fx$bam, region = fx$region, rna_mode = TRUE,
+                  mods = "m5C", gtf_file = fx$gtf)
+  expect_s3_class(p, "ggplot")
+})
+
+test_that("run_segmeth rna_mode produces per-interval RNA-name columns", {
+  fx <- rna_fixtures()
+  skip_if(is.null(fx), "test BAM/BED not available")
+  res <- run_segmeth(fx$bam, fx$bed, rna_mode = TRUE, mods = "m5C", verbose = FALSE)
+  expect_s3_class(res, "data.frame")
+  expect_true(any(grepl("_m5C_methfrac$", names(res))))
+  # Absolute counts are sane (position-based: no read-span inflation)
+  meth_col <- grep("_m5C_meth_calls$", names(res), value = TRUE)[1]
+  expect_true(all(res[[meth_col]] >= 0))
+})
+
+test_that("write_wgmeth rna_mode emits RNA-named bedMethyl rows", {
+  fx <- rna_fixtures()
+  skip_if(is.null(fx), "test BAM not available")
+  out <- write_wgmeth(fx$bam, chroms = "chr19", rna_mode = TRUE, mods = "m5C")
+  expect_s3_class(out, "data.frame")
+  expect_true(all(out$mod_name == "m5C"))
+  expect_true(all(c("chrom", "start", "end", "mod_name", "meth_frac") %in% names(out)))
+})

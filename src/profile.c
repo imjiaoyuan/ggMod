@@ -1,0 +1,248 @@
+#include "utils.h"
+
+// ============================================================================
+//  C_bin_frequency — bin positions, count unique reads per bin, compute freq
+// ============================================================================
+SEXP C_bin_frequency(SEXP pos_, SEXP read_id_, SEXP start_, SEXP end_,
+                     SEXP bin_width_, SEXP min_reads_) {
+  int *pos   = INTEGER(pos_);
+  int n      = LENGTH(pos_);
+  int start  = INTEGER(start_)[0];
+  int end    = INTEGER(end_)[0];
+  int bw     = INTEGER(bin_width_)[0];
+  int min_r  = INTEGER(min_reads_)[0];
+
+  if (bw < 1) bw = 1;
+  int n_bins = (end - start + bw - 1) / bw;
+  if (n_bins < 1) n_bins = 1;
+
+  // Plain counters + lazily created read sets: pre-initialising a 16-slot
+  // str_set for every bin cost ~300 B/bin before any data arrived
+  int     *bin_counts = (int *)calloc((size_t)n_bins, sizeof(int));
+  str_set *bin_reads  = (str_set *)calloc((size_t)n_bins, sizeof(str_set));
+  int      n_live = 0;  // number of sets actually initialised
+  if (!bin_counts || !bin_reads) {
+    free(bin_counts); free(bin_reads);
+    Rf_error("OOM in C_bin_frequency (n_bins=%d)", n_bins);
+  }
+
+  for (int i = 0; i < n; i++) {
+    // NA or out-of-range positions are excluded, not clamped into edge bins
+    // (NA_INTEGER - start would also be signed-overflow UB)
+    if (pos[i] == NA_INTEGER || pos[i] < start || pos[i] > end) continue;
+    int bin = (pos[i] - start) / bw;
+    if (bin >= n_bins) bin = n_bins - 1;
+    bin_counts[bin]++;
+    if (bin_reads[bin].cap == 0) { ss_init(&bin_reads[bin], 16); n_live++; }
+    ss_insert(&bin_reads[bin], CHAR(STRING_ELT(read_id_, i)));
+  }
+
+  int_vec out_bins; iv_init(&out_bins, n_bins);
+  for (int i = 0; i < n_bins; i++) {
+    if (bin_reads[i].len >= min_r) iv_push(&out_bins, i);
+  }
+
+  int n_out = out_bins.len;
+  SEXP pos_out   = PROTECT(allocVector(REALSXP, n_out));
+  SEXP freq_out  = PROTECT(allocVector(REALSXP, n_out));
+  SEXP reads_out = PROTECT(allocVector(INTSXP,  n_out));
+  double *p_out  = REAL(pos_out);
+  double *f_out  = REAL(freq_out);
+  int    *r_out  = INTEGER(reads_out);
+
+  for (int j = 0; j < n_out; j++) {
+    int bi = out_bins.data[j];
+    p_out[j] = start + bi * bw + bw / 2.0;
+    r_out[j] = bin_reads[bi].len;
+    f_out[j] = (double)bin_counts[bi] / (double)bin_reads[bi].len;
+  }
+
+  for (int i = 0; i < n_bins; i++) {
+    if (bin_reads[i].cap > 0) ss_free(&bin_reads[i]);
+  }
+  free(bin_counts); free(bin_reads);
+  iv_free(&out_bins);
+
+  const char *names[] = {"pos", "freq", "n_reads", NULL};
+  SEXP cols[] = {pos_out, freq_out, reads_out};
+  SEXP df = make_dataframe(cols, names, 3, n_out);
+  UNPROTECT(3);
+  return df;
+}
+
+
+// ============================================================================
+//  C_metagene_profile — relative position profile with mean + SE per bin
+// ============================================================================
+// C_metagene_profile removed — segfault in hash map init under .Call.
+// Reverted to R implementation in plot_metagene().
+
+
+// ============================================================================
+//  C_cooccurrence_counts — count mod-type co-occurrence per read
+// ============================================================================
+SEXP C_cooccurrence_counts(SEXP read_id_, SEXP mod_name_) {
+  int n = LENGTH(read_id_);
+
+  str_int_map read_nmod; sim_init(&read_nmod, 1024);
+  str_set *read_sets = NULL;
+  int read_sets_cap = 0;
+
+  for (int i = 0; i < n; i++) {
+    const char *rid   = CHAR(STRING_ELT(read_id_, i));
+    const char *mname = CHAR(STRING_ELT(mod_name_, i));
+    int *cnt = sim_get(&read_nmod, rid);
+    if (cnt) {
+      int idx = *cnt - 1;
+      if (!ss_contains(&read_sets[idx], mname)) {
+        ss_insert(&read_sets[idx], mname);
+      }
+    } else {
+      int idx = read_nmod.len;
+      sim_put(&read_nmod, rid, idx + 1);
+      if (idx >= read_sets_cap) {
+        int new_cap = read_sets_cap == 0 ? 1024 : read_sets_cap * 2;
+        str_set *tmp = (str_set *)realloc(read_sets, (size_t)new_cap * sizeof(str_set));
+        if (!tmp) {
+          for (int j = 0; j < read_sets_cap; j++) ss_free(&read_sets[j]);
+          free(read_sets);
+          sim_free(&read_nmod);
+          Rf_error("OOM in C_cooccurrence_counts (realloc)");
+        }
+        read_sets = tmp;
+        for (int j = read_sets_cap; j < new_cap; j++) ss_init(&read_sets[j], 8);
+        read_sets_cap = new_cap;
+      }
+      ss_insert(&read_sets[idx], mname);
+    }
+  }
+
+  int max_types = 0;
+  for (int i = 0; i < read_nmod.len; i++) {
+    int nt = read_sets[i].len;
+    if (nt > max_types) max_types = nt;
+  }
+
+  int_vec type_counts; iv_init(&type_counts, max_types + 1);
+  for (int i = 0; i <= max_types; i++) iv_push(&type_counts, 0);
+  for (int i = 0; i < read_nmod.len; i++) {
+    int nt = read_sets[i].len;
+    if (nt > 0 && nt <= max_types) type_counts.data[nt]++;
+  }
+
+  int n_out = 0;
+  for (int i = 1; i <= max_types; i++) {
+    if (type_counts.data[i] > 0) n_out++;
+  }
+
+  SEXP types_out  = PROTECT(allocVector(INTSXP,  n_out));
+  SEXP reads_out  = PROTECT(allocVector(INTSXP,  n_out));
+  SEXP frac_out   = PROTECT(allocVector(REALSXP, n_out));
+  double total    = (double)read_nmod.len;
+  int    out_idx  = 0;
+  for (int i = 1; i <= max_types; i++) {
+    if (type_counts.data[i] > 0) {
+      INTEGER(types_out)[out_idx] = i;
+      INTEGER(reads_out)[out_idx] = type_counts.data[i];
+      REAL(frac_out)[out_idx]     = (double)type_counts.data[i] / total;
+      out_idx++;
+    }
+  }
+
+  for (int i = 0; i < read_nmod.len; i++) ss_free(&read_sets[i]);
+  free(read_sets);
+  sim_free(&read_nmod);
+  iv_free(&type_counts);
+
+  const char *names[] = {"n_types", "n_reads", "fraction", NULL};
+  SEXP cols[] = {types_out, reads_out, frac_out};
+  SEXP df = make_dataframe(cols, names, 3, n_out);
+  UNPROTECT(3);
+  return df;
+}
+
+
+// ============================================================================
+//  C_extract_methfrac — extract methfrac matrix from segmeth data.frame
+// ============================================================================
+
+// Helper: get double value from data.frame column (handles integer or numeric)
+static inline double col_dbl(SEXP col, int i) {
+  if (TYPEOF(col) == INTSXP) return (double)INTEGER(col)[i];
+  return REAL(col)[i];
+}
+
+SEXP C_extract_methfrac(SEXP df_, SEXP samples_, SEXP mod_, SEXP min_calls_) {
+  int n_rows     = LENGTH(VECTOR_ELT(df_, 0));
+  int n_samples  = LENGTH(samples_);
+  int min_calls  = INTEGER(min_calls_)[0];
+  const char *mod = CHAR(STRING_ELT(mod_, 0));
+
+  SEXP names_s = getAttrib(df_, R_NamesSymbol);
+  int n_cols = LENGTH(names_s);
+
+  int *meth_cols   = (int *)malloc((size_t)n_samples * sizeof(int));
+  int *unmeth_cols = (int *)malloc((size_t)n_samples * sizeof(int));
+  int *frac_cols   = (int *)malloc((size_t)n_samples * sizeof(int));
+  int *valid       = (int *)malloc((size_t)n_samples * sizeof(int));
+  if (!meth_cols || !unmeth_cols || !frac_cols || !valid) {
+    free(meth_cols); free(unmeth_cols); free(frac_cols); free(valid);
+    Rf_error("OOM in C_extract_methfrac");
+  }
+
+  char buf[512];
+  for (int s = 0; s < n_samples; s++) {
+    const char *sname = CHAR(STRING_ELT(samples_, s));
+    meth_cols[s]  = -1;
+    unmeth_cols[s] = -1;
+    frac_cols[s]  = -1;
+    valid[s]      = 0;
+
+    snprintf(buf, sizeof(buf), "%s_%s_meth_calls", sname, mod);
+    for (int c = 0; c < n_cols; c++) {
+      if (strcmp(CHAR(STRING_ELT(names_s, c)), buf) == 0) { meth_cols[s] = c; break; }
+    }
+
+    snprintf(buf, sizeof(buf), "%s_%s_unmeth_calls", sname, mod);
+    for (int c = 0; c < n_cols; c++) {
+      if (strcmp(CHAR(STRING_ELT(names_s, c)), buf) == 0) { unmeth_cols[s] = c; break; }
+    }
+
+    snprintf(buf, sizeof(buf), "%s_%s_methfrac", sname, mod);
+    for (int c = 0; c < n_cols; c++) {
+      if (strcmp(CHAR(STRING_ELT(names_s, c)), buf) == 0) { frac_cols[s] = c; break; }
+    }
+
+    if (meth_cols[s] >= 0 && unmeth_cols[s] >= 0 && frac_cols[s] >= 0) valid[s] = 1;
+  }
+
+  SEXP mat = PROTECT(allocMatrix(REALSXP, n_rows, n_samples));
+  double *mat_data = REAL(mat);
+  SEXP colnames_s = PROTECT(allocVector(STRSXP, n_samples));
+
+  for (int s = 0; s < n_samples; s++) {
+    SET_STRING_ELT(colnames_s, s, STRING_ELT(samples_, s));
+    double *col = mat_data + s * n_rows;
+    if (valid[s]) {
+      SEXP meth_col  = VECTOR_ELT(df_, meth_cols[s]);
+      SEXP unmeth_col = VECTOR_ELT(df_, unmeth_cols[s]);
+      SEXP frac_col  = VECTOR_ELT(df_, frac_cols[s]);
+      for (int i = 0; i < n_rows; i++) {
+        double total = col_dbl(meth_col, i) + col_dbl(unmeth_col, i);
+        col[i] = (total >= (double)min_calls) ? col_dbl(frac_col, i) : NA_REAL;
+      }
+    } else {
+      for (int i = 0; i < n_rows; i++) col[i] = NA_REAL;
+    }
+  }
+
+  setAttrib(mat, R_DimNamesSymbol, R_NilValue);
+  SEXP dimnames = PROTECT(allocVector(VECSXP, 2));
+  SET_VECTOR_ELT(dimnames, 0, R_NilValue);
+  SET_VECTOR_ELT(dimnames, 1, colnames_s);
+  setAttrib(mat, R_DimNamesSymbol, dimnames);
+
+  free(meth_cols); free(unmeth_cols); free(frac_cols); free(valid);
+  UNPROTECT(3);
+  return mat;
+}

@@ -1,0 +1,176 @@
+
+#' Read alignment track - read backbones and modification marks
+#'
+#' @importFrom ggplot2 aes geom_segment geom_point scale_color_manual
+
+
+#' Pack reads to avoid overlaps (assign y-positions)
+#'
+#' @param read_df Data frame with read information (columns: start, end)
+#' @return Data frame with added ypos column
+#' @keywords internal
+pack_reads <- function(read_df) {
+  if (nrow(read_df) == 0) {
+    read_df$ypos <- integer(0)
+    return(read_df)
+  }
+
+  # Sort by start position for efficient packing
+  read_df <- read_df[order(read_df$start), ]
+
+  # Call C++ implementation
+  read_df$ypos <- pack_reads_cpp(read_df$start, read_df$end)
+
+  read_df
+}
+
+
+#' Add modification marks layer
+#'
+#' @param data Modification data (from read_mod_bam)
+#' @param x Aesthetic mapping for x-axis
+#' @param y Aesthetic mapping for y-axis
+#' @param mod_colors Named vector of colors for modification types
+#' @param shape Point shape for modified marks (default: circle = 16)
+#' @param can_shape Point shape for canonical marks (default: circle = 16)
+#' @param size Point size for modified marks
+#' @param can_size Point size for canonical marks
+#' @param alpha Transparency for modified marks
+#' @param can_alpha Transparency for canonical marks
+#' @param can_color Color for canonical marks
+#' @return A ggplot2 layer object
+#' @export
+layer_mod_marks <- function(data, x = aes(x = pos), y = aes(y = yplot),
+                            color_by = c("mod", "sample"),
+                            mod_colors = MOD_COLORS, sample_colors = NULL,
+                            shape = 19, can_shape = 1,
+                            size = 1, can_size = 0.5,
+                            alpha = 0.7, can_alpha = 0.3,
+                            can_color = "#999999") {
+  color_by <- match.arg(color_by)
+
+  if (color_by == "sample" && !"sample" %in% names(data)) {
+    stop("Data must contain 'sample' column when color_by = 'sample'.")
+  }
+  if (color_by == "mod" && !"mod_name" %in% names(data)) {
+    stop("Data must contain 'mod_name' column when color_by = 'mod'.")
+  }
+
+  has_call <- "call" %in% names(data)
+
+  if (!has_call) {
+    # Legacy mode: all data treated as modified
+    if (color_by == "mod") {
+      data$mod_name <- factor(data$mod_name, levels = names(MOD_COLORS))
+      return(list(
+        ggplot2::geom_point(
+          data = data,
+          mapping = ggplot2::aes(x = pos, y = yplot, color = mod_name),
+          shape = shape, size = size, alpha = alpha
+        )
+      ))
+    } else {
+      return(list(
+        ggplot2::geom_point(
+          data = data,
+          mapping = ggplot2::aes(x = pos, y = yplot, color = sample),
+          shape = shape, size = size, alpha = alpha
+        )
+      ))
+    }
+  }
+
+  # Dual-threshold mode
+  meth_mod <- data[data$call == "modified", ]
+  meth_can <- data[data$call == "canonical", ]
+
+  layers <- list()
+
+  if (nrow(meth_mod) > 0) {
+    if (color_by == "mod") {
+      meth_mod$mod_name <- factor(meth_mod$mod_name, levels = names(MOD_COLORS))
+      layers[[length(layers) + 1]] <- ggplot2::geom_point(
+        data = meth_mod,
+        mapping = ggplot2::aes(x = pos, y = yplot, color = mod_name),
+        shape = shape, size = size, alpha = alpha
+      )
+    } else {
+      layers[[length(layers) + 1]] <- ggplot2::geom_point(
+        data = meth_mod,
+        mapping = ggplot2::aes(x = pos, y = yplot, color = sample),
+        shape = shape, size = size, alpha = alpha
+      )
+    }
+  }
+
+  if (nrow(meth_can) > 0) {
+    layers[[length(layers) + 1]] <- ggplot2::geom_point(
+      data = meth_can,
+      mapping = ggplot2::aes(x = pos, y = yplot),
+      shape = can_shape, size = can_size, alpha = can_alpha, color = can_color
+    )
+  }
+
+  layers
+}
+
+
+#' Add read segment layer
+#'
+#' @param data Read data with columns: id, start, end, ypos, sample
+#' @param color Color for read segments
+#' @param linewidth Line width
+#' @param alpha Transparency
+#' @return A ggplot2 layer object
+#' @export
+layer_read_segments <- function(data, color = "#374151",
+                                linewidth = 0.6, alpha = 0.4) {
+  if (!all(c("start", "end", "yplot") %in% names(data))) {
+    stop("Data must contain 'start', 'end', 'yplot' columns")
+  }
+
+  ggplot2::geom_segment(
+    data = data,
+    mapping = aes(x = start, xend = end, y = yplot, yend = yplot),
+    color = color, linewidth = linewidth, alpha = alpha
+  )
+}
+
+
+#' Prepare data for per-read visualization
+#'
+#' @param mod_data Modification data from read_mod_bam()
+#' @param chrom Chromosome name
+#' @param start Region start
+#' @param end Region end
+#' @param max_reads Maximum reads to display (NULL = all)
+#' @param sample_label Sample label for coloring
+#' @return List with prepared data: reads, mods, n_reads, n_rows
+#' @export
+prepare_per_read_data <- function(mod_data, chrom, start, end,
+                                  max_reads = NULL, sample_label = "sample") {
+  if (!is.data.frame(mod_data) || nrow(mod_data) == 0) {
+    return(list(
+      reads = data.frame(), mods = data.frame(),
+      n_reads = 0, n_rows = 0
+    ))
+  }
+
+  reads <- mod_data[mod_data$chr == chrom &
+    mod_data$pos >= start & mod_data$pos <= end, ]
+
+  if (nrow(reads) == 0) {
+    return(list(
+      reads = data.frame(), mods = data.frame(),
+      n_reads = 0, n_rows = 0
+    ))
+  }
+
+  call_col <- if ("call" %in% names(reads)) reads$call else rep("modified", nrow(reads))
+
+  prepare_per_read_data_cpp(
+    reads$read_id, reads$pos, reads$strand,
+    call_col, reads$mod_name, reads$probability,
+    if (is.null(max_reads)) -1L else as.integer(max_reads)
+  )
+}

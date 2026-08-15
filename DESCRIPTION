@@ -1,0 +1,67 @@
+Package: ggMod
+Title: ggplot2-Based Nanopore Modification Visualization
+Version: 0.1.0
+Author: Jiaoyuan
+Maintainer: Jiaoyuan <imjiaoyuan@gmail.com>
+Authors@R: person(family = "Jiaoyuan", email = "imjiaoyuan@gmail.com", role = c("aut", "cre"))
+Description: A ggplot2-based visualization toolkit for DNA methylation
+    and RNA modification landscapes, with seamless support for nanopore
+    and other long-read sequencing data.
+License: MIT + file LICENSE
+URL: https://github.com/imjiaoyuan/ggMod
+BugReports: https://github.com/imjiaoyuan/ggMod/issues
+Encoding: UTF-8
+Imports:
+    ggplot2 (>= 4.0.0),
+    patchwork (>= 1.0.0),
+    Rsamtools (>= 2.6.0),
+    GenomicRanges (>= 1.42.0),
+    IRanges (>= 2.24.0),
+    S4Vectors (>= 0.28.0),
+    scales (>= 1.2.0)
+Suggests:
+    testthat (>= 3.0.0)
+Collate:
+    const.R
+    io-bam-core.R
+    io-ctbam.R
+    io-dna-bam.R
+    io-rna-bam.R
+    io-bed.R
+    io-bigwig.R
+    io-gtf.R
+    io-modcalls.R
+    io-modpos.R
+    io-bedmethyl.R
+    io-parse.R
+    io-vcf.R
+    mod-motif.R
+    mod-threshold.R
+    mod-classify.R
+    proc-phasing.R
+    proc-pipeline.R
+    calc-segmeth.R
+    calc-wgmeth.R
+    xfm-modspace.R
+    xfm-smooth.R
+    pl-locus.R
+    pl-bigwig.R
+    pl-bed.R
+    pl-circular.R
+    pl-composite.R
+    pl-haplotype.R
+    pl-heatmap.R
+    pl-link.R
+    pl-qc.R
+    pl-scatter.R
+    pl-scoredist.R
+    pl-segplot.R
+    pl-themes.R
+    pl-track-coverage.R
+    pl-track-gene.R
+    pl-track-read.R
+    pl-track-smooth.R
+    RcppExports.R
+    cli.R
+Config/roxygen2/version: 8.1.0
+Config/roxygen2/namespace: false

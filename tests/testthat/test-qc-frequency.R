@@ -1,0 +1,203 @@
+context("QC - frequency, density, composition, landscape, track, metagene, cooccurrence, correlation, summary")
+
+# Helper: create minimal mod_data for QC function testing
+make_mod_data <- function(n = 20) {
+  data.frame(
+    read_id = rep(paste0("read", 1:(n/2)), each = 2),
+    chr = rep(c("chr1", "chr2"), each = n/2),
+    pos = as.integer(seq(1000, by = 500, length.out = n)),
+    call = rep(c("modified", "canonical", "modified", "canonical"), length.out = n),
+    mod_name = rep(c("5mC", "6mA"), each = n/2),
+    probability = runif(n, 0, 1),
+    read_pos = seq_len(n),
+    strand = rep(c("+", "-"), length.out = n),
+    stringsAsFactors = FALSE
+  )
+}
+
+make_seg_data <- function() {
+  # plot_correlation expects segmeth output format with ${sample}_${mod}_* columns
+  n_int <- 4
+  samples <- c("SampleA", "SampleB", "SampleC", "SampleD")
+  df <- data.frame(
+    seg_chrom = rep("chr1", n_int),
+    seg_start = seq(1, by = 100, length.out = n_int),
+    seg_end = seq(100, by = 100, length.out = n_int),
+    seg_label = paste0("iv", 1:n_int),
+    interval_id = paste0("iv", 1:n_int),
+    seg_length = rep(100, n_int),
+    mod_name = "5mC",
+    n_modified = as.integer(runif(n_int, 10, 90)),
+    n_canonical = as.integer(runif(n_int, 10, 90)),
+    n_total = 100,
+    meth_frac = runif(n_int, 0, 1),
+    stringsAsFactors = FALSE
+  )
+  # Add per-sample columns
+  for (s in samples) {
+    nm <- runif(n_int, 0, 100)
+    nc <- runif(n_int, 0, 100)
+    df[[paste0(s, "_5mC_meth_calls")]] <- as.integer(nm)
+    df[[paste0(s, "_5mC_unmeth_calls")]] <- as.integer(nc)
+    df[[paste0(s, "_5mC_methfrac")]] <- nm / (nm + nc)
+  }
+  df
+}
+
+# ── plot_mod_frequency ──
+
+test_that("plot_mod_frequency returns ggplot", {
+  mod_data <- make_mod_data()
+  result <- plot_mod_frequency(mod_data)
+  expect_s3_class(result, "ggplot")
+})
+
+test_that("plot_mod_frequency filters to top_n mods", {
+  mod_data <- make_mod_data(40)
+  mod_data$mod_name <- rep(c("5mC", "5hmC", "6mA", "m6A"), each = 10)
+  result <- plot_mod_frequency(mod_data, top_n = 2)
+  expect_s3_class(result, "ggplot")
+})
+
+test_that("plot_mod_frequency handles single mod type", {
+  mod_data <- make_mod_data(10)
+  mod_data$mod_name <- "5mC"
+  result <- plot_mod_frequency(mod_data)
+  expect_s3_class(result, "ggplot")
+})
+
+# ── plot_mod_density ──
+
+test_that("plot_mod_density returns ggplot with separate facets", {
+  mod_data <- make_mod_data(40)
+  result <- plot_mod_density(mod_data, separate = TRUE)
+  expect_s3_class(result, "ggplot")
+})
+
+test_that("plot_mod_density returns ggplot with combined view", {
+  mod_data <- make_mod_data(40)
+  result <- plot_mod_density(mod_data, separate = FALSE)
+  expect_s3_class(result, "ggplot")
+})
+
+# ── plot_mod_composition ──
+
+test_that("plot_mod_composition returns ggplot", {
+  mod_data <- make_mod_data(40)
+  result <- plot_mod_composition(mod_data)
+  expect_s3_class(result, "ggplot")
+})
+
+# ── plot_mod_landscape ──
+
+test_that("plot_mod_landscape returns ggplot", {
+  mod_data <- make_mod_data(40)
+  result <- plot_mod_landscape(mod_data, bin_width = 1e5)
+  expect_s3_class(result, "ggplot")
+})
+
+test_that("plot_mod_landscape filters by chroms", {
+  mod_data <- make_mod_data(40)
+  result <- plot_mod_landscape(mod_data, bin_width = 1e5, chroms = "chr1")
+  expect_s3_class(result, "ggplot")
+})
+
+# ── plot_genome_track ──
+
+test_that("plot_genome_track returns ggplot", {
+  mod_data <- make_mod_data(40)
+  result <- plot_genome_track(mod_data, chrom = "chr1")
+  expect_s3_class(result, "ggplot")
+})
+
+test_that("plot_genome_track with loess smoothing", {
+  mod_data <- make_mod_data(50)
+  result <- plot_genome_track(mod_data, chrom = "chr1", smooth_method = "loess",
+                              smooth_span = 0.2)
+  expect_s3_class(result, "ggplot")
+})
+
+test_that("plot_genome_track with no smoothing", {
+  mod_data <- make_mod_data(50)
+  result <- plot_genome_track(mod_data, chrom = "chr1", smooth_method = "none")
+  expect_s3_class(result, "ggplot")
+})
+
+test_that("plot_genome_track with custom bin_width", {
+  mod_data <- make_mod_data(50)
+  result <- plot_genome_track(mod_data, chrom = "chr1", bin_width = 500)
+  expect_s3_class(result, "ggplot")
+})
+
+# ── plot_metagene ──
+
+test_that("plot_metagene returns ggplot", {
+  mod_data <- make_mod_data(40)
+  result <- plot_metagene(mod_data, n_bins = 50)
+  expect_s3_class(result, "ggplot")
+})
+
+test_that("plot_metagene with custom n_bins", {
+  mod_data <- make_mod_data(40)
+  result <- plot_metagene(mod_data, n_bins = 20)
+  expect_s3_class(result, "ggplot")
+})
+
+# ── plot_cooccurrence ──
+
+test_that("plot_cooccurrence returns ggplot", {
+  mod_data <- make_mod_data(40)
+  mod_data$mod_name <- rep(c("5mC", "5hmC", "6mA", "m6A"), length.out = 40)
+  result <- plot_cooccurrence(mod_data)
+  expect_s3_class(result, "ggplot")
+})
+
+# ── plot_correlation ──
+
+test_that("plot_correlation returns ggplot", {
+  seg_data <- make_seg_data()
+  result <- plot_correlation(seg_data)
+  expect_s3_class(result, "ggplot")
+})
+
+test_that("plot_correlation with spearman method", {
+  seg_data <- make_seg_data()
+  result <- plot_correlation(seg_data, method = "spearman")
+  expect_s3_class(result, "ggplot")
+})
+
+test_that("plot_correlation with no reorder", {
+  seg_data <- make_seg_data()
+  result <- plot_correlation(seg_data, reorder = FALSE)
+  expect_s3_class(result, "ggplot")
+})
+
+# ── plot_summary_composite ──
+
+test_that("plot_summary_composite returns composition plot", {
+  mod_data <- make_mod_data(40)
+  result <- plot_summary_composite(mod_data, type = "composition")
+  # Returns a gtable/grob when composed from multiple plots
+  expect_true(inherits(result, "grob") || inherits(result, "ggplot"))
+})
+
+test_that("plot_summary_composite returns genomic plot", {
+  mod_data <- make_mod_data(40)
+  result <- plot_summary_composite(mod_data, type = "genomic")
+  expect_true(inherits(result, "grob") || inherits(result, "ggplot"))
+})
+
+# ── save_plot ──
+
+test_that("save_plot saves composition and genomic plots", {
+  mod_data <- make_mod_data(40)
+  tmp_dir <- tempfile("qc_summary_")
+  dir.create(tmp_dir)
+  p <- plot_summary_composite(mod_data, "composition")
+  save_plot(p, file.path(tmp_dir, "summary_composition.pdf"))
+  p2 <- plot_summary_composite(mod_data, "genomic")
+  save_plot(p2, file.path(tmp_dir, "summary_genomic.pdf"))
+  expect_true(dir.exists(tmp_dir))
+  expect_gt(length(list.files(tmp_dir)), 0)
+  unlink(tmp_dir, recursive = TRUE)
+})
