@@ -52,6 +52,7 @@ extern SEXP C_prepare_per_read_data(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 extern SEXP C_fisher_test_batch(SEXP, SEXP, SEXP, SEXP);
 extern SEXP C_ks_test(SEXP, SEXP);
 extern SEXP C_read_mod_summary(SEXP, SEXP, SEXP);
+extern SEXP C_metagene_bins(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 
 static const R_CallMethodDef CallEntries[] = {
   {"C_generate_window_cpp",   (DL_FUNC) &C_generate_window_cpp,   2},
@@ -102,6 +103,7 @@ static const R_CallMethodDef CallEntries[] = {
   {"C_fisher_test_batch",       (DL_FUNC) &C_fisher_test_batch,       4},
   {"C_ks_test",                 (DL_FUNC) &C_ks_test,                 2},
   {"C_read_mod_summary",        (DL_FUNC) &C_read_mod_summary,        3},
+  {"C_metagene_bins",           (DL_FUNC) &C_metagene_bins,          10},
   {NULL, NULL, 0}
 };
 

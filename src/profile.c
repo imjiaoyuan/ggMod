@@ -76,6 +76,86 @@ SEXP C_bin_frequency(SEXP pos_, SEXP read_id_, SEXP start_, SEXP end_,
 // ============================================================================
 // C_metagene_profile removed — segfault in hash map init under .Call.
 // Reverted to R implementation in plot_metagene().
+// Successor: C_metagene_bins below (gene-body ± flank binning, arrays only).
+
+
+// ============================================================================
+//  C_metagene_bins — gene-body +/- flank bin assignment and counting
+// ============================================================================
+// Bin layout: [0, flank_bins) = upstream, [flank_bins, flank_bins + n_bins) =
+// gene body scaled to [0,1), then the downstream flank. Minus-strand genes
+// flip the mapping (5' flank at the high coordinate). Plain arrays and
+// arithmetic only — the previous hash-map-based entry segfaulted in .Call.
+
+SEXP C_metagene_bins(SEXP pos_, SEXP call_, SEXP gene_idx_,
+                     SEXP starts_, SEXP ends_, SEXP strands_,
+                     SEXP n_bins_, SEXP flank_bins_, SEXP up_bp_, SEXP down_bp_) {
+  int n          = LENGTH(pos_);
+  int n_genes    = LENGTH(starts_);
+  int n_bins     = INTEGER(n_bins_)[0];
+  int flank_bins = INTEGER(flank_bins_)[0];
+  int up_bp      = INTEGER(up_bp_)[0];
+  int down_bp    = INTEGER(down_bp_)[0];
+  int total_bins = 2 * flank_bins + n_bins;
+
+  int *n_mod   = (int *)ggmod_calloc((size_t)total_bins, sizeof(int));
+  int *n_total = (int *)ggmod_calloc((size_t)total_bins, sizeof(int));
+
+  for (int i = 0; i < n; i++) {
+    int gi = INTEGER(gene_idx_)[i];
+    if (gi == NA_INTEGER || gi < 1 || gi > n_genes) continue;
+    int pos = INTEGER(pos_)[i];
+    if (pos == NA_INTEGER) continue;
+    const char *c = CHAR(STRING_ELT(call_, i));
+    int is_mod = strcmp(c, "modified") == 0;
+    int is_can = strcmp(c, "canonical") == 0;
+    if (!is_mod && !is_can) continue;  // ambiguous excluded from the fraction
+
+    int start = INTEGER(starts_)[gi - 1];
+    int end   = INTEGER(ends_)[gi - 1];
+    int minus = CHAR(STRING_ELT(strands_, gi - 1))[0] == '-';
+
+    int bin = -1;
+    if (pos >= start && pos <= end) {
+      double t = minus ? (double)(end - pos) / (double)(end - start)
+                       : (double)(pos - start) / (double)(end - start);
+      bin = flank_bins + (int)(t * n_bins);
+      if (bin >= flank_bins + n_bins) bin = flank_bins + n_bins - 1;
+    } else if (pos < start) {
+      int d  = start - pos;
+      int bp = minus ? down_bp : up_bp;
+      if (d <= bp)
+        bin = minus ? (flank_bins + n_bins) + (int)((double)d / bp * flank_bins)
+                    : (int)((double)(bp - d) / bp * flank_bins);
+    } else {  // pos > end
+      int d  = pos - end;
+      int bp = minus ? up_bp : down_bp;
+      if (d <= bp)
+        bin = minus ? (int)((double)(bp - d) / bp * flank_bins)
+                    : (flank_bins + n_bins) + (int)((double)d / bp * flank_bins);
+    }
+    if (bin < 0) continue;
+    if (bin >= total_bins) bin = total_bins - 1;  // exact-flank edge
+    n_total[bin]++;
+    if (is_mod) n_mod[bin]++;
+  }
+
+  SEXP bin_out = PROTECT(allocVector(INTSXP, total_bins));
+  SEXP nm_out  = PROTECT(allocVector(INTSXP, total_bins));
+  SEXP nt_out  = PROTECT(allocVector(INTSXP, total_bins));
+  for (int b = 0; b < total_bins; b++) {
+    INTEGER(bin_out)[b] = b;
+    INTEGER(nm_out)[b]  = n_mod[b];
+    INTEGER(nt_out)[b]  = n_total[b];
+  }
+  free(n_mod); free(n_total);
+
+  const char *names[] = {"bin", "n_mod", "n_total", NULL};
+  SEXP cols[] = {bin_out, nm_out, nt_out};
+  SEXP df = make_dataframe(cols, names, 3, total_bins);
+  UNPROTECT(3);
+  return df;
+}
 
 
 // ============================================================================

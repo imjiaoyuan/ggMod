@@ -372,3 +372,12 @@ read_mod_summary_cpp <- function(read_id, call, mod_name) {
   .Call("C_read_mod_summary", as.character(read_id), as.character(call),
         as.character(mod_name), PACKAGE = "ggMod")
 }
+
+# Gene-body +/- flank bin assignment and per-bin mod counting
+metagene_bins_cpp <- function(pos, call, gene_idx, starts, ends, strands,
+                              n_bins, flank_bins, up_bp, down_bp) {
+  .Call("C_metagene_bins", as.integer(pos), as.character(call),
+        as.integer(gene_idx), as.integer(starts), as.integer(ends),
+        as.character(strands), as.integer(n_bins), as.integer(flank_bins),
+        as.integer(up_bp), as.integer(down_bp), PACKAGE = "ggMod")
+}

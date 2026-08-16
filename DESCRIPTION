@@ -46,6 +46,7 @@ Collate:
     xfm-modspace.R
     xfm-smooth.R
     pl-locus.R
+    pl-metagene.R
     pl-bigwig.R
     pl-bed.R
     pl-circular.R
