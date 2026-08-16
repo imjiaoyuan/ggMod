@@ -1448,6 +1448,10 @@ segmeth_specs <- function() {
       "Predict differentially methylated regions",
       category = "DMR"
     ),
+    flag_spec("--pairwise-test", "pairwise_test", "flag", FALSE,
+      "Two-sample DMR test (Fisher exact + effect size, needs 2 BAMs)",
+      category = "DMR"
+    ),
     flag_spec("--dmr-minreads", "dmr_minreads", "int", 8L,
       "Min reads for DMR",
       validate = c(1, 1e6), category = "DMR"
@@ -1539,6 +1543,7 @@ parse_segmeth_args <- function(args) {
     can_thresh = opt$can_thresh,
     max_reads = opt$max_reads,
     predict_dmr = opt$predict_dmr,
+    pairwise_test = isTRUE(opt$pairwise_test),
     dmr_minreads = opt$dmr_minreads,
     dmr_minratio = opt$dmr_minratio,
     dmr_maxoverlap = opt$dmr_maxoverlap,

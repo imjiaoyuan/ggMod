@@ -17,6 +17,7 @@ run_segmeth(
   dmr_minratio = 0.05,
   dmr_maxoverlap = 0.15,
   dmr_mindiff = 0.3,
+  pairwise_test = FALSE,
   verbose = TRUE,
   rna_mode = FALSE,
   gtf_file = NULL
@@ -46,6 +47,11 @@ run_segmeth(
 \item{dmr_maxoverlap}{Maximum overlap fraction for DMR (default: 0.15)}
 
 \item{dmr_mindiff}{Minimum raw difference for DMR (default: 0.3)}
+
+\item{pairwise_test}{If TRUE, run a two-sample DMR test (Fisher exact +
+effect size via [dmr_test()]) between the first two samples and append
+\code{dmr_{mod}_log2or|_pvalue|_padj|_sig} columns per modification type.
+Requires exactly 2 samples.}
 
 \item{verbose}{Print progress (default: TRUE)}
 

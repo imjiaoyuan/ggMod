@@ -33,6 +33,7 @@ export(plot_haplotype)
 export(plot_correlation)
 export(plot_composite)
 export(run_segmeth)
+export(dmr_test)
 export(write_segmeth)
 
 # Themes

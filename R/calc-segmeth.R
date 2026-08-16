@@ -89,6 +89,10 @@ merge_interval_ranges <- function(df, gap = 1000) {
 #' @param dmr_minratio Minimum group size ratio for DMR (default: 0.05)
 #' @param dmr_maxoverlap Maximum overlap fraction for DMR (default: 0.15)
 #' @param dmr_mindiff Minimum raw difference for DMR (default: 0.3)
+#' @param pairwise_test If TRUE, run a two-sample DMR test (Fisher exact +
+#'   effect size via [dmr_test()]) between the first two samples and append
+#'   \code{dmr_{mod}_log2or|_pvalue|_padj|_sig} columns per modification type.
+#'   Requires exactly 2 samples.
 #' @param rna_mode If \code{TRUE}, read BAMs as RNA modifications via
 #'   \code{\link{read_rna_bam}} (renames mod codes to \code{m6A}/\code{m5C}/...,
 #'   aggregates per-interval in R via \code{findOverlaps} instead of the DNA C
@@ -110,6 +114,7 @@ run_segmeth <- function(
   predict_dmr = FALSE,
   dmr_minreads = 8, dmr_minratio = 0.05,
   dmr_maxoverlap = 0.15, dmr_mindiff = 0.3,
+  pairwise_test = FALSE,
   verbose = TRUE,
   rna_mode = FALSE,
   gtf_file = NULL
@@ -543,6 +548,25 @@ run_segmeth <- function(
     }
   }
 
+  # Two-sample DMR test: per-mod Fisher exact + effect size between samples 1/2
+  if (pairwise_test) {
+    if (n_samples != 2)
+      stop("pairwise_test requires exactly 2 samples, got ", n_samples)
+    pair <- dmr_test(result, labels[1], labels[2])
+    for (mod in unique(pair$mod)) {
+      sub <- pair[pair$mod == mod, , drop = FALSE]
+      result[[paste0("dmr_", mod, "_log2or")]] <- sub$log2or
+      result[[paste0("dmr_", mod, "_pvalue")]] <- sub$pvalue
+      result[[paste0("dmr_", mod, "_padj")]]   <- sub$padj
+      result[[paste0("dmr_", mod, "_sig")]]    <- ifelse(sub$significant, "Y", "N")
+    }
+    if (verbose) {
+      n_sig <- sum(pair$significant, na.rm = TRUE)
+      message(sprintf("Pairwise DMR (%s vs %s): %d/%d significant",
+                      labels[1], labels[2], n_sig, nrow(pair)))
+    }
+  }
+
   result
 }
 
@@ -562,6 +586,90 @@ write_segmeth <- function(segmeth_data, output_path) {
   )
   message("segmeth output written to: ", output_path)
   invisible(output_path)
+}
+
+
+#' Two-sample DMR significance test on segmeth results
+#'
+#' Compares modification levels between two samples interval by interval with
+#' Fisher's exact test (batched in C), reporting per-modification effect sizes
+#' (log2 odds ratio) and BH-adjusted p-values. Each modification type is tested
+#' independently, so 5mC and 5hmC (h vs m) get separate statistics.
+#'
+#' @param segmeth_data data.frame from [run_segmeth()]
+#' @param sample1,sample2 Sample labels to compare (must exist in the data)
+#' @param mods Modification types to test (NULL = all found)
+#' @param min_calls Minimum total calls (modified + canonical) per interval in
+#'   BOTH samples for the interval to be testable (default: 1)
+#' @param padj_method Multiple-testing correction, see [stats::p.adjust()]
+#' @param alpha Adjusted-p threshold for the \code{significant} flag (default: 0.05)
+#' @param min_effect Minimum absolute log2OR for significance (default: 1)
+#' @return Long-format data.frame: seg_* columns plus mod, meth1, total1,
+#'   meth2, total2, frac1, frac2, diff_frac, log2or, pvalue, padj, significant.
+#'   Non-testable intervals carry NA statistics.
+#' @seealso [run_segmeth()] for the \code{pairwise_test} shortcut
+#' @export
+dmr_test <- function(segmeth_data, sample1, sample2, mods = NULL,
+                     min_calls = 1L, padj_method = "BH",
+                     alpha = 0.05, min_effect = 1) {
+  parsed <- parse_segmeth_cols(names(segmeth_data))
+  for (s in c(sample1, sample2)) {
+    if (!s %in% parsed$samples)
+      stop("sample '", s, "' not found in segmeth columns; available: ",
+           paste(parsed$samples, collapse = ", "))
+  }
+  mods <- mods %||% parsed$mods
+
+  seg_cols <- intersect(
+    c("seg_id", "seg_chrom", "seg_start", "seg_end", "seg_name", "seg_strand"),
+    names(segmeth_data)
+  )
+
+  out <- NULL
+  for (mod in mods) {
+    cols <- c(paste0(sample1, "_", mod, c("_meth_calls", "_unmeth_calls")),
+              paste0(sample2, "_", mod, c("_meth_calls", "_unmeth_calls")))
+    if (!all(cols %in% names(segmeth_data))) next
+    meth1  <- as.numeric(segmeth_data[[cols[1]]])
+    unmeth1 <- as.numeric(segmeth_data[[cols[2]]])
+    meth2  <- as.numeric(segmeth_data[[cols[3]]])
+    unmeth2 <- as.numeric(segmeth_data[[cols[4]]])
+    total1 <- meth1 + unmeth1
+    total2 <- meth2 + unmeth2
+
+    res <- fisher_test_batch_cpp(meth1, unmeth1, meth2, unmeth2)
+    testable <- !is.na(total1) & !is.na(total2) &
+      total1 >= min_calls & total2 >= min_calls
+    log2or <- res$log2or
+    pvalue <- res$pvalue
+    log2or[!testable] <- NA_real_
+    pvalue[!testable] <- NA_real_
+
+    padj <- rep(NA_real_, length(pvalue))
+    ok <- !is.na(pvalue)
+    padj[ok] <- stats::p.adjust(pvalue[ok], method = padj_method)
+
+    df <- cbind(segmeth_data[seg_cols],
+      data.frame(
+        mod    = mod,
+        meth1  = meth1, total1 = total1,
+        meth2  = meth2, total2 = total2,
+        frac1  = ifelse(total1 > 0, meth1 / total1, NA_real_),
+        frac2  = ifelse(total2 > 0, meth2 / total2, NA_real_),
+        stringsAsFactors = FALSE
+      ))
+    df$diff_frac  <- df$frac1 - df$frac2
+    df$log2or     <- log2or
+    df$pvalue     <- pvalue
+    df$padj       <- padj
+    df$significant <- !is.na(padj) & padj < alpha & abs(log2or) >= min_effect
+    out <- rbind(out, df)
+  }
+  if (is.null(out))
+    stop("no comparable modification columns found for samples ",
+         sample1, " / ", sample2)
+  rownames(out) <- NULL
+  out
 }
 
 

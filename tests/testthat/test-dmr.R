@@ -1,0 +1,135 @@
+# Tests for two-sample DMR significance testing (dmr_test / C_fisher_test_batch).
+# Pure-numeric tests compare against stats::fisher.test; the run_segmeth
+# integration test needs test/ data and skips when absent.
+# Internal wrapper fisher_test_batch_cpp requires devtools::load_all().
+
+NC_BAM <- "../../test/mouse/dna_bam/Mouse_PTFE_NC_dorado_1.0.2_5mC_5hmC_6mA_model_align_mm10_sort_Agrp_gene.bam"
+has_test_data <- file.exists(NC_BAM)
+
+test_that("fisher_test_batch_cpp matches stats::fisher.test", {
+  tabs <- list(
+    c(90L, 10L, 10L, 90L),
+    c(5L, 5L, 5L, 5L),
+    c(0L, 10L, 10L, 0L),
+    c(12L, 3L, 7L, 8L),
+    c(100L, 900L, 900L, 100L),
+    c(1L, 0L, 0L, 1L),
+    c(43L, 17L, 21L, 29L)
+  )
+  a  <- vapply(tabs, function(x) x[1], integer(1))
+  b  <- vapply(tabs, function(x) x[2], integer(1))
+  cc <- vapply(tabs, function(x) x[3], integer(1))
+  d  <- vapply(tabs, function(x) x[4], integer(1))
+  res <- fisher_test_batch_cpp(a, b, cc, d)
+  expect_type(res$log2or, "double")
+  expect_type(res$pvalue, "double")
+  for (i in seq_along(tabs)) {
+    ft <- stats::fisher.test(matrix(tabs[[i]], nrow = 2, byrow = TRUE))
+    expect_equal(res$pvalue[i], ft$p.value)
+  }
+})
+
+test_that("fisher_test_batch_cpp log2or uses Haldane-Anscombe correction", {
+  res <- fisher_test_batch_cpp(90L, 10L, 10L, 90L)
+  expect_equal(res$log2or[1], log2((90.5 * 90.5) / (10.5 * 10.5)))
+  # zero cells stay finite
+  res0 <- fisher_test_batch_cpp(0L, 10L, 10L, 0L)
+  expect_true(is.finite(res0$log2or[1]))
+})
+
+test_that("fisher_test_batch_cpp returns NA for all-zero tables", {
+  res <- fisher_test_batch_cpp(0L, 0L, 0L, 0L)
+  expect_true(is.na(res$pvalue[1]))
+  expect_true(is.na(res$log2or[1]))
+})
+
+test_that("fisher_test_batch_cpp handles NA counts", {
+  res <- fisher_test_batch_cpp(c(10L, NA_integer_), c(5L, 5L),
+                               c(5L, 5L), c(10L, 10L))
+  expect_false(is.na(res$pvalue[1]))
+  expect_true(is.na(res$pvalue[2]))
+})
+
+# parse_segmeth_cols() detects samples via _methfrac columns, as run_segmeth writes
+.mk_pair_seg <- function() {
+  df <- data.frame(
+    seg_id = c("chr1:1-100", "chr1:101-200", "chr1:201-300"),
+    seg_chrom = "chr1",
+    seg_start = c(1L, 101L, 201L),
+    seg_end = c(100L, 200L, 300L),
+    seg_name = paste0("s", 1:3),
+    seg_strand = "+",
+    A_5mC_meth_calls   = c(90L, 50L, 5L),  A_5mC_unmeth_calls   = c(10L, 50L, 95L),
+    B_5mC_meth_calls   = c(10L, 50L, 95L), B_5mC_unmeth_calls   = c(90L, 50L, 5L),
+    A_5hmC_meth_calls  = c(50L, 50L, 50L), A_5hmC_unmeth_calls  = c(50L, 50L, 50L),
+    B_5hmC_meth_calls  = c(52L, 50L, 48L), B_5hmC_unmeth_calls  = c(48L, 50L, 52L),
+    stringsAsFactors = FALSE
+  )
+  for (s in c("A", "B")) for (m in c("5mC", "5hmC")) {
+    meth <- df[[paste0(s, "_", m, "_meth_calls")]]
+    unmeth <- df[[paste0(s, "_", m, "_unmeth_calls")]]
+    df[[paste0(s, "_", m, "_methfrac")]] <-
+      ifelse(meth + unmeth > 0, meth / (meth + unmeth), NA_real_)
+  }
+  df
+}
+
+test_that("dmr_test computes per-mod p-values and effect sizes", {
+  res <- dmr_test(.mk_pair_seg(), "A", "B")
+  expect_true(all(c("mod", "log2or", "pvalue", "padj", "significant")
+                  %in% names(res)))
+  mc <- res[res$mod == "5mC", ]
+  hm <- res[res$mod == "5hmC", ]
+  # strong 5mC difference in intervals 1 and 3, none in interval 2
+  expect_true(mc$significant[1])
+  expect_true(mc$significant[3])
+  expect_false(mc$significant[2])
+  expect_gt(mc$log2or[1], 0)
+  expect_lt(mc$log2or[3], 0)
+  expect_equal(mc$pvalue[2], 1)
+  # 5hmC is ~50/50 in both samples: never significant (h vs m independence)
+  expect_false(any(hm$significant))
+  expect_gt(min(hm$pvalue), 0.05)
+})
+
+test_that("dmr_test BH-adjusts within each mod", {
+  res <- dmr_test(.mk_pair_seg(), "A", "B")
+  for (m in unique(res$mod)) {
+    sub <- res[res$mod == m, ]
+    ok <- !is.na(sub$pvalue)
+    expect_equal(sub$padj[ok], stats::p.adjust(sub$pvalue[ok], method = "BH"))
+  }
+})
+
+test_that("dmr_test min_calls filters low-coverage intervals", {
+  seg <- .mk_pair_seg()
+  seg$A_5mC_meth_calls[1] <- 0L
+  seg$A_5mC_unmeth_calls[1] <- 0L
+  res <- dmr_test(seg, "A", "B", min_calls = 1L)
+  i <- res$mod == "5mC" & res$seg_name == "s1"
+  expect_true(is.na(res$pvalue[i]))
+  expect_false(res$significant[i])
+})
+
+test_that("dmr_test validates sample names", {
+  expect_error(dmr_test(.mk_pair_seg(), "A", "C"), "sample")
+  expect_error(dmr_test(.mk_pair_seg(), "C", "A"), "sample")
+})
+
+test_that("run_segmeth pairwise_test appends dmr columns", {
+  skip_if_not(has_test_data, "Test BAM files not available")
+  bed <- tempfile(fileext = ".bed")
+  writeLines(c(
+    "chr8\t105535000\t105565000\tt1\t0\t+",
+    "chr8\t105565000\t105595000\tt2\t0\t+"
+  ), bed)
+  res <- run_segmeth(c(NC_BAM, NC_BAM), bed, labels = c("S1", "S2"),
+                     mods = "5mC", pairwise_test = TRUE, verbose = FALSE)
+  expect_true("dmr_5mC_pvalue" %in% names(res))
+  expect_true("dmr_5mC_log2or" %in% names(res))
+  expect_true("dmr_5mC_sig" %in% names(res))
+  # identical samples: symmetric tables give p = 1, never significant
+  expect_true(all(res$dmr_5mC_pvalue[!is.na(res$dmr_5mC_pvalue)] >= 0.99))
+  expect_true(!any(res$dmr_5mC_sig %in% "Y"))
+  unlink(bed)
+})

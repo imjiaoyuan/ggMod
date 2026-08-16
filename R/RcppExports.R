@@ -355,3 +355,9 @@ assign_reads_to_intervals <- function(pos, cigar_span, iv_starts, iv_ends) {
         as.integer(iv_starts), as.integer(iv_ends),
         PACKAGE = "ggMod")
 }
+
+# Batched two-sided Fisher exact + log2 odds ratio for 2x2 count tables
+fisher_test_batch_cpp <- function(a, b, c, d) {
+  .Call("C_fisher_test_batch", as.numeric(a), as.numeric(b),
+        as.numeric(c), as.numeric(d), PACKAGE = "ggMod")
+}

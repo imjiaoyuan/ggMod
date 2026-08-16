@@ -49,6 +49,7 @@ extern SEXP C_bin_frequency(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 extern SEXP C_cooccurrence_counts(SEXP, SEXP);
 extern SEXP C_extract_methfrac(SEXP, SEXP, SEXP, SEXP);
 extern SEXP C_prepare_per_read_data(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
+extern SEXP C_fisher_test_batch(SEXP, SEXP, SEXP, SEXP);
 
 static const R_CallMethodDef CallEntries[] = {
   {"C_generate_window_cpp",   (DL_FUNC) &C_generate_window_cpp,   2},
@@ -96,6 +97,7 @@ static const R_CallMethodDef CallEntries[] = {
   {"C_cooccurrence_counts",    (DL_FUNC) &C_cooccurrence_counts,    2},
   {"C_extract_methfrac",         (DL_FUNC) &C_extract_methfrac,         4},
   {"C_prepare_per_read_data",   (DL_FUNC) &C_prepare_per_read_data,   7},
+  {"C_fisher_test_batch",       (DL_FUNC) &C_fisher_test_batch,       4},
   {NULL, NULL, 0}
 };
 
