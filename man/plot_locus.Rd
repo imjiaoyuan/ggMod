@@ -231,6 +231,8 @@ panel (off by default — bedMethyl is already a per-position aggregate, so
 coverage is redundant). Set `TRUE` to show it. No effect on BAM-path plots
 (use `plot_coverage` there).}
 
+\item{panel_label_size}{Panel label text size (default 3.5).}
+
 \item{cover_palette}{Coverage colour palette name.}
 
 \item{bed_file}{Path to BED annotation track.}
@@ -337,6 +339,20 @@ marks red filled, canonical marks blue hollow (see `newstyle_*` params).}
 
 \item{newstyle_meth_fill}{Fill colour for modified marks in `read_newstyle`
 mode (default `"#DC267F"`).}
+
+\item{newstyle_unmeth_fill}{Fill colour for canonical marks in
+`read_newstyle` mode (default `"#648FFF"`).}
+
+\item{newstyle_meth_shape}{Shape for modified marks in `read_newstyle` mode
+(default 19, filled circle).}
+
+\item{newstyle_unmeth_shape}{Shape for canonical marks in `read_newstyle`
+mode (default 1, hollow circle).}
+
+\item{newstyle_size}{Mark size in `read_newstyle` mode. `NULL` scales from
+`read_marker_size`.}
+
+\item{newstyle_alpha}{Mark transparency in `read_newstyle` mode.}
 
 \item{reads_mask}{Comma-separated intervals to mask reads (e.g.
 `"1000-2000,3000-4000"`).}
@@ -462,7 +478,8 @@ labels on wide/long regions. Default 10.}
 \item{max_masked_frac}{Maximum allowable masked fraction per window
 (0-1). Windows exceeding this are hidden in the smoothed panel.}
 
-\item{max_reads}{Maximum reads to display per sample. `NULL` for all.}
+\item{rna_mode}{Read BAMs as RNA modifications via [read_rna_bam()]:
+renames mod codes to m6A/m5C/... and enables exon-only GTF filtering.}
 }
 \value{
 A ggplot object with attributes `width` and `height`.

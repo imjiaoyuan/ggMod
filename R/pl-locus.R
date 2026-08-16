@@ -24,7 +24,6 @@
 #'   Calls between `1 - can_thresh` and `meth_thresh` are filtered as ambiguous.
 #' @param colors Sample color vector (hex). Recycled if shorter than n_samples.
 #' @param labels Sample display labels. Defaults to BAM filenames.
-#' @param max_reads Maximum reads to display per sample. `NULL` for all.
 #' @param min_mapq Minimum mapping quality. Reads below this are filtered out.
 #' @param min_calls_per_read Minimum modification calls per read.
 #' @param min_mods_frac Minimum fraction of modified calls per read.
@@ -51,6 +50,15 @@
 #'   marks red filled, canonical marks blue hollow (see `newstyle_*` params).
 #' @param newstyle_meth_fill Fill colour for modified marks in `read_newstyle`
 #'   mode (default `"#DC267F"`).
+#' @param newstyle_unmeth_fill Fill colour for canonical marks in
+#'   `read_newstyle` mode (default `"#648FFF"`).
+#' @param newstyle_meth_shape Shape for modified marks in `read_newstyle` mode
+#'   (default 19, filled circle).
+#' @param newstyle_unmeth_shape Shape for canonical marks in `read_newstyle`
+#'   mode (default 1, hollow circle).
+#' @param newstyle_size Mark size in `read_newstyle` mode. `NULL` scales from
+#'   `read_marker_size`.
+#' @param newstyle_alpha Mark transparency in `read_newstyle` mode.
 #' @param meth_shape Shape for modified marks. `NULL` uses the global `shape`.
 #' @param unmeth_shape Shape for unmodified marks. `NULL` uses the global `shape`.
 #' @param meth_fill Fill colour for modified marks. `NULL` uses auto mod colours.
@@ -187,6 +195,9 @@
 #' @section Layout & display:
 #' @param panel_ratios Relative panel heights (6-element numeric). `NULL` for
 #'   defaults.
+#' @param panel_label_size Panel label text size (default 3.5).
+#' @param rna_mode Read BAMs as RNA modifications via [read_rna_bam()]:
+#'   renames mod codes to m6A/m5C/... and enables exon-only GTF filtering.
 #' @param theme ggplot2 theme: `"bw"`, `"classic"`, `"minimal"`, `"dark"`,
 #'   `"light"`, `"void"`, `"nanopre"`, `"track"`, or `"chrom"`.
 #' @param no_text Remove all text labels from the plot.

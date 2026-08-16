@@ -31,6 +31,9 @@ load_gtf_genes(
 
 \item{max_transcripts}{Cap on transcripts per gene in expand mode
 (\code{Inf} = no limit). Transcripts are kept longest-first.}
+
+\item{gene_biotype}{Optional character vector of gene_biotypes to keep
+(e.g. \code{"protein_coding"}); NULL keeps all.}
 }
 \value{
 List of gene entries: id, start, end, strand, exons, cds, and (in

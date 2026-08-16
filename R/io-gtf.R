@@ -214,6 +214,8 @@ reduce_interval_df <- function(df) {
 #'   \code{"expand"} (preserve every transcript/isoform). Default \code{"expand"}.
 #' @param max_transcripts Cap on transcripts per gene in expand mode
 #'   (\code{Inf} = no limit). Transcripts are kept longest-first.
+#' @param gene_biotype Optional character vector of gene_biotypes to keep
+#'   (e.g. \code{"protein_coding"}); NULL keeps all.
 #' @return List of gene entries: id, start, end, strand, exons, cds, and (in
 #'   expand mode) a \code{transcripts} list.
 #' @seealso [plot_metagene_genes()] for gene-body aggregation
