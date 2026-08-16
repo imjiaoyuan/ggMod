@@ -228,3 +228,114 @@ SEXP C_read_mod_summary(SEXP read_id_, SEXP call_, SEXP mod_name_) {
   UNPROTECT(5);
   return df;
 }
+
+
+// ============================================================================
+//  C_meth_entropy — methylation entropy over sliding k-site windows
+// ============================================================================
+// For each window of k consecutive called sites, reads covering ALL k sites
+// vote a k-bit methylation pattern; Shannon entropy of the pattern
+// distribution (bits) measures epiallele diversity. Reads with an ambiguous
+// call in the window are skipped. Rows are sorted by (pos, read_id) so each
+// site's reads form a sorted range — per-(read, site) lookup is a scan over
+// that range only. Arrays + qsort, no hash maps.
+
+typedef struct { int pos; const char *rid; int callv; } ent_row;
+
+static int ent_row_cmp(const void *a, const void *b) {
+  const ent_row *x = (const ent_row *)a, *y = (const ent_row *)b;
+  if (x->pos != y->pos) return x->pos < y->pos ? -1 : 1;
+  return strcmp(x->rid, y->rid);
+}
+
+SEXP C_meth_entropy(SEXP pos_, SEXP read_id_, SEXP call_, SEXP k_) {
+  int n = LENGTH(pos_);
+  int k = INTEGER(k_)[0];
+  if (k < 1 || k > 16)
+    Rf_error("C_meth_entropy: k must be in [1, 16], got %d", k);
+  if (LENGTH(read_id_) != n || LENGTH(call_) != n)
+    Rf_error("C_meth_entropy: vectors must have equal length");
+
+  ent_row *rows = (ent_row *)ggmod_alloc((size_t)(n > 0 ? n : 1) * sizeof(ent_row));
+  for (int i = 0; i < n; i++) {
+    rows[i].pos = INTEGER(pos_)[i];
+    if (rows[i].pos == NA_INTEGER)
+      Rf_error("C_meth_entropy: NA positions are not allowed");
+    rows[i].rid = CHAR(STRING_ELT(read_id_, i));
+    const char *c = CHAR(STRING_ELT(call_, i));
+    rows[i].callv = (strcmp(c, "modified") == 0) ? 0 :
+                    (strcmp(c, "canonical") == 0) ? 1 : 2;
+  }
+  qsort(rows, (size_t)n, sizeof(ent_row), ent_row_cmp);
+
+  // Distinct sites with their row ranges (rows sorted by pos)
+  int *site_pos  = (int *)ggmod_alloc((size_t)(n > 0 ? n : 1) * sizeof(int));
+  int *site_lo   = (int *)ggmod_alloc((size_t)(n > 0 ? n : 1) * sizeof(int));
+  int *site_hi   = (int *)ggmod_alloc((size_t)(n > 0 ? n : 1) * sizeof(int));
+  int n_sites = 0;
+  for (int i = 0; i < n; i++) {
+    if (n_sites == 0 || rows[i].pos != site_pos[n_sites - 1]) {
+      site_pos[n_sites] = rows[i].pos;
+      site_lo[n_sites]  = i;
+      n_sites++;
+    }
+    site_hi[n_sites - 1] = i + 1;  // exclusive
+  }
+
+  int n_win = n_sites >= k ? n_sites - k + 1 : 0;
+  int n_pat = 1 << k;
+  int *counts = (int *)ggmod_calloc((size_t)n_pat, sizeof(int));
+
+  SEXP pos_out = PROTECT(allocVector(INTSXP,  n_win));
+  SEXP nr_out  = PROTECT(allocVector(INTSXP,  n_win));
+  SEXP h_out   = PROTECT(allocVector(REALSXP, n_win));
+  SEXP hn_out  = PROTECT(allocVector(REALSXP, n_win));
+
+  for (int w = 0; w < n_win; w++) {
+    memset(counts, 0, (size_t)n_pat * sizeof(int));
+    int n_reads = 0;
+    // Reads of the window's first site drive the pattern votes
+    for (int r = site_lo[w]; r < site_hi[w]; r++) {
+      const char *rid = rows[r].rid;
+      if (rows[r].callv == 2) continue;  // ambiguous at first site
+      int pattern = 0;
+      int covered = 1;
+      for (int j = 1; j < k; j++) {
+        const char *target = NULL;
+        for (int t = site_lo[w + j]; t < site_hi[w + j]; t++) {
+          int cmp = strcmp(rows[t].rid, rid);
+          if (cmp == 0) { target = rows[t].rid; if (rows[t].callv == 2) covered = 0; else pattern |= rows[t].callv == 0 ? (1 << j) : 0; break; }
+          if (cmp > 0) break;  // sorted range: past the read
+        }
+        if (!covered || target == NULL) { covered = 0; break; }
+      }
+      if (!covered) continue;
+      pattern |= rows[r].callv == 0 ? 1 : 0;
+      counts[pattern]++;
+      n_reads++;
+    }
+
+    INTEGER(pos_out)[w] = site_pos[w];
+    INTEGER(nr_out)[w]  = n_reads;
+    if (n_reads == 0) {
+      REAL(h_out)[w]  = NA_REAL;
+      REAL(hn_out)[w] = NA_REAL;
+    } else {
+      double h = 0.0;
+      for (int p = 0; p < n_pat; p++) {
+        if (counts[p] == 0) continue;
+        double prob = (double)counts[p] / (double)n_reads;
+        h -= prob * log2(prob);
+      }
+      REAL(h_out)[w]  = h;
+      REAL(hn_out)[w] = k >= 2 ? h / (double)(k - 1) : NA_REAL;
+    }
+  }
+
+  free(rows); free(site_pos); free(site_lo); free(site_hi); free(counts);
+  const char *names[] = {"pos", "n_reads", "entropy", "entropy_norm", NULL};
+  SEXP cols[] = {pos_out, nr_out, h_out, hn_out};
+  SEXP df = make_dataframe(cols, names, 4, n_win);
+  UNPROTECT(4);
+  return df;
+}

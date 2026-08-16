@@ -148,3 +148,95 @@ test_that("summarize_read_mods writes TSV and handles empty input", {
   expect_equal(nrow(empty$reads), 0L)
   expect_equal(nrow(empty$summary), 0L)
 })
+
+# ---- methylation_entropy (per-window pattern entropy) ----
+
+.mk_entropy_data <- function() {
+  # two sites (pos 100, 200); r1=(mod,mod) r2=(mod,can) r3=(can,can) r4=(mod,can)
+  data.frame(
+    read_id = c("r1","r1","r2","r2","r3","r3","r4","r4"),
+    chr = "chr1", pos = c(100L,200L,100L,200L,100L,200L,100L,200L),
+    strand = "+", mod_code = "m", mod_name = "5mC",
+    probability = 0.9, read_pos = 1L,
+    call = c("modified","modified",
+             "modified","canonical",
+             "canonical","canonical",
+             "modified","canonical"),
+    stringsAsFactors = FALSE
+  )
+}
+
+test_that("methylation_entropy matches hand-computed patterns (k=2)", {
+  res <- methylation_entropy(.mk_entropy_data(), k = 2)
+  expect_equal(nrow(res), 1L)  # one window over the two sites
+  # patterns: 11 x1, 10 x2, 00 x1 -> H = 1.5 bits
+  expect_equal(res$n_reads, 4L)
+  expect_equal(res$entropy, 1.5)
+  expect_equal(res$entropy_norm, 1.5)  # H / (k - 1)
+  expect_equal(res$pos, 100L)
+})
+
+test_that("methylation_entropy skips partial and ambiguous reads", {
+  md <- .mk_entropy_data()
+  # r5 covers only the first site; r6 is ambiguous at the second site
+  md <- rbind(md, data.frame(
+    read_id = c("r5","r6","r6"), chr = "chr1",
+    pos = c(100L,100L,200L), strand = "+", mod_code = "m", mod_name = "5mC",
+    probability = 0.9, read_pos = 1L,
+    call = c("modified","modified","ambiguous"), stringsAsFactors = FALSE))
+  res <- methylation_entropy(md, k = 2)
+  expect_equal(res$n_reads, 4L)  # r5 and r6 excluded
+  expect_equal(res$entropy, 1.5)
+})
+
+.ref_entropy <- function(d, k) {
+  sites <- sort(unique(d$pos))
+  do.call(rbind, lapply(seq_len(max(length(sites) - k + 1, 0)), function(i) {
+    ws <- sites[i:(i + k - 1)]
+    w <- d[d$pos %in% ws, ]
+    pats <- vapply(split(w$call, w$read_id), function(cc) {
+      if (length(cc) != k) return(NA_character_)
+      paste(as.integer(cc == "modified"), collapse = "")
+    }, character(1))
+    pats <- pats[!is.na(pats)]
+    nr <- length(pats)
+    H <- if (nr == 0) NA_real_ else {
+      probs <- table(pats) / nr
+      -sum(probs * log2(probs))
+    }
+    data.frame(pos = sites[i], n_reads = nr, entropy = H)
+  }))
+}
+
+test_that("methylation_entropy equals a pure-R reference on random data", {
+  set.seed(7)
+  n_sites <- 12L
+  sites <- sort(sample(1000L:1100L, n_sites))
+  rows <- do.call(rbind, lapply(seq_len(10), function(r) {
+    keep <- sort(sample(seq_len(n_sites), sample(3:6, 1)))
+    data.frame(read_id = paste0("r", r), pos = sites[keep],
+      call = sample(c("modified", "canonical", "canonical"),
+                    length(keep), replace = TRUE), stringsAsFactors = FALSE)
+  }))
+  for (k in 2:4) {
+    got <- methylation_entropy(rows, k = k)
+    ref <- .ref_entropy(rows, k)
+    expect_equal(got$pos, ref$pos)
+    expect_equal(got$n_reads, ref$n_reads)
+    expect_equal(got$entropy, ref$entropy)
+    expect_equal(got$entropy_norm, ref$entropy / (k - 1))
+  }
+})
+
+test_that("methylation_entropy k=1 and by_strand edges", {
+  res <- methylation_entropy(.mk_entropy_data(), k = 1)
+  expect_true(all(is.na(res$entropy_norm)))  # undefined for k = 1
+  expect_equal(nrow(res), 2L)
+
+  md <- .mk_entropy_data()
+  md$strand <- ifelse(md$read_id %in% c("r1", "r2"), "+", "-")
+  split_res <- methylation_entropy(md, k = 2, by_strand = TRUE)
+  expect_true("strand" %in% names(split_res))
+  expect_equal(nrow(split_res), 2L)  # one window per strand
+  expect_equal(split_res$n_reads, c(2L, 2L))
+})

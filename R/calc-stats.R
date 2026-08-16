@@ -153,3 +153,61 @@ summarize_read_mods <- function(mod_data, file = NULL) {
   }
   list(reads = reads, summary = summary)
 }
+
+
+#' Methylation entropy over sliding windows
+#'
+#' Computes methylation entropy (epiallele diversity) per sliding window of
+#' \code{k} consecutive called sites: reads covering all \code{k} sites vote
+#' a k-bit methylation pattern, and the Shannon entropy (bits) of the
+#' pattern distribution is reported. Reads with ambiguous calls in a window
+#' are skipped. The normalized value divides by \code{k - 1}.
+#'
+#' @details Use \code{by_strand = TRUE} for strand-specific data: on the
+#'   same strand a read only calls its own strand's cytosines, so mixed-
+#'   strand site runs (a CpG's two positions land on adjacent sites) have
+#'   no fully-covering read and yield NA unless strands are split.
+#'
+#' @param mod_data data.frame as returned by [read_mod_bam()] /
+#'   [read_rna_bam()] (needs read_id, pos, call; strand when
+#'   \code{by_strand = TRUE}).
+#' @param k Window size in sites, 1-16 (default 4).
+#' @param mod Modification type to restrict to (NULL = use all rows).
+#' @param by_strand Compute entropy separately per strand (default FALSE).
+#' @return data.frame with pos (window start), n_reads, entropy,
+#'   entropy_norm; a \code{strand} column is present when
+#'   \code{by_strand = TRUE}. Windows with no fully-covering read carry NA.
+#' @export
+methylation_entropy <- function(mod_data, k = 4L, mod = NULL,
+                                by_strand = FALSE) {
+  need <- c("read_id", "pos", "call")
+  if (by_strand) need <- c(need, "strand")
+  missing_cols <- setdiff(need, names(mod_data))
+  if (length(missing_cols) > 0)
+    stop("mod_data is missing column(s): ", paste(missing_cols, collapse = ", "))
+  if (!is.null(mod)) {
+    if (!"mod_name" %in% names(mod_data))
+      stop("mod filter requested but mod_data has no mod_name column")
+    mod_data <- mod_data[mod_data$mod_name %in% mod, , drop = FALSE]
+  }
+  if (nrow(mod_data) == 0)
+    return(data.frame(pos = integer(), n_reads = integer(),
+      entropy = numeric(), entropy_norm = numeric(),
+      strand = if (by_strand) character() else NULL))
+
+  run_block <- function(d) meth_entropy_cpp(d$pos, d$read_id, d$call, k)
+
+  if (by_strand) {
+    out <- do.call(rbind, lapply(split(mod_data, mod_data$strand), function(d) {
+      if (nrow(d) == 0) return(NULL)
+      res <- run_block(d)
+      res$strand <- d$strand[1]
+      res
+    }))
+    if (is.null(out)) out <- run_block(mod_data[0, ])
+    rownames(out) <- NULL
+    out
+  } else {
+    run_block(mod_data)
+  }
+}

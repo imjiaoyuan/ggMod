@@ -381,3 +381,9 @@ metagene_bins_cpp <- function(pos, call, gene_idx, starts, ends, strands,
         as.character(strands), as.integer(n_bins), as.integer(flank_bins),
         as.integer(up_bp), as.integer(down_bp), PACKAGE = "ggMod")
 }
+
+# Methylation entropy over sliding k-site windows
+meth_entropy_cpp <- function(pos, read_id, call, k) {
+  .Call("C_meth_entropy", as.integer(pos), as.character(read_id),
+        as.character(call), as.integer(k), PACKAGE = "ggMod")
+}

@@ -53,6 +53,7 @@ extern SEXP C_fisher_test_batch(SEXP, SEXP, SEXP, SEXP);
 extern SEXP C_ks_test(SEXP, SEXP);
 extern SEXP C_read_mod_summary(SEXP, SEXP, SEXP);
 extern SEXP C_metagene_bins(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
+extern SEXP C_meth_entropy(SEXP, SEXP, SEXP, SEXP);
 
 static const R_CallMethodDef CallEntries[] = {
   {"C_generate_window_cpp",   (DL_FUNC) &C_generate_window_cpp,   2},
@@ -104,6 +105,7 @@ static const R_CallMethodDef CallEntries[] = {
   {"C_ks_test",                 (DL_FUNC) &C_ks_test,                 2},
   {"C_read_mod_summary",        (DL_FUNC) &C_read_mod_summary,        3},
   {"C_metagene_bins",           (DL_FUNC) &C_metagene_bins,          10},
+  {"C_meth_entropy",            (DL_FUNC) &C_meth_entropy,            4},
   {NULL, NULL, 0}
 };
 

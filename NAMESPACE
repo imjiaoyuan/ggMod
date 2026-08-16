@@ -38,6 +38,7 @@ export(ks_test_meth)
 export(ks_test_segmeth)
 export(summarize_read_mods)
 export(plot_metagene_genes)
+export(methylation_entropy)
 export(write_segmeth)
 
 # Themes
