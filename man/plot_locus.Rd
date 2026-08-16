@@ -106,7 +106,7 @@ plot_locus(
   duplex = c("all", "duplex", "simplex"),
   ref_fasta = NULL,
   motif = NULL,
-  motif_size = 2,
+  motif_size = NULL,
   phased = FALSE,
   color_by_hp = FALSE,
   phasediff = FALSE,
@@ -379,7 +379,7 @@ verification.}
 
 \item{motif}{Expected motif sequence (e.g. `"CG"`). Requires `ref_fasta`.}
 
-\item{motif_size}{Motif length in bp.}
+\item{motif_size}{Motif length in bp (default: \code{nchar(motif)}).}
 
 \item{phased}{Split reads by haplotype using the HP tag.}
 

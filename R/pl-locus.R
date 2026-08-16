@@ -164,7 +164,7 @@
 #' @param ref_fasta Path to reference genome FASTA (indexed) for motif
 #'   verification.
 #' @param motif Expected motif sequence (e.g. `"CG"`). Requires `ref_fasta`.
-#' @param motif_size Motif length in bp.
+#' @param motif_size Motif length in bp (default: \code{nchar(motif)}).
 #'
 #' @section Phasing:
 #' @param phased Split reads by haplotype using the HP tag.
@@ -350,7 +350,7 @@ plot_locus <- function(
   duplex = c("all", "duplex", "simplex"),
   ref_fasta = NULL,
   motif = NULL,
-  motif_size = 2,
+  motif_size = NULL,
   phased = FALSE,
   color_by_hp = FALSE,
   phasediff = FALSE,
@@ -394,6 +394,7 @@ plot_locus <- function(
   smooth_func <- match.arg(smooth_func)
   theme <- match.arg(theme)
   x_axis_pos <- match.arg(x_axis_position)
+  duplex <- match.arg(duplex)
 
   if (rna_mode) {
     .env_mod_colors <- RNA_MOD_COLORS

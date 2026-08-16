@@ -768,7 +768,7 @@ locus_specs <- function() {
       "Expected motif (e.g. CG)",
       category = "Motif"
     ),
-    flag_spec("--motif-size", "motif_size", "int", 2L,
+    flag_spec("--motif-size", "motif_size", "int", NULL,
       "Motif size",
       validate = c(1, 10), category = "Motif"
     ),
