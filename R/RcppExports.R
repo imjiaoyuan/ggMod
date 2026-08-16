@@ -366,3 +366,9 @@ fisher_test_batch_cpp <- function(a, b, c, d) {
 ks_test_cpp <- function(x, y) {
   .Call("C_ks_test", as.numeric(x), as.numeric(y), PACKAGE = "ggMod")
 }
+
+# Per-(read, mod) modification call counters
+read_mod_summary_cpp <- function(read_id, call, mod_name) {
+  .Call("C_read_mod_summary", as.character(read_id), as.character(call),
+        as.character(mod_name), PACKAGE = "ggMod")
+}

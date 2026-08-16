@@ -76,3 +76,75 @@ test_that("ks_test_segmeth validates sample names", {
                     stringsAsFactors = FALSE)
   expect_error(ks_test_segmeth(seg, "A", "X"), "sample")
 })
+
+# ---- summarize_read_mods (per-read modification summary) ----
+
+.mk_mod_data <- function() {
+  # r1: 5mC 3 mod + 1 can; 5hmC 0 mod + 2 can
+  # r2: 5mC 1 mod + 0 can + 1 ambiguous
+  # r3: 5mC 0 mod + 2 can
+  data.frame(
+    read_id  = c("r1", "r1", "r1", "r1", "r1", "r1",
+                 "r2", "r2", "r3", "r3"),
+    mod_name = c("5mC", "5mC", "5mC", "5mC", "5hmC", "5hmC",
+                 "5mC", "5mC", "5mC", "5mC"),
+    call     = c("modified", "modified", "modified", "canonical",
+                 "canonical", "canonical",
+                 "modified", "ambiguous", "canonical", "canonical"),
+    stringsAsFactors = FALSE
+  )
+}
+
+test_that("summarize_read_mods counts per read x mod", {
+  res <- summarize_read_mods(.mk_mod_data())
+  expect_setequal(names(res), c("reads", "summary"))
+  rd <- res$reads
+  expect_equal(nrow(rd), 4L)  # (r1,5mC) (r1,5hmC) (r2,5mC) (r3,5mC)
+  r1c <- rd[rd$read_id == "r1" & rd$mod == "5mC", ]
+  expect_equal(r1c$n_modified, 3L)
+  expect_equal(r1c$n_canonical, 1L)
+  expect_equal(r1c$n_ambiguous, 0L)
+  expect_equal(r1c$meth_frac, 0.75)
+  r2c <- rd[rd$read_id == "r2" & rd$mod == "5mC", ]
+  expect_equal(r2c$n_ambiguous, 1L)
+  expect_equal(r2c$meth_frac, 1)  # ambiguous excluded from the denominator
+})
+
+test_that("summarize_read_mods aggregates per mod", {
+  res <- summarize_read_mods(.mk_mod_data())
+  sm <- res$summary
+  mc <- sm[sm$mod == "5mC", ]
+  hm <- sm[sm$mod == "5hmC", ]
+  expect_equal(mc$n_reads, 3L)
+  expect_equal(mc$reads_with_mod, 2L)
+  expect_equal(mc$frac_reads_with_mod, 2 / 3)
+  expect_equal(mc$mean_calls_per_read, 8 / 3)
+  expect_equal(hm$n_reads, 1L)
+  expect_equal(hm$reads_with_mod, 0L)
+  expect_equal(hm$frac_reads_with_mod, 0)
+})
+
+test_that("summarize_read_mods groups by sample column when present", {
+  md <- .mk_mod_data()
+  md$sample <- ifelse(grepl("^r[12]", md$read_id), "S1", "S2")
+  res <- summarize_read_mods(md)
+  expect_true("sample" %in% names(res$reads))
+  expect_true("sample" %in% names(res$summary))
+  s1 <- res$summary[res$summary$sample == "S1", ]
+  s2 <- res$summary[res$summary$sample == "S2", ]
+  expect_equal(s1$n_reads[s1$mod == "5mC"], 2L)
+  expect_equal(s2$n_reads[s2$mod == "5mC"], 1L)
+})
+
+test_that("summarize_read_mods writes TSV and handles empty input", {
+  f <- tempfile(fileext = ".tsv")
+  res <- summarize_read_mods(.mk_mod_data(), file = f)
+  expect_true(file.exists(f))
+  expect_equal(nrow(read.delim(f)), 4L)
+  unlink(f)
+  empty <- summarize_read_mods(data.frame(
+    read_id = character(), mod_name = character(), call = character(),
+    stringsAsFactors = FALSE))
+  expect_equal(nrow(empty$reads), 0L)
+  expect_equal(nrow(empty$summary), 0L)
+})

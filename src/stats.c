@@ -153,3 +153,78 @@ SEXP C_ks_test(SEXP x_, SEXP y_) {
   UNPROTECT(4);
   return df;
 }
+
+
+// ============================================================================
+//  C_read_mod_summary — per-(read, mod) modification call counters
+// ============================================================================
+// Single pass over per-call rows after qsort by (read_id, mod_name): each
+// run becomes one output row with n_modified / n_canonical / n_ambiguous.
+
+typedef struct {
+  const char *rid;
+  const char *mod;
+  int callv;   // 0 = modified, 1 = canonical, 2 = ambiguous
+} summary_row;
+
+static int summary_row_cmp(const void *a, const void *b) {
+  const summary_row *x = (const summary_row *)a, *y = (const summary_row *)b;
+  int c = strcmp(x->rid, y->rid);
+  if (c != 0) return c;
+  return strcmp(x->mod, y->mod);
+}
+
+SEXP C_read_mod_summary(SEXP read_id_, SEXP call_, SEXP mod_name_) {
+  int n = LENGTH(read_id_);
+  if (LENGTH(call_) != n || LENGTH(mod_name_) != n)
+    Rf_error("C_read_mod_summary: vectors must have equal length");
+
+  summary_row *rows = (summary_row *)ggmod_alloc(
+    (size_t)(n > 0 ? n : 1) * sizeof(summary_row));
+  for (int i = 0; i < n; i++) {
+    rows[i].rid  = CHAR(STRING_ELT(read_id_, i));
+    rows[i].mod  = CHAR(STRING_ELT(mod_name_, i));
+    const char *c = CHAR(STRING_ELT(call_, i));
+    rows[i].callv = (strcmp(c, "modified") == 0) ? 0 :
+                    (strcmp(c, "canonical") == 0) ? 1 : 2;
+  }
+  qsort(rows, (size_t)n, sizeof(summary_row), summary_row_cmp);
+
+  // One row per (read, mod) run
+  int n_runs = 0;
+  for (int i = 0; i < n; i++)
+    if (i == 0 || strcmp(rows[i].rid, rows[i - 1].rid) != 0 ||
+        strcmp(rows[i].mod, rows[i - 1].mod) != 0) n_runs++;
+
+  SEXP rid_out = PROTECT(allocVector(STRSXP,  n_runs));
+  SEXP mod_out = PROTECT(allocVector(STRSXP,  n_runs));
+  SEXP nm_out  = PROTECT(allocVector(INTSXP,  n_runs));
+  SEXP nc_out  = PROTECT(allocVector(INTSXP,  n_runs));
+  SEXP na_out  = PROTECT(allocVector(INTSXP,  n_runs));
+
+  int out = -1;
+  for (int i = 0; i < n; i++) {
+    if (i == 0 || strcmp(rows[i].rid, rows[i - 1].rid) != 0 ||
+        strcmp(rows[i].mod, rows[i - 1].mod) != 0) {
+      out++;
+      SET_STRING_ELT(rid_out, out, mkChar(rows[i].rid));
+      SET_STRING_ELT(mod_out, out, mkChar(rows[i].mod));
+      INTEGER(nm_out)[out] = 0;
+      INTEGER(nc_out)[out] = 0;
+      INTEGER(na_out)[out] = 0;
+    }
+    switch (rows[i].callv) {
+      case 0: INTEGER(nm_out)[out]++; break;
+      case 1: INTEGER(nc_out)[out]++; break;
+      default: INTEGER(na_out)[out]++; break;
+    }
+  }
+  free(rows);
+
+  const char *names[] = {"read_id", "mod", "n_modified", "n_canonical",
+                         "n_ambiguous", NULL};
+  SEXP cols[] = {rid_out, mod_out, nm_out, nc_out, na_out};
+  SEXP df = make_dataframe(cols, names, 5, n_runs);
+  UNPROTECT(5);
+  return df;
+}
