@@ -189,6 +189,8 @@
 #'   `"light"`, `"void"`, `"nanopre"`, `"track"`, or `"chrom"`.
 #' @param no_text Remove all text labels from the plot.
 #' @param shuffle_samples Shuffle sample display order.
+#' @param split_strand Split each sample into \code{+_}/\code{-_} strand
+#'   virtual samples: separate read blocks and frequency tracks per strand.
 #' @param plot_width Plot width in inches. Auto if `NULL`.
 #' @param plot_height Plot height in inches. Auto if `NULL`.
 #' @param base_size Base font size for all text (axis ticks, legend, titles).
@@ -340,6 +342,7 @@ plot_locus <- function(
   nomask = FALSE,
   min_calls = 0,
   shuffle_samples = FALSE,
+  split_strand = FALSE,
   ref_fasta = NULL,
   motif = NULL,
   motif_size = 2,
@@ -573,6 +576,32 @@ plot_locus <- function(
     ))
   }
 
+  # Strand split: expand every sample into +/- virtual samples (same shape as
+  # the splitvar/haplotype expansions above); the read filter runs per chunk.
+  strand_of_sample <- NULL
+  if (split_strand) {
+    n_orig <- n_samples
+    new_bams <- new_labels <- new_colors <- character(n_orig * 2L)
+    strand_of_sample <- character(n_orig * 2L)
+    idx <- 1L
+    for (s in seq_len(n_orig)) {
+      for (st in c("+", "-")) {
+        new_bams[idx] <- bam_paths[s]
+        new_labels[idx] <- paste0(labels[s], "_", st)
+        new_colors[idx] <- if (st == "+") colors[s] else
+          grDevices::adjustcolor(colors[s], offset = c(0, -0.15, 0, 0))
+        strand_of_sample[idx] <- st
+        idx <- idx + 1L
+      }
+    }
+    bam_paths <- new_bams
+    labels <- new_labels
+    colors <- new_colors
+    is_ct <- rep(is_ct, each = 2L)  # per-sample vector must follow the expansion
+    n_samples <- length(bam_paths)
+    message(sprintf("strand split: %d virtual samples", n_samples))
+  }
+
   all_data <- list()
   pack_base <- 0L
   all_meth_for_modspace <- list()
@@ -710,6 +739,13 @@ plot_locus <- function(
       )
       chunk <- Rsamtools::scanBam(bam, param = sbp)[[1]]
       chunk$tag <- coalesce_mod_tags(chunk$tag)
+    }
+    # Strand split: drop reads of the other strand before any chunk consumer
+    if (split_strand) {
+      chunk <- subset_scanbam_chunk(
+        chunk,
+        ((bitwAnd(chunk$flag, 0x10L) != 0L) == (strand_of_sample[s] == "-"))
+      )
     }
     N <- length(chunk$qname)
 

@@ -79,6 +79,33 @@ coalesce_mod_tags <- function(tag) {
   tag
 }
 
+#' Subset a scanBam chunk to a set of reads
+#'
+#' Keeps the \code{what} fields (qname, flag, pos, cigar, seq, qual, mapq,
+#' rname, ...) and every \code{tag} entry aligned. List-valued tags (e.g. ML)
+#' are subset with \code{lapply(x, `[`, keep)}. Used for strand-split and
+#' tag-based read filtering before the C batch calls.
+#'
+#' @param chunk scanBam result list (one element per \code{what}/\code{tag})
+#' @param keep Logical vector, one entry per read in the chunk
+#' @return The chunk with all fields subset
+#' @keywords internal
+subset_scanbam_chunk <- function(chunk, keep) {
+  if (all(keep)) return(chunk)
+  for (f in names(chunk)) {
+    if (identical(f, "tag")) next
+    if (!is.null(chunk[[f]])) chunk[[f]] <- chunk[[f]][keep]
+  }
+  if (!is.null(chunk$tag)) {
+    for (tn in names(chunk$tag)) {
+      # [keep] drops elements for both atomic fields (MM/HP) and list-valued
+      # tags (ML carries one integer vector per read)
+      chunk$tag[[tn]] <- chunk$tag[[tn]][keep]
+    }
+  }
+  chunk
+}
+
 #' Drive a chunked BAM scan + rbind loop
 #'
 #' Shared skeleton for read_mod_bam / read_rna_bam / read_ct_bam: opens the BAM

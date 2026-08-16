@@ -102,6 +102,7 @@ plot_locus(
   nomask = FALSE,
   min_calls = 0,
   shuffle_samples = FALSE,
+  split_strand = FALSE,
   ref_fasta = NULL,
   motif = NULL,
   motif_size = 2,
@@ -365,6 +366,9 @@ mode (default `"#DC267F"`).}
 \item{min_calls}{Minimum modification calls per mod-space position.}
 
 \item{shuffle_samples}{Shuffle sample display order.}
+
+\item{split_strand}{Split each sample into \code{+_}/\code{-_} strand
+virtual samples: separate read blocks and frequency tracks per strand.}
 
 \item{ref_fasta}{Path to reference genome FASTA (indexed) for motif
 verification.}

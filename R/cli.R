@@ -785,6 +785,10 @@ locus_specs <- function() {
       "Variant ID for sample splitting",
       category = "Variants"
     ),
+    flag_spec("--split-strand", "split_strand", "flag", FALSE,
+      "Split reads/frequency tracks by strand",
+      category = "Variants"
+    ),
     flag_spec("--variant-palette", "variant_palette", "str", "Set1",
       "Variant marker color palette",
       category = "Variants"
