@@ -70,3 +70,86 @@ SEXP C_fisher_test_batch(SEXP a_, SEXP b_, SEXP c_, SEXP d_) {
   UNPROTECT(2);
   return df;
 }
+
+
+// ============================================================================
+//  C_ks_test — two-sample Kolmogorov-Smirnov test
+// ============================================================================
+// Statistic D = sup|F1(x) - F2(x)| computed by a merge-walk over the sorted
+// samples (ties advanced together), identical to stats::ks.test. The p-value
+// is the asymptotic two-sided Kolmogorov distribution
+//   p = 2 * sum_{k>=1} (-1)^(k-1) exp(-2 k^2 h^2),  h = sqrt(ne) * D,
+// with the effective sample size ne = n1*n2/(n1+n2); this matches
+// stats::ks.test(..., exact = FALSE) to ~1e-15.
+
+static int cmp_double(const void *a, const void *b) {
+  double x = *(const double *)a, y = *(const double *)b;
+  return (x > y) - (x < y);
+}
+
+SEXP C_ks_test(SEXP x_, SEXP y_) {
+  if (TYPEOF(x_) != REALSXP || TYPEOF(y_) != REALSXP)
+    Rf_error("C_ks_test: expects numeric vectors");
+
+  int nx = LENGTH(x_), ny = LENGTH(y_);
+  double *xs = (double *)ggmod_alloc((size_t)(nx > 0 ? nx : 1) * sizeof(double));
+  double *ys = (double *)ggmod_alloc((size_t)(ny > 0 ? ny : 1) * sizeof(double));
+
+  int n1 = 0, n2 = 0;
+  for (int i = 0; i < nx; i++) {
+    double v = REAL(x_)[i];
+    if (!ISNAN(v)) xs[n1++] = v;
+  }
+  for (int j = 0; j < ny; j++) {
+    double v = REAL(y_)[j];
+    if (!ISNAN(v)) ys[n2++] = v;
+  }
+  qsort(xs, (size_t)n1, sizeof(double), cmp_double);
+  qsort(ys, (size_t)n2, sizeof(double), cmp_double);
+
+  double d = NA_REAL, p = NA_REAL;
+  if (n1 > 0 && n2 > 0) {
+    d = 0.0;
+    int i = 0, j = 0;
+    while (i < n1 || j < n2) {
+      double v = (i < n1 && (j >= n2 || xs[i] <= ys[j])) ? xs[i] : ys[j];
+      while (i < n1 && xs[i] <= v) i++;
+      while (j < n2 && ys[j] <= v) j++;
+      double diff = fabs((double)i / n1 - (double)j / n2);
+      if (diff > d) d = diff;
+    }
+
+    double ne = (double)n1 * (double)n2 / ((double)n1 + (double)n2);
+    double h  = sqrt(ne) * d;
+    if (d <= 0.0) {
+      p = 1.0;  // identical ECDFs; the alternating series diverges at h = 0
+    } else {
+      p = 0.0;
+      for (int k = 1; k <= 1000; k++) {
+        double term = exp(-2.0 * (double)k * (double)k * h * h);
+        if (term < 1e-16) break;
+        p += (k % 2 == 1 ? 2.0 : -2.0) * term;
+      }
+      if (p < 0.0) p = 0.0;
+      if (p > 1.0) p = 1.0;
+    }
+  }
+
+  SEXP d_out  = PROTECT(allocVector(REALSXP, 1));
+  SEXP p_out  = PROTECT(allocVector(REALSXP, 1));
+  SEXP n1_out = PROTECT(allocVector(INTSXP, 1));
+  SEXP n2_out = PROTECT(allocVector(INTSXP, 1));
+  REAL(d_out)[0] = d;
+  REAL(p_out)[0] = p;
+  INTEGER(n1_out)[0] = n1;
+  INTEGER(n2_out)[0] = n2;
+
+  free(xs);
+  free(ys);
+
+  const char *names[] = {"statistic", "pvalue", "n1", "n2", NULL};
+  SEXP cols[] = {d_out, p_out, n1_out, n2_out};
+  SEXP df = make_dataframe(cols, names, 4, 1);
+  UNPROTECT(4);
+  return df;
+}

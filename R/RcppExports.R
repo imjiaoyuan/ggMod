@@ -361,3 +361,8 @@ fisher_test_batch_cpp <- function(a, b, c, d) {
   .Call("C_fisher_test_batch", as.numeric(a), as.numeric(b),
         as.numeric(c), as.numeric(d), PACKAGE = "ggMod")
 }
+
+# Two-sample Kolmogorov-Smirnov test (statistic + asymptotic p-value)
+ks_test_cpp <- function(x, y) {
+  .Call("C_ks_test", as.numeric(x), as.numeric(y), PACKAGE = "ggMod")
+}

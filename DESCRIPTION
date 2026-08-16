@@ -41,6 +41,7 @@ Collate:
     proc-phasing.R
     proc-pipeline.R
     calc-segmeth.R
+    calc-stats.R
     calc-wgmeth.R
     xfm-modspace.R
     xfm-smooth.R
