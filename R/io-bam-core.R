@@ -16,8 +16,13 @@ assert_bam_index <- function(bam_path) {
   if (file.exists(bai_path)) return(invisible(bai_path))
   alt_bai <- sub("\\.bam$", ".bai", bam_path)
   if (file.exists(alt_bai)) return(invisible(alt_bai))
+  # CSI indexes cover large genomes whose BAI cannot (dorado #1465)
+  csi_path <- paste0(bam_path, ".csi")
+  if (file.exists(csi_path)) return(invisible(csi_path))
+  alt_csi <- sub("\\.bam$", ".csi", bam_path)
+  if (file.exists(alt_csi)) return(invisible(alt_csi))
   stop(
-    "BAM index not found: ", bai_path, ".\n",
+    "BAM index not found: ", bai_path, " (or .csi).\n",
     "Run: samtools index ", shQuote(bam_path)
   )
 }
@@ -150,7 +155,9 @@ duplex_keep <- function(chunk, mode = c("all", "duplex", "simplex")) {
 read_bam_chunked <- function(bam_path, sbp, max_reads, process_chunk,
                              empty_result, empty_warn_msg, verbose = TRUE,
                              scan_msg = "Scanning BAM file: ") {
-  bf <- Rsamtools::BamFile(bam_path)
+  # Pass the resolved index explicitly: BamFile's default lookup only finds
+  # .bai, while assert_bam_index also resolves .csi (large genomes)
+  bf <- Rsamtools::BamFile(bam_path, index = assert_bam_index(bam_path))
   Rsamtools::yieldSize(bf) <-
     if (!is.null(max_reads)) min(max_reads, 10000L) else 50000L
   open(bf)

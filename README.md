@@ -27,6 +27,9 @@ A ggplot2-based R package for per-read nanopore methylation visualization. Rende
 devtools::install_github("imjiaoyuan/ggMod")
 ```
 
+BAM files need an index (`.bai`, or `.csi` for large genomes —
+`samtools index --csi in.bam`).
+
 ## Quick Start
 
 ### R library
