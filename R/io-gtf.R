@@ -216,7 +216,8 @@ reduce_interval_df <- function(df) {
 #'   (\code{Inf} = no limit). Transcripts are kept longest-first.
 #' @return List of gene entries: id, start, end, strand, exons, cds, and (in
 #'   expand mode) a \code{transcripts} list.
-#' @keywords internal
+#' @seealso [plot_metagene_genes()] for gene-body aggregation
+#' @export
 load_gtf_genes <- function(gtf_file, chrom, region_start, region_end,
                            genes = NULL,
                            transcript_style = "expand",

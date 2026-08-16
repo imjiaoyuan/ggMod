@@ -17,6 +17,7 @@ export(write_wgmeth)
 export(run_pipeline)
 export(expand_motif)
 export(resolve_motif)
+export(load_gtf_genes)
 
 # Summary visualization functions
 export(plot_mod_frequency)

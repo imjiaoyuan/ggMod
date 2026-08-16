@@ -39,4 +39,6 @@ List of gene entries: id, start, end, strand, exons, cds, and (in
 \description{
 Load genes from a GTF file for a genomic region
 }
-\keyword{internal}
+\seealso{
+[plot_metagene_genes()] for gene-body aggregation
+}

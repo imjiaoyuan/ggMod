@@ -109,6 +109,10 @@ save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", show_coverage = TRUE, log_co
 save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", bed_file = H$bed, hide_bed_label = FALSE, labels = "MCF7"), "output/human/locus_bed_annot.pdf")
 # motif filter (CpG)
 save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", ref_fasta = H$fa, motif = "CG", motif_size = 2, labels = "MCF7"), "output/human/locus_motif_CG.pdf")
+# IUPAC motif filter (CHG context for 5mC) + m6A preset expansion
+save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", ref_fasta = H$fa, motif = "CHG", labels = "MCF7"), "output/human/locus_motif_CHG.pdf")
+cat(sprintf("expand_motif: DRACH -> %d literal 5-mers; resolve_motif(m6A) -> %s\n",
+            length(expand_motif("DRACH")), resolve_motif("m6A")))
 # theme variants (explicit, one call each)
 save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", theme = "classic",  labels = "MCF7"), "output/human/locus_theme_classic.pdf")
 save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", theme = "bw",       labels = "MCF7"), "output/human/locus_theme_bw.pdf")
@@ -171,6 +175,16 @@ if (!is.null(H$vcf) && file.exists(H$vcf)) {
 
 # multi-sample (replicate the BAM as 3 virtual samples) + gene track
 save_plot(plot_locus(rep(H$bam, 3), H_REGION, mods = "5mC", labels = c("Rep1", "Rep2", "Rep3"), colors = c("#1F77B4", "#FF7F0E", "#2CA02C"), sample_box = TRUE, read_newstyle = TRUE, gtf_file = H$gtf, sample_label_size = 3, sample_label_family = "sans", sample_label_face = "bold", sample_label_angle = 0, sample_label_position = "left", sample_label_hjust = 1, sample_label_vjust = 0.5), "output/human/locus_multisample.pdf")
+# strand split: each sample becomes +/- virtual samples (reads + freq tracks)
+save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", split_strand = TRUE, labels = "MCF7"), "output/human/locus_split_strand.pdf")
+# per-sample VCF markers: two synthetic VCFs, one per replicated sample
+vcf_a <- tempfile(fileext = ".vcf"); vcf_b <- tempfile(fileext = ".vcf")
+writeLines(c("##fileformat=VCFv4.2", "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO",
+  "chr19\t56178000\tvA\tA\tG\t100\tPASS\t."), vcf_a)
+writeLines(c("##fileformat=VCFv4.2", "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO",
+  "chr19\t56180000\tvB\tC\tT\t100\tPASS\t."), vcf_b)
+save_plot(plot_locus(rep(H$bam, 2), H_REGION, mods = "5mC", labels = c("Rep1", "Rep2"),
+  vcf_file = c(vcf_a, vcf_b)), "output/human/locus_persample_vcf.pdf")
 # MOST COMPLETE locus: multi-sample + new the genome browser gene structure + every panel
 # (reads / mod-link / raw-prob / smoothed / coverage) + highlight + BED + newstyle
 save_plot(plot_locus(rep(H$bam, 2), H_REGION, mods = "5mC", labels = c("Rep1", "Rep2"), colors = c("#1F77B4", "#D62728"), gtf_file = H$gtf, genes = H_GENE, transcript_style = "expand", highlight = "chr19:56178000-56180000", highlight_alpha = 0.25, show_raw_stat = TRUE, show_coverage = TRUE, plot_coverage = H$bam, coverage_color = "#FF5722", sample_box = TRUE, read_newstyle = TRUE, bed_file = H$bed, hide_bed_label = FALSE, smooth_func = "hanning", theme = "classic"), "output/human/locus_complete.pdf")
@@ -230,6 +244,10 @@ write_wgmeth(H$bam, mods = "5mC", window = 500, min_coverage = 5, format = "bedm
 qc <- read_mod_bam(H$bam, chroms = "chr19", max_reads = 200, verbose = FALSE)
 plot_summary_composite(qc, type = "composition", output_dir = "output/human")
 plot_summary_composite(qc, type = "genomic", output_dir = "output/human")
+# per-read modification summary (fraction of reads with >= 1 mod)
+rs <- summarize_read_mods(qc, file = "output/human/read_summary.tsv")
+cat(sprintf("read summary: %.1f%% of %d reads carry >= 1 modified call\n",
+            100 * rs$summary$frac_reads_with_mod, rs$summary$n_reads))
 save_plot(plot_mod_frequency(qc, top_n = 8), "output/human/qc_frequency.pdf")
 save_plot(plot_mod_density(qc, separate = TRUE), "output/human/qc_density.pdf")
 save_plot(plot_mod_composition(qc), "output/human/qc_composition.pdf")
@@ -255,6 +273,10 @@ save_plot(ggplot2::ggplot() + layer_mod_link(build_mod_space_link_data(build_mod
 
 ## ---- HUMAN / xfm-modspace (transforms + smoothing utilities) ----------------
 cat(sprintf("xfm: to_mod_space -> %d positions\n", length(to_mod_space(md$pos))))
+# methylation entropy (strand-split: a CpG's two positions live on different strands)
+ent <- methylation_entropy(md[md$call != "ambiguous", ], k = 4, by_strand = TRUE)
+cat(sprintf("entropy: %d windows, median %.3f bits (k=4, by strand)\n",
+            nrow(ent), median(ent$entropy, na.rm = TRUE)))
 cat(sprintf("xfm: smooth_np len=%d; generate_window dim=%s\n", length(smooth_np(1:100, 11, "hanning")), paste(dim(generate_window(11, "hanning")), collapse = "x")))
 cat(sprintf("xfm: mask_meth_frac -> %d rows\n", nrow(mask_meth_frac(md, cutoff = 5))))
 cat(sprintf("xfm: slide_window -> %d rows\n", nrow(slide_window(md, sample_id = "MCF7", width = 5, step = 1, call_col = "call"))))
@@ -323,6 +345,20 @@ ig_segs <- run_segmeth(c(M$ig_nc, M$ig_t1, M$ig_t2), M$ig_bed, mods = "5mC",
   labels = c("NC", "Treat1", "Treat2"), verbose = FALSE)
 write.table(ig_segs, "output/mouse/interest_segmeth.tsv", sep = "\t",
   row.names = FALSE, quote = FALSE)
+# two-sample DMR test (Fisher exact + BH, per mod) and KS between methylomes
+ig_pair <- run_segmeth(c(M$ig_nc, M$ig_t1), M$ig_bed, mods = "5mC",
+  labels = c("NC", "Treat1"), pairwise_test = TRUE, verbose = FALSE)
+write.table(ig_pair, "output/mouse/interest_pairwise_dmr.tsv", sep = "\t",
+  row.names = FALSE, quote = FALSE)
+cat(sprintf("pairwise DMR: %d/%d intervals significant (NC vs Treat1, 5mC)\n",
+            sum(ig_pair$dmr_5mC_sig == "Y", na.rm = TRUE), nrow(ig_pair)))
+print(ks_test_segmeth(ig_segs, "NC", "Treat1"))
+print(ks_test_segmeth(ig_segs, "Treat1", "Treat2"))
+# gene-body methylation profile with flanks (Agrp locus genes)
+mg_md <- read_mod_bam(M$nc, chroms = "chr8", max_reads = 3000, mods = "5mC", verbose = FALSE)
+mg_genes <- load_gtf_genes(M$gtf, "chr8", 105535000, 105650000)
+save_plot(plot_metagene_genes(mg_md, mg_genes, chrom = "chr8"),
+          "output/mouse/metagene_genes.pdf")
 save_plot(plot_segplot(ig_segs, type = "strip", group_by_annotation = TRUE,
   palette = "Set2", min_calls = 1), "output/mouse/interest_segplot.pdf")
 save_plot(plot_meth_heatmap(ig_segs, cluster_samples = TRUE,
@@ -397,5 +433,31 @@ cat("read_ct_bam:", nrow(read_ct_bam(H$ct, chroms = "chr12", max_reads = 50, min
 cat("read_bedmethyl:", nrow(read_bedmethyl(M$bm_nc, "chr1", 4485000, 4488000, mods = "5mC", min_coverage = 3, rna_mode = FALSE)), "rows\n")
 cat("read_bigwig:", nrow(read_bigwig(M$bw1, "chr8", 85000000, 85100000)), "pts\n")
 cat("calculate_bam_coverage:", length(calculate_bam_coverage(M$nc, "chr8", 105535000, 105540000)), "bins\n")
+
+## ---- duplex dx tag (dorado) + csi index verification ------------------------
+# All reads in the NC BAM carry dx:i:0 (simplex), so "simplex" keeps everything
+# and "duplex" keeps none — proving the filter follows the tag.
+save_plot(plot_locus(M$nc, M_REGION, mods = "5mC", duplex = "simplex",
+  gtf_file = M$gtf, labels = "NC"), "output/mouse/locus_duplex_simplex.pdf")
+cat("duplex filter:", nrow(read_mod_bam(M$nc, chroms = "chr8", max_reads = 200,
+  mods = "5mC", duplex = "simplex", verbose = FALSE)), "simplex rows /",
+  nrow(read_mod_bam(M$nc, chroms = "chr8", max_reads = 200, mods = "5mC",
+  duplex = "duplex", verbose = FALSE)), "duplex rows\n")
+if (nzchar(Sys.which("samtools"))) {
+  csi_dir <- tempfile(); dir.create(csi_dir)
+  csi_bam <- file.path(csi_dir, "csi.bam")
+  file.copy(M$nc, csi_bam)
+  system2("samtools", c("index", "--csi", shQuote(csi_bam)))
+  csi_md <- read_mod_bam(csi_bam, chroms = "chr8", max_reads = 200,
+    mods = "5mC", verbose = FALSE)
+  bai_md <- read_mod_bam(M$nc, chroms = "chr8", max_reads = 200,
+    mods = "5mC", verbose = FALSE)
+  cat(sprintf("csi index: %d rows via .csi, %d via .bai, identical: %s\n",
+              nrow(csi_md), nrow(bai_md), identical(csi_md, bai_md)))
+  if (!identical(csi_md, bai_md)) stop("csi-indexed BAM reads differ from .bai")
+  unlink(csi_dir, recursive = TRUE)
+} else {
+  message("csi check needs samtools — skipped")
+}
 
 cat("Done. Outputs under output/{human,mouse}/\n")
