@@ -1,16 +1,64 @@
 
+#' IUPAC degenerate-letter table for motif expansion
+#' @keywords internal
+MOTIF_IUPAC <- c(
+  A = "A", C = "C", G = "G", T = "T",
+  R = "AG", Y = "CT", S = "GC", W = "AT", K = "GT", M = "AC",
+  B = "CGT", D = "AGT", H = "ACT", V = "ACG", N = "ACGT"
+)
+
+#' Named motif presets resolved before expansion (lowercase keys)
+#' @keywords internal
+MOTIF_PRESETS <- c(m6a = "DRACH")
+
+#' Expand an IUPAC motif into literal k-mers
+#'
+#' Degenerate letters (R, Y, ... N) expand into every matching ACGT k-mer,
+#' e.g. "DRACH" (m6A) yields 18 literal 5-mers. Pure-ACGT motifs pass
+#' through unchanged.
+#'
+#' @param motif Motif string (case-insensitive, IUPAC letters)
+#' @param max_expansion Guard against exponential blowup (default 4096)
+#' @return Sorted character vector of literal ACGT k-mers
+#' @export
+expand_motif <- function(motif, max_expansion = 4096L) {
+  letters_ <- strsplit(toupper(motif), "")[[1]]
+  bad <- setdiff(letters_, names(MOTIF_IUPAC))
+  if (length(bad) > 0)
+    stop("motif contains non-IUPAC letter(s): ", paste(unique(bad), collapse = ", "))
+  sets <- lapply(letters_, function(ch) strsplit(MOTIF_IUPAC[[ch]], "")[[1]])
+  n <- prod(lengths(sets))
+  if (n > max_expansion)
+    stop("motif expansion too large (", n, " > ", max_expansion, "): ", motif)
+  sort(do.call(paste0, expand.grid(sets, stringsAsFactors = FALSE)))
+}
+
+#' Resolve a named motif preset to its IUPAC motif
+#'
+#' @param motif Motif string or preset name (e.g. "m6A" -> "DRACH");
+#'   NULL passes through.
+#' @return The resolved motif string
+#' @export
+resolve_motif <- function(motif) {
+  if (is.null(motif)) return(NULL)
+  key <- tolower(motif)
+  if (key %in% names(MOTIF_PRESETS)) MOTIF_PRESETS[[key]] else motif
+}
+
 #' Verify modification sites against reference motif
 #'
 #' @param ref_fa Path to indexed reference FASTA (Rsamtools::FaFile compatible)
 #' @param chrom Chromosome name
 #' @param positions Integer vector of genomic positions (1-based)
-#' @param motif Expected motif string (e.g., "CG" for CpG)
-#' @param motif_size Size of the motif (default: nchar(motif))
+#' @param motif Expected motif string, IUPAC letters allowed (e.g. "CG" for
+#'   CpG, "DRACH" for m6A, or a preset name like "m6A")
+#' @param motif_size Size of the motif (default: nchar of the resolved motif)
 #' @param is_reverse Logical vector: TRUE if the read is on reverse strand
 #' @return Logical vector, same length as positions: TRUE = match
 #' @keywords internal
 check_motif <- function(ref_fa, chrom, positions, motif, motif_size = NULL,
                         is_reverse = NULL) {
+  motif <- resolve_motif(motif)
   if (is.null(motif_size)) motif_size <- nchar(motif)
   if (is.null(is_reverse)) is_reverse <- rep(FALSE, length(positions))
   if (length(positions) == 0) {
@@ -48,18 +96,20 @@ check_motif <- function(ref_fa, chrom, positions, motif, motif_size = NULL,
     return(keep)
   }
 
-  motif_upper <- toupper(motif)
-  keep[valid] <- toupper(seqs) == motif_upper & nchar(seqs) >= motif_size
+  literals <- expand_motif(motif)
+  keep[valid] <- toupper(seqs) %in% literals & nchar(seqs) >= motif_size
   keep
 }
 
 #' Find all motif positions in a DNA sequence
 #'
 #' @param seq Character string of DNA sequence
-#' @param motifs Character vector of motif strings (e.g., c("CG"))
+#' @param motifs Character vector of motif strings (IUPAC letters allowed)
 #' @return Sorted integer vector of motif start positions (0-based)
 #' @keywords internal
 find_motif_sites <- function(seq, motifs) {
+  motifs <- unique(unlist(lapply(motifs, function(m)
+    expand_motif(resolve_motif(m))), use.names = FALSE))
   find_motif_sites_cpp(seq, motifs)
 }
 

@@ -20,9 +20,10 @@ check_motif(
 
 \item{positions}{Integer vector of genomic positions (1-based)}
 
-\item{motif}{Expected motif string (e.g., "CG" for CpG)}
+\item{motif}{Expected motif string, IUPAC letters allowed (e.g. "CG" for
+CpG, "DRACH" for m6A, or a preset name like "m6A")}
 
-\item{motif_size}{Size of the motif (default: nchar(motif))}
+\item{motif_size}{Size of the motif (default: nchar of the resolved motif)}
 
 \item{is_reverse}{Logical vector: TRUE if the read is on reverse strand}
 }

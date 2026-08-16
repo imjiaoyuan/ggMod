@@ -9,7 +9,7 @@ find_motif_sites(seq, motifs)
 \arguments{
 \item{seq}{Character string of DNA sequence}
 
-\item{motifs}{Character vector of motif strings (e.g., c("CG"))}
+\item{motifs}{Character vector of motif strings (IUPAC letters allowed)}
 }
 \value{
 Sorted integer vector of motif start positions (0-based)

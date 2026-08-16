@@ -15,6 +15,8 @@ export(clear_bedmethyl_cache)
 export(summarize_mod_positions)
 export(write_wgmeth)
 export(run_pipeline)
+export(expand_motif)
+export(resolve_motif)
 
 # Summary visualization functions
 export(plot_mod_frequency)
