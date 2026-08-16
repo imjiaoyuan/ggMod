@@ -177,7 +177,9 @@
 #' @param include_unphased Include unphased (HP=0) reads when `phased = TRUE`.
 #'
 #' @section Variant highlighting:
-#' @param vcf_file Path to VCF file for variant highlighting.
+#' @param vcf_file Path to VCF file for variant highlighting; a vector of
+#'   length equal to the number of BAMs draws sample-specific markers (one
+#'   VCF per sample).
 #' @param splitvar Variant ID to split reads into ref/alt virtual samples.
 #' @param variant_palette Variant marker colour palette name.
 #' @param variant_size Variant marker size.
@@ -499,14 +501,34 @@ plot_locus <- function(
   variants <- NULL
   allele_groups <- list()
   use_splitvar <- !is.null(vcf_file) && !is.null(splitvar)
-  if (!is.null(vcf_file) && file.exists(vcf_file)) {
-    variants <- read_vcf_region(vcf_file, chrom, r_start, r_end)
-    if (!is.null(variants)) {
-      message(sprintf("VCF: %d variant(s) in region", nrow(variants)))
-      if (is.null(splitvar)) {
-        # Palette for variant markers
-        n_vars <- nrow(variants)
-        variants$color <- palette_colors(variant_palette, n_vars)[seq_len(n_vars)]
+  if (!is.null(vcf_file)) {
+    vcf_paths <- recycle_vcf_paths(vcf_file, n_samples)
+    if (any(file.exists(vcf_paths))) {
+      if (length(unique(vcf_paths)) == 1L) {
+        # One VCF shared by all samples (original behaviour)
+        variants <- read_vcf_region(unique(vcf_paths), chrom, r_start, r_end)
+        if (!is.null(variants)) {
+          message(sprintf("VCF: %d variant(s) in region", nrow(variants)))
+          if (is.null(splitvar)) {
+            # Palette for variant markers
+            n_vars <- nrow(variants)
+            variants$color <- palette_colors(variant_palette, n_vars)[seq_len(n_vars)]
+          }
+        }
+      } else {
+        # One VCF per sample: read each into a per-sample list
+        if (use_splitvar)
+          stop("splitvar requires a single VCF, got ", length(unique(vcf_paths)))
+        variants <- lapply(seq_along(vcf_paths), function(s) {
+          if (!file.exists(vcf_paths[s])) return(NULL)
+          v <- read_vcf_region(vcf_paths[s], chrom, r_start, r_end)
+          if (!is.null(v) && nrow(v) > 0) {
+            message(sprintf("VCF [%s]: %d variant(s) in region",
+                            labels[s], nrow(v)))
+            v$color <- palette_colors(variant_palette, nrow(v))[seq_len(nrow(v))]
+          }
+          v
+        })
       }
     }
     # If splitvar: find and use variant for sample splitting
@@ -2267,7 +2289,8 @@ panel_genes <- function(gene_model, bed_data = NULL,
 #' @param sample_label_size,sample_label_family,sample_label_face,sample_label_angle Label styling.
 #' @param sample_label_position "left" or "none".
 #' @param sample_label_hjust,sample_label_vjust Label justification.
-#' @param variants Variant data.frame (or NULL).
+#' @param variants Variant data.frame (or NULL); a list of per-sample
+#'   data.frames (aligned with \code{labels}) draws sample-specific markers.
 #' @param variant_size Variant marker size.
 #' @param no_text If TRUE, suppress panel labels.
 #' @return A list of ggplot2 layers.
@@ -2316,6 +2339,8 @@ panel_reads <- function(all_data, sample_order, labels, colors,
   # Collect read backbones and mod marks across all samples
   all_reads <- list()
   all_marks <- list()
+  variant_rows <- NULL  # per-sample VCF markers (vcf_file supplied per bam)
+  per_sample_vcf <- is.list(variants) && !is.data.frame(variants)
   for (s in sample_order) {
     sd <- all_data[[s]]
     rd <- sd$reads
@@ -2336,6 +2361,18 @@ panel_reads <- function(all_data, sample_order, labels, colors,
       mk <- sd$meth
       mk$sample <- sd$label
       all_marks[[length(all_marks) + 1]] <- mk
+    }
+    # Per-sample VCF markers sit just above the sample's read block
+    if (per_sample_vcf) {
+      vi <- which(labels == sd$label)
+      if (length(vi) == 0)
+        vi <- which(gsub("_[+-]$", "", labels) == gsub("_[+-]$", "", sd$label))
+      if (length(vi) > 0 && !is.null(variants[[vi[1]]]) &&
+          nrow(variants[[vi[1]]]) > 0) {
+        vd <- variants[[vi[1]]]
+        variant_rows <- rbind(variant_rows, cbind(vd,
+          marker_y = max(rd$yplot) + (yt - yb) * 0.012))
+      }
     }
   }
 
@@ -2515,7 +2552,17 @@ panel_reads <- function(all_data, sample_order, labels, colors,
   }
 
   # Variant markers
-  if (!is.null(variants) && nrow(variants) > 0) {
+  if (per_sample_vcf) {
+    if (!is.null(variant_rows) && nrow(variant_rows) > 0) {
+      variant_rows$marker_y <- pmin(variant_rows$marker_y,
+                                    yt - (yt - yb) * 0.02)
+      L[[length(L) + 1]] <- ggplot2::geom_point(
+        data = variant_rows,
+        ggplot2::aes(x = .data$pos, y = .data$marker_y),
+        fill = variant_rows$color,
+        shape = 25, size = variant_size, color = "#333333", stroke = 0.3)
+    }
+  } else if (!is.null(variants) && nrow(variants) > 0) {
     marker_y <- yb - (yt - yb) * 0.02
     if (!"color" %in% names(variants)) {
       variants$color <- "#E41A1C"

@@ -1,4 +1,22 @@
 
+#' Recycle VCF paths against the sample count
+#'
+#' A single VCF applies to every sample; otherwise one VCF per sample is
+#' required.
+#'
+#' @param vcf_file Character vector of VCF paths (length 1 or n_samples)
+#' @param n_samples Number of input BAM samples
+#' @return Character vector of length n_samples
+#' @keywords internal
+recycle_vcf_paths <- function(vcf_file, n_samples) {
+  if (length(vcf_file) == 0L)
+    stop("vcf_file is empty")
+  if (length(vcf_file) == 1L) return(rep(vcf_file, n_samples))
+  if (length(vcf_file) != n_samples)
+    stop("vcf_file must have length 1 or n_samples (", n_samples, ")")
+  vcf_file
+}
+
 #' Parse a VCF file for variants in a genomic region
 #'
 #' @param vcf_file Path to a .vcf or .vcf.gz file

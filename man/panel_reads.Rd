@@ -97,7 +97,8 @@ panel_reads(
 
 \item{sample_label_hjust, sample_label_vjust}{Label justification.}
 
-\item{variants}{Variant data.frame (or NULL).}
+\item{variants}{Variant data.frame (or NULL); a list of per-sample
+data.frames (aligned with \code{labels}) draws sample-specific markers.}
 
 \item{variant_size}{Variant marker size.}
 

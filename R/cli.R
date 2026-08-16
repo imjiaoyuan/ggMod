@@ -777,8 +777,8 @@ locus_specs <- function() {
       "Auto-query gene coordinates",
       category = "Gene/CT"
     ),
-    flag_spec("--variants", "vcf_file", "str", NULL,
-      "VCF file with variants",
+    flag_spec("--variants", "vcf_file", "str_list", NULL,
+      "VCF file with variants (one per bam, or a single shared file)",
       category = "Variants"
     ),
     flag_spec("--splitvar", "splitvar", "str", NULL,

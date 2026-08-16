@@ -392,7 +392,9 @@ verification.}
 
 \item{include_unphased}{Include unphased (HP=0) reads when `phased = TRUE`.}
 
-\item{vcf_file}{Path to VCF file for variant highlighting.}
+\item{vcf_file}{Path to VCF file for variant highlighting; a vector of
+length equal to the number of BAMs draws sample-specific markers (one
+VCF per sample).}
 
 \item{splitvar}{Variant ID to split reads into ref/alt virtual samples.}
 
