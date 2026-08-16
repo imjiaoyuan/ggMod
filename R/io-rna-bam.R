@@ -43,6 +43,7 @@ rna_mod_name <- function(code) {
 read_rna_bam <- function(bam_path, chroms = NULL, max_reads = NULL,
                          meth_thresh = 0.8, can_thresh = 0.8,
                          mods = NULL, keep_ambiguous = FALSE,
+                         duplex = c("all", "duplex", "simplex"),
                          gtf_file = NULL, exon_filter = TRUE,
                          verbose = TRUE) {
   if (!file.exists(bam_path)) {
@@ -50,12 +51,15 @@ read_rna_bam <- function(bam_path, chroms = NULL, max_reads = NULL,
   }
 
   assert_bam_index(bam_path)
+  duplex <- match.arg(duplex)
 
   # Scan setup (same as DNA, but we always need MM/ML tags; lowercase Mm/Ml
   # are coalesced by read_bam_chunked)
+  tag_fields <- mod_tag_fields()
+  if (duplex != "all") tag_fields <- c(tag_fields, "dx")
   sbp <- Rsamtools::ScanBamParam(
     what = c("qname", "flag", "rname", "pos", "cigar", "seq"),
-    tag  = mod_tag_fields()
+    tag  = tag_fields
   )
 
   if (!is.null(chroms)) {
@@ -83,7 +87,8 @@ read_rna_bam <- function(bam_path, chroms = NULL, max_reads = NULL,
     bam_path, sbp, max_reads,
     process_chunk = function(chunk) {
       md <- process_bam_chunk(chunk, meth_thresh, can_thresh,
-        ct_bam = FALSE, mods = NULL, keep_ambiguous = keep_ambiguous)
+        ct_bam = FALSE, mods = NULL, keep_ambiguous = keep_ambiguous,
+        duplex = duplex)
       if (is.null(md) || nrow(md) == 0) return(NULL)
 
       # Remap mod names to RNA conventions (e.g., "6mA" → "m6A")

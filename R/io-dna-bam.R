@@ -15,6 +15,9 @@
 #' @param meth_thresh Modified base probability threshold (default: 0.8).
 #' @param can_thresh Canonical base probability threshold (default: 0.8).
 #' @param keep_ambiguous If TRUE, also keep ambiguous calls (default: FALSE)
+#' @param duplex Dorado duplex read selection via the \code{dx} tag:
+#'   "all" (default), "duplex" (dx == 1 only) or "simplex" (everything else).
+#'   No effect on BAMs without the tag.
 #' @param verbose Print progress information
 #' @return A data.frame with columns: read_id, chr, pos, strand, read_pos,
 #'   mod_name, call, probability, mod_code
@@ -23,20 +26,25 @@
 read_mod_bam <- function(bam_path, chroms = NULL, max_reads = NULL,
                          meth_thresh = 0.8, can_thresh = 0.8,
                          ct_bam = FALSE, mods = NULL,
-                         keep_ambiguous = FALSE, verbose = TRUE) {
+                         keep_ambiguous = FALSE,
+                         duplex = c("all", "duplex", "simplex"),
+                         verbose = TRUE) {
   if (!file.exists(bam_path)) {
     stop("BAM file not found: ", bam_path)
   }
 
   assert_bam_index(bam_path)
+  duplex <- match.arg(duplex)
 
   # Setup scan parameters - Windows-safe path handling
   what_fields <- c("qname", "flag", "rname", "pos", "cigar", "seq")
   # Include quality scores for CT substitution mode
   if (ct_bam) what_fields <- c(what_fields, "qual")
+  tag_fields <- if (ct_bam) character(0) else mod_tag_fields()
+  if (duplex != "all") tag_fields <- c(tag_fields, "dx")
   sbp <- Rsamtools::ScanBamParam(
     what = what_fields,
-    tag  = if (ct_bam) character(0) else mod_tag_fields()
+    tag  = tag_fields
   )
 
   # Filter by chromosome if specified (NULL = all chromosomes)
@@ -55,7 +63,8 @@ read_mod_bam <- function(bam_path, chroms = NULL, max_reads = NULL,
     bam_path, sbp, max_reads,
     process_chunk = function(chunk) process_bam_chunk(
       chunk, meth_thresh, can_thresh,
-      ct_bam = ct_bam, mods = mods, keep_ambiguous = keep_ambiguous
+      ct_bam = ct_bam, mods = mods, keep_ambiguous = keep_ambiguous,
+      duplex = duplex
     ),
     empty_result  = empty_mod_data(),
     empty_warn_msg = "No modification data found in BAM file",

@@ -789,6 +789,10 @@ locus_specs <- function() {
       "Split reads/frequency tracks by strand",
       category = "Variants"
     ),
+    flag_spec("--duplex", "duplex", "str", "all",
+      "Dorado duplex read selection (all/duplex/simplex)",
+      category = "Variants"
+    ),
     flag_spec("--variant-palette", "variant_palette", "str", "Set1",
       "Variant marker color palette",
       category = "Variants"

@@ -12,6 +12,7 @@ read_rna_bam(
   can_thresh = 0.8,
   mods = NULL,
   keep_ambiguous = FALSE,
+  duplex = c("all", "duplex", "simplex"),
   gtf_file = NULL,
   exon_filter = TRUE,
   verbose = TRUE
@@ -31,6 +32,10 @@ read_rna_bam(
 \item{mods}{Optional character vector of modification types to keep (NULL = all)}
 
 \item{keep_ambiguous}{If TRUE, also keep ambiguous calls (default: FALSE)}
+
+\item{duplex}{Dorado duplex read selection via the \code{dx} tag:
+"all" (default), "duplex" (dx == 1 only) or "simplex" (everything else).
+No effect on BAMs without the tag.}
 
 \item{gtf_file}{Optional GTF/GFF file for exon filtering.}
 

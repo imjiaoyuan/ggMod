@@ -106,6 +106,28 @@ subset_scanbam_chunk <- function(chunk, keep) {
   chunk
 }
 
+#' Duplex read-selection mask from the dorado dx tag
+#'
+#' dx == 1 marks duplex reads; dx == -1/0 or a missing tag marks simplex (or
+#' non-duplex) reads.
+#'
+#' @param chunk scanBam result list whose tag list carries \code{dx}
+#' @param mode "all" (no filtering), "duplex" (dx == 1) or "simplex"
+#'   (everything else)
+#' @return Logical vector, one entry per read
+#' @keywords internal
+duplex_keep <- function(chunk, mode = c("all", "duplex", "simplex")) {
+  mode <- match.arg(mode)
+  n <- length(chunk$qname)
+  if (mode == "all") return(rep(TRUE, n))
+  dx <- chunk$tag$dx
+  # Non-duplex BAM: the tag is absent (NULL, or length 0 when Rsamtools
+  # drops an all-missing tag) — nothing to filter on
+  if (is.null(dx) || length(dx) == 0) return(rep(TRUE, n))
+  if (mode == "duplex") return(!is.na(dx) & dx == 1)
+  is.na(dx) | dx != 1
+}
+
 #' Drive a chunked BAM scan + rbind loop
 #'
 #' Shared skeleton for read_mod_bam / read_rna_bam / read_ct_bam: opens the BAM
@@ -180,7 +202,10 @@ read_bam_chunked <- function(bam_path, sbp, max_reads, process_chunk,
 #' @keywords internal
 process_bam_chunk <- function(chunk, meth_thresh = 0.8, can_thresh = 0.8,
                               ct_bam = FALSE, mods = NULL,
-                              keep_ambiguous = FALSE) {
+                              keep_ambiguous = FALSE,
+                              duplex = c("all", "duplex", "simplex")) {
+  duplex <- match.arg(duplex)
+  chunk <- subset_scanbam_chunk(chunk, duplex_keep(chunk, duplex))
   n <- length(chunk$qname)
 
   # C/T substitution path: use parse_ct_bam_chunk()

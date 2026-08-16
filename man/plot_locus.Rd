@@ -103,6 +103,7 @@ plot_locus(
   min_calls = 0,
   shuffle_samples = FALSE,
   split_strand = FALSE,
+  duplex = c("all", "duplex", "simplex"),
   ref_fasta = NULL,
   motif = NULL,
   motif_size = 2,
@@ -369,6 +370,9 @@ mode (default `"#DC267F"`).}
 
 \item{split_strand}{Split each sample into \code{+_}/\code{-_} strand
 virtual samples: separate read blocks and frequency tracks per strand.}
+
+\item{duplex}{Dorado duplex read selection via the \code{dx} tag:
+"all" (default), "duplex" or "simplex". No effect without the tag.}
 
 \item{ref_fasta}{Path to reference genome FASTA (indexed) for motif
 verification.}

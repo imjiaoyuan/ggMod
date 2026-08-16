@@ -10,7 +10,8 @@ process_bam_chunk(
   can_thresh = 0.8,
   ct_bam = FALSE,
   mods = NULL,
-  keep_ambiguous = FALSE
+  keep_ambiguous = FALSE,
+  duplex = c("all", "duplex", "simplex")
 )
 }
 \arguments{

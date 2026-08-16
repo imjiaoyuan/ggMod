@@ -193,6 +193,8 @@
 #' @param shuffle_samples Shuffle sample display order.
 #' @param split_strand Split each sample into \code{+_}/\code{-_} strand
 #'   virtual samples: separate read blocks and frequency tracks per strand.
+#' @param duplex Dorado duplex read selection via the \code{dx} tag:
+#'   "all" (default), "duplex" or "simplex". No effect without the tag.
 #' @param plot_width Plot width in inches. Auto if `NULL`.
 #' @param plot_height Plot height in inches. Auto if `NULL`.
 #' @param base_size Base font size for all text (axis ticks, legend, titles).
@@ -345,6 +347,7 @@ plot_locus <- function(
   min_calls = 0,
   shuffle_samples = FALSE,
   split_strand = FALSE,
+  duplex = c("all", "duplex", "simplex"),
   ref_fasta = NULL,
   motif = NULL,
   motif_size = 2,
@@ -752,6 +755,7 @@ plot_locus <- function(
     } else {
       what_fields <- c("qname", "flag", "pos", "cigar", "seq")
       tag_fields <- if (ct_bam) character(0) else c(mod_tag_fields(), "HP")
+      if (duplex != "all") tag_fields <- c(tag_fields, "dx")
       if (ct_bam) what_fields <- c(what_fields, "qual")
       if (min_mapq > 0L) what_fields <- c(what_fields, "mapq")
       sbp <- Rsamtools::ScanBamParam(
@@ -768,6 +772,10 @@ plot_locus <- function(
         chunk,
         ((bitwAnd(chunk$flag, 0x10L) != 0L) == (strand_of_sample[s] == "-"))
       )
+    }
+    # Dorado duplex selection via the dx tag (no-op without the tag)
+    if (duplex != "all") {
+      chunk <- subset_scanbam_chunk(chunk, duplex_keep(chunk, duplex))
     }
     N <- length(chunk$qname)
 
