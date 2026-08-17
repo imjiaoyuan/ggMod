@@ -30,6 +30,8 @@ Rscript ggMod.R <bam1,bam2,...> --gene NAME --gtf annot.gtf [options]
 | `<region>` | str | — | `chr:start-end` (positional) |
 | `--ctbams` | str_list | — | C/T substitution BAM(s) (WGBS/EM-seq) |
 | `--modcalls` | str | — | Pre-extracted `.modcalls` directory (tabix access, skips BAM read) |
+| `--bedMethyl` | str_list | — | modkit pileup `bedMethyl.gz` (per-position aggregate; smooth/coverage tracks, no reads panel) |
+| `--extractCalls` | str_list | — | modkit `extract calls` `.txt.gz` (per-read; alone = full read-level plot, with `--bedMethyl` = adds reads panel over aggregate tracks) |
 | `--rna` | flag | FALSE | RNA mode (m6A/m5C naming + exon filter) |
 | `--gene` | str | — | Gene name lookup (needs `--gtf`, auto-sets region) |
 | `--gtf` | str | auto | GTF/GFF annotation |

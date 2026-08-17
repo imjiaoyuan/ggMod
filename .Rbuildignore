@@ -13,3 +13,4 @@
 ^skills-lock\.json$
 ^test$
 ^tests/run_test\.R$
+.code-review-graph

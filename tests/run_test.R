@@ -33,7 +33,13 @@ M <- list(
   bw3  = "test/mouse/bigwig/GSE242515_H3K4me3.RS8.merged.ext150.bigWig",
   bm_nc = "test/mouse/bedmethyl/Mouse_NC_dorado_1.0.2_5mC_5hmC_6mA_model_chr1_modkit_pileup_bedMethyl.gz",
   bm_t1 = "test/mouse/bedmethyl/Mouse_Treat1_dorado_1.0.2_5mC_5hmC_6mA_model_chr1_modkit_pileup_bedMethyl.gz",
-  bm_t2 = "test/mouse/bedmethyl/Mouse_Treat2_dorado_1.0.2_5mC_5hmC_6mA_model_chr1_modkit_pileup_bedMethyl.gz"
+  bm_t2 = "test/mouse/bedmethyl/Mouse_Treat2_dorado_1.0.2_5mC_5hmC_6mA_model_chr1_modkit_pileup_bedMethyl.gz",
+  # interest-gene modkit outputs (Mouse_hypothalamus_modkit.zip): pileup +
+  # extract calls over 25 hypothalamus genes, 3 samples
+  bm2_nc = "test/mouse/modkit_pileup/Mouse_NC_dorado_5mC_5hmC_6mA_model_interest_genes_modkit_pileup_bedMethyl.gz",
+  bm2_t1 = "test/mouse/modkit_pileup/Mouse_Treat1_dorado_5mC_5hmC_6mA_model_interest_genes_modkit_pileup_bedMethyl.gz",
+  ex_nc  = "test/mouse/modkit_extract_calls/Mouse_NC_dorado_5mC_5hmC_6mA_model_interest_genes_modkit_extract_calls_txt.gz",
+  ex_t1  = "test/mouse/modkit_extract_calls/Mouse_Treat1_dorado_5mC_5hmC_6mA_model_interest_genes_modkit_extract_calls_txt.gz"
 )
 ## MCF7 vendor comparison (lowercase Mm/Ml tags — exercises tag coalescing)
 H2 <- list(
@@ -48,6 +54,7 @@ RNA_REGION <- "chr1:2220000-2330000";    RNA_GENE <- "SKI"
 M_REGION   <- "chr8:105535000-105650000"; M_GENE <- "Agrp"
 BW_REGION  <- "chr8:85000000-86000000";   BW_GENE <- "Itfg1"
 BM_REGION  <- "chr1:4485000-4500000";     BM_GENE <- "Sox17"
+EX_REGION  <- "chr16:23884573-23895958";  EX_GENE <- "Sst"
 
 ## guard: stop (no silent skip) if core data is missing
 need <- c(H$bam, H$ct, H$gtf, H$bed, H$fa, H$rna_bam, H$rna_bm, H$rna_bw,
@@ -291,6 +298,7 @@ save_plot(custom_mod_plot(md, "chr19", 56172382, 56187168) + theme_track(), "out
 save_plot(custom_mod_plot(md, "chr19", 56172382, 56187168) + theme_chrom(), "output/human/theme_chrom.pdf")
 cat("read_modpos:", nrow(read_modpos(file.path("output", "human", "MCF7.modpos"), "chr19", 56172382, 56187168)), "rows\n")
 clear_bedmethyl_cache()
+clear_extract_cache()
 run_pipeline(H$bam, output_dir = "output/human/pipeline_out", mods = "5mC", verbose = FALSE)
 
 ## ---- HUMAN / dRNA (RNA mods: m6A/m5C/Inosine/pseU) ---------------------------
@@ -414,6 +422,33 @@ if (file.exists(M$bm_t1))
 if (file.exists(M$bm_t2))
   save_plot(plot_locus(bedmethyl_files = c(M$bm_nc, M$bm_t1, M$bm_t2), region = BM_REGION, mods = "5mC", labels = c("NC", "T1", "T2"), gtf_file = M$gtf1), "output/mouse/bedmethyl_three.pdf")
 
+## ---- MOUSE / modkit extract calls (per-read text source; Sst locus) ----------
+# alone: a complete read-level source — reads panel + per-read smooth/coverage
+if (file.exists(M$ex_nc)) {
+  save_plot(plot_locus(extract_files = M$ex_nc, region = EX_REGION, mods = "5mC",
+    gtf_file = M$gtf, labels = "NC"), "output/mouse/extract_alone.pdf")
+  # 3 mods stack into per-mod lanes; coverage derives from extract read spans
+  save_plot(plot_locus(extract_files = M$ex_nc, region = EX_REGION,
+    mods = c("5mC", "5hmC", "6mA"), gtf_file = M$gtf, labels = "NC",
+    show_coverage = TRUE), "output/mouse/extract_multimod_lanes.pdf")
+  save_plot(plot_locus(extract_files = M$ex_nc, region = EX_REGION, mods = "5mC",
+    meth_thresh = 0.9, can_thresh = 0.95, gtf_file = M$gtf, labels = "NC"),
+    "output/mouse/extract_thresh.pdf")
+  save_plot(plot_locus(extract_files = M$ex_nc, region = EX_REGION, mods = "5mC",
+    show_heatmap = TRUE, gtf_file = M$gtf, labels = "NC"),
+    "output/mouse/extract_heatmap.pdf")
+}
+# paired with bedMethyl: reads panel from extract, aggregate smooth/coverage
+# track from pileup — the combined modkit visualisation
+if (file.exists(M$ex_nc) && file.exists(M$ex_t1))
+  save_plot(plot_locus(bedmethyl_files = c(M$bm2_nc, M$bm2_t1),
+    extract_files = c(M$ex_nc, M$ex_t1), region = EX_REGION, mods = "5mC",
+    labels = c("NC", "Treat1"), gtf_file = M$gtf, show_coverage = TRUE),
+    "output/mouse/bedmethyl_extract_paired.pdf")
+if (file.exists(M$ex_nc))
+  save_plot(plot_locus(extract_files = M$ex_nc, region = EX_REGION, mods = "6mA",
+    gtf_file = M$gtf, labels = "NC"), "output/mouse/extract_6ma.pdf")
+
 ## ---- MOUSE / BED track + link track -----------------------------------------
 pk <- tempfile(fileext = ".bed")
 writeLines(c("chr8\t85020000\t85040000\tpeakA", "chr8\t85060000\t85080000\tpeakB"), pk)
@@ -431,6 +466,11 @@ cat("read_mod_bam:", nrow(read_mod_bam(M$nc, chroms = "chr8", max_reads = 50, ke
 cat("read_rna_bam:", nrow(read_rna_bam(H$rna_bam, chroms = "chr1", max_reads = 50, exon_filter = TRUE, gtf_file = H$gtf, verbose = FALSE)), "rows\n")
 cat("read_ct_bam:", nrow(read_ct_bam(H$ct, chroms = "chr12", max_reads = 50, min_qual = 20, verbose = FALSE)), "rows\n")
 cat("read_bedmethyl:", nrow(read_bedmethyl(M$bm_nc, "chr1", 4485000, 4488000, mods = "5mC", min_coverage = 3, rna_mode = FALSE)), "rows\n")
+if (file.exists(M$ex_nc)) {
+  exr <- read_modkit_extract(M$ex_nc, "chr16", 23885000, 23890000, mods = "5mC",
+    meth_thresh = 0.9, can_thresh = 0.95)
+  cat("read_modkit_extract:", exr$n_reads, "reads,", nrow(exr$meth), "calls\n")
+}
 cat("read_bigwig:", nrow(read_bigwig(M$bw1, "chr8", 85000000, 85100000)), "pts\n")
 cat("calculate_bam_coverage:", length(calculate_bam_coverage(M$nc, "chr8", 105535000, 105540000)), "bins\n")
 

@@ -17,6 +17,13 @@
 #'   sample; reads/mod-link/raw-prob panels are disabled, smooth + coverage +
 #'   gene panels render. Mutually exclusive with `bam_files`/`ctbam_files`/
 #'   `modcalls`. See also [read_bedmethyl()].
+#' @param extract_files Optional modkit `extract calls` `.txt.gz` file(s) —
+#'   per-read modification calls with true alignment spans. Alone, a complete
+#'   read-level source (reads panel, marks, per-read smooth/coverage, stats).
+#'   Paired with `bedmethyl_files` it adds the read-level panels on top while
+#'   the aggregate smooth/coverage tracks stay from bedMethyl; lengths must
+#'   match (or a single file is recycled). Mutually exclusive with
+#'   `bam_files`/`ctbam_files`/`modcalls`. See also [read_modkit_extract()].
 #' @param ctbam_files Character vector of C/T substitution BAM paths.
 #' @param mods Modification types to display (e.g. `"5mC"`). `NULL` shows all.
 #' @param meth_thresh Probability threshold for modified calls (0-1).
@@ -264,6 +271,7 @@ plot_locus <- function(
   bam_files = NULL, region = NULL,
   modcalls = NULL,
   bedmethyl_files = NULL,
+  extract_files = NULL,
   ctbam_files = NULL,
   mods = NULL,
   meth_thresh = 0.8,
@@ -437,21 +445,42 @@ plot_locus <- function(
   }
 
   # .bedMethyl mode: per-position aggregate source (modkit pileup). Each file
-  # is one virtual sample. It carries no per-read data, so it is mutually
-  # exclusive with the BAM/.modcalls read-level sources.
+  # is one virtual sample. Alone it carries no per-read data (read-level
+  # panels off); paired with extract_files it gains them while the aggregate
+  # smooth/coverage tracks stay from bedMethyl.
   use_bedmethyl <- !is.null(bedmethyl_files) && length(bedmethyl_files) > 0L
+  use_extract <- !is.null(extract_files) && length(extract_files) > 0L
   if (use_bedmethyl) {
     if (n_samples > 0L || !is.null(modcalls)) {
       stop("bedmethyl_files cannot be combined with bam_files/ctbam_files/modcalls")
     }
     bam_paths <- bedmethyl_files
     n_samples <- length(bedmethyl_files)
+    if (use_extract) {
+      if (length(extract_files) != 1L && length(extract_files) != n_samples) {
+        stop("extract_files must have length 1 or match bedmethyl_files (",
+             n_samples, " file(s))")
+      }
+      extract_files <- if (length(extract_files) == 1L)
+        rep(extract_files, n_samples) else extract_files
+    }
     # No per-read data: disable read-level panels (smooth + coverage + gene
     # remain). Panel-ratio logic zeroes these when their flags are off.
-    skip_align_plot <- TRUE
-    show_mod_link <- FALSE
-    show_raw_stat <- FALSE
-    show_heatmap <- FALSE
+    if (!use_extract) {
+      skip_align_plot <- TRUE
+      show_mod_link <- FALSE
+      show_raw_stat <- FALSE
+      show_heatmap <- FALSE
+    }
+  } else if (use_extract) {
+    # extract alone: a complete read-level source, no BAM needed
+    if (n_samples > 0L || !is.null(modcalls)) {
+      stop("extract_files cannot be combined with bam_files/ctbam_files/modcalls")
+    }
+    if (phased)
+      stop("phased requires BAM input (HP tags); not available for extract_files")
+    bam_paths <- extract_files
+    n_samples <- length(extract_files)
   }
 
   if (is.null(colors)) {
@@ -635,6 +664,7 @@ plot_locus <- function(
     labels <- new_labels
     colors <- new_colors
     is_ct <- rep(is_ct, each = 2L)  # per-sample vector must follow the expansion
+    if (use_extract) extract_files <- rep(extract_files, each = 2L)
     n_samples <- length(bam_paths)
     message(sprintf("strand split: %d virtual samples", n_samples))
   }
@@ -735,8 +765,9 @@ plot_locus <- function(
       }
       coverage_data <- coverage_data[order(coverage_data$pos), c("pos", "count", "sample")]
     }
-    # Empty per-read placeholders so the reads-panel machinery (skipped via
-    # skip_align_plot) has valid structure to no-op on.
+    # Empty per-read placeholders so the reads-panel machinery has valid
+    # structure to no-op on. When extract files are paired the per-read loop
+    # below replaces these with real reads/calls.
     all_data <- vector("list", n_samples)
     for (s in seq_len(n_samples)) {
       all_data[[s]] <- list(
@@ -746,9 +777,22 @@ plot_locus <- function(
     }
   }
 
-  if (!use_bedmethyl) for (s in seq_len(n_samples)) {
-    # .modcalls path: use pre-extracted data, skip scanBam + C parsing
-    if (!is.null(modcalls_data)) {
+  if (!use_bedmethyl || use_extract) for (s in seq_len(n_samples)) {
+    # modkit extract path: per-read calls from text with true alignment spans,
+    # skip scanBam + MM/ML parsing
+    if (use_extract) {
+      message(sprintf("[%d/%d] %s", s, n_samples, labels[s]))
+      ed <- read_modkit_extract(extract_files[s], chrom, r_start, r_end,
+        mods = mods, meth_thresh = meth_thresh, can_thresh = can_thresh,
+        rna_mode = rna_mode)
+      reads <- ed$reads
+      meth_df <- ed$meth[, c("id", "pos", "call", "mod_name", "probability")]
+      if (split_strand && nrow(reads) > 0L) {
+        keep <- (bitwAnd(reads$flag, 0x10L) != 0L) == (strand_of_sample[s] == "-")
+        reads <- reads[keep, , drop = FALSE]
+        meth_df <- meth_df[meth_df$id %in% reads$id, , drop = FALSE]
+      }
+    } else if (!is.null(modcalls_data)) {
       message(sprintf("[%d/%d] %s", s, n_samples, labels[s]))
       reads <- modcalls_data$reads
       meth_df <- modcalls_data$meth
@@ -1008,6 +1052,21 @@ plot_locus <- function(
         sample_order <- seq_len(n_samples)
         pack_base <- length(mods_present) * block  # reflect all mod blocks
         mod_lanes <- TRUE
+        # bedMethyl-paired mode: smooth/coverage were prebuilt with the
+        # original sample labels — remap to mod names so the panels' sample
+        # filters and colour scales still match (mirrors the rename above).
+        # Coverage is mod-agnostic, so it is duplicated per lane like the
+        # per-read path duplicates it.
+        if (use_bedmethyl) {
+          if (!is.null(smooth_data) && nrow(smooth_data) > 0)
+            smooth_data$sample <- as.character(smooth_data$mod_name)
+          if (!is.null(coverage_data) && nrow(coverage_data) > 0)
+            coverage_data <- do.call(rbind, lapply(mods_present, function(mn) {
+              d <- coverage_data
+              d$sample <- mn
+              d
+            }))
+        }
       }
     }
   }
@@ -1036,7 +1095,7 @@ plot_locus <- function(
 
   total_rows <- pack_base
 
-  combined_meth <- if (use_bedmethyl) {
+  combined_meth <- if (use_bedmethyl && !use_extract) {
     # bedMethyl has no per-call data; keep a valid empty frame so downstream
     # combined_meth references (raw-stat, mod-space, clipping) no-op cleanly.
     data.frame(
@@ -1098,9 +1157,13 @@ plot_locus <- function(
       ]
     }
 
-    # Smoothing runs after mod-space assignment (either path above)
+    # Smoothing runs after mod-space assignment (either path above). Paired
+    # bedMethyl+extract keeps the bedMethyl aggregate smooth track — the
+    # recompute below would replace it with a threshold-dependent per-read
+    # curve. The mod-space map above still gets built (link panel needs it).
     if (!is.null(mod_map) && nrow(mod_map) > 0 &&
-        !is.null(combined_meth$mod_space)) {
+        !is.null(combined_meth$mod_space) &&
+        !(use_bedmethyl && use_extract)) {
       # Calculate smoothed meth fraction per sample
       modspace_n <- nrow(mod_map)
       sw_size <- if (is.null(smooth_window_size)) {
@@ -1258,11 +1321,18 @@ plot_locus <- function(
       if (length(cover_bams) > 0) {
         cov_list <- list()
         for (ci in seq_along(cover_bams)) {
-          message("Computing coverage from: ", cover_bams[ci])
-          cdat <- calculate_bam_coverage(
-            cover_bams[ci], chrom, r_start, r_end,
-            n_bins = coverage_binsize, log = log_coverage
-          )
+          # extract input: no BAM to scan — derive coverage from read spans
+          if (is.null(plot_coverage) && use_extract) {
+            message("Computing coverage from extract reads: ", labels[ci])
+            cdat <- extract_coverage(all_data[[ci]]$reads,
+              r_start, r_end, n_bins = coverage_binsize, log = log_coverage)
+          } else {
+            message("Computing coverage from: ", cover_bams[ci])
+            cdat <- calculate_bam_coverage(
+              cover_bams[ci], chrom, r_start, r_end,
+              n_bins = coverage_binsize, log = log_coverage
+            )
+          }
           if (is.null(cdat)) next
           cdat$sample <- if (identical(cover_bams, bam_paths) && ci <= n_samples) {
             labels[ci]

@@ -306,6 +306,46 @@ parse_bedmethyl_lines <- function(lines, chrom_filter = NULL,
 }
 
 
+# Parse modkit extract calls TSV lines; filters chrom/region/code/base in C.
+# col_idx: integer vector of 0-based field indices in fixed slot order
+# (read_id, ref_position, chrom, alignment_start, alignment_end, call_code,
+# call_prob, ref_strand, canonical_base). Returns read_id, pos(1-based),
+# call_code, call_prob, aln_start, aln_end (1-based), ref_strand,
+# canonical_base (or NULL if no rows survive).
+parse_extract_calls_lines <- function(lines, col_idx, chrom_filter = NULL,
+                                      region_start = NULL, region_end = NULL,
+                                      mod_codes = NULL, canon_bases = NULL) {
+  .Call("C_parse_extract_calls_lines",
+        as.character(lines),
+        as.integer(col_idx),
+        if (is.null(chrom_filter)) NULL else chrom_filter,
+        if (is.null(region_start)) NULL else as.integer(region_start),
+        if (is.null(region_end)) NULL else as.integer(region_end),
+        if (is.null(mod_codes)) NULL else as.character(mod_codes),
+        if (is.null(canon_bases)) NULL else as.character(canon_bases),
+        PACKAGE = "ggMod")
+}
+
+
+# Stream a modkit extract calls .gz entirely in C (zlib), filtering by
+# chrom/region/codes/bases. Resolves columns by name from the header using
+# field_names (EXTRACT_FIELDS slot order). Returns the same 8-column
+# data.frame as parse_extract_calls_lines (or NULL if no rows survive).
+scan_extract_file <- function(path, field_names, chrom_filter = NULL,
+                              region_start = NULL, region_end = NULL,
+                              mod_codes = NULL, canon_bases = NULL) {
+  .Call("C_scan_extract_file",
+        as.character(path),
+        as.character(field_names),
+        if (is.null(chrom_filter)) NULL else chrom_filter,
+        if (is.null(region_start)) NULL else as.integer(region_start),
+        if (is.null(region_end)) NULL else as.integer(region_end),
+        if (is.null(mod_codes)) NULL else as.character(mod_codes),
+        if (is.null(canon_bases)) NULL else as.character(canon_bases),
+        PACKAGE = "ggMod")
+}
+
+
 # Count positions + filter by min_calls + assign dense rank (mod-space)
 mod_space_assign_cpp <- function(positions, min_calls = 0L) {
   .Call("C_mod_space_assign",

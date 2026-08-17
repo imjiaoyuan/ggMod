@@ -44,6 +44,8 @@ extern SEXP C_find_motif_windows(SEXP, SEXP, SEXP, SEXP, SEXP);
 extern SEXP C_parse_modcalls_tsv(SEXP);
 extern SEXP C_parse_modpos_tsv(SEXP);
 extern SEXP C_parse_bedmethyl_lines(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
+extern SEXP C_parse_extract_calls_lines(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
+extern SEXP C_scan_extract_file(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 extern SEXP C_mod_space_assign(SEXP, SEXP);
 extern SEXP C_bin_frequency(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 extern SEXP C_cooccurrence_counts(SEXP, SEXP);
@@ -96,6 +98,8 @@ static const R_CallMethodDef CallEntries[] = {
   {"C_parse_modcalls_tsv",     (DL_FUNC) &C_parse_modcalls_tsv,     1},
   {"C_parse_modpos_tsv",       (DL_FUNC) &C_parse_modpos_tsv,       1},
   {"C_parse_bedmethyl_lines",  (DL_FUNC) &C_parse_bedmethyl_lines,  6},
+  {"C_parse_extract_calls_lines", (DL_FUNC) &C_parse_extract_calls_lines, 7},
+  {"C_scan_extract_file",       (DL_FUNC) &C_scan_extract_file,       7},
   {"C_mod_space_assign",       (DL_FUNC) &C_mod_space_assign,       2},
   {"C_bin_frequency",          (DL_FUNC) &C_bin_frequency,          6},
   {"C_cooccurrence_counts",    (DL_FUNC) &C_cooccurrence_counts,    2},

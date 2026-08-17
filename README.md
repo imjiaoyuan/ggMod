@@ -13,6 +13,7 @@ A ggplot2-based R package for per-read nanopore methylation visualization. Rende
 - **GTF gene annotation** — TabixFile-based GTF parsing (exon/CDS/UTR rendering), no TxDb or org.*.eg.db dependencies
 - **Motif-filtered methylation** — CpG context verification against a reference genome via `Rsamtools::scanFa()`
 - **C/T substitution mode** — WGBS/EM-seq data without MM/ML tags
+- **modkit text inputs** — `--bedMethyl` pileup aggregates (smooth/coverage tracks, no reads panel) and `--extractCalls` per-read calls with true alignment spans (a complete read-level source alone, or paired with `--bedMethyl` for reads + aggregate tracks)
 - **VCF variant highlighting** — colored triangle markers at SNV positions with per-allele read splitting
 - **BED interval aggregation (segmeth)** — per-interval modified/canonical call counts with GMM-based DMR prediction
 - **Genome-wide output (wgmeth)** — bedMethyl and DSS-compatible formats
@@ -59,6 +60,10 @@ Rscript ggMod.R control.bam chr8:105535000-105650000 --mods 5mC --smooth-func ha
 
 # RNA locus
 Rscript ggMod.R rna.bam chr1:1000-50000 --rna --mods m6A --gtf genes.gtf.gz
+
+# modkit extract calls: per-read plot without a BAM; or paired with pileup
+Rscript ggMod.R chr16:23884573-23895958 --extractCalls calls.txt.gz --mods 5mC
+Rscript ggMod.R chr16:23884573-23895958 --bedMethyl pileup.bedMethyl.gz --extractCalls calls.txt.gz --mods 5mC,5hmC
 
 # Aggregate methylation over BED intervals → TSV
 Rscript ggMod.R segmeth control.bam --intervals regions.bed --mods 5mC

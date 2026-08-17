@@ -286,6 +286,12 @@ locus_specs <- function() {
             "no reads panel)"),
       category = "Input"
     ),
+    flag_spec("--extractCalls", "extract_files", "str_list", NULL,
+      paste("modkit extract calls .txt.gz file(s), per-read; alone = full",
+            "read-level plot, with --bedMethyl = adds reads panel while",
+            "smooth/coverage stay from bedMethyl"),
+      category = "Input"
+    ),
 
     flag_spec("--mods", "mods", "str_list", NULL,
       "Mod types: 5mC,6mA,...",
@@ -980,12 +986,22 @@ parse_locus_args <- function(args) {
   opt$bam_files <- NULL
   opt$ctbam_files <- NULL # pass separately
   bedmethyl_files <- opt$bedmethyl_files
+  extract_files <- opt$extract_files
   modcalls <- opt$modcalls
   if ((is.null(bam_files) || length(bam_files) == 0) &&
       (is.null(ctbam_files) || length(ctbam_files) == 0) &&
       (is.null(modcalls) || nchar(modcalls) == 0) &&
-      (is.null(bedmethyl_files) || length(bedmethyl_files) == 0)) {
-    stop("No input provided. Use --bams, --ctbams, --modcalls, --bedMethyl, or a positional BAM arg.")
+      (is.null(bedmethyl_files) || length(bedmethyl_files) == 0) &&
+      (is.null(extract_files) || length(extract_files) == 0)) {
+    stop("No input provided. Use --bams, --ctbams, --modcalls, --bedMethyl, --extractCalls, or a positional BAM arg.")
+  }
+  # extract is a read-level source like a BAM; catch conflicts here for a
+  # friendlier message than plot_locus()'s generic one
+  if (!is.null(extract_files) && length(extract_files) > 0 &&
+      ((!is.null(bam_files) && length(bam_files) > 0) ||
+       (!is.null(ctbam_files) && length(ctbam_files) > 0) ||
+       (!is.null(modcalls) && nchar(modcalls) > 0))) {
+    stop("--extractCalls cannot be combined with --bams, --ctbams or --modcalls")
   }
 
   if (is.null(chrom) && !is.null(opt$gene_name)) {

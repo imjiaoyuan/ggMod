@@ -9,6 +9,7 @@ plot_locus(
   region = NULL,
   modcalls = NULL,
   bedmethyl_files = NULL,
+  extract_files = NULL,
   ctbam_files = NULL,
   mods = NULL,
   meth_thresh = 0.8,
@@ -161,6 +162,14 @@ per-position aggregate methylation (no per-read data). Each file is one
 sample; reads/mod-link/raw-prob panels are disabled, smooth + coverage +
 gene panels render. Mutually exclusive with `bam_files`/`ctbam_files`/
 `modcalls`. See also [read_bedmethyl()].}
+
+\item{extract_files}{Optional modkit `extract calls` `.txt.gz` file(s) —
+per-read modification calls with true alignment spans. Alone, a complete
+read-level source (reads panel, marks, per-read smooth/coverage, stats).
+Paired with `bedmethyl_files` it adds the read-level panels on top while
+the aggregate smooth/coverage tracks stay from bedMethyl; lengths must
+match (or a single file is recycled). Mutually exclusive with
+`bam_files`/`ctbam_files`/`modcalls`. See also [read_modkit_extract()].}
 
 \item{ctbam_files}{Character vector of C/T substitution BAM paths.}
 

@@ -33,6 +33,7 @@ Collate:
     io-modcalls.R
     io-modpos.R
     io-bedmethyl.R
+    io-extract.R
     io-parse.R
     io-vcf.R
     mod-motif.R
