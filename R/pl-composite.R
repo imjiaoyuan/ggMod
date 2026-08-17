@@ -141,7 +141,8 @@ plot_composite <- function(
     })
 
     # Build per-interval lists
-    seqs_list   <- lapply(all_chunks, `[[`, "seq")
+    # as.character(): scanBam returns S4 DNAStringSet, C expects character
+    seqs_list   <- lapply(all_chunks, function(x) as.character(x$seq))
     flags_list  <- lapply(all_chunks, `[[`, "flag")
     mm_list     <- lapply(all_chunks, function(x) x$tag$MM)
     ml_list     <- lapply(all_chunks, function(x) x$tag$ML)
