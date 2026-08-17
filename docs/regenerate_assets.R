@@ -68,6 +68,7 @@ uhrr_bw      <- c(m6A  = "test/human/bigwig/UHRR_barcode01.mods.m6A.bw",
 mouse_nc     <- "test/mouse/dna_bam/Mouse_PTFE_NC_dorado_1.0.2_5mC_5hmC_6mA_model_align_mm10_sort_Agrp_gene.bam"
 mouse_ptfe   <- "test/mouse/dna_bam/Mouse_PTFE_400_merge_dorado_1.0.2_5mC_5hmC_6mA_model_align_mm10_sort_Agrp_gene.bam"
 mouse_gtf8   <- "test/mouse/gtf/mm10_ensembl_chr8.gtf.gz"
+mouse_ref    <- "test/mouse/ref/mm10_chr8.fa"
 mouse_region <- "chr8:105535000-105650000"
 mouse_bw     <- c("test/mouse/bigwig/H3K4me3.L.rep1.rep2.merge.sort.bigwig",
                   "test/mouse/bigwig/H3K4me3.mP.rep1.rep2.merge.sort.bigwig")
@@ -113,8 +114,8 @@ render("locus-coverage",
              gtf_file = human_gtf, plot_coverage = human_bam,
              show_coverage = TRUE, log_coverage = TRUE))
 render("locus-motif",
-  plot_locus(human_bam, human_region, mods = "5mC", labels = "MCF7",
-             gtf_file = human_gtf, ref_fasta = human_ref, motif = "CG"))
+  plot_locus(mouse_nc, mouse_region, mods = "5mC", labels = "NC",
+             ref_fasta = mouse_ref, motif = "CG"))
 render("locus-phased",
   plot_locus(human_bam, human_region, mods = "5mC", labels = "MCF7",
              gtf_file = human_gtf, phased = TRUE))
@@ -285,10 +286,13 @@ cap("motif", {
   cat("resolve_motif('DRACH'):\n"); print(head(resolve_motif("DRACH")))
   cat("\nfind_motif_sites('ACGCGTTACG', 'CG'):\n")
   print(find_motif_sites("ACGCGTTACG", "CG"))
-  pos <- read_mod_bam(human_bam, chroms = "chr19", max_reads = 300,
-                      verbose = FALSE)$pos[1:20]
-  cat("\ncheck_motif(hg38_chr19.fa, chr19, <20 positions>, 'CG'):\n")
-  print(check_motif(human_ref, "chr19", pos, "CG"))
+  m <- read_mod_bam(mouse_nc, chroms = "chr8", max_reads = 2000,
+                    verbose = FALSE)
+  m <- m[m$pos >= 105535000 & m$pos <= 105650000, ]
+  cat("\ntable(check_motif(mm10_chr8.fa, chr8, positions, 'CG',",
+      "is_reverse = strand == '-')):\n")
+  print(table(check_motif(mouse_ref, "chr8", m$pos, "CG",
+                          is_reverse = m$strand == "-")))
 })
 cap("mod-space", {
   pos <- sort(sample(56172382:56187168, 400))

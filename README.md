@@ -1246,6 +1246,11 @@ attached width/height attributes.
 - **Coordinates are genomic everywhere.** Layers that draw in
   region-relative coordinates are converted back before plotting; mixing
   the two once expanded a locus x-scale to full-chromosome length.
+- **Gene models.** browser-style — continuous backbone, directional arrows,
+  thick CDS rectangles, thin UTRs (UTR = exon \ CDS). Spans come from the
+  GTF `gene`/`transcript` records, not from the exons visible in the
+  window: a gene clipped at a view edge keeps its backbone running to the
+  edge and its label clamped inside, exactly like a genome browser.
 - **Legends sit at the bottom** of the whole figure, never hidden.
   Modified marks are filled, canonical marks same-size hollow.
 - **Themes** blank `axis.line` so `panel.border` frames every panel
