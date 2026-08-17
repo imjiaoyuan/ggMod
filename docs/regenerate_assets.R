@@ -146,9 +146,7 @@ render("bigwig-grid",
                    bw_files = mouse_bw, bw_labels = c("H3K4me3 L", "H3K4me3 mP"),
                    ncol = 1))
 render("bigwig-rna",
-  plot_bigwig(unname(uhrr_bw),
-              region = if (grepl("chr20", rna_region)) "chr20:10254500-10262500"
-                       else "chr12:6534000-6544000",
+  plot_bigwig(unname(uhrr_bw), region = "chr7:5553000-5560000",
               bw_labels = names(uhrr_bw)))
 
 # ---- Segmeth-backed analysis plots -----------------------------------------

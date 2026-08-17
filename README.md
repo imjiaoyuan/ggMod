@@ -917,8 +917,10 @@ p <- plot_bigwig(c("H3K4me3.L.merge.sort.bigwig", "H3K4me3.mP.merge.sort.bigwig"
 
 ![bigwig-basic](docs/assets/bigwig-basic.webp)
 
-`heatmap = TRUE` switches every track to tile heatmaps with a two-colour
-gradient (`heatmap_low`, `heatmap_high`):
+`heatmap = TRUE` switches every track to tile heatmaps; the two-colour
+gradient (`heatmap_low`, `heatmap_high`) is spaced at the signal quantiles
+(0/50%/90%/max), because ChIP/mod signal is so right-skewed that a linear
+ramp renders the whole background as the lowest colour:
 
 ```r
 p <- plot_bigwig(mouse_bw, region = "chr8:105535000-105650000",
@@ -941,12 +943,13 @@ p <- plot_bigwig_grid(genes = c("Agrp"), gtf_file = "mm10_ensembl_chr8.gtf.gz",
 
 ![bigwig-grid](docs/assets/bigwig-grid.webp)
 
-RNA modification signal tracks (one mod per track, UHRR direct-RNA sample):
+RNA modification signal tracks (one mod per track, UHRR direct-RNA sample;
+ACTB 3' UTR carries a strong annotated m6A peak, m5C/pseU are flat there):
 
 ```r
 p <- plot_bigwig(c("UHRR_barcode01.mods.m6A.bw", "UHRR_barcode01.mods.m5C.bw",
                    "UHRR_barcode01.mods.pseU.bw"),
-                 region = "chr12:6534000-6544000",
+                 region = "chr7:5553000-5560000",
                  bw_labels = c("m6A", "m5C", "pseU"))
 ```
 
