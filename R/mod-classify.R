@@ -40,10 +40,12 @@ filter_by_read <- function(x, min_calls = NULL, min_frac = NULL, max_frac = NULL
   call_numeric <- code_map[as.character(x$call)]
   call_numeric[is.na(call_numeric)] <- 0L
 
-  # Convert read_id to integer for C++
-  unique_ids <- unique(x$id)
+  # Convert read_id to integer for C++. Readers produce "read_id"; some
+  # internal paths (plot_locus meth_df) historically carried "id"
+  id_col <- if (is.null(x$read_id)) x$id else x$read_id
+  unique_ids <- unique(id_col)
   id_to_int <- setNames(seq_along(unique_ids) - 1L, unique_ids)
-  ids <- as.integer(id_to_int[as.character(x$id)])
+  ids <- as.integer(id_to_int[as.character(id_col)])
 
   # Call C++ implementation
   min_calls_val <- if (is.null(min_calls)) 0 else min_calls
