@@ -1,26 +1,50 @@
 # ggMod
 
-A ggplot2-based R package for per-read nanopore methylation visualization. Renders base modification data (MM/ML tags) directly from BAM files using ggplot2's layered grammar of graphics. Replicates [](https://github.com//) in R/ggplot2, with added RNA-modification support and a multi-track bigWig browser.
+ggMod renders **base-modification landscapes from nanopore long-read data**:
+per-read methylation locus plots, interval aggregation (DMR-style), genome-wide
+bedMethyl/DSS export, a multi-track bigWig browser and a QC suite, all built
+on ggplot2's layered grammar so every figure stays a normal `ggplot` object.
+It replicates [](https://github.com//) in
+R/ggplot2 and extends it with RNA-modification mode, modkit text inputs, VCF
+variant highlighting, haplotype/strand splitting and a composable layer API.
+The heavy loops (MM/ML parsing, CIGAR mapping, interval packing, aggregation,
+bigWig decoding) run in a C backend linked against R with **no Rcpp and no
+external C dependencies beyond zlib**.
 
-## Features
+```
+BAM (MM/ML)  RNA BAM  C/T BAM  bedMethyl  modkit extract      bigWig  GTF  BED  VCF
+     \          |        |        |            |                  \     |    /
+      read_mod_bam / read_rna_bam / read_ct_bam / read_bedmethyl /
+                     / read_modkit_extract
+                    |
+   per-call data.frame (read_id, chr, pos, strand, mod_name, probability, call)
+                    |
+        .modcalls / .modpos (bgzip+tabix, extract once use many times)
+                    |
+     plot_locus   run_segmeth -> segplot/scatter/heatmap/...   write_wgmeth
+     plot_bigwig  QC suite  plot_metagene_genes  custom_mod_plot + layer_*()
+```
 
-- **Per-read locus plots** — 6-panel layout (gene model, reads with modification marks, mod-space link, raw probabilities, smoothed methylation fraction, coverage track) matching conventions
-- **Multi-sample comparison** — stack multiple BAM files with independent read packing, shared x-axis, and per-sample colored frequency tracks
-- **RNA modification mode** — `--rna` reads RNA BAMs (m6A/m5C/Inosine/pseU) with optional exon-only filtering via GTF; works in locus, segmeth, and wgmeth modes
-- **Mod-space coordinate transform** — dense-rank compression of non-modification regions for compact, information-dense views
-- **Sliding-window smoothing** — five window functions (Hanning, Hamming, Bartlett, Blackman, flat) with automatic window size estimation
-- **Dual-threshold filtering** — independent modified/canonical probability thresholds with explicit ambiguous call handling
-- **GTF gene annotation** — TabixFile-based GTF parsing (exon/CDS/UTR rendering), no TxDb or org.*.eg.db dependencies
-- **Motif-filtered methylation** — CpG context verification against a reference genome via `Rsamtools::scanFa()`
-- **C/T substitution mode** — WGBS/EM-seq data without MM/ML tags
-- **modkit text inputs** — `--bedMethyl` pileup aggregates (smooth/coverage tracks, no reads panel) and `--extractCalls` per-read calls with true alignment spans (a complete read-level source alone, or paired with `--bedMethyl` for reads + aggregate tracks)
-- **VCF variant highlighting** — colored triangle markers at SNV positions with per-allele read splitting
-- **BED interval aggregation (segmeth)** — per-interval modified/canonical call counts with GMM-based DMR prediction
-- **Genome-wide output (wgmeth)** — bedMethyl and DSS-compatible formats
-- **Multi-track bigWig browser** — `plot_bigwig()` / `plot_bigwig_grid()` with gene track, BED peaks, chromatin links, heatmap mode, and cross-region alignment
-- **QC plots** — frequency, density, composition, landscape, genome track, metagene, co-occurrence, correlation
-- **ggplot2 extension interface** — composable `layer_*` functions for custom per-read methylation plots
-- **Pairwise comparison, heatmaps, haplotype plots** — segmeth-driven analysis plots
+## Contents
+
+- [Installation](#installation)
+- [Input data](#input-data)
+- [Reading modification data](#reading-modification-data)
+- [Call classification, thresholds and motifs](#call-classification-thresholds-and-motifs)
+- [Mod-space and smoothing transforms](#mod-space-and-smoothing-transforms)
+- [Aggregation and statistics](#aggregation-and-statistics)
+- [Per-read locus plots — `plot_locus()`](#per-read-locus-plots--plot_locus)
+- [bigWig browser — `plot_bigwig()`](#bigwig-browser--plot_bigwig)
+- [Interval-based analysis plots](#interval-based-analysis-plots)
+- [QC plots](#qc-plots)
+- [Gene-body metagene — `plot_metagene_genes()`](#gene-body-metagene--plot_metagene_genes)
+- [Composable layer API](#composable-layer-api)
+- [Output file formats](#output-file-formats)
+- [Plot semantics](#plot-semantics)
+- [Performance](#performance)
+- [Command-line interface](#command-line-interface)
+- [Development](#development)
+- [License](#license)
 
 ## Installation
 
@@ -28,62 +52,1254 @@ A ggplot2-based R package for per-read nanopore methylation visualization. Rende
 devtools::install_github("imjiaoyuan/ggMod")
 ```
 
+Dependencies come from CRAN/Bioconductor: `ggplot2 (>= 4.0.0)`, `patchwork`,
+`Rsamtools`, `GenomicRanges`, `IRanges`, `S4Vectors`, `scales`; `testthat`
+(Suggests) for the test suite. The C backend compiles on install — it needs
+only a C compiler and zlib (`Makevars`: `PKG_LIBS = -lz`).
+
 BAM files need an index (`.bai`, or `.csi` for large genomes —
-`samtools index --csi in.bam`).
+`samtools index --csi in.bam`). GTF/GFF files are auto-bgzipped and tabix-indexed
+on first use if needed.
 
-## Quick Start
+## Input data
 
-### R library
+### DNA modification BAMs (MM/ML tags)
+
+Dorado/guppy basecalls with `MM`/`ML` tags: `MM` lists per-strand modification
+deltas relative to the canonical base (e.g. `C+m` = 5mC on C), `ML` carries
+the per-call probability scaled 0–255. Both tags are parsed in C
+(`modparse.c`) in one pass per chunk; calls are classified immediately (see
+[Plot semantics](#plot-semantics)) so the returned data.frame already carries
+a `call` column. `mods = c("5mC", "5hmC")` filters by modification type —
+mod codes are resolved through the unified registry in `const.R`, and
+unregistered codes are silently dropped on the C path, so new mod types must
+be registered there first.
+
+### RNA modification BAMs
+
+Same MM/ML format, different naming: `A+a` becomes `m6A` (not `6mA`), `C+m`
+becomes `m5C`, plus `Inosine`, `pseU`, `2OmeC`. `rna_mode = TRUE` (or
+`read_rna_bam()`) switches naming, colours, and enables exon-only filtering
+via `gtf_file` (RNA reads align across introns, so calls inside introns are
+dropped before plotting).
+
+### C/T substitution BAMs (WGBS / EM-seq)
+
+Bisulfite/EM-seq alignments without MM/ML: every C→T substitution on a read
+is a canonical call, every retained C a modified call. `read_ct_bam()`
+derives calls from MD/sequence mismatches with `min_qual` base-quality
+filtering.
+
+### modkit bedMethyl (pileup)
+
+`ont-modkit pileup` output, `.bedMethyl.gz`: per-position aggregate counts.
+Reads/mod-link/raw-probability panels are impossible (no per-read data) —
+smooth, coverage and gene panels render normally. `read_bedmethyl()` streams
+the file in C and caches region queries.
+
+### modkit extract calls
+
+`ont-modkit extract` per-read output, `.txt.gz` (~300 MB per sample
+uncompressed): true alignment spans plus per-read calls. A complete read-level
+source on its own, or paired 1:1 with `--bedMethyl` files so the reads panel
+comes from extract while smooth/coverage tracks stay on pileup coordinates.
+Streamed in C (`C_scan_extract_file`), never `readLines()`.
+
+### Annotation inputs
+
+GTF/GFF (gene models, tabix-indexed), BED3+ (interval tracks, highlights),
+bigWig (signal tracks, decoded natively by `bigwig.c` — no rtracklayer), VCF
+(variant highlighting, per-sample or shared). Chromosome-name mismatches such
+as `8` vs `chr8` are reconciled automatically against the file's own sequence
+list.
+
+## Reading modification data
+
+All readers return the same per-call data.frame shape, which every downstream
+function accepts:
 
 ```r
 library(ggMod)
 
-# Per-read locus plot (DNA)
-p <- plot_locus("control.bam", region = "chr8:105535000-105650000", mods = "5mC")
-ggplot2::ggsave("locus.pdf", p,
-  width = attr(p, "width"), height = attr(p, "height"), limitsize = FALSE)
-
-# RNA modification mode (m6A/m5C), optional exon filtering
-p <- plot_locus("rna.bam", region = "chr1:1000-50000", rna_mode = TRUE,
-                mods = "m6A", gtf_file = "genes.gtf.gz")
-
-# Multi-region / multi-gene bigWig browser
-p <- plot_bigwig_grid(genes = c("Dazl", "Crem"), gtf_file = "genes.gtf.gz",
-                      bw_files = c("sample1.bw", "sample2.bw"), ncol = 2)
+bam <- "MCF7_ATCC.modification_tags.caps_MM_ML.bam"   # dorado MM/ML BAM
+md <- read_mod_bam(bam, chroms = "chr19", max_reads = 2000, verbose = FALSE)
 ```
 
-### CLI (4 modes: default locus, segmeth, wgmeth, bigwig)
+```text
+cols: read_id, chr, pos, strand, mod_code, mod_name, probability, read_pos, call
 
-```bash
-# Locus (default)
-Rscript ggMod.R control.bam chr8:105535000-105650000 --mods 5mC --smooth-func hanning
-
-# RNA locus
-Rscript ggMod.R rna.bam chr1:1000-50000 --rna --mods m6A --gtf genes.gtf.gz
-
-# modkit extract calls: per-read plot without a BAM; or paired with pileup
-Rscript ggMod.R chr16:23884573-23895958 --extractCalls calls.txt.gz --mods 5mC
-Rscript ggMod.R chr16:23884573-23895958 --bedMethyl pileup.bedMethyl.gz --extractCalls calls.txt.gz --mods 5mC,5hmC
-
-# Aggregate methylation over BED intervals → TSV
-Rscript ggMod.R segmeth control.bam --intervals regions.bed --mods 5mC
-
-# Genome-wide bedMethyl/DSS
-Rscript ggMod.R wgmeth control.bam --mods 5mC --format bedmethyl
-
-# Multi-track bigWig browser
-Rscript ggMod.R bigwig s1.bw,s2.bw chr1:1000-50000 --gtf genes.gtf.gz
+                               read_id   chr      pos strand mod_code mod_name
+1 3b224f5a-494c-467d-a72e-51ab6c62eb7c chr19 55756437      +        m      5mC
+2 3b224f5a-494c-467d-a72e-51ab6c62eb7c chr19 55756686      +        m      5mC
+3 3b224f5a-494c-467d-a72e-51ab6c62eb7c chr19 55756764      +        m      5mC
+4 3b224f5a-494c-467d-a72e-51ab6c62eb7c chr19 55756839      +        m      5mC
+  probability read_pos      call
+1  0.01757812      306 canonical
+2  0.04101562      555 canonical
+3  0.09570312      633 canonical
+4  0.08398438      708 canonical
 ```
 
-Run `Rscript ggMod.R --help` or `Rscript ggMod.R <subcommand> --help` for full option lists.
+`read_mod_bam()` scans the BAM in chunks (`Rsamtools::scanBam`), converts
+`seq` to character, and hands each chunk to one C call that parses MM/ML,
+classifies with the dual threshold, filters by `mods`/`duplex`, and maps
+read coordinates to genomic coordinates through the CIGAR — the same batch
+pattern used everywhere in the package.
 
-![Locus plot](docs/assets/01_locus_mouse_nc.webp)
+| Argument | Default | Meaning / implementation |
+|---|---|---|
+| `bam_path` | — | BAM file path (`.bai`/`.csi` index required) |
+| `chroms` | `NULL` | Restrict to these chromosomes (passed to `ScanBamParam`; `NULL` = all) |
+| `max_reads` | `NULL` | Stop after this many reads — quick exploration on deep BAMs |
+| `ct_bam` | `FALSE` | Parse as C/T substitution data (no MM/ML needed) |
+| `mods` | `NULL` | Keep only these modification types (`NULL` = all found) |
+| `meth_thresh` | `0.8` | Probability ≥ threshold → `modified` (classification in C) |
+| `can_thresh` | `0.8` | Probability ≤ `1 - can_thresh` → `canonical` |
+| `keep_ambiguous` | `FALSE` | Keep calls between the two thresholds as `ambiguous` |
+| `duplex` | `"all"` | Dorado `dx` tag selection: `"duplex"` (dx == 1) or `"simplex"` |
+| `verbose` | `TRUE` | Progress messages |
 
-## Documentation
+`read_rna_bam()` takes the same arguments plus `gtf_file` and
+`exon_filter = TRUE` (keep only exon calls), and renames mods to RNA
+conventions:
 
-- [Pipeline](docs/pipeline.md) — guided tour: BAM → QC → locus → segmeth → bigwig → layer API
-- [Module Reference](docs/modules.md) — every function grouped by module, with signatures
-- [CLI Reference](docs/cli-reference.md) — the 4 CLI modes with all options and defaults
-- [Data Requirements](docs/data-requirements.md) — required input files per mode
+```r
+rna <- read_rna_bam("UHRR_barcode02_reads.bam", chroms = "chr20",
+                    max_reads = 2000, mods = "m6A", verbose = FALSE)
+```
 
-For function-level help in R: `?plot_locus`, `?plot_bigwig`, `?run_segmeth`. The repo-local `CLAUDE.md` is the authoritative developer reference (not shipped with the package).
+```text
+cols: read_id, chr, pos, strand, mod_code, mod_name, probability, read_pos, call
+
+                               read_id   chr    pos strand mod_code mod_name
+1 d4f2119b-b5b0-44a5-bbb6-201b4c42d5f8 chr20 276158      -        a      m6A
+2 d4f2119b-b5b0-44a5-bbb6-201b4c42d5f8 chr20 276067      -        a      m6A
+3 d4f2119b-b5b0-44a5-bbb6-201b4c42d5f8 chr20 276064      -        a      m6A
+  probability read_pos      call
+1 0.025390625      616 canonical
+2 0.009765625      531 canonical
+3 0.169921875      528 canonical
+```
+
+`read_ct_bam()` reads C/T substitution BAMs (same args plus `min_qual`):
+
+```r
+ct <- read_ct_bam("NA12878.EMSEQ.GAPDH.bam", chroms = "chr12",
+                  max_reads = 1000, verbose = FALSE)
+```
+
+```text
+cols: read_id, chr, pos, strand, mod_code, mod_name, probability, read_pos, call
+
+                read_id   chr     pos strand mod_code mod_name probability
+1 SRR10532144.205508158 chr12 6517076      -        m      5mC       5e-08
+2 SRR10532144.205508158 chr12 6517093      -        m      5mC       5e-08
+3 SRR10532144.205508158 chr12 6517096      -        m      5mC       5e-08
+  read_pos      call
+1        6 canonical
+2       23 canonical
+3       26 canonical
+```
+
+### modkit text inputs
+
+```r
+pileup <- read_bedmethyl("Mouse_NC_...modkit_pileup_bedMethyl.gz",
+                         "chr16", 23884573, 23895958, mods = "5mC")
+```
+
+```text
+    chr      pos mod_name n_modified n_canonical n_total meth_frac coverage
+1 chr16 23884573      5mC          0          22      22         0       22
+2 chr16 23884574      5mC          0          22      22         0       22
+3 chr16 23884575      5mC          0          22      22         0       22
+```
+
+`min_coverage` drops low-depth positions; `cache = TRUE` memoizes region
+queries (`clear_bedmethyl_cache()` frees them). `read_modkit_extract()`
+returns a **list** with per-read spans and per-call methylation:
+
+```r
+ext <- read_modkit_extract("Mouse_NC_...modkit_extract_calls_txt.gz",
+                           "chr16", 23884573, 23895958, mods = "5mC")
+```
+
+```text
+names: reads, meth, n_reads  n_reads: 160
+
+$reads:
+                                    id    start      end n_mods flag
+1 4f82f922-9744-44f6-ba28-c82885a51a45 23855090 23892767   1741   16
+2 3ac13640-85ba-4807-9d8c-9c8e28aa9be6 23870927 23884962     89   16
+3 66d80fdd-501b-4c15-bea2-aeca6ee1c8a8 23872088 23887949    700   16
+
+$meth cols: id, pos, call, mod_name, probability, mod_code
+                                    id      pos     call mod_name probability
+1 4f82f922-9744-44f6-ba28-c82885a51a45 23884614 modified      5mC   0.8417969
+2 4f82f922-9744-44f6-ba28-c82885a51a45 23884646 modified      5mC   0.9902344
+3 4f82f922-9744-44f6-ba28-c82885a51a45 23884675 modified      5mC   0.9941404
+```
+
+`$reads` carries the true alignment span (`start`/`end` from the extract
+file), `n_mods` per read and the SAM `flag`; `$meth` is the per-call frame
+fed to the reads/smooth panels. Files are streamed in C; queries are cached
+per file+region (`clear_extract_cache()`).
+
+### `.modcalls` / `.modpos` intermediates
+
+Extract once, plot many times: `write_modcalls()` stores the per-call frame
+as a bgzip+tabix directory (one `chrN.tsv.gz` + `.tbi` per chromosome),
+`read_modcalls()` reads a region back through tabix random access:
+
+```r
+write_modcalls(md, "output/example.modcalls")
+y <- read_modcalls("output/example.modcalls", "chr19", 56172382, 56187168)
+```
+
+```text
+wrote output/example.modcalls ; read back 7336 rows
+
+    chr                              read_id      pos mod_name     call
+1 chr19 caa1d55f-e7c2-4556-bc97-7fc3a3a9fcb2 56172450      5mC modified
+2 chr19 45e00fc9-0bdb-44dd-bc66-caae2bd07969 56172450      5mC modified
+3 chr19 0d84ac04-d2d1-415d-ac20-39784601d9c4 56172450      5mC modified
+  probability read_pos strand
+1   0.9902344    38301      +
+2   0.9316406    35097      +
+3   0.9433594    29513      +
+```
+
+`summarize_mod_positions()` aggregates per genomic position (optionally in
+`bin_width` bins), `write_modpos()` / `read_modpos()` round-trip the
+per-position form the same way:
+
+```r
+mp <- summarize_mod_positions(md, bin_width = NULL)
+write_modpos(mp, "output/example.modpos")
+read_modpos("output/example.modpos", "chr19", 56172382, 56187168)
+```
+
+```text
+cols: chr, pos, mod_name, n_modified, n_canonical, n_total, meth_frac
+
+    chr      pos mod_name n_modified n_canonical n_total meth_frac
+1 chr19 56172450      5mC          8           3      11         1
+2 chr19 56172451      5mC          8           1       9         1
+3 chr19 56172486      5mC         11           0      11         1
+```
+
+### Annotation readers
+
+`load_gtf_genes()` returns one entry per gene with exon/CDS tables and the
+transcript list (used by every gene track):
+
+```r
+genes <- load_gtf_genes("Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz",
+                        "chr19", 56172382, 56187168)
+```
+
+```text
+1 genes; first entry:
+
+List of 10
+ $ id             : chr "GALP"
+ $ gene_id        : chr "ENSG00000197487"
+ $ gene_name      : chr "GALP"
+ $ start          : int 56176020
+ $ end            : int 56185775
+ $ strand         : chr "+"
+ $ exons          :'data.frame':  6 obs. of  2 variables:
+ $ cds            :'data.frame':  5 obs. of  2 variables:
+ $ transcript_name: chr "GALP-201"
+ $ transcripts    :List of 3
+```
+
+`transcript_style = "expand"` keeps one entry per transcript;
+`max_transcripts` caps isoforms per gene; `gene_biotype` filters
+(e.g. `c("protein_coding", "lncRNA")`). `read_bed_annotations()` loads a
+BED3+ track into a labelled frame (`chrom, start, end, label, strand, color`),
+`read_bigwig()` decodes a region natively:
+
+```r
+read_bed_annotations("MCF7.example.segments.bed", "chr19", 56172382, 56187168)
+read_bigwig(mouse_bw, "chr8", 105535000, 105650000, bins = 5)
+```
+
+```text
+      start       end    score
+1 105535000 105558000 4.654425
+2 105558000 105581000 8.552591
+3 105581000 105604000 4.816567
+```
+
+## Call classification, thresholds and motifs
+
+The dual-threshold scheme is the package-wide contract:
+
+```r
+d <- data.frame(probability = c(0.05, 0.5, 0.82, 0.93, 0.19))
+classify_calls(d, meth_thresh = 0.8, can_thresh = 0.8)
+```
+
+```text
+  probability      call
+1        0.05 canonical
+2        0.50 ambiguous
+3        0.82  modified
+4        0.93  modified
+5        0.19 canonical
+```
+
+`probability >= meth_thresh` → `modified`, `probability <= 1 - can_thresh` →
+`canonical`, between → `ambiguous` (kept only with `keep_ambiguous = TRUE`).
+Classification runs in C (`transform.c`) on the raw ML integer scale, so
+there is no float round-trip at the boundary.
+
+`auto_threshold()` estimates both thresholds from the data instead:
+kernel-density antimode between the canonical and modified probability
+peaks (`method = "density"`), or a quantile heuristic; `min_sep` keeps the
+two thresholds from collapsing onto each other:
+
+```r
+auto_threshold(md$probability)   # on ~10k sampled calls
+```
+
+```text
+$meth_thresh
+[1] 0.6048924
+
+$can_thresh
+[1] 0.5951076
+```
+
+`filter_by_read()` drops whole reads by per-read call count and modified
+fraction (modified = +1, canonical = −1, ambiguous = 0, computed in C):
+
+```r
+y <- filter_by_read(md, min_calls = 10, min_frac = 0.05, max_frac = 0.95)
+```
+
+```text
+612273 calls -> 599795 calls after per-read filtering
+```
+
+### Motifs
+
+`resolve_motif()` maps named presets and IUPAC degenerate letters;
+`expand_motif()` enumerates the literal k-mers (`"DRACH"` → 18 5-mers);
+`find_motif_sites()` locates motif positions in a sequence;
+`check_motif()` verifies a set of genomic positions against an indexed
+reference FASTA (one bulk `scanFa` call; reverse-strand positions are shifted
+by `motif_size - 1` following the convention):
+
+```r
+mouse_ref <- "mm10_chr8.fa"
+md  <- read_mod_bam(mouse_nc, chroms = "chr8", max_reads = 2000, verbose = FALSE)
+m   <- md[md$pos >= 105535000 & md$pos <= 105650000, ]
+table(check_motif(mouse_ref, "chr8", m$pos, "CG", is_reverse = m$strand == "-"))
+```
+
+```text
+FALSE  TRUE
+81039 30022
+```
+
+A path or an `FaFile` both work; `scanFa` reads lazily so the `FaFile` does
+not need to be `open()`ed first. IUPAC motifs accept full expansion
+(`"CG"`, `"CHG"`, `"DRACH"`, …) via `expand_motif()` under the hood.
+
+## Mod-space and smoothing transforms
+
+Mod-space compresses genomic coordinates to the rank of *called* positions
+so sparse modification landscapes fill the plot width (its key
+idea;  et al. 2022):
+
+```r
+pos     <- sort(sample(56172382:56187168, 5000))
+map     <- build_mod_space_map(pos)   # genomic <-> mod-space lookup table
+spacing <- auto_mod_space(map)        # stride to stay under max_ticks
+subsample_mod_space(map, spacing)     # the thinned tick frame
+mod_to_genomic(1, map)                # inverse lookup for axis labels
+```
+
+```text
+map rows: 5000  -> auto_mod_space spacing: 4
+subsample_mod_space keeps 1250 ticks
+```
+
+`to_mod_space(positions)` is the plain dense-rank converter.
+`auto_mod_space()` returns the stride (not a thinned table — apply it with
+`subsample_mod_space()`); with ≤ `max_ticks` (default 1200) positions the
+stride is 1, i.e. no thinning.
+
+Smoothing uses windowed sliding averages over mod-space positions:
+
+```r
+w <- generate_window(11, "hanning")   # also hamming / bartlett / blackman / flat
+y <- smooth_np(x, 11, "hanning")      # smooth a numeric series
+```
+
+```text
+hanning(11): 0.00 0.02 0.07 0.13 0.18 0.20 0.18 0.13 0.07 0.02 0.00
+smooth_np: first 5 raw   0.04  0.12 -0.07 -0.39  0.12
+           first 5 smooth -0.00 -0.02 -0.00  0.03  0.09
+```
+
+`slide_window()` runs the window over a call-code table (modified = +1,
+canonical = −1) producing per-window fractions — this is the engine behind
+`plot_locus()`'s smoothed panel, where `smooth_window_size = NULL` triggers
+`auto_smooth_window_size()` (scales with the number of mod-space positions).
+`mask_meth_frac()` blanks low-coverage values:
+
+```r
+mask_meth_frac(c(50, 3, 0), cutoff = 20)
+```
+
+```text
+[1] 50 NA NA
+```
+
+## Aggregation and statistics
+
+`run_segmeth()` aggregates per-call data over BED intervals — every
+modification call counts only in the interval containing its genomic
+position, while reads overlap-assign to each interval they span:
+
+```r
+segs <- run_segmeth(c(bam_atcc, bam_ecacc), "MCF7.example.segments.bed",
+                    mods = "5mC", labels = c("ATCC", "ECACC"),
+                    verbose = FALSE)
+```
+
+```text
+cols: seg_id, seg_chrom, seg_start, seg_end, seg_name, seg_strand,
+      ATCC_5mC_meth_calls, ATCC_5mC_unmeth_calls, ATCC_5mC_no_calls,
+      ATCC_5mC_readcount, ATCC_5mC_methfrac, ECACC_5mC_meth_calls, ...
+
+                   seg_id seg_chrom seg_strand ATCC_5mC_readcount
+1 chr19:56722083-56723082     chr19                            21
+2 chr19:56710083-56711082     chr19                            20
+3 chr19:57486083-57487082     chr19                            24
+```
+
+| Argument | Default | Meaning / implementation |
+|---|---|---|
+| `bam_paths` | — | BAM files, one per sample |
+| `intervals_bed` | — | BED3+ (chrom, start, end, name, strand) |
+| `labels` | `NULL` | Sample labels (default: file basenames) |
+| `mods` | `NULL` | Modification types to include |
+| `meth_thresh`, `can_thresh` | `0.8` | Dual-threshold classification at read time |
+| `max_reads` | `NULL` | Cap reads per BAM |
+| `predict_dmr` | `FALSE` | GMM bimodality DMR prediction per interval (see below) |
+| `dmr_minreads` | `8` | Min reads per group for DMR calling |
+| `dmr_minratio` | `0.05` | Min group size ratio |
+| `dmr_maxoverlap` | `0.15` | Max GMM component overlap fraction |
+| `dmr_mindiff` | `0.3` | Min raw difference between component means |
+| `pairwise_test` | `FALSE` | Run Fisher-exact two-sample test per interval |
+| `rna_mode`, `gtf_file` | `FALSE`, `NULL` | RNA naming + exon-only filtering |
+
+Intervals within `gap = 1000` bp are merged into one `scanBam` query
+(`merge_interval_ranges()`) and split back afterwards — N index lookups
+become M ≪ N. With `predict_dmr = TRUE`, per-read methylation fractions per
+interval are fitted with a 1-D Gaussian mixture (`mixmodel_gmm`, EM in C) and
+an interval is a predicted DMR when the components separate on all of
+`minreads`/`minratio`/`maxoverlap`/`mindiff`. `write_segmeth(segs, path)`
+dumps the TSV.
+
+`write_wgmeth()` walks a whole BAM and writes per-site (or `window`-binned)
+aggregate methylation:
+
+```r
+write_wgmeth(bam, mods = "5mC", chroms = "chr19", min_coverage = 3,
+             output_path = "output/wgmeth_example.bedmethyl")
+```
+
+```text
+chrom  start      end    mod_name n_valid n_mod meth_frac
+chr19  55775817 55775818 5mC      3       0     0
+chr19  55776065 55776066 5mC      3       3     1
+chr19  55776103 55776104 5mC      3       3     1
+```
+
+`format = "dss"` emits DSS-ready columns instead (chr, pos, N, X). Returns
+the data.frame invisibly.
+
+### Statistics
+
+`dmr_test()` — two-sample Fisher exact (batched in C) with effect sizes:
+
+```r
+dm <- dmr_test(segs, sample1 = "ATCC", sample2 = "ECACC",
+               mods = "5mC", min_calls = 5)
+```
+
+```text
+cols: seg_id, seg_chrom, seg_start, seg_end, seg_name, seg_strand, mod,
+      meth1, total1, meth2, total2, frac1, frac2, diff_frac, log2or,
+      pvalue, padj, significant
+
+                   seg_id seg_chrom seg_start  seg_end seg_name mod meth1 total1
+1 chr19:56722083-56723082     chr19  56722083 56723082      LOW 5mC    10    119
+2 chr19:56710083-56711082     chr19  56710083 56711082      LOW 5mC     3     81
+3 chr19:57486083-57487082     chr19  57486083 57487082      LOW 5mC     1     42
+4 chr19:55826083-55827082     chr19  55826083 55827082      LOW 5mC     4    113
+  meth2 total2      frac1      frac2   diff_frac    log2or      pvalue
+1     4    161 0.08403361 0.02484472  0.05918889  1.746813 2.892938e-02
+2     9     88 0.03703704 0.10227273 -0.06523569 -1.422310 1.357241e-01
+3    21     52 0.02380952 0.40384615 -0.38003663 -4.239062 5.724615e-06
+4    12     91 0.03539823 0.13186813 -0.09646990 -1.935835 1.638897e-02
+        padj significant
+1 5.133873e-02       FALSE
+2 1.988632e-01       FALSE
+3 2.096929e-05        TRUE
+4 3.118738e-02        TRUE
+```
+
+Each mod type is tested independently (5mC and 5hmC get separate rows);
+`padj_method` (default BH), `alpha` and `min_effect` (log2 odds ratio)
+control the `significant` flag.
+
+`ks_test_meth()` / `ks_test_segmeth()` — two-sample Kolmogorov–Smirnov in C
+(statistic matches `stats::ks.test`; p-value asymptotic):
+
+```r
+a <- segs$ATCC_5mC_methfrac[segs$ATCC_5mC_meth_calls >= 5]
+b <- segs$ECACC_5mC_methfrac[segs$ECACC_5mC_meth_calls >= 5]
+ks_test_meth(a, b)                       # two numeric vectors
+ks_test_segmeth(segs, "ATCC", "ECACC")   # per mod on a segmeth frame
+```
+
+```text
+$statistic
+[1] 0.1548093
+$pvalue
+[1] 0
+$n1
+[1] 1968
+$n2
+[1] 1950
+
+  mod statistic pvalue   n1   n2
+1 5mC    0.1475      0 2000 2000
+```
+
+`summarize_read_mods()` counts per read (in C) and aggregates per mod:
+
+```r
+s <- summarize_read_mods(md)   # optionally file = "per_read.tsv" for the TSV
+```
+
+```text
+$summary:
+  mod n_reads reads_with_mod frac_reads_with_mod mean_calls_per_read
+1 5mC    2776           2606           0.9387608            220.5594
+
+$reads cols: read_id, mod, n_modified, n_canonical, n_ambiguous, meth_frac
+                               read_id mod n_modified n_canonical n_ambiguous
+1 00093e2d-04c6-4132-b1ed-394ce711a726 5mC         13          11           0
+2 00096b73-7e64-4dd5-a083-e36e023923e9 5mC        360         417           0
+  meth_frac
+1 0.5416667
+2 0.4633205
+```
+
+`methylation_entropy()` computes methylation entropy over k-CpG haplotype
+blocks (Shannon entropy of the 2^k methylation patterns, C kernel):
+
+```r
+e <- methylation_entropy(md, k = 4L)   # by_strand = TRUE splits +/-
+```
+
+```text
+cols: pos, n_reads, entropy, entropy_norm
+
+       pos n_reads entropy entropy_norm
+1 55756437       1       0            0
+2 55756686       1       0            0
+3 55756764       1       0            0
+4 55756839       1       0            0
+```
+
+`by_strand = TRUE` splits +/− strands into separate blocks.
+
+## Per-read locus plots — `plot_locus()`
+
+The locus plot is a stack of up to six panels over one genomic region:
+gene model, per-read marks, mod-space link, raw probabilities, smoothed
+methylation fraction and coverage. Reads are packed by an interval-packing
+algorithm in C (`pack.c`) so overlapping reads stack without gaps.
+
+```r
+p <- plot_locus("MCF7_ATCC.modification_tags.caps_MM_ML.bam",
+                region = "chr19:56172382-56187168",
+                mods = "5mC", labels = "MCF7",
+                gtf_file = "Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz")
+save_plot(p, "locus.pdf")
+```
+
+![locus-basic](docs/assets/locus-basic.webp)
+
+Multiple samples stack in the reads panel and get one smoothed line each:
+
+```r
+p <- plot_locus(c(mouse_nc, mouse_ptfe), "chr8:105535000-105650000",
+                mods = "5mC", labels = c("NC", "PTFE_400"),
+                colors = c("#1F77B4", "#D62728"))
+```
+
+![locus-two-samples](docs/assets/locus-two-samples.webp)
+
+`show_canonical = TRUE` adds hollow marks for canonical calls
+(same size as modified marks, per convention):
+
+```r
+p <- plot_locus(bam, region, mods = "5mC", labels = "MCF7",
+                gtf_file = gtf, show_canonical = TRUE)
+```
+
+![locus-canonical](docs/assets/locus-canonical.webp)
+
+`show_raw_stat = TRUE` inserts the raw-probability panel (per-call
+probability as a colour gradient over the read matrix):
+
+```r
+p <- plot_locus(bam, region, mods = "5mC", labels = "MCF7",
+                gtf_file = gtf, show_raw_stat = TRUE)
+```
+
+![locus-rawstat](docs/assets/locus-rawstat.webp)
+
+`split_strand = TRUE` splits each sample into `+_`/`-_` virtual samples —
+reads panel and smoothed lines both double:
+
+```r
+p <- plot_locus(bam, region, mods = "5mC", labels = "MCF7",
+                gtf_file = gtf, split_strand = TRUE)
+```
+
+![locus-split-strand](docs/assets/locus-split-strand.webp)
+
+`show_heatmap = TRUE` renders the smoothed panel as a per-sample tile
+heatmap instead of lines:
+
+```r
+p <- plot_locus(bam, region, mods = "5mC", labels = "MCF7",
+                gtf_file = gtf, show_heatmap = TRUE)
+```
+
+![locus-heatmap](docs/assets/locus-heatmap.webp)
+
+`plot_coverage` adds a coverage track (defaults to the sample BAMs;
+`log_coverage = TRUE` log-scales it):
+
+```r
+p <- plot_locus(bam, region, mods = "5mC", labels = "MCF7", gtf_file = gtf,
+                plot_coverage = bam, show_coverage = TRUE, log_coverage = TRUE)
+```
+
+![locus-coverage](docs/assets/locus-coverage.webp)
+
+`ref_fasta` + `motif` verify each call against the reference before
+plotting — here a dorado all-context 5mC model filtered to CpG:
+
+```r
+p <- plot_locus(mouse_nc, "chr8:105535000-105650000", mods = "5mC",
+                labels = "NC", ref_fasta = "mm10_chr8.fa", motif = "CG")
+```
+
+![locus-motif](docs/assets/locus-motif.webp)
+
+`phased = TRUE` splits reads by the `HP` tag into haplotype groups
+(scanned by `scan_phased_bam()`; `include_unphased`, `phase_labels`,
+`color_by_phase` control the display):
+
+```r
+p <- plot_locus(bam, region, mods = "5mC", labels = "MCF7",
+                gtf_file = gtf, phased = TRUE)
+```
+
+![locus-phased](docs/assets/locus-phased.webp)
+
+C/T substitution BAMs go through `ctbam_files` (EM-seq/WGBS, no MM/ML):
+
+```r
+p <- plot_locus(ctbam_files = "NA12878.EMSEQ.GAPDH.bam",
+                region = "chr12:6532000-6550000", mods = "5mC",
+                labels = "NA12878 EM-seq", gtf_file = gtf)
+```
+
+![locus-ct](docs/assets/locus-ct.webp)
+
+RNA mode (`rna_mode = TRUE`) reads via `read_rna_bam()` — m6A/m5C naming,
+exon-only filtering with a GTF:
+
+```r
+p <- plot_locus("UHRR_barcode02_reads.bam", "chr12:6534000-6544000",
+                rna_mode = TRUE, mods = "m6A", labels = "UHRR", gtf_file = gtf)
+```
+
+![locus-rna](docs/assets/locus-rna.webp)
+
+modkit extract files are a complete read-level source — per-read marks come
+from `$meth`, read backbones from the true alignment spans in `$reads`:
+
+```r
+p <- plot_locus(extract_files = c(ext_nc, ext_t1, ext_t2),
+                region = "chr16:23884573-23895958",
+                mods = "5mC", labels = c("NC", "Treat1", "Treat2"))
+```
+
+![locus-extract](docs/assets/locus-extract.webp)
+
+…or paired with `bedmethyl_files` so smooth/coverage tracks come from the
+pileup while the reads panel stays per-read (lengths must match, a single
+file is recycled):
+
+```r
+p <- plot_locus(extract_files = c(ext_nc, ext_t1, ext_t2),
+                bedmethyl_files = c(pile_nc, pile_t1, pile_t2),
+                region = "chr16:23884573-23895958",
+                mods = "5mC", labels = c("NC", "Treat1", "Treat2"))
+```
+
+![locus-extract-pileup](docs/assets/locus-extract-pileup.webp)
+
+### `plot_locus()` parameter reference
+
+Read-level inputs are mutually exclusive: **one** of `bam_files` /
+`ctbam_files` / `modcalls` / `extract_files`, plus optional
+`bedmethyl_files` (pairs with `extract_files`, or alone for aggregate-only
+plots). `region = "chr:start-end"` (1-based, inclusive).
+
+**Input and filtering**
+
+| Argument | Default | Meaning / implementation |
+|---|---|---|
+| `mods` | `NULL` | Mod types to display; `NULL` = all found |
+| `meth_thresh`, `can_thresh` | `0.8` | Dual-threshold classification at read time; calls between are ambiguous and dropped |
+| `min_mapq` | `0` | Drop reads with MAPQ below this |
+| `min_calls_per_read` | `NULL` | Per-read call-count filter (`filter_by_read`) |
+| `min_mods_frac`, `max_mods_frac` | `NULL` | Per-read modified-fraction bounds |
+| `duplex` | `"all"` | Dorado `dx` tag selection: `"duplex"`/`"simplex"` |
+| `shuffle_samples` | `FALSE` | Randomize sample display order |
+| `x_limits` | `NULL` | X-window; all layers pre-filter to it **before packing** (never rely on `coord_cartesian` clipping) |
+
+**Read panel**
+
+| Argument | Default | Meaning / implementation |
+|---|---|---|
+| `skip_align_plot` | `FALSE` | Hide the reads panel entirely |
+| `show_read_lines` | `TRUE` | Read backbone lines (`geom_segment` per read) |
+| `read_linewidth`, `read_alpha`, `read_line_type` | `0.6`, `0.4`, `"solid"` | Backbone style |
+| `read_line_color` | `NULL` | Backbone colour override; `NULL` = per-sample palette |
+| `show_canonical` | `TRUE` | Draw canonical (hollow) marks |
+| `shape` | `"circle"` | Global mark shape (`"triangle"`, `"square"`) |
+| `meth_shape`, `unmeth_shape` | `NULL` | Per-class shape override (`NULL` = follow `shape`) |
+| `read_marker_size` | `NULL` | Mark size (auto-scales with rows when `NULL`) |
+| `marker_alpha` | `1` | Mark transparency |
+| `meth_fill`, `meth_color` | `NULL` | Modified mark fill/outline; `NULL` = registry mod colours |
+| `unmeth_fill`, `unmeth_size`, `unmeth_alpha` | `"#000000"`, `NULL`, `0.3` | Canonical mark style |
+| `can_marker_color` | `"#000000"` | Canonical mark outline |
+| `reads_mask` | `NULL` | Comma intervals `"start-end,..."` to grey out |
+| `read_newstyle` | `FALSE` | Accessible two-colour mode (magenta/blue, colour-blind safe) |
+| `newstyle_*` | see signature | Colours/shapes/size for newstyle mode |
+| `sample_box` | `FALSE` | Translucent per-sample background rectangles |
+| `sample_label_*` | see signature | Sample label font/angle/position (size 7, plain, left) |
+
+**Smoothed panel**
+
+| Argument | Default | Meaning / implementation |
+|---|---|---|
+| `show_smoothed` | `TRUE` | Draw the smoothed fraction panel |
+| `show_heatmap` | `FALSE` | Tile heatmap instead of lines |
+| `smooth_window_size` | `NULL` | Window in mod-space positions; `NULL` = `auto_smooth_window_size()` |
+| `smooth_window_step` | `1` | Sliding step |
+| `smooth_func` | `"hanning"` | `hamming`/`bartlett`/`blackman`/`flat` (see `generate_window()`) |
+| `smooth_alpha`, `smooth_linewidth` | `1`, `1` | Line style |
+| `mask_cutoff` | `1` | Min reads per position before the fraction is drawn (`mask_meth_frac`) |
+| `nomask` | `FALSE` | Disable low-coverage masking |
+| `min_calls` | `0` | Min calls per mod-space position |
+| `max_masked_frac` | `NULL` | Reject a sample window whose masked fraction exceeds this |
+| `window` | `100` | Bin width (bp) for the raw frequency track |
+| `ymin`, `ymax` | `0`, `NA` | Frequency/scaled panel y-bounds |
+| `output_csv` | `NULL` | Export the smoothed data as CSV |
+
+**Panels**
+
+| Argument | Default | Meaning / implementation |
+|---|---|---|
+| `show_mod_link` | `TRUE` | Mod-space link panel (diagonals from reads to smooth) |
+| `show_raw_stat` | `FALSE` | Raw probability panel |
+| `stat_name` | `NULL` | Raw panel y-label (`NULL` = sample name) |
+| `plot_coverage` | `NULL` | Coverage BAM(s); `NULL` = sample BAMs |
+| `show_coverage` | `FALSE` | Opt in to the coverage panel |
+| `log_coverage` | `FALSE` | Log-transform coverage |
+| `coverage_binsize` | `500` | Coverage bins (`calculate_bam_coverage`) |
+| `cover_palette`, `coverage_color` | `"mako"`, `NULL` | Coverage fill |
+| `coverage_ymin`, `coverage_ymax` | `NULL` | Coverage y-bounds |
+| `panel_ratios` | `NULL` | Relative panel heights (patchwork) |
+| `panel_label_size` | `3.5` | In-panel text size |
+
+**Gene model** (browser-style: continuous backbone, directional arrows, thick
+CDS, thin UTR — UTR = exon \ CDS via `IRanges::setdiff`)
+
+| Argument | Default | Meaning / implementation |
+|---|---|---|
+| `show_gene`, `gtf_file` | `TRUE`, `NULL` | Gene panel; GTF auto-indexed on first use |
+| `genes` | `NULL` | Keep only these gene names |
+| `transcript_style` | `"expand"` | `"collapse"` merges isoforms into one model |
+| `transcript_label` | `"collapse"` | Per-transcript labels in expand mode |
+| `max_transcripts` | `Inf` | Cap isoforms per gene |
+| `gene_label` | `"gene_name"` | `gene_id`/`transcript_name`/`none` |
+| `gene_biotype` | `NULL` | Filter by GTF `gene_biotype` |
+| `gene_palette` | `"viridis"` | Per-gene fill palette |
+| `gene_color` | `NULL` | Named vector `c(Gene = "#RRGGBB", ...)` |
+| `exon_height`, `cds_height_ratio` | `0.8`, `0.5` | UTR height = `cds_height_ratio` × CDS height (the genome browser default 0.5) |
+| `exon_width`, `exon_fill`, `exon_color` | `NULL` | Exon rectangle style |
+| `exon_color_by` | `NULL` | Colour exons by `gene_name`/`gene_id`/`transcript_name` |
+| `intron_width`, `intron_color`, `intron_style` | `0.3`, `NULL`, `"solid"` | Backbone style |
+| `arrow_size`, `arrow_color`, `arrow_type` | `0.3`, `NULL`, `"open"` | Strand chevrons (`"closed"` = filled) |
+| `arrow_break`, `arrow_height_ratio` | `0.1`, `1` | Arrow density (0 = hide) and chevron height |
+| `hide_gene_labels` | `FALSE` | Hide gene names |
+
+**Annotations and highlights**
+
+| Argument | Default | Meaning / implementation |
+|---|---|---|
+| `bed_file` | `NULL` | BED3+ annotation track (`layer_bed_annotations`) |
+| `hide_bed_label` | `FALSE` | Hide BED labels |
+| `highlight` | `NULL` | `"chr:start-end"` shaded region |
+| `highlight_regions` | `NULL` | Multiple: a BED path, `"start-end"` strings, or `list(c(s,e),...)` |
+| `highlight_palette`, `highlight_alpha` | `"highlight"`, `0.25` | Highlight style |
+
+**Variants and phasing**
+
+| Argument | Default | Meaning / implementation |
+|---|---|---|
+| `vcf_file` | `NULL` | VCF(s): one per sample or a single shared file (recycled); SNVs render as coloured triangles (`check_variant` on read sequence) |
+| `splitvar` | `NULL` | Variant ID splitting reads into ref/alt virtual samples |
+| `variant_palette`, `variant_size` | `"Set1"`, `4` | Variant marker style |
+| `phased` | `FALSE` | Split reads by `HP` tag |
+| `color_by_hp` | `FALSE` | Colour read backbones by haplotype |
+| `include_unphased` | `FALSE` | Keep HP=0 reads |
+| `phase_labels` | `NULL` | `"HP1=Name1,HP2=Name2"` mapping |
+| `color_by_phase` | `NULL` | `"hp"` or `"sample"` phase colouring |
+| `phasediff` | `FALSE` | Phase-difference curve |
+| `ignore_ps` | `FALSE` | Ignore `PS` blocks when grouping |
+| `split_strand` | `FALSE` | Split reads/frequency by strand |
+| `ref_fasta`, `motif`, `motif_size` | `NULL` | Motif verification (`check_motif`; `motif_size` defaults to `nchar(motif)`) |
+
+**Figure output**
+
+| Argument | Default | Meaning / implementation |
+|---|---|---|
+| `plot_width`, `plot_height` | `NULL` | Inches; auto from rows/panels, attached as attributes for `save_plot()` |
+| `base_size` | `10` | Base font size |
+| `theme` | `"classic"` | `bw`/`minimal`/`dark`/`light`/`void`/`nanopre`/`track`/`chrom` |
+| `no_text` | `FALSE` | Strip all text |
+| `x_axis_label*`, `x_axis_text*` | see signature | Axis title/tick styling |
+| `x_breaks` | `NULL` | Tick positions |
+| `x_axis_position` | `"top"` | -style top axis |
+| `rna_mode` | `FALSE` | RNA naming + exon filtering |
+
+## bigWig browser — `plot_bigwig()`
+
+Each bigWig becomes a horizontal ribbon track with its own y-scale, optional
+gene track below/above, BED peaks and chromatin-link arcs. Decoding is
+native (`bigwig.c`, direct binary parse — rtracklayer is not used).
+
+```r
+p <- plot_bigwig(c("H3K4me3.L.merge.sort.bigwig", "H3K4me3.mP.merge.sort.bigwig"),
+                 region = "chr8:105535000-105650000",
+                 gtf_file = "mm10_ensembl_chr8.gtf.gz",
+                 bw_labels = c("H3K4me3 L", "H3K4me3 mP"))
+```
+
+![bigwig-basic](docs/assets/bigwig-basic.webp)
+
+`heatmap = TRUE` switches every track to tile heatmaps with a two-colour
+gradient (`heatmap_low`, `heatmap_high`):
+
+```r
+p <- plot_bigwig(mouse_bw, region = "chr8:105535000-105650000",
+                 heatmap = TRUE, bw_labels = c("H3K4me3 L", "H3K4me3 mP"))
+```
+
+![bigwig-heatmap](docs/assets/bigwig-heatmap.webp)
+
+Signal is a filled `geom_ribbon` per track; the **only** fill scale is the
+manual track palette, and per-track background shading (`back_color`) is
+drawn before the ribbon so it cannot hijack that scale. `ylim` clamps every
+track to the same window; `y_scale = "fixed"` shares one scale across
+tracks. `plot_bigwig_grid()` tiles several regions/genes into a grid:
+
+```r
+p <- plot_bigwig_grid(genes = c("Agrp"), gtf_file = "mm10_ensembl_chr8.gtf.gz",
+                      bw_files = mouse_bw, bw_labels = c("H3K4me3 L", "H3K4me3 mP"),
+                      ncol = 1)
+```
+
+![bigwig-grid](docs/assets/bigwig-grid.webp)
+
+RNA modification signal tracks (one mod per track, UHRR direct-RNA sample):
+
+```r
+p <- plot_bigwig(c("UHRR_barcode01.mods.m6A.bw", "UHRR_barcode01.mods.m5C.bw",
+                   "UHRR_barcode01.mods.pseU.bw"),
+                 region = "chr12:6534000-6544000",
+                 bw_labels = c("m6A", "m5C", "pseU"))
+```
+
+![bigwig-rna](docs/assets/bigwig-rna.webp)
+
+### `plot_bigwig()` parameter reference
+
+**Tracks and region**
+
+| Argument | Default | Meaning / implementation |
+|---|---|---|
+| `bw_files` | — | bigWig paths, one track each |
+| `chrom/start/end` or `region` | `NULL` | Region as parts or `"chr:start-end"`; positional string wins |
+| `gene` + `gtf_file` | `NULL` | Resolve region by gene name (`gtf_tag`); `upstream`/`downstream` extend it (ignored when a region is given) |
+| `bw_labels`, `bw_colors` | basenames, Set1 | Track labels/fills |
+| `sample_order` | `NULL` | Display order by label |
+| `binSize` | `NULL` | Aggregate to this bin width; `NULL` = finest zoom level |
+| `bw_alpha` | `0.7` | Ribbon transparency |
+| `ylim`, `y_scale` | `NULL`, `"free"` | Y-window clamp; `"fixed"` shares scale |
+| `baseline_width` | `0.3` | y=0 baseline line width |
+
+**Gene track / annotations**
+
+| Argument | Default | Meaning / implementation |
+|---|---|---|
+| `gtf_file`, `show_genes` | `NULL` | Gene panel; gene-name filter |
+| `show_gene_track`, `gene_track_pos` | `TRUE`, `"bottom"` | Panel on/off and position |
+| `transcript_style/label`, `max_transcripts`, `gene_biotype`, `cds_height_ratio`, `gene_palette` | as `plot_locus` | Same gene-model engine |
+| `gene_arrow_break` | `0.1` | Arrow density |
+| `bed_files`, `bed_color` | `NULL` | BED peak track below the signals |
+| `link_data`, `link_color`, `link_curvature` | `NULL`, `"#333333"`, `0.5` | Chromatin links: file path or data.frame; arcs are normalized half-ellipses (fixed apex independent of span) |
+| `highlight_region`, `highlight_color`, `highlight_alpha` | `NULL`, `"#FFE066"`, `0.25` | Shaded intervals |
+
+**Display**
+
+| Argument | Default | Meaning / implementation |
+|---|---|---|
+| `heatmap`, `heatmap_low`, `heatmap_high` | `FALSE`, `"#FFF7EC"`, `"#1A1A6B"` | Tile mode (diverges entirely from ribbon mode) |
+| `back_color`, `back_alpha` | `FALSE`, `0.15` | Alternating per-track shading |
+| `label_pos` | `"strip"` | `"inside"` (in-track) or `"none"`; `label_pos_ratio` positions it |
+| `show_ylim`, `ylim_pos_ratio` | `TRUE` | Y-range text inside tracks |
+| `x_label`, `x_label_pos`, `x_axis_pos`, `x_axis_angle`, `x_axis_breaks` | see signature | Axis chrome; `x_label_pos = "top"` promotes the label to a centred title |
+| `grid` | `FALSE` | Panel grid lines |
+| `track_space`, `panel_ratio` | `0.5`, `NULL` | Track spacing (cm) and panel heights |
+| `width`, `height`, `base_size`, `theme` | `10`, auto, `10`, `"classic"` | Figure chrome |
+
+**Grid mode** (`plot_bigwig_grid()`): `regions` (strings or a data.frame with
+`chrom/start/end/name`) or `genes` + `gtf_file`, `ncol`, `facet_yscale`,
+`row_space`/`col_space`, per-region `region_colors`; all other arguments pass
+through to `plot_bigwig()`.
+
+Standalone annotation drawers: `plot_bed()` (BED track, optional labels and
+collapse) and `plot_link()` (link arcs from a start/end data.frame or file):
+
+```r
+plot_bed("MCF7.example.segments.bed", "chr19", 56172382, 56187168)
+plot_link(data.frame(start = c(56172500, 56175000, 56179000),
+                     end   = c(56184000, 56187000, 56186000)),
+          curvature = 0.6)
+```
+
+![bed-track](docs/assets/bed-track.webp)
+
+![link-arcs](docs/assets/link-arcs.webp)
+
+## Interval-based analysis plots
+
+All of these consume the `run_segmeth()` data.frame.
+
+`plot_segplot()` — per-interval methylation by category; four geometry
+families via `type =`:
+
+```r
+plot_segplot(segs, type = "strip")     # also "violin", "ridge", "combined"
+```
+
+![segplot-strip](docs/assets/segplot-strip.webp)
+
+![segplot-violin](docs/assets/segplot-violin.webp)
+
+![segplot-ridge](docs/assets/segplot-ridge.webp)
+
+![segplot-combined](docs/assets/segplot-combined.webp)
+
+`categories` maps BED names to groups (else the name column is used);
+`group_by_annotation = TRUE` facets by the fourth BED column;
+`min_calls`/`min_reads` drop thin intervals.
+
+`plot_scatter()` — sample-vs-sample methylation scatter with DMR highlight,
+density contour and loess trend (`show_density`, `show_smooth`):
+
+```r
+plot_scatter(segs, sampleA = "ATCC", sampleB = "ECACC")
+```
+
+![scatter](docs/assets/scatter.webp)
+
+`plot_meth_heatmap()` — samples × intervals tile matrix with optional
+hierarchical clustering on either axis (`cluster_samples`,
+`cluster_intervals`):
+
+```r
+plot_meth_heatmap(segs, cluster_intervals = TRUE)
+```
+
+![meth-heatmap](docs/assets/meth-heatmap.webp)
+
+`plot_correlation()` — sample-sample correlation matrix (Pearson/Spearman):
+
+```r
+plot_correlation(segs, method = "pearson")
+```
+
+![correlation](docs/assets/correlation.webp)
+
+`plot_haplotype()` — allele-specific methylation scatter between two
+haplotypes (or any two samples); `asm_threshold` flags ASM candidate
+intervals:
+
+```r
+plot_haplotype(segs_atcc, segs_ecacc, label_a = "MCF7 ATCC", label_b = "MCF7 ECACC")
+```
+
+![haplotype](docs/assets/haplotype.webp)
+
+`plot_scoredist()` — the probability-score histogram per sample, the direct
+visual check for threshold choice (reads a BAM directly, `n_sample` calls
+sampled):
+
+```r
+plot_scoredist(c(bam_atcc, bam_ecacc), labels = c("ATCC", "ECACC"))
+```
+
+![scoredist](docs/assets/scoredist.webp)
+
+`plot_composite()` — transposable-element composite profile: matches motif
+positions in a target reference (`teref_fasta`), maps reads, and smooths
+modification over the aligned element bodies (GMM/`lenfrac` filter for
+full-length elements):
+
+```r
+plot_composite(bam, segdata_bed, ref_fasta, teref_fasta, motif = "CG", mod = "5mC")
+```
+
+![composite](docs/assets/composite.webp)
+
+`plot_circos()` — circular per-read layout for a whole region:
+
+```r
+plot_circos(bam, region = "chr19:56160000-56200000", mods = "5mC", gtf_file = gtf)
+```
+
+![circos](docs/assets/circos.webp)
+
+## QC plots
+
+QC functions take the per-call data.frame from any reader and return plain
+ggplot objects, so checks are assembled into composite figures with
+`arrange_plots()` (a patchwork wrapper taking `ncol`/`nrow`/`design`/
+`widths`/`heights`) rather than inspected one by one. The composition-side
+checks — calls per chromosome (`plot_mod_frequency`), probability density
+per mod (`plot_mod_density`), call-class composition
+(`plot_mod_composition`), mod co-occurrence within reads
+(`plot_cooccurrence`):
+
+```r
+md <- read_mod_bam(bam, chroms = "chr19", max_reads = 4000, verbose = FALSE)
+
+p1 <- plot_mod_frequency(md, top_n = 8)
+p2 <- plot_mod_density(md)
+p3 <- plot_mod_composition(md)
+p4 <- plot_cooccurrence(md)
+qc_comp <- arrange_plots(list(p1, p2, p3, p4), ncol = 2)
+```
+
+![qc-panel-composition](docs/assets/qc-panel-composition.webp)
+
+The genomic-side checks — genome-wide fraction landscape
+(`plot_mod_landscape`, `bin_width` bins), fraction along a region with a
+loess trend (`plot_genome_track`), and calls along a normalized read axis
+(`plot_metagene`):
+
+```r
+g1 <- plot_mod_landscape(md, bin_width = 1e5)
+g2 <- plot_genome_track(md, "chr19", 56172382, 56187168)
+g3 <- plot_metagene(md, n_bins = 50)
+qc_gen <- arrange_plots(list(g1, g2, g3), ncol = 2)
+```
+
+![qc-panel-genomic](docs/assets/qc-panel-genomic.webp)
+
+`plot_summary_composite()` builds the same two composites in one call and
+writes them as PDFs (`QC_composition.pdf`, `QC_genomic.pdf` in
+`output_dir`; pass `chrom`/`bin_width` through for the genomic side):
+
+```r
+plot_summary_composite(md, type = "composition", output_dir = "qc")
+plot_summary_composite(md, type = "genomic",    output_dir = "qc")
+```
+
+![qc-summary-composition](docs/assets/qc-summary-composition.webp)
+
+![qc-summary-genomic](docs/assets/qc-summary-genomic.webp)
+
+## Gene-body metagene — `plot_metagene_genes()`
+
+Aggregates calls over gene bodies scaled to [0,1] with fixed-bp flanks;
+bin assignment runs in C (`C_metagene_bins`), minus-strand genes are flipped
+so the 5' flank always sits left. Bins below `min_reads` carry `NA`
+fractions. X is relative: upstream [−1,0), body [0,1], downstream (1,2],
+with breaks at the TSS/TES.
+
+```r
+rna_md <- read_rna_bam("UHRR_barcode02_reads.bam", chroms = "chr20",
+                       max_reads = 30000, verbose = FALSE)
+genes <- load_gtf_genes(gtf, "chr20", 10200000, 10400000)
+p <- plot_metagene_genes(rna_md, genes, chrom = "chr20", mod = "m6A")
+```
+
+![metagene-genes](docs/assets/metagene-genes.webp)
+
+`genes` is the `load_gtf_genes()` list or a data.frame with
+`chrom/start/end/strand`; `upstream`/`downstream` (2000 bp each), `n_bins`
+(40), `flank_bins` (20), `min_reads`, ribbon `alpha`/`linewidth`.
+
+## Composable layer API
+
+`plot_locus()` is a fixed layout; the layer API builds custom figures.
+`custom_mod_plot(mod_data, chrom, start, end)` returns a bare ggplot with
+read segments and mod marks already drawn, then you add layers with `+`:
+
+```r
+genes <- load_gtf_genes(gtf, "chr19", 56172382, 56187168)
+p <- custom_mod_plot(md, "chr19", 56172382, 56187168) +
+  layer_gene_model(genes, y_position = -2) +
+  theme_nanopre()
+```
+
+![layers-custom](docs/assets/layers-custom.webp)
+
+| Layer | Data contract | Draws |
+|---|---|---|
+| `layer_read_segments(data)` | `prepare_per_read_data()$reads` (`id,start,end,ypos,yplot`) | read backbones |
+| `layer_mod_marks(data)` | `prepare_per_read_data()$mods` (`read_id,pos,call,mod_name,probability,yplot`) | per-call marks; `color_by = "mod"/"sample"` |
+| `layer_frequency_track(data)` | `create_frequency_data()` bins | raw frequency line |
+| `layer_smoothed_frequency(smooth_data)` | `slide_window()` output | smoothed fraction line |
+| `layer_smoothed_heatmap(smooth_data, y_base, y_top)` | smoothed per-sample grid | fraction heatmap |
+| `layer_raw_probability(data)` | per-call frame with `probability` | probability tile gradient |
+| `layer_coverage(coverage_data)` | `calculate_bam_coverage()` output | coverage bar |
+| `layer_gene_model(gene_data)` | `load_gtf_genes()` list | the genome browser gene model (same engine as `panel_genes`) |
+| `layer_mod_link(link_data)` | `build_mod_space_link_data()` | genomic↔mod-space ticks |
+| `layer_bed_annotations(bed_data)` | `read_bed_annotations()` | BED blocks in genomic coordinates |
+
+`prepare_per_read_data(mod_data, chrom, start, end, max_reads)` runs the
+read packing in one C call and returns `list(reads, mods, n_reads,
+n_rows)`; `panel_reads()`, `panel_smooth()`, `panel_genes()`,
+`panel_coverage()`, `panel_mod_link()`, `panel_raw_prob()` are the
+pre-built panels `plot_locus()` itself uses, also composable.
+Themes: `theme_nanopre()`, `theme_track()`, `theme_chrom()` (all via
+`theme_ggmod(type =)`); save with `save_plot(p, file)` which reads the
+attached width/height attributes.
+
+## Output file formats
+
+- **`.modcalls`** — bgzip+tabix directory of per-call TSVs
+  (`chrN.tsv.gz` + `.tbi`), written by `write_modcalls()`.
+- **`.modpos`** — same layout for per-position aggregates
+  (`write_modpos()`); columns `chr, pos, mod_name, n_modified,
+  n_canonical, n_total, meth_frac`.
+- **segmeth TSV** — the `run_segmeth()` frame as written by
+  `write_segmeth()`: `seg_*` keys plus `<sample>_<mod>_meth_calls`,
+  `_unmeth_calls`, `_no_calls`, `_readcount`, `_methfrac` per sample×mod.
+- **bedMethyl** — `chrom start end mod_name n_valid n_mod meth_frac`
+  (1-based, inclusive); `write_wgmeth(format = "bedmethyl")`.
+- **DSS** — `chr pos N X` per site; `write_wgmeth(format = "dss")`.
+
+## Plot semantics
+
+- **Dual thresholds.** `probability >= meth_thresh` → modified;
+  `probability <= 1 - can_thresh` → canonical; between → ambiguous and
+  dropped (unless `keep_ambiguous = TRUE`). Defaults 0.8/0.8.
+  `auto_threshold()` estimates both from the score distribution.
+- **Mod-space.** Genomic coordinates compress to the dense rank of called
+  positions; the link panel maps between the two axes. Mod-space positions
+  beyond `max_ticks` are thinned by a constant stride
+  (`auto_mod_space` → `subsample_mod_space`).
+- **Read packing.** Reads are interval-packed in C: a read lands on the
+  first row whose last read ends before it starts; row count drives the
+  auto plot height.
+- **Smoothing.** Windowed mean of ±1 call codes over mod-space positions,
+  five window functions, auto window size; positions below `mask_cutoff`
+  reads are masked to `NA` (not zero) unless `nomask = TRUE`.
+- **Segmeth counting is per-call, not per-read.** Each modification call
+  counts only in the interval containing its genomic position; reads still
+  overlap-assign to every interval they span. Breaking this inflates
+  counts ~N×.
+- **Coordinates are genomic everywhere.** Layers that draw in
+  region-relative coordinates are converted back before plotting; mixing
+  the two once expanded a locus x-scale to full-chromosome length.
+- **Legends sit at the bottom** of the whole figure, never hidden.
+  Modified marks are filled, canonical marks same-size hollow.
+- **Themes** blank `axis.line` so `panel.border` frames every panel
+  (`theme_classic` would otherwise draw a conflicting y-axis line).
+
+## Performance
+
+The C batch architecture keeps R out of inner loops. Measured on the MCF7
+chr19 test BAM (2,776 reads, 612,273 calls): `read_mod_bam()` 2.4 s,
+`write_wgmeth()` over the same BAM (61,645 bedMethyl rows at
+`min_coverage = 3`) 1.6 s, a single-sample `plot_locus()` with GTF gene
+model (48 reads, 7,336 marks, 29 packed rows) 0.5 s. A ~300 MB gz modkit
+extract file streams in C at 10.8 s for the first region query and 0.11 s
+afterwards (per file+region cache). bigWig decode is a direct binary parse
+with no rtracklayer round-trip.
+
+## Command-line interface
+
+Every function above is reachable from the CLI,
+`Rscript ggMod.R [subcommand]`, with four modes — default locus
+(`plot_locus`), `segmeth`, `wgmeth` and `bigwig`. Flags map 1:1 onto
+function parameters in kebab-case (`--smooth-window-size` ↔
+`smooth_window_size`; the two camelCase exceptions are `--bedMethyl` and
+`--extractCalls`). See `Rscript ggMod.R --help` and
+[docs/cli-reference.md](docs/cli-reference.md) for the full flag tables.
+
+## Development
+
+```sh
+R CMD INSTALL .                # required after C changes (load_all won't recompile)
+Rscript -e 'devtools::load_all(); testthat::test_dir("tests/testthat/")'
+Rscript tests/run_test.R       # declarative driver over test/ data → output/
+Rscript docs/regenerate_assets.R   # rebuild every figure in this README
+```
+
+Layout:
+
+```
+R/          44 modules: const, io-*, mod-*, proc-*, calc-*, pl-*, xfm-*, cli
+src/        21 C files + 3 headers (Rinternals/.Call, zlib only)
+            modparse transform pack aggregate bigwig gtf extract cigar ...
+man/        roxygenized .Rd pages
+tests/      testthat suite + run_test.R driver
+docs/       this README's figures (regenerate_assets.R) + deeper guides
+test/       ~42 GB gitignored fixture data (human GRCh38, mouse mm10)
+```
+
+Adding a C function touches three files: the implementation (PROTECT
+everything; `Rf_error()` for fatal), registration in `src/init.c`, and the
+R wrapper in `R/RcppExports.R`. New mods must be registered in
+`R/const.R`'s unified registry — unregistered codes are silently dropped
+on the C path. `NAMESPACE` is maintained by hand: new exports need both the
+roxygen `@export` and the `export()` line.
+
+## License
+
+MIT
