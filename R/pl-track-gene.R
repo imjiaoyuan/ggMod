@@ -192,16 +192,19 @@ layer_gene_model <- function(gene_data, y_position = 1, gene_height = 0.5,
       if (length(xs) == 0) xs <- (gstart + gend) / 2
       # Chevron geometry in DATA units, normalised across genes. Height tracks
       # the CDS block (arrow_height_ratio * cds_half per side) so the
-      # chevron:Block ratio is identical for every gene. Depth (dx, genomic) is
-      # derived from that height via the panel's genomic-per-y-unit scale
-      # (estimated from view width / track height, assuming a typical wide
-      # gene-panel aspect) so the chevron ANGLE is consistent too. Net effect:
-      # every gene's chevrons have the same shape, scaling with its own block.
+      # chevron:Block ratio is identical for every gene. Depth (dx, genomic)
+      # is derived from that height via the panel's genomic-per-y-unit scale.
+      # The 0.15 factor targets ~45-degree strokes on typical gene panels
+      # (track height ~1/6 of its width in inches); smaller values draw tall
+      # skinny strokes that read as vertical lines. Bounded by half the arrow
+      # spacing and 2% of the view so wide panels never stretch chevrons
+      # into slanted lines.
       ah <- arrow_height_ratio * cds_half                                  # chevron half-height (y units)
-      gpy <- (if (is.na(vw)) gwidth else vw) * 0.1 / gene_height           # genomic bp per y-unit (~10:1 panel aspect)
+      gpy <- (if (is.na(vw)) gwidth else vw) * 0.15 / gene_height          # genomic bp per y-unit (~6:1 panel aspect)
       dx <- ah * gpy
       if (dx < 1) dx <- 1
       if (dx > step * 0.45) dx <- step * 0.45
+      if (!is.na(vw)) dx <- min(dx, vw * 0.02)
       ch_lw <- arrow_size * 0.5
       # Vectorised chevrons: one geom over a built frame instead of 2 layers
       # per arrow (~20 layers per transcript row at the default arrow_break)
