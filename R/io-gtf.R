@@ -277,6 +277,16 @@ load_gtf_genes <- function(gtf_file, chrom, region_start, region_end,
     }
   }
 
+  # True gene/transcript spans from the GTF gene/transcript records. Exon
+  # rows are window-filtered in C, so exon-derived extents truncate genes
+  # that continue past the view (a gene whose later CDS exons lie outside
+  # the window would render as a short all-UTR model). Extend the span so
+  # the backbone runs to the view edge, browser-style; exons stay windowed.
+  gene_rec <- raw[raw$feature == "gene", c("gene_id", "start", "end")]
+  tx_rec   <- raw[raw$feature == "transcript", c("transcript_id", "start", "end")]
+  gene_min <- if (nrow(gene_rec)) tapply(gene_rec$start, gene_rec$gene_id, min)
+  gene_max <- if (nrow(gene_rec)) tapply(gene_rec$end, gene_rec$gene_id, max)
+
   transcript_style <- match.arg(transcript_style, c("collapse", "expand"))
 
   if (transcript_style == "collapse") {
@@ -284,6 +294,12 @@ load_gtf_genes <- function(gtf_file, chrom, region_start, region_end,
     merged <- merge_gtf_exons_cpp(raw)
     if (is.null(merged) || nrow(merged) == 0) {
       return(NULL)
+    }
+    if (nrow(gene_rec)) {
+      m <- match(merged$gene_id, names(gene_min))
+      hit <- !is.na(m)
+      merged$gene_start[hit] <- pmin(merged$gene_start[hit], gene_min[m[hit]])
+      merged$gene_end[hit]   <- pmax(merged$gene_end[hit],   gene_max[m[hit]])
     }
     gene_list <- vector("list", nrow(merged))
     for (i in seq_len(nrow(merged))) {
@@ -306,6 +322,12 @@ load_gtf_genes <- function(gtf_file, chrom, region_start, region_end,
   grp <- group_gtf_transcripts_cpp(raw)
   if (is.null(grp) || nrow(grp) == 0) {
     return(NULL)
+  }
+  if (nrow(tx_rec)) {
+    m <- match(grp$transcript_id, tx_rec$transcript_id)
+    hit <- !is.na(m)
+    grp$tx_start[hit] <- pmin(grp$tx_start[hit], tx_rec$start[m[hit]])
+    grp$tx_end[hit]   <- pmax(grp$tx_end[hit],   tx_rec$end[m[hit]])
   }
 
   gene_ids <- grp$gene_id
@@ -340,12 +362,21 @@ load_gtf_genes <- function(gtf_file, chrom, region_start, region_end,
 
     # Top-level exons/cds = union across kept transcripts. Keeps callers that
     # read gm$exons (e.g. pl-circular) and the collapse render path working.
+    g_start <- min(grp$tx_start[rows])
+    g_end   <- max(grp$tx_end[rows])
+    if (nrow(gene_rec)) {
+      gi <- gene_order[k]
+      if (gi %in% names(gene_min)) {
+        g_start <- min(g_start, gene_min[[gi]])
+        g_end   <- max(g_end,   gene_max[[gi]])
+      }
+    }
     gene_list[[k]] <- list(
       id              = grp$gene_name[rows[1]],
       gene_id         = gene_order[k],
       gene_name       = grp$gene_name[rows[1]],
-      start           = min(grp$tx_start[rows]),
-      end             = max(grp$tx_end[rows]),
+      start           = g_start,
+      end             = g_end,
       strand          = grp$strand[rows[1]],
       exons           = reduce_interval_df(
         do.call(rbind, lapply(transcripts, `[[`, "exons"))),

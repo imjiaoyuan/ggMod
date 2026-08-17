@@ -276,6 +276,11 @@ layer_gene_model <- function(gene_data, y_position = 1, gene_height = 0.5,
       right  = gm$end,
       middle = (gm$start + gm$end) / 2)
     label_hjust <- switch(text_pos, left = 1, right = 0, middle = 0.5)
+    # Clamp the anchor into the view: edge-clipped genes have true spans
+    # (and midpoints) beyond the panel, which would push labels off-screen
+    if (!is.null(view_start) && !is.null(view_end)) {
+      label_x <- min(max(label_x, view_start), view_end)
+    }
     # Edge-aware placement: keep the anchor at the gene midpoint but extend the
     # label inward when the gene sits near a view edge. Only for "middle".
     if (text_pos == "middle" &&
@@ -333,7 +338,9 @@ layer_gene_model <- function(gene_data, y_position = 1, gene_height = 0.5,
         cd <- tx$cds
         strand_dir <- if (!is.null(tx$strand)) tx$strand else "+"
         gy <- y_position + row_h * (rr - 0.5)
-        gstart <- min(ex$start); gend <- max(ex$end)
+        # Row backbone from the transcript span (true, view-intersected),
+        # not just exon extents, so edge-clipped genes run to the view edge
+        gstart <- min(c(tx$start, ex$start)); gend <- max(c(tx$end, ex$end))
         for (l in draw_row(ex, cd, gy, row_h, strand_dir, gstart, gend, fc))
           layers[[length(layers) + 1]] <- l
         if (transcript_label == "expand" &&
@@ -362,7 +369,8 @@ layer_gene_model <- function(gene_data, y_position = 1, gene_height = 0.5,
       fc <- fill_for(gi, gm)
       cd <- if (!is.null(gm$cds)) gm$cds else NULL
       strand_dir <- if (!is.null(gm$strand)) gm$strand else "+"
-      gstart <- min(ex$start); gend <- max(ex$end)
+      # Same span rule as expand mode: gene span over exon extents
+      gstart <- min(c(gm$start, ex$start)); gend <- max(c(gm$end, ex$end))
       for (l in draw_row(ex, cd, gy, gene_y_h, strand_dir, gstart, gend, fc))
         layers[[length(layers) + 1]] <- l
       lab <- draw_label(gm, gy, gene_y_h)
@@ -390,7 +398,7 @@ layer_gene_model <- function(gene_data, y_position = 1, gene_height = 0.5,
 #' @return Filtered + clipped gene_model list.
 #' @keywords internal
 clip_genes_to_view <- function(gene_model, view_start, view_end,
-                                min_overlap_frac = 0.5) {
+                                min_overlap_frac = 0.05) {
   if (is.null(gene_model) || length(gene_model) == 0) return(gene_model)
   out <- list()
   for (gm in gene_model) {
@@ -432,8 +440,10 @@ clip_genes_to_view <- function(gene_model, view_start, view_end,
           tx$cds <- cd[cd$end >= cd$start, , drop = FALSE]
         }
         if (!is.null(tx$exons) && nrow(tx$exons) > 0) {
-          tx$start <- min(tx$exons$start)
-          tx$end   <- max(tx$exons$end)
+          # Visible backbone: view-intersected true transcript span (the
+          # pre-extended span), never wider than the clipped exons imply
+          tx$start <- min(max(view_start, tx$start), min(tx$exons$start))
+          tx$end   <- max(min(view_end, tx$end), max(tx$exons$end))
         }
         tx
       })
@@ -442,9 +452,12 @@ clip_genes_to_view <- function(gene_model, view_start, view_end,
         function(tx) !is.null(tx$exons) && nrow(tx$exons) > 0,
         gm$transcripts)
     }
-    # rebind gene bounds to the clipped extent (keeps backbone / arrows in view)
-    gm$start <- min(gm$exons$start)
-    gm$end   <- max(gm$exons$end)
+    # Visible backbone: view-intersected true gene span. The model carries
+    # the full span from the GTF gene record, so edge-clipped genes keep
+    # their backbone running to the view edge (browser-style) instead of
+    # ending early at the last visible exon
+    gm$start <- min(max(view_start, gm$start), min(gm$exons$start))
+    gm$end   <- max(min(view_end, gm$end), max(gm$exons$end))
     out[[length(out) + 1L]] <- gm
   }
   out
