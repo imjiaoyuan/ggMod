@@ -150,7 +150,7 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
                           theme = c("classic", "bw", "minimal", "gray",
                                     "dark", "light", "void", "nanopre", "track"),
                           grid = FALSE,
-                          width = 10, height = NULL,
+                          width = 12, height = NULL,
                           ylim = NULL, y_scale = c("free", "fixed"),
                           highlight_region = NULL,
                           highlight_color = "#FFE066",
@@ -477,9 +477,19 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
 
   # Color scales
   if (heatmap) {
+    # Quantile-spaced gradient: ChIP/mod signal is heavily right-skewed
+    # (background ~0, sharp peaks), so a linear ramp maps the entire
+    # background to the lowest colour and the plot reads as blank. Spacing
+    # the ramp at the score quantiles keeps background light but visible
+    # and saturates only the true peaks.
+    hq <- as.numeric(stats::quantile(
+      bw_combined$score, c(0, 0.5, 0.9, 1), na.rm = TRUE))
+    hq <- if (length(unique(hq)) < 2) c(0, 1) else hq
+    h_ramp <- grDevices::colorRampPalette(c(heatmap_low, heatmap_high))(4)
     p_signal <- p_signal +
       ggplot2::scale_fill_gradientn(
-        colors = c(heatmap_low, heatmap_high),
+        colors = h_ramp,
+        values = scales::rescale(hq),
         na.value = "#E8E8E8", name = "Signal"
       )
   } else {
@@ -533,7 +543,7 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
         label = paste0("[", round(y_min, 1), "-", round(y_max, 1), "]"),
         x = region_range[1] + ylim_pos_ratio[1] *
           (region_range[2] - region_range[1]),
-        y = ylim_pos_ratio[2] * y_max,
+        y = ylim_pos_ratio[2] * (if (heatmap) 1 else y_max),
         stringsAsFactors = FALSE
       )
       p_signal <- p_signal +
@@ -549,7 +559,7 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
         file = factor(file_levels, levels = file_levels),
         x = region_range[1] + ylim_pos_ratio[1] *
           (region_range[2] - region_range[1]),
-        y = ylim_pos_ratio[2] * free_anchor_max,
+        y = ylim_pos_ratio[2] * (if (heatmap) 1 else free_anchor_max),
         stringsAsFactors = FALSE
       )
       p_signal <- p_signal +
@@ -572,7 +582,7 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
         label = file_levels,
         x = region_range[1] + label_x_ratio *
           (region_range[2] - region_range[1]),
-        y = label_y_ratio * y_max,
+        y = label_y_ratio * (if (heatmap) 1 else y_max),
         label_color = label_colors[file_levels],
         stringsAsFactors = FALSE
       )
@@ -582,7 +592,7 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
         label = file_levels,
         x = region_range[1] + label_x_ratio *
           (region_range[2] - region_range[1]),
-        y = label_y_ratio * free_anchor_max,
+        y = label_y_ratio * (if (heatmap) 1 else free_anchor_max),
         label_color = label_colors[file_levels],
         stringsAsFactors = FALSE
       )
@@ -894,7 +904,10 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
   # miss. Boost the signal ratio so it keeps >= ~55% of the stacked height
   # (bounded at 3x its track-count minimum to keep plots from growing huge).
   sig_ratio <- max(2, length(file_levels))
-  gene_ratio <- min(max(1, n_tx * 0.5), 12)
+  # Gene panel share: one ratio unit per two transcript rows, but never more
+  # than ~1.2x the signal block — a 20-transcript window must not squeeze
+  # two ribbons into a sliver
+  gene_ratio <- min(max(1, n_tx * 0.5), sig_ratio * 1.2, 12)
   sig_ratio <- max(sig_ratio, min(gene_ratio * 1.25, sig_ratio * 3))
   auto_ratio <- c(
     signal = sig_ratio,
@@ -1300,7 +1313,7 @@ plot_bigwig_grid <- function(regions = NULL, genes = NULL,
   }
 
   n_drows <- length(heights)
-  attr(p, "width")  <- grid_width  %||% (3 + 3 * ncol)
+  attr(p, "width")  <- grid_width  %||% min(16, 4 + 6 * ncol)
   # Scale height with the summed row heights (content-driven), not just the row
   # count, so gene-heavy grids (many transcript rows) get enough vertical room
   # instead of compressing every track into a short fixed height.
