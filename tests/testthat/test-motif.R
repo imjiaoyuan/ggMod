@@ -4,12 +4,10 @@ test_that("check_motif handles empty positions", {
   expect_equal(length(check_motif(NULL, "chr1", integer(0), "CG")), 0)
 })
 
-test_that("check_motif returns FALSE vector for invalid ref_fa", {
-  result <- check_motif("/nonexistent/file.fa", "chr1", c(100, 200), "CG")
-  expect_type(result, "logical")
-  expect_equal(length(result), 2)
-  # All FALSE because scanFa fails
-  expect_false(any(result))
+test_that("check_motif errors on invalid ref_fa path", {
+  # A missing reference is a user error: fail loudly rather than
+  # silently treating every position as non-matching
+  expect_error(check_motif("/nonexistent/file.fa", "chr1", c(100, 200), "CG"))
 })
 
 test_that("find_motif_sites returns integer positions", {

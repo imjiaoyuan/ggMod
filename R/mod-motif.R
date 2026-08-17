@@ -78,11 +78,13 @@ check_motif <- function(ref_fa, chrom, positions, motif, motif_size = NULL,
     return(keep)
   }
 
-  # Check if ref_fa is a valid open FaFile; warn and return all-FALSE if not
-  if (!inherits(ref_fa, "FaFile") || !Rsamtools::isOpen(ref_fa)) {
-    warning("FaFile is not valid or not open — skipping motif verification ",
-            "(all positions will be treated as non-matching)")
-    return(rep(FALSE, length(positions)))
+  # Accept a FASTA path or a FaFile; scanFa reads lazily, so the FaFile
+  # does not need to be open()ed first
+  if (is.character(ref_fa)) {
+    ref_fa <- Rsamtools::FaFile(ref_fa)
+  }
+  if (!inherits(ref_fa, "FaFile")) {
+    stop("ref_fa must be a FASTA file path or a FaFile object")
   }
 
   # Single bulk FASTA query - one GRanges with all intervals
