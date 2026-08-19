@@ -1,0 +1,291 @@
+/* ===========================================================================
+   ggMod WebUI — utilitarian engineering-console theme
+   No icons, no shadows, no rounded corners. Flat 1px hairlines only.
+   =========================================================================== */
+
+:root {
+  --fg: #16161a;
+  --bg: #f4f4f1;
+  --panel: #ffffff;
+  --hair: #b9b9b0;
+  --hair-dark: #000000;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --accent: #0047ab;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--sans);
+  font-size: 13px;
+  height: 100%;
+}
+
+/* App frame fills the viewport: topbar + (canvas row) + console,
+   so the console stays visible without scrolling the page. */
+.app-root {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ---- top bar ----------------------------------------------------------- */
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  background: var(--panel);
+  border-bottom: 2px solid var(--hair-dark);
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  flex-wrap: wrap;
+}
+.brand {
+  font-family: var(--mono);
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  font-size: 12px;
+}
+.sep { color: var(--hair); font-family: var(--mono); }
+.field-label {
+  font-family: var(--mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  color: #444;
+}
+
+.top-btn {
+  border: 1px solid var(--hair-dark);
+  border-radius: 0 !important;
+  background: #fff;
+  color: #000;
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 3px 9px;
+  cursor: pointer;
+  line-height: 1.4;
+}
+.top-btn:hover { background: #e8e8e3; }
+.top-btn.execute {
+  background: #000; color: #fff; font-weight: 700;
+}
+.top-btn.execute:hover { background: var(--accent); }
+.btn-download { margin-left: -6px; }
+
+/* shappy controls inside the top bar: shrink to inline */
+.topbar .form-group { margin: 0; }
+.topbar .form-control {
+  height: 24px;
+  border-radius: 0 !important;
+  border: 1px solid var(--hair);
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 2px 6px;
+}
+.topbar .selectize-control { min-width: 64px; }
+.topbar .selectize-input { border-radius: 0 !important; min-height: 24px !important; }
+
+/* ---- layout ------------------------------------------------------------- */
+.layout {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.canvas-wrap {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 10px;
+  min-height: 0;
+  transition: width 0.25s ease;
+}
+
+/* right inspector: fixed 280px, always visible on wide screens */
+.inspector {
+  width: 280px;
+  min-width: 280px;
+  background: var(--panel);
+  border-left: 1px solid var(--hair);
+  padding: 10px 12px;
+  overflow-y: auto;
+  max-height: calc(100vh - 42px);
+  position: sticky;
+  top: 42px;
+}
+
+/* ---- pills / banner / canvas ------------------------------------------- */
+.pills-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--hair);
+  min-height: 26px;
+}
+.banner {
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 5px 8px;
+  border: 1px solid var(--hair);
+  background: #fff;
+  margin-bottom: 4px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.banner::before { content: "STATUS> "; font-weight: 700; }
+.banner .status-error   { background: #fdecec; color: #b3261e; }
+.banner .status-warn    { background: #fff8e1; color: #7a4d10; }
+.banner .status-ok      { background: #ecf8ee; color: #1b5e20; }
+.banner .status-running { background: #e9f0fd; color: #00337e; }
+.banner .status-ready   { color: #444; }
+
+.msglog {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: #555;
+  padding: 2px 8px 6px 8px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 90px;
+  overflow-y: auto;
+}
+
+.canvas {
+  flex: 1 1 auto;
+  min-height: 0;
+  background: #fff;
+  border: 1px solid var(--hair);
+  overflow: auto;
+  padding: 8px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+.placeholder {
+  font-family: var(--mono);
+  color: #888;
+  padding: 40px 20px;
+  text-align: center;
+  width: 100%;
+}
+
+.canvas-footer {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: #444;
+  padding: 6px 4px 0 4px;
+}
+
+/* ---- inspector fieldsets ------------------------------------------------ */
+.fs {
+  margin-bottom: 14px;
+  border: 1px solid var(--hair);
+  padding: 8px 10px;
+  background: #fbfbf9;
+}
+.fs-title {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #000;
+  border-bottom: 1px solid var(--hair);
+  padding-bottom: 4px;
+  margin-bottom: 8px;
+}
+.inp-label {
+  display: block;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: #555;
+  margin: 6px 0 2px 0;
+}
+.inspector .form-group { margin-bottom: 4px; }
+.inspector .form-control,
+.inspector .selectize-input {
+  border-radius: 0 !important;
+  border: 1px solid var(--hair);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.dual {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  margin-bottom: 4px;
+}
+.dual > span { flex: 1 1 50%; }
+.dual .form-group { width: 100%; }
+.inspector input[type="checkbox"] { accent-color: #000; }
+
+/* ---- console ------------------------------------------------------------ */
+.console {
+  border-top: 2px solid var(--hair-dark);
+  background: #141416;
+  color: #d6d6d4;
+  flex: 0 0 auto;
+  max-height: 30vh;
+  display: flex;
+  flex-direction: column;
+}
+.console-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 5px 10px;
+  background: #1e1e20;
+  border-bottom: 1px solid #3a3a3e;
+}
+.console-head .brand { color: #d6d6d4; font-size: 11px; }
+.console-head .top-btn {
+  background: #141416; color: #d6d6d4; border-color: #d6d6d4;
+}
+.console-head .top-btn:hover { background: #2a2a2e; }
+#code_block {
+  margin: 0;
+  padding: 10px 12px;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-all;
+  overflow-y: auto;
+  flex: 1 1 auto;
+  min-height: 60px;
+  color: #9cdcfe;
+}
+
+/* ---- responsive breakpoint: < 1200px -> inspector becomes a drawer ------- */
+@media (max-width: 1199px) {
+  .layout { display: block; }
+  .inspector {
+    position: fixed;
+    top: 42px;
+    right: 0;
+    bottom: 0;
+    width: 280px;
+    max-height: none;
+    transform: translateX(100%);
+    transition: transform 0.2s ease;
+    z-index: 40;
+    box-shadow: -4px 0 0 rgba(0,0,0,0.08);
+  }
+  body.panel-open .inspector { transform: translateX(0); }
+}
+
+/* DT table inside the canvas */
+.table.dataTable { font-family: var(--mono); font-size: 11px; }
+.dataTables_wrapper { width: 100%; }

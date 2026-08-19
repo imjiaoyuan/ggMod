@@ -1,0 +1,757 @@
+# =============================================================================
+# ggMod WebUI — shared constants, validation, execution engine, R codegen
+# =============================================================================
+#
+# This module contains every helper needed by the Shiny app. All ggMod calls
+# go through ggMod:: (or ggMod:::) so the app works against the installed
+# library — the same functions the CLI drives.
+
+APP_PORT   <- 8790L   # fixed port (override with env GG_MOD_WEBUI_PORT)
+APP_HOST   <- "127.0.0.1"  # override with env GG_MOD_WEBUI_HOST ("0.0.0.0" for LAN)
+CACHE_ROOT <- "output/webui_cache"   # per-session tabix replay cache
+EXPORT_DIR <- "output/webui"
+
+MOD_DNA <- c("5mC", "5hmC", "5fC", "5caC", "5hmU", "5fU", "5caU",
+             "6mA", "8oxoG", "Xao", "4mC", "Inosine", "pseU",
+             "2OmeC", "2OmeA", "2OmeG", "2OmeU")
+MOD_RNA <- c("m6A", "m5C", "Inosine", "pseU", "2OmeC", "2OmeA", "2OmeG", "2OmeU")
+
+THEMES_LOCUS <- c("classic", "bw", "minimal", "dark", "light", "void",
+                  "nanopre", "track", "chrom")
+THEMES_BIGWIG <- c("classic", "bw", "minimal", "gray", "dark", "light",
+                   "void", "nanopre", "track")
+KERNELS <- c("hanning", "hamming", "bartlett", "blackman", "flat")
+COLOR_PRESETS <- c("default", "Set1", "Dark2", "Paired", "Accent", "Pastel1", "Spectral")
+
+DEFAULT_REGION <- "chr19:56172382-56187168"
+MAX_CACHE_ENTRIES <- 4L   # LRU cap on in-memory parse cache (per session)
+
+DEFAULT_BAM <- normalizePath(file.path(getwd(), "test", "human", "dna_bam",
+                        "MCF7_ATCC.modification_tags.caps_MM_ML.bam"), mustWork = FALSE)
+DEFAULT_GTF <- normalizePath(file.path(getwd(), "test", "human", "gtf",
+                        "Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz"), mustWork = FALSE)
+DEFAULT_BW  <- normalizePath(file.path(getwd(), "test", "human", "bigwig",
+                        "HG002_barcode01.mods.m5C.bw"), mustWork = FALSE)
+DEFAULT_BED <- normalizePath(file.path(getwd(), "test", "human", "bed",
+                        "MCF7.example.segments.bed"), mustWork = FALSE)
+
+# ---------------------------------------------------------------------------
+# Small utilities
+# ---------------------------------------------------------------------------
+
+`%||%` <- function(a, b) if (is.null(a) || length(a) == 0) b else a
+
+now_ms <- function() as.numeric(Sys.time()) * 1000
+
+fmt_num <- function(x) format(x, big.mark = ",", scientific = FALSE)
+
+#' Format a genomic span for the canvas footer: "14.78 kb" / "1.2 Mb"
+fmt_span <- function(bp) {
+  if (bp < 1000) return(paste0(bp, " bp"))
+  if (bp < 1e6)  return(sprintf("%.2f kb", bp / 1e3))
+  sprintf("%.2f Mb", bp / 1e6)
+}
+
+split_csv <- function(x) {
+  if (is.null(x) || !nzchar(trimws(x))) return(character(0))
+  trimws(strsplit(x, ",", fixed = TRUE)[[1]])
+}
+
+existing_paths <- function(x) {
+  vapply(x, function(p) file.exists(p) && !dir.exists(p), logical(1))
+}
+
+# ---------------------------------------------------------------------------
+# 1. Region parsing & pre-execution validation
+# ---------------------------------------------------------------------------
+
+#' Parse "chr19:56172382-56187168" -> list(chrom, start, end)
+#' Returns NULL with a reason attribute when malformed.
+parse_region <- function(s) {
+  bad <- function(reason) list(ok = FALSE, reason = reason)
+  if (is.null(s) || !is.character(s) || !nzchar(trimws(s))) {
+    return(bad("Region is empty. Expected chr:start-end (e.g. chr19:56172382-56187168)"))
+  }
+  s <- trimws(s)
+  m <- regmatches(s, regexec("^([A-Za-z0-9_.]+):([0-9]+)-([0-9]+)$", s))[[1]]
+  if (length(m) != 4L) {
+    return(bad("[ERR: Invalid format. Expected chr:start-end (e.g. chr19:56172382-56187168)]"))
+  }
+  chrom <- m[2]
+  start <- suppressWarnings(as.integer(m[3]))
+  end   <- suppressWarnings(as.integer(m[4]))
+  if (is.na(start) || is.na(end) || start < 1L) {
+    return(bad("[ERR: Coordinates must be positive integers]"))
+  }
+  if (start >= end) {
+    return(bad("[ERR: Start coordinate must be smaller than End]"))
+  }
+  list(ok = TRUE, chrom = chrom, start = start, end = end)
+}
+
+#' Pre-execution validation. Returns list(status, msg, parsed, paths).
+#' status is one of: OK / FILE_NOT_FOUND / MISSING_BAI / MISSING_TBI /
+#' INVALID_REGION / NO_INPUT / CONFLICT
+validate_mode_inputs <- function(mode, s) {
+  # QC is genome-wide; region is only required for locus/bigwig/segmeth
+  if (identical(mode, "qc")) {
+    parsed <- list(ok = TRUE, chrom = NA_character_, start = NA_integer_, end = NA_integer_)
+  } else {
+    parsed <- parse_region(s$region)
+    if (!parsed$ok) {
+      return(list(status = "INVALID_REGION", msg = parsed$reason, parsed = NULL))
+    }
+  }
+
+  paths <- character(0)
+  if (mode == "locus") {
+    paths <- c(paths, s$bam_files)
+    if (nzchar(s$gtf_file %||% "")) paths <- c(paths, s$gtf_file)
+  } else if (mode == "bigwig") {
+    paths <- c(paths, s$bw_files)
+    if (nzchar(s$gtf_file %||% "")) paths <- c(paths, s$gtf_file)
+  } else if (mode == "segmeth") {
+    paths <- c(paths, s$bam_files, s$intervals_bed)
+  } else if (mode == "qc") {
+    paths <- c(paths, s$qc_bam)
+  }
+
+  paths <- unique(paths[nzchar(paths)])
+  missing <- paths[!file.exists(paths)]
+  if (length(missing) > 0) {
+    return(list(status = "FILE_NOT_FOUND", parsed = parsed,
+      msg = paste0("[STATUS: FILE_NOT_FOUND] ", paste(basename(missing), collapse = ", "),
+                   "\nFull path(s): ", paste(missing, collapse = "\n  "))))
+  }
+
+  # BAM index check (locus / segmeth / qc)
+  if (mode %in% c("locus", "segmeth", "qc")) {
+    bams <- if (mode == "qc") s$qc_bam else s$bam_files
+    for (b in bams) {
+      ok <- file.exists(paste0(b, ".bai")) ||
+            file.exists(sub("\\.bam$", ".bai", b)) ||
+            file.exists(paste0(b, ".csi")) ||
+            file.exists(sub("\\.bam$", ".csi", b))
+      if (!ok) {
+        return(list(status = "MISSING_BAI", parsed = parsed,
+          msg = paste0("[STATUS: MISSING_BAI] ", basename(b),
+            "\nRun: samtools index ", b)))
+      }
+    }
+  }
+
+  # GTF index existence — NOTICE only (the package streams gzip GTF directly)
+  if (nzchar(s$gtf_file %||% "") && !file.exists(paste0(s$gtf_file, ".tbi")) &&
+      !file.exists(sub("\\.gz$", ".tbi", s$gtf_file))) {
+    return(list(status = "OK", parsed = parsed, gtf_no_index = TRUE,
+      msg = "[NOTICE: GTF has no .tbi index — will stream-decompress (slower for large files)]"))
+  }
+
+  list(status = "OK", parsed = parsed, gtf_no_index = FALSE,
+       msg = "[READY] All inputs valid.")
+}
+
+# ---------------------------------------------------------------------------
+# 2. Error mapping — turn package / C exceptions into actionable diagnostics
+# ---------------------------------------------------------------------------
+
+map_error <- function(e, mode, s) {
+  m <- conditionMessage(e)
+  hint <- function(h) paste0("[ERROR] ", m, "\n", h)
+  if (grepl("index not found|No index|no index|[.]bai|[.]csi", m, ignore.case = TRUE) &&
+      grepl("bam", m, ignore.case = TRUE)) {
+    hint("[STATUS: MISSING_BAI] BAM index is missing. Run: samtools index <file.bam>")
+  } else if (grepl("file not found", m, ignore.case = TRUE)) {
+    hint("[STATUS: FILE_NOT_FOUND] Check the path exists and is readable.")
+  } else if (grepl("no modification data|no MM/ML|no mm/ml tags", m, ignore.case = TRUE)) {
+    hint("[ERROR: No MM/ML modification tags detected in BAM reads. Ensure data was processed via Dorado/Guppy/Modkit]")
+  } else if (grepl("mutually exclusive|cannot be combined", m, ignore.case = TRUE)) {
+    hint("[ERROR: Mutually exclusive inputs. Select either BAM or extractCalls]")
+  } else if (grepl("invalid region|expected chr:", m, ignore.case = TRUE)) {
+    hint("[ERR: Invalid region format. Expected chr:start-end (e.g. chr8:105535000-105650000)]")
+  } else if (grepl("cannot open|failed to open|no such file", m, ignore.case = TRUE)) {
+    hint("[STATUS: FILE_NOT_FOUND] The file could not be opened for reading.")
+  } else {
+    hint("Check the inputs above and the R console for the full traceback.")
+  }
+}
+
+# ---------------------------------------------------------------------------
+# 3. In-memory parse cache + tabix replay layer (two-layer cache)
+# ---------------------------------------------------------------------------
+#
+# Layer 1 (in memory): per (file, chrom, parse-params) parsed mod_data from
+#   read_mod_bam(). Layer 2 (disk): a bgzip+tabix .modcalls directory holding
+#   the current genomic window, written with write_modcalls() once per window
+#   and replayed with plot_locus(modcalls = <dir>), which fetches the window
+#   via Rsamtools tabix random access.
+#
+# Aesthetic-only changes (smooth kernel, window size, theme, colors, track
+# toggles, thresholds applied at plot time, gene display) never touch the BAM
+# again — they either reuse the window dir or regenerate it from the cached
+# chromosome data in memory.
+
+create_cache_manager <- function() {
+  env <- new.env(parent = emptyenv())
+  env$entries <- list()   # ordered: oldest first
+  env$dirs    <- character(0)
+  suppressWarnings(dir.create(CACHE_ROOT, recursive = TRUE, showWarnings = FALSE))
+
+  data_key <- function(mode, s, parsed) {
+    paste(c(
+      mode,
+      paste(s$bam_files, collapse = "|"),
+      s$rna_mode %||% FALSE,
+      s$ct_mode %||% FALSE,
+      s$mods %||% "any",
+      s$meth_thresh %||% "0.8",
+      s$can_thresh %||% "0.8",
+      parsed$chrom
+    ), collapse = "\x1f")
+  }
+
+  get <- function(key) {
+    env$entries[[key]]
+  }
+
+  put <- function(key, entry) {
+    env$entries[[key]] <- entry
+    ids <- names(env$entries)
+    if (length(ids) > MAX_CACHE_ENTRIES) {
+      drop <- setdiff(ids, tail(ids, MAX_CACHE_ENTRIES))
+      for (k in drop) {
+        unlink(file.path(CACHE_ROOT, k), recursive = TRUE, force = TRUE)
+        env$entries[[k]] <- NULL
+      }
+    }
+    invisible(entry)
+  }
+
+  clear <- function() {
+    for (k in names(env$entries)) env$entries[[k]] <- NULL
+    if (dir.exists(CACHE_ROOT)) {
+      for (d in list.files(CACHE_ROOT, full.names = TRUE)) {
+        unlink(d, recursive = TRUE, force = TRUE)
+      }
+    }
+  }
+
+  list(
+    get = get, put = put, clear = clear, data_key = data_key,
+    root = CACHE_ROOT
+  )
+}
+
+# ---------------------------------------------------------------------------
+# 4. Execution engine — native ggMod function dispatch with TryCatch
+# ---------------------------------------------------------------------------
+
+capture_msgs <- function(expr) {
+  msgs <- character(0)
+  warns <- character(0)
+  res <- withCallingHandlers(
+    tryCatch(withVisible(expr), error = function(e) structure(list(e = e), class = "try-catch-error")),
+    message = function(m) {
+      msgs <<- c(msgs, sub("\n$", "", conditionMessage(m)))
+      invokeRestart("muffleMessage")
+    },
+    warning = function(w) {
+      warns <<- c(warns, sub("\n$", "", conditionMessage(w)))
+      invokeRestart("muffleWarning")
+    }
+  )
+  if (inherits(res, "try-catch-error")) {
+    return(list(ok = FALSE, error = res$e, msgs = msgs, warns = warns))
+  }
+  list(ok = TRUE, value = res$value, visible = res$visible, msgs = msgs, warns = warns)
+}
+
+#' Execute one mode. Returns list(status, msg, result, elapsed_ms, code).
+#' result: list(kind = "plot"|"table"|"grob", object = <obj>, attrs = c(w,h), meta)
+run_mode <- function(mode, s, cache) {
+
+  if (mode == "locus")    return(run_locus(s, cache))
+  if (mode == "bigwig")   return(run_bigwig(s))
+  if (mode == "segmeth")  return(run_segmeth_mode(s))
+  if (mode == "qc")       return(run_qc(s))
+  stop("Unknown mode: ", mode)
+}
+
+# --- Locus ---------------------------------------------------------------
+
+run_locus <- function(s, cache) {
+  t0 <- now_ms()
+
+  # ---- validation (silent pre-checks) ----
+  v <- validate_mode_inputs("locus", s)
+  if (v$status != "OK") {
+    return(list(status = v$status, msg = v$msg, result = NULL,
+                elapsed_ms = now_ms() - t0))
+  }
+  parsed <- v$parsed
+  bams <- s$bam_files
+  if (length(bams) == 0) {
+    return(list(status = "NO_INPUT", msg = "[ERROR: No BAM files provided]",
+                result = NULL, elapsed_ms = now_ms() - t0))
+  }
+
+  mods <- if (nzchar(s$mods %||% "")) strsplit(s$mods, ",")[[1]] else NULL
+  labels <- if (length(bams) == 1) basename(bams) else basename(bams)
+
+  # ---- Layer 1: parse from BAM (only when the data key actually changed) ----
+  dkey <- cache$data_key("locus", s, parsed)
+  entry <- cache$get(dkey)
+  source_note <- "cache"
+
+  if (is.null(entry)) {
+    chunk <- capture_msgs({
+      lapply(bams, function(b) {
+        if (isTRUE(s$rna_mode)) {
+          ggMod::read_rna_bam(b, chroms = parsed$chrom,
+            meth_thresh = s$meth_thresh, can_thresh = s$can_thresh,
+            verbose = FALSE)
+        } else if (isTRUE(s$ct_mode)) {
+          ggMod::read_ct_bam(b, chroms = parsed$chrom,
+            meth_thresh = s$meth_thresh, can_thresh = s$can_thresh,
+            verbose = FALSE)
+        } else {
+          ggMod::read_mod_bam(b, chroms = parsed$chrom,
+            meth_thresh = s$meth_thresh, can_thresh = s$can_thresh,
+            mods = mods, verbose = FALSE)
+        }
+      })
+    })
+    if (!chunk$ok) {
+      return(list(status = "ERROR", msg = map_error(chunk$error, "locus", s),
+                  msgs = chunk$msgs, result = NULL, elapsed_ms = now_ms() - t0))
+    }
+    md_list <- chunk$value
+
+    if (all(vapply(md_list, nrow, integer(1)) == 0L)) {
+      return(list(status = "WARN", result = NULL, elapsed_ms = now_ms() - t0,
+        msg = paste0(
+          "[WARNING: 0 modified reads found in target region. Check: (1) Chromosome ",
+          "naming ('", parsed$chrom, "' vs 'chr", parsed$chrom, "'); (2) MAPQ ",
+          "threshold; (3) BAM covers ", parsed$chrom, "; (4) MM/ML tags present \n",
+          "(Dorado/Guppy/Modkit) in the BAM?]")
+        , msgs = chunk$msgs))
+    }
+
+    entry <- list(parsed = lapply(md_list, as.data.frame), chrom = parsed$chrom)
+    cache$put(dkey, entry)
+    source_note <- "parsed-from-bam"
+    gc()
+  }
+
+  # ---- Layer 2: windowed tabix dir for the current region ----
+  if (length(entry$parsed) == 1L) {
+    cache_dir <- file.path(cache$root, dkey,
+      sprintf("%s_%d_%d.modcalls", parsed$chrom, parsed$start, parsed$end))
+    marker <- file.path(cache_dir, "WINDOW.ok")
+    needs_write <- !file.exists(marker)
+    if (needs_write) {
+      # Keep only modifications inside the window (+small flank for read spans)
+      win <- entry$parsed[[1]]
+      wk <- win[win$pos >= parsed$start - 500L & win$pos <= parsed$end + 500L, , drop = FALSE]
+      if (nrow(wk) == 0L) {
+        return(list(status = "WARN", result = NULL, elapsed_ms = now_ms() - t0,
+          msg = paste0(
+            "[WARNING: no mod calls in ", parsed$chrom, ":", parsed$start, "-",
+            parsed$end, " — try Zoom - or Step > ]")))
+      }
+        wchunk <- capture_msgs({
+          suppressWarnings(unlink(cache_dir, recursive = TRUE, force = TRUE))
+          ggMod::write_modcalls(wk, cache_dir)
+          writeLines(as.character(Sys.time()), marker)
+        })
+        if (!wchunk$ok) {
+          return(list(status = "ERROR", msg = map_error(wchunk$error, "locus", s),
+                      msgs = wchunk$msgs, result = NULL, elapsed_ms = now_ms() - t0))
+        }
+    }
+
+    # Replay through the fast tabix path — no BAM access
+    pchunk <- capture_msgs({
+      ggMod::plot_locus(
+        modcalls = cache_dir,
+        region = paste0(parsed$chrom, ":", parsed$start, "-", parsed$end),
+        mods = mods,
+        labels = labels,
+        gtf_file = if (nzchar(s$gtf_file %||% "")) s$gtf_file else NULL,
+        rna_mode = isTRUE(s$rna_mode),
+        meth_thresh = s$meth_thresh, can_thresh = s$can_thresh,
+        smooth_func = s$smooth_func,
+        smooth_window_size = s$smooth_window_size,
+        theme = s$theme,
+        show_gene = isTRUE(s$show_gene),
+        show_smoothed = isTRUE(s$show_smoothed),
+        show_read_lines = isTRUE(s$show_read),
+        show_canonical = isTRUE(s$show_canonical),
+        show_mod_link = isTRUE(s$show_link),
+        show_coverage = isTRUE(s$show_coverage),
+        plot_coverage = if (isTRUE(s$show_coverage)) bams else NULL,
+        min_mapq = s$min_mapq,
+        motif = if (nzchar(s$motif %||% "")) s$motif else NULL,
+        colors = resolve_sample_colors(s)
+      )
+    })
+  } else {
+    # Multi-sample: plot_locus reads the BAMs itself on every call
+    pchunk <- capture_msgs({
+      ggMod::plot_locus(
+        bam_files = bams,
+        region = paste0(parsed$chrom, ":", parsed$start, "-", parsed$end),
+        mods = mods, labels = labels,
+        gtf_file = if (nzchar(s$gtf_file %||% "")) s$gtf_file else NULL,
+        rna_mode = isTRUE(s$rna_mode),
+        meth_thresh = s$meth_thresh, can_thresh = s$can_thresh,
+        smooth_func = s$smooth_func,
+        smooth_window_size = s$smooth_window_size,
+        theme = s$theme,
+        show_gene = isTRUE(s$show_gene),
+        show_smoothed = isTRUE(s$show_smoothed),
+        show_read_lines = isTRUE(s$show_read),
+        show_canonical = isTRUE(s$show_canonical),
+        show_mod_link = isTRUE(s$show_link),
+        show_coverage = isTRUE(s$show_coverage),
+        plot_coverage = if (isTRUE(s$show_coverage)) bams else NULL,
+        min_mapq = s$min_mapq,
+        motif = if (nzchar(s$motif %||% "")) s$motif else NULL,
+        colors = resolve_sample_colors(s)
+      )
+    })
+    source_note <- "multi-sample:bam"
+  }
+
+  if (!pchunk$ok) {
+    return(list(status = "ERROR", msg = map_error(pchunk$error, "locus", s),
+                msgs = pchunk$msgs, result = NULL, elapsed_ms = now_ms() - t0))
+  }
+  p <- pchunk$value
+
+  attrs <- c(w = attr(p, "width") %||% 10, h = attr(p, "height") %||% 6)
+  meta <- list(
+    source = source_note,
+    samples = length(entry$parsed),
+    chrom = parsed$chrom, start = parsed$start, end = parsed$end,
+    span = parsed$end - parsed$start + 1L,
+    mods = paste(mods %||% "any", collapse = ",")
+  )
+
+  return(list(status = "OK", result = list(kind = "plot", object = p, attrs = attrs),
+              meta = meta, msgs = pchunk$msgs, warns = pchunk$warns,
+              msg = sprintf("[OK] %d sample(s), %d call(s) on %s (%s) | span %s",
+                length(entry$parsed),
+                sum(vapply(entry$parsed, nrow, integer(1))),
+                meta$chrom, source_note, fmt_span(meta$span)),
+              elapsed_ms = now_ms() - t0))
+}
+
+# --- BigWig --------------------------------------------------------------
+
+run_bigwig <- function(s) {
+  t0 <- now_ms()
+  v <- validate_mode_inputs("bigwig", s)
+  if (v$status != "OK") {
+    return(list(status = v$status, msg = v$msg, result = NULL,
+                elapsed_ms = now_ms() - t0))
+  }
+  parsed <- v$parsed
+  bws <- s$bw_files
+  if (length(bws) == 0) {
+    return(list(status = "NO_INPUT", msg = "[ERROR: No bigWig files provided]",
+                result = NULL, elapsed_ms = now_ms() - t0))
+  }
+
+  chunk <- capture_msgs({
+    ggMod::plot_bigwig(
+      bw_files = bws,
+      region = paste0(parsed$chrom, ":", parsed$start, "-", parsed$end),
+      bw_labels = if (nzchar(s$bw_labels %||% "")) strsplit(s$bw_labels, ",")[[1]] else NULL,
+      bw_colors = if (nzchar(s$bw_colors %||% "")) strsplit(s$bw_colors, ",")[[1]] else NULL,
+      gtf_file = if (nzchar(s$gtf_file %||% "")) s$gtf_file else NULL,
+      show_gene_track = isTRUE(s$show_gene_track),
+      theme = s$theme,
+      heatmap = isTRUE(s$heatmap),
+      y_scale = s$y_scale,
+      show_ylim = isTRUE(s$show_ylim),
+      binSize = if (!is.na(s$bin_size)) s$bin_size else NULL
+    )
+  })
+  if (!chunk$ok) {
+    return(list(status = "ERROR", msg = map_error(chunk$error, "bigwig", s),
+                msgs = chunk$msgs, result = NULL, elapsed_ms = now_ms() - t0))
+  }
+  p <- chunk$value
+  attrs <- c(w = attr(p, "width") %||% 12, h = attr(p, "height") %||% 6)
+  span <- parsed$end - parsed$start + 1L
+  return(list(status = "OK",
+    result = list(kind = "plot", object = p, attrs = attrs),
+    msgs = chunk$msgs, warns = chunk$warns,
+    msg = sprintf("[OK] %d track(s), span %s", length(bws), fmt_span(span)),
+    elapsed_ms = now_ms() - t0))
+}
+
+# --- SegMeth -------------------------------------------------------------
+
+run_segmeth_mode <- function(s) {
+  t0 <- now_ms()
+  v <- validate_mode_inputs("segmeth", s)
+  if (v$status != "OK") {
+    return(list(status = v$status, msg = v$msg, result = NULL,
+                elapsed_ms = now_ms() - t0))
+  }
+  mods <- if (nzchar(s$mods %||% "")) strsplit(s$mods, ",")[[1]] else NULL
+  chunk <- capture_msgs({
+    ggMod::run_segmeth(
+      bam_paths = s$bam_files,
+      intervals_bed = s$intervals_bed,
+      mods = mods,
+      meth_thresh = s$meth_thresh, can_thresh = s$can_thresh,
+      predict_dmr = isTRUE(s$predict_dmr),
+      dmr_minreads = s$dmr_minreads, dmr_minratio = s$dmr_minratio,
+      dmr_maxoverlap = s$dmr_maxoverlap, dmr_mindiff = s$dmr_mindiff,
+      rna_mode = isTRUE(s$rna_mode)
+    )
+  })
+  if (!chunk$ok) {
+    return(list(status = "ERROR", msg = map_error(chunk$error, "segmeth", s),
+                msgs = chunk$msgs, result = NULL, elapsed_ms = now_ms() - t0))
+  }
+  df <- chunk$value
+  return(list(status = "OK",
+    result = list(kind = "table", object = as.data.frame(df)),
+    msgs = chunk$msgs, warns = chunk$warns,
+    msg = sprintf("[OK] %d interval(s) x %d sample(s)",
+                  nrow(df), length(s$bam_files)),
+    elapsed_ms = now_ms() - t0))
+}
+
+# --- QC ------------------------------------------------------------------
+
+run_qc <- function(s) {
+  t0 <- now_ms()
+  v <- validate_mode_inputs("qc", s)
+  if (v$status != "OK") {
+    return(list(status = v$status, msg = v$msg, result = NULL,
+                elapsed_ms = now_ms() - t0))
+  }
+  chunk <- capture_msgs({
+    md <- if (isTRUE(s$rna_mode)) {
+      ggMod::read_rna_bam(s$qc_bam, max_reads = s$max_reads, verbose = FALSE)
+    } else {
+      ggMod::read_mod_bam(s$qc_bam, max_reads = s$max_reads, verbose = FALSE)
+    }
+    if (is.null(md) || nrow(md) == 0) {
+      stop("No modification data found in BAM file")
+    }
+    plot <- switch(s$qc_plot,
+      "composition" = ggMod::plot_summary_composite(md, type = "composition"),
+      "genomic"     = ggMod::plot_summary_composite(md, type = "genomic",
+                       chrom = if (nzchar(s$qc_chrom %||% "")) s$qc_chrom else NULL,
+                       bin_width = s$bin_width),
+      "frequency"   = ggMod::plot_mod_frequency(md),
+      "density"     = ggMod::plot_mod_density(md),
+      "landscape"   = ggMod::plot_mod_landscape(md, bin_width = s$bin_width),
+      "metagene"    = ggMod::plot_metagene(md),
+      stop("Unknown QC plot type")
+    )
+    plot
+  })
+  if (!chunk$ok) {
+    return(list(status = "ERROR", msg = map_error(chunk$error, "qc", s),
+                msgs = chunk$msgs, result = NULL, elapsed_ms = now_ms() - t0))
+  }
+  p <- chunk$value
+  kind <- if (inherits(p, "grob") || inherits(p, "gTree") || inherits(p, "gList")) "grob" else "plot"
+  attrs <- if (kind == "plot") c(w = attr(p, "width") %||% 12, h = attr(p, "height") %||% 8)
+           else c(w = 12, h = 9)
+  return(list(status = "OK",
+    result = list(kind = kind, object = p, attrs = attrs),
+    msgs = chunk$msgs, warns = chunk$warns,
+    msg = sprintf("[OK] QC '%s' - max_reads=%d", s$qc_plot, s$max_reads),
+    elapsed_ms = now_ms() - t0))
+}
+
+# ---------------------------------------------------------------------------
+# 5. Sample colors / small resolvers
+# ---------------------------------------------------------------------------
+
+resolve_sample_colors <- function(s) {
+  if (identical(s$color_preset, "default") || is.null(s$color_preset)) return(NULL)
+  n <- length(s$bam_files %||% character(0))
+  if (n == 0) return(NULL)
+  ggMod::palette_colors(s$color_preset, n)
+}
+
+# ---------------------------------------------------------------------------
+# 6. Native R code generation (live-synced bottom console)
+# ---------------------------------------------------------------------------
+
+qq <- function(x) paste0('"', x, '"')
+
+build_locus_code <- function(s) {
+  args <- c(
+    if (length(s$bam_files) == 1) paste0("bam_files = ", qq(s$bam_files))
+    else paste0("bam_files = c(", paste(qq(s$bam_files), collapse = ", "), ")"),
+    paste0("region = ", qq(s$region)),
+    if (nzchar(s$gtf_file %||% "")) paste0("gtf_file = ", qq(s$gtf_file)),
+    if (nzchar(s$mods %||% "")) paste0("mods = ", qq(s$mods)),
+    if (isTRUE(s$rna_mode)) "rna_mode = TRUE",
+    paste0("meth_thresh = ", s$meth_thresh),
+    paste0("can_thresh = ", s$can_thresh),
+    paste0("min_mapq = ", s$min_mapq),
+    if (nzchar(s$motif %||% "")) paste0("motif = ", qq(s$motif)),
+    paste0("smooth_func = ", qq(s$smooth_func)),
+    paste0("smooth_window_size = ", s$smooth_window_size),
+    paste0("theme = ", qq(s$theme)),
+    if (!isTRUE(s$show_gene)) "show_gene = FALSE",
+    if (!isTRUE(s$show_smoothed)) "show_smoothed = FALSE",
+    if (!isTRUE(s$show_read)) "show_read_lines = FALSE",
+    if (!isTRUE(s$show_canonical)) "show_canonical = FALSE",
+    if (!isTRUE(s$show_link)) "show_mod_link = FALSE",
+    if (isTRUE(s$show_coverage)) "show_coverage = TRUE",
+    if (!identical(s$color_preset, "default"))
+      paste0("colors = ggMod::palette_colors(", qqq(s$color_preset), ", ",
+             length(s$bam_files), ")")
+  )
+  paste0("p <- ggMod::plot_locus(\n  ",
+         paste(args, collapse = ",\n  "), "\n)")
+}
+
+build_bigwig_code <- function(s) {
+  args <- c(
+    if (length(s$bw_files) == 1) paste0("bw_files = ", qq(s$bw_files))
+    else paste0("bw_files = c(", paste(qq(s$bw_files), collapse = ", "), ")"),
+    paste0("region = ", qq(s$region)),
+    if (nzchar(s$bw_labels %||% ""))
+      paste0("bw_labels = c(", paste(qq(strsplit(s$bw_labels, ",")[[1]]), collapse = ", "), ")"),
+    if (nzchar(s$gtf_file %||% "")) paste0("gtf_file = ", qq(s$gtf_file)),
+    paste0("theme = ", qq(s$theme)),
+    if (isTRUE(s$heatmap)) "heatmap = TRUE",
+    paste0("y_scale = ", qq(s$y_scale)),
+    if (!isTRUE(s$show_gene_track)) "show_gene_track = FALSE"
+  )
+  paste0("p <- ggMod::plot_bigwig(\n  ",
+         paste(args, collapse = ",\n  "), "\n)")
+}
+
+build_segmeth_code <- function(s) {
+  mods <- if (nzchar(s$mods %||% "")) qq(s$mods) else "NULL"
+  args <- c(
+    if (length(s$bam_files) == 1) paste0("bam_paths = ", qq(s$bam_files))
+    else paste0("bam_paths = c(", paste(qq(s$bam_files), collapse = ", "), ")"),
+    paste0("intervals_bed = ", qq(s$intervals_bed)),
+    paste0("mods = ", mods),
+    paste0("meth_thresh = ", s$meth_thresh),
+    paste0("can_thresh = ", s$can_thresh),
+    if (isTRUE(s$predict_dmr)) {
+      paste0("predict_dmr = TRUE,\n  dmr_minreads = ", s$dmr_minreads,
+             ",\n  dmr_minratio = ", s$dmr_minratio,
+             ",\n  dmr_maxoverlap = ", s$dmr_maxoverlap,
+             ",\n  dmr_mindiff = ", s$dmr_mindiff)
+    }
+  )
+  paste0("res <- ggMod::run_segmeth(\n  ",
+         paste(args, collapse = ",\n  "), "\n)")
+}
+
+build_qc_code <- function(s) {
+  c(
+    paste0("md <- ggMod::read_mod_bam(", qq(s$qc_bam),
+           ", max_reads = ", s$max_reads, ")"),
+    paste0("p <- ggMod::plot_summary_composite(md, type = ", qq(s$qc_plot),
+           if (s$qc_plot == "genomic" && nzchar(s$qc_chrom %||% ""))
+             paste0(", chrom = ", qq(s$qc_chrom)) else "", ")")
+  )
+}
+
+build_code <- function(mode, s) {
+  switch(mode,
+    "locus"   = build_locus_code(s),
+    "bigwig"  = build_bigwig_code(s),
+    "segmeth" = build_segmeth_code(s),
+    "qc"      = paste(build_qc_code(s), collapse = "\n"),
+    "# select a mode"
+  )
+}
+
+# ---------------------------------------------------------------------------
+# 8. Per-mode default configuration (seeded into inputs and fallbacks)
+# ---------------------------------------------------------------------------
+
+default_state <- function() {
+  list(
+    locus = list(
+      bam_files = DEFAULT_BAM, gtf_file = DEFAULT_GTF,
+      mods = "5mC", rna_mode = FALSE,
+      meth_thresh = 0.8, can_thresh = 0.8, min_mapq = 0L,
+      motif = "", smooth_func = "hanning", smooth_window_size = 500,
+      theme = "classic", color_preset = "default",
+      show_gene = TRUE, show_smoothed = TRUE, show_read = TRUE,
+      show_canonical = TRUE, show_link = TRUE, show_coverage = FALSE
+    ),
+    bigwig = list(
+      bw_files = DEFAULT_BW, bw_labels = "", bw_colors = "",
+      gtf_file = DEFAULT_GTF, theme = "classic", heatmap = FALSE,
+      y_scale = "free", show_gene_track = TRUE, show_ylim = TRUE,
+      bin_size = NA_real_
+    ),
+    segmeth = list(
+      bam_files = DEFAULT_BAM,
+      intervals_bed = DEFAULT_BED,
+      mods = "5mC", rna_mode = FALSE,
+      meth_thresh = 0.8, can_thresh = 0.8,
+      predict_dmr = FALSE, dmr_minreads = 8L, dmr_minratio = 0.05,
+      dmr_maxoverlap = 0.15, dmr_mindiff = 0.3
+    ),
+    qc = list(
+      qc_bam = DEFAULT_BAM, max_reads = 20000L, qc_plot = "composition",
+      qc_chrom = "", bin_width = 1e5, rna_mode = FALSE
+    )
+  )
+}
+
+# ---------------------------------------------------------------------------
+# 7. Plot rendering / export
+# ---------------------------------------------------------------------------
+
+draw_plot <- function(x) {
+  if (inherits(x, "grob") || inherits(x, "gTree") || inherits(x, "gList")) {
+    grid::grid.draw(x)
+  } else if (inherits(x, "ggplot")) {
+    print(x)
+  } else if (inherits(x, "patchwork")) {
+    print(x)
+  } else {
+    stop("Unknown plot object of class ", paste(class(x), collapse = "/"))
+  }
+}
+
+export_plot_file <- function(result, ext, dir, stem) {
+  dir.create(dir, recursive = TRUE, showWarnings = FALSE)
+  file <- file.path(dir, paste0(stem, ".", ext))
+  w <- result$attrs[["w"]] %||% 10
+  h <- result$attrs[["h"]] %||% 6
+  obj <- result$object
+  ok <- capture_msgs({
+    if (result$kind == "grob") {
+      if (identical(ext, "png")) {
+        grDevices::png(file, width = w, height = h, units = "in", res = 300)
+        grid::grid.draw(obj)
+        grDevices::dev.off()
+      } else {
+        ggplot2::ggsave(file, plot = obj, width = w, height = h, limitsize = FALSE)
+      }
+    } else if (identical(ext, "png")) {
+      ggplot2::ggsave(file, plot = obj, width = w, height = h,
+                      dpi = 300, limitsize = FALSE)
+    } else {
+      ggplot2::ggsave(file, plot = obj, width = w, height = h, limitsize = FALSE)
+    }
+  })
+  if (!ok$ok) {
+    stop(conditionMessage(ok$error))
+  }
+  file
+}
