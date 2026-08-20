@@ -15,16 +15,16 @@ panel_genes(
   frame_xlim = NULL,
   hilites = NULL,
   highlight_alpha = 0.25,
-  gene_palette = "viridis",
+  gene_palette = "browser",
   gene_color = NULL,
   exon_fill = NULL,
   exon_color = NULL,
   exon_width = NULL,
-  exon_height = 0.8,
+  exon_height = 0.3,
   cds_height_ratio = 0.5,
   exon_color_by = NULL,
   intron_color = NULL,
-  intron_width = 0.3,
+  intron_width = 0.5,
   intron_style = "solid",
   arrow_color = NULL,
   arrow_size = 0.3,
@@ -35,8 +35,8 @@ panel_genes(
   hide_gene_labels = FALSE,
   text_pos = "middle",
   rel_text_dist = 0.4,
-  transcript_style = "expand",
-  transcript_label = "collapse",
+  transcript_style = "collapse",
+  transcript_show = NULL,
   max_transcripts = Inf,
   label_headroom = 0,
   hide_bed_label = FALSE,
@@ -74,7 +74,8 @@ panel_genes(
 
 \item{transcript_style}{"collapse" or "expand".}
 
-\item{transcript_label}{Label behavior for expanded transcripts.}
+\item{transcript_show}{Transcript names to keep in expand mode
+(NULL = all).}
 
 \item{hide_bed_label}{If TRUE, suppress BED labels.}
 

@@ -47,14 +47,14 @@ plot_locus(
   highlight_alpha = 0.25,
   genes = NULL,
   hide_gene_labels = FALSE,
-  exon_height = 0.8,
+  exon_height = 0.3,
   cds_height_ratio = 0.5,
-  gene_palette = "viridis",
+  gene_palette = "browser",
   exon_width = NULL,
   exon_fill = NULL,
   exon_color = NULL,
   exon_color_by = NULL,
-  intron_width = 0.3,
+  intron_width = 0.5,
   intron_color = NULL,
   intron_style = "solid",
   arrow_size = 0.3,
@@ -63,8 +63,8 @@ plot_locus(
   arrow_break = 0.1,
   arrow_height_ratio = 1,
   gene_label = "gene_name",
-  transcript_style = "expand",
-  transcript_label = "collapse",
+  transcript_style = "collapse",
+  transcript_show = NULL,
   max_transcripts = Inf,
   gene_biotype = NULL,
   gene_color = NULL,
@@ -260,21 +260,28 @@ vector, or comma-separated string of `"start-end"` pairs).}
 
 \item{hide_gene_labels}{Hide gene name labels.}
 
-\item{exon_height}{Exon rectangle height (fraction of track).}
+\item{exon_height}{Exon/CDS rectangle height as a fraction of the row
+height (default 0.3, the genome browser-like thin exons). UTR = `cds_height_ratio` ×
+this height.}
 
 \item{cds_height_ratio}{UTR height relative to CDS height (default 0.5,
 the the genome browser/ value — UTR is half the CDS height).}
 
-\item{gene_palette}{Gene colour palette name.}
+\item{gene_palette}{Gene colour palette name (default `"browser"`, a
+blue browser-style family). One colour per gene.}
 
 \item{exon_width}{Exon rectangle line width. `NULL` uses auto.}
 
-\item{exon_fill}{Exon fill colour. `NULL` uses gene_palette.}
+\item{exon_fill}{Exon fill colour. `NULL` uses gene_palette (or
+`exon_color` when that is set).}
 
-\item{exon_color}{Exon outline colour. `NULL` uses auto.}
+\item{exon_color}{Exon colour. When `exon_fill` is `NULL` this fills the
+exons (browser-style single colour, default blue); when `exon_fill` is set it
+is the rectangle outline.}
 
-\item{exon_color_by}{Column to colour exons by (e.g. `"gene_name"`,
-`"gene_id"`).}
+\item{exon_color_by}{Column whose values map to per-gene / per-transcript
+colours: `"gene_name"`, `"gene_id"`, or `"transcript_name"`
+(transcript-level only in expand mode).}
 
 \item{intron_width}{Intron line width.}
 
@@ -282,9 +289,11 @@ the the genome browser/ value — UTR is half the CDS height).}
 
 \item{intron_style}{Intron line style (`"solid"`, `"dashed"`, etc.).}
 
-\item{arrow_size}{Arrow marker size for strand direction.}
+\item{arrow_size}{Arrow size: stroke width for `"open"` chevrons; overall
+scale (relative to 0.3) for `"closed"` chevrons.}
 
-\item{arrow_color}{Arrow colour (`NULL` = inherit exon fill).}
+\item{arrow_color}{Arrow colour. `NULL` (default) = the genome browser behaviour — white
+chevrons on coding blocks, gene colour on introns. A colour overrides all.}
 
 \item{arrow_type}{Arrowhead style: `"open"` (hollow, the genome browser default) or `"closed"`.}
 
@@ -298,9 +307,11 @@ shape across genes; lower (e.g. 0.5) for smaller marks.}
 \item{gene_label}{Column to use for gene labels (e.g. `"gene_name"`,
 `"gene_id"`).}
 
-\item{transcript_style}{`"collapse"` or `"expand"`.}
+\item{transcript_style}{`"collapse"` (default; one merged row per gene) or
+`"expand"` (one labelled row per isoform).}
 
-\item{transcript_label}{`"collapse"` or `"expand"`.}
+\item{transcript_show}{Optional transcript names to display in expand mode
+(default `NULL` = all isoforms, longest first).}
 
 \item{max_transcripts}{Max transcripts per gene in expand mode}
 

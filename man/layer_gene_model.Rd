@@ -11,10 +11,10 @@ layer_gene_model(
   exon_fill = "#443983",
   exon_color = NA,
   exon_width = NULL,
-  exon_height = NULL,
+  exon_height = 0.3,
   cds_height_ratio = 0.5,
   intron_color = NULL,
-  intron_width = 0.3,
+  intron_width = 0.5,
   intron_style = "solid",
   arrow_color = NULL,
   arrow_size = 0.3,
@@ -31,8 +31,9 @@ layer_gene_model(
   view_start = NULL,
   view_end = NULL,
   exon_color_by = NULL,
-  transcript_style = c("expand", "collapse"),
-  transcript_label = c("collapse", "expand"),
+  exon_color_palette = "Set2",
+  transcript_style = c("collapse", "expand"),
+  transcript_show = NULL,
   max_transcripts = Inf,
   gene_color = NULL,
   label_headroom = 0
@@ -54,7 +55,9 @@ is a list with \code{id}, \code{start}, \code{end}, \code{strand},
 
 \item{exon_width}{(Legacy, ignored in the genome browser rectangle mode.)}
 
-\item{exon_height}{(Legacy, ignored — rectangles are sized per-row.)}
+\item{exon_height}{Exon/CDS rectangle height as a fraction of the row
+height (default 0.3, the genome browser-like thin exons). UTR rectangles render at
+\code{cds_height_ratio} × this height.}
 
 \item{cds_height_ratio}{UTR height relative to CDS height (default 0.5,
 i.e. UTR is half the CDS height — clearly visible, matching ).}
@@ -65,9 +68,12 @@ i.e. UTR is half the CDS height — clearly visible, matching ).}
 
 \item{intron_style}{Backbone line type (\code{"solid"}, \code{"dashed"}, etc.).}
 
-\item{arrow_color}{Arrow colour (\code{NULL} = inherit exon fill).}
+\item{arrow_color}{Arrow colour. \code{NULL} (default) uses the genome browser behaviour —
+white chevrons on coding blocks, gene colour on introns. Set a colour to
+override every chevron.}
 
-\item{arrow_size}{Arrow marker size.}
+\item{arrow_size}{Arrow size: stroke width for \code{"open"} chevrons;
+overall chevron scale (relative to the default 0.3) for \code{"closed"}.}
 
 \item{arrow_type}{Arrowhead style: \code{"open"} (hollow, the genome browser default) or
 \code{"closed"}.}
@@ -106,14 +112,20 @@ if the gene sits near a view edge, so the label stays inside the panel
 instead of being clipped. \code{NULL} (default) keeps the original
 centred placement.}
 
-\item{exon_color_by}{Column to colour exons by (e.g. \code{"gene_name"}).}
+\item{exon_color_by}{Column whose values are mapped to per-gene or
+per-transcript colours: \code{"gene_name"}, \code{"gene_id"}, or
+\code{"transcript_name"} (transcript-level mapping only in expand mode).}
+
+\item{exon_color_palette}{Palette name used for the \code{exon_color_by}
+value→colour mapping (default \code{"Set2"}).}
 
 \item{transcript_style}{\code{"collapse"} (one merged row per gene) or
-\code{"expand"} (one row per transcript/isoform, stacked). Default
-\code{"expand"}.}
+\code{"expand"} (one row per transcript/isoform, stacked, each labelled
+with its transcript name). Default \code{"collapse"}.}
 
-\item{transcript_label}{In expand mode, also draw per-transcript names
-(\code{"expand"}) or only the gene-level label (\code{"collapse"}).}
+\item{transcript_show}{Optional character vector of transcript names to
+display in expand mode (\code{NULL} = all, longest first). If a requested
+name is not found, the remaining transcripts are shown with a warning.}
 
 \item{max_transcripts}{Cap on transcripts drawn per gene in expand mode
 (\code{Inf} = no limit; longest first).}

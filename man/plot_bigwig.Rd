@@ -37,12 +37,12 @@ plot_bigwig(
   show_gene_track = TRUE,
   gene_track_pos = c("bottom", "top"),
   gene_arrow_break = 0.1,
-  transcript_style = "expand",
-  transcript_label = "collapse",
+  transcript_style = "collapse",
+  transcript_show = NULL,
   max_transcripts = Inf,
   gene_biotype = NULL,
   cds_height_ratio = 0.5,
-  gene_palette = "viridis",
+  gene_palette = "browser",
   panel_ratio = NULL,
   bed_files = NULL,
   bed_color = NULL,
@@ -164,12 +164,12 @@ is given (default: 1000). Ignored when a region is supplied via
 \item{gene_arrow_break}{Arrow density (0=hide, smaller=more arrows)
 (default: 3, 0 = no arrows).}
 
-\item{transcript_style}{Gene transcript display: \code{"expand"} (all
-isoforms, the genome browser "RefSeq All") or \code{"collapse"} (merged). Default
-\code{"expand"}.}
+\item{transcript_style}{Gene transcript display: \code{"collapse"} (merged,
+default) or \code{"expand"} (one labelled row per isoform, the genome browser "RefSeq
+All").}
 
-\item{transcript_label}{In expand mode, also draw per-transcript names
-(\code{"expand"}) or only the gene-level label (\code{"collapse"}).}
+\item{transcript_show}{Optional transcript names to keep in expand mode
+(\code{NULL} = all isoforms, longest first).}
 
 \item{max_transcripts}{Cap on transcripts per gene in expand mode}
 
@@ -182,7 +182,8 @@ Ignored with a warning when the GTF lacks the attribute.
 the the genome browser/ value — UTR is half the CDS height).}
 
 \item{gene_palette}{Palette name for per-gene fill colours (default
-\code{"viridis"}, matching \code{plot_locus}). One colour per gene.}
+\code{"browser"}, a blue browser-style family, matching \code{plot_locus}). One
+colour per gene.}
 
 \item{panel_ratio}{Numeric vector of relative panel heights (signal, and any
 of bed/link/gene in display order). \code{NULL} (default) uses auto ratios.}

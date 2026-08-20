@@ -62,10 +62,12 @@ Each output row of the extract file is the TOP call for a (read, position):
 `"-"` for canonical, and `call_prob` is the probability of that call —
 P(mod) for code rows, P(canonical) for `"-"` rows. Classification follows
 the BAM path: code rows with `call_prob >= meth_thresh` become `"modified"`,
-`<= 1 - can_thresh` become `"canonical"`, else `"ambiguous"`; canonical
-rows become `"canonical"` when `call_prob >= can_thresh` and are expanded
-to every in-file mod matching their `canonical_base` (e.g. a C position
-yields canonical marks for both 5mC and 5hmC), else `"ambiguous"`.
+`<= 1 - can_thresh` become `"canonical"`; canonical rows become
+`"canonical"` when `call_prob >= can_thresh` and are expanded to the first
+in-file mod matching their `canonical_base` (e.g. a C position yields a
+5mC canonical mark), else the call is dropped. Ambiguous calls are dropped
+to mirror BAM's `keep_ambiguous = FALSE` path, and each `"-"` row yields at
+most ONE canonical mark per (read, position).
 
 Read backbones come from the file's own `alignment_start`/`alignment_end`
 (0-based, half-open end), so unlike a `.modcalls` directory the spans are

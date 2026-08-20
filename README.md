@@ -314,8 +314,9 @@ List of 10
  $ transcripts    :List of 3
 ```
 
-`transcript_style = "expand"` keeps one entry per transcript;
-`max_transcripts` caps isoforms per gene; `gene_biotype` filters
+`transcript_style = "expand"` keeps one labelled entry per transcript;
+`transcript_show` selects specific isoforms by name; `max_transcripts` caps
+isoforms per gene; `gene_biotype` filters
 (e.g. `c("protein_coding", "lncRNA")`). `read_bed_annotations()` loads a
 BED3+ track into a labelled frame (`chrom, start, end, label, strand, color`),
 `read_bigwig()` decodes a region natively:
@@ -847,18 +848,18 @@ CDS, thin UTR — UTR = exon \ CDS via `IRanges::setdiff`)
 |---|---|---|
 | `show_gene`, `gtf_file` | `TRUE`, `NULL` | Gene panel; GTF auto-indexed on first use |
 | `genes` | `NULL` | Keep only these gene names |
-| `transcript_style` | `"expand"` | `"collapse"` merges isoforms into one model |
-| `transcript_label` | `"collapse"` | Per-transcript labels in expand mode |
+| `transcript_style` | `"collapse"` | `"expand"` shows one labelled row per isoform |
+| `transcript_show` | `NULL` | Transcript names to keep in expand mode (all by default) |
 | `max_transcripts` | `Inf` | Cap isoforms per gene |
 | `gene_label` | `"gene_name"` | `gene_id`/`transcript_name`/`none` |
 | `gene_biotype` | `NULL` | Filter by GTF `gene_biotype` |
-| `gene_palette` | `"viridis"` | Per-gene fill palette |
+| `gene_palette` | `"browser"` | Per-gene fill palette (blue browser-style default) |
 | `gene_color` | `NULL` | Named vector `c(Gene = "#RRGGBB", ...)` |
-| `exon_height`, `cds_height_ratio` | `0.8`, `0.5` | UTR height = `cds_height_ratio` × CDS height (the genome browser default 0.5) |
-| `exon_width`, `exon_fill`, `exon_color` | `NULL` | Exon rectangle style |
-| `exon_color_by` | `NULL` | Colour exons by `gene_name`/`gene_id`/`transcript_name` |
-| `intron_width`, `intron_color`, `intron_style` | `0.3`, `NULL`, `"solid"` | Backbone style |
-| `arrow_size`, `arrow_color`, `arrow_type` | `0.3`, `NULL`, `"open"` | Strand chevrons (`"closed"` = filled) |
+| `exon_height`, `cds_height_ratio` | `0.3`, `0.5` | CDS height = `exon_height` × row height; UTR = `cds_height_ratio` × CDS |
+| `exon_width`, `exon_fill`, `exon_color` | `NULL` | Exon style: fill; `exon_color` fills when `exon_fill` is `NULL`, else outlines |
+| `exon_color_by` | `NULL` | Map `gene_name`/`gene_id`/`transcript_name` to per-gene/transcript colours |
+| `intron_width`, `intron_color`, `intron_style` | `0.5`, `NULL`, `"solid"` | Backbone style |
+| `arrow_size`, `arrow_color`, `arrow_type` | `0.3`, `NULL`, `"open"` | Strand chevrons (`"closed"` = filled); `arrow_color` overrides the the genome browser white-on-CDS behaviour |
 | `arrow_break`, `arrow_height_ratio` | `0.1`, `1` | Arrow density (0 = hide) and chevron height |
 | `hide_gene_labels` | `FALSE` | Hide gene names |
 

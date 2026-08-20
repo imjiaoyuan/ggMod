@@ -10,7 +10,8 @@ load_gtf_genes(
   region_start,
   region_end,
   genes = NULL,
-  transcript_style = "expand",
+  transcript_style = "collapse",
+  transcript_show = NULL,
   max_transcripts = Inf,
   gene_biotype = NULL
 )
@@ -26,8 +27,13 @@ load_gtf_genes(
 
 \item{genes}{Optional character vector of gene names to keep}
 
-\item{transcript_style}{\code{"collapse"} (one merged model per gene) or
-\code{"expand"} (preserve every transcript/isoform). Default \code{"expand"}.}
+\item{transcript_style}{\code{"collapse"} (one merged model per gene,
+default) or \code{"expand"} (preserve every transcript/isoform).}
+
+\item{transcript_show}{Optional character vector of transcript names to keep
+in expand mode (\code{NULL} = all, longest first). Requested names are
+shown in the given order; if none match, all isoforms are kept with a
+warning.}
 
 \item{max_transcripts}{Cap on transcripts per gene in expand mode
 (\code{Inf} = no limit). Transcripts are kept longest-first.}
