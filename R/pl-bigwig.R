@@ -107,7 +107,7 @@
 #' @param base_size Base font size (default: 10). The single font-size knob:
 #'   all in-track text (track labels, y-range text, gene labels) and axis
 #'   text are derived from this.
-#' @param width Plot width in inches (default: 10).
+#' @param width Plot width in inches (default: 12).
 #' @param height Plot height in inches (default: auto).
 #' @param theme ggplot2 theme name. Built-in: \code{"classic"} (default),
 #'   \code{"bw"}, \code{"minimal"}, \code{"gray"}, \code{"dark"},

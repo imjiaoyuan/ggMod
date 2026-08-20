@@ -21,7 +21,7 @@ plot_bigwig(
   theme = c("classic", "bw", "minimal", "gray", "dark", "light", "void", "nanopre",
     "track"),
   grid = FALSE,
-  width = 10,
+  width = 12,
   height = NULL,
   ylim = NULL,
   y_scale = c("free", "fixed"),
@@ -117,7 +117,7 @@ text are derived from this.}
 blank background like \code{"classic"}. Set \code{TRUE} to keep each
 theme's native grid.}
 
-\item{width}{Plot width in inches (default: 10).}
+\item{width}{Plot width in inches (default: 12).}
 
 \item{height}{Plot height in inches (default: auto).}
 

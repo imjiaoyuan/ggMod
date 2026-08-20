@@ -86,9 +86,9 @@ build_haplotype_groups <- function(hp_by_read, labels, colors, bam_paths,
     unique_hps <- sort(unique(hp_map))
 
     # An unphased BAM (no HP tags at all) must not silently contribute zero
-    # virtual samples — keep it unsplit instead
+    # virtual samples - keep it unsplit instead
     if (all(unique_hps == 0)) {
-      message(labels[s], ": no HP tags found (unphased) — keeping sample unsplit")
+      message(labels[s], ": no HP tags found (unphased) - keeping sample unsplit")
       phased_bams   <- c(phased_bams, bam_paths[s])
       phased_labels <- c(phased_labels, labels[s])
       phased_colors <- c(phased_colors, colors[s])

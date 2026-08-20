@@ -397,7 +397,7 @@ layer_gene_model <- function(gene_data, y_position = 1, gene_height = 0.5,
 #' @param gene_model List of gene entries (as from \code{\link{load_gtf_genes}}).
 #' @param view_start,view_end Window bounds (genomic, 1-based).
 #' @param min_overlap_frac Minimum overlap fraction of the gene length required
-#'   to keep a partially-overlapping gene (default 0.5).
+#'   to keep a partially-overlapping gene (default 0.05).
 #' @return Filtered + clipped gene_model list.
 #' @keywords internal
 clip_genes_to_view <- function(gene_model, view_start, view_end,

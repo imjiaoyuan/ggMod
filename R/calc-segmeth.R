@@ -175,7 +175,7 @@ run_segmeth <- function(
     if (verbose) message("Detected mods: ", paste(mod_names, collapse = ", "))
   }
 
-  # Build result metadata from intervals — vectorised: per-interval 1-row
+  # Build result metadata from intervals - vectorised: per-interval 1-row
   # data.frames + rbind is quadratic-ish at genome-scale BED sizes
   iv_chrom  <- vapply(intervals, function(x) as.character(x$chrom),  character(1))
   iv_start  <- as.integer(vapply(intervals, function(x) x$start,  numeric(1)))
@@ -198,13 +198,13 @@ run_segmeth <- function(
     merged_info <- merge_interval_ranges(result, gap = 1000)
     if (verbose && length(merged_info$mapping) < nrow(result)) {
       message(sprintf(
-        "Merged %d intervals → %d super-regions for faster BAM reading",
+        "Merged %d intervals -> %d super-regions for faster BAM reading",
         nrow(result), length(merged_info$mapping)
       ))
     }
   }
 
-  # DMR output storage (if enabled): per-sample × per-mod, each with nrow(result) entries
+  # DMR output storage (if enabled): per-sample x per-mod, each with nrow(result) entries
   dmr_store <- list()
   if (predict_dmr) {
     for (s in seq_len(n_samples)) {
@@ -224,7 +224,7 @@ run_segmeth <- function(
     }
   }
 
-  # Per-sample processing — uses batch scanBam + C_process_segmeth_batch
+  # Per-sample processing - uses batch scanBam + C_process_segmeth_batch
   for (s in seq_len(n_samples)) {
     bam <- bam_paths[s]
     sample <- labels[s]
@@ -232,7 +232,7 @@ run_segmeth <- function(
 
     n_intervals <- nrow(result)
 
-    # Initialize per-mod columns — batch create all to avoid repeated COW
+    # Initialize per-mod columns - batch create all to avoid repeated COW
     mod_cols <- list()
     suffixes <- c("_meth_calls", "_unmeth_calls", "_no_calls", "_readcount", "_methfrac")
     mod_col_names <- as.vector(outer(mod_names, suffixes,
@@ -311,7 +311,7 @@ run_segmeth <- function(
           if (any(ok)) {
             ivs2 <- ivs[ok]; rid2 <- rid[ok]; mod2 <- is_mod[ok]
             # tapply returns sorted-key order while !duplicated(key) keeps
-            # first-appearance order — index by key string, never positionally
+            # first-appearance order - index by key string, never positionally
             key <- paste(ivs2, rid2, sep = "\x1f")
             key_first <- key[!duplicated(key)]
             key_iv <- ivs2[!duplicated(key)]
@@ -380,7 +380,7 @@ run_segmeth <- function(
         iv_starts <- result$seg_start[iv_idx]
         iv_ends   <- result$seg_end[iv_idx]
 
-        # Compute reference span for each read (CIGAR → genomic extent)
+        # Compute reference span for each read (CIGAR -> genomic extent)
         ref_span <- cigar_ref_span_batch(chunk$cigar)
 
         # Assign reads to intervals via C (findInterval + CIGAR-aware overlap)
@@ -471,7 +471,7 @@ run_segmeth <- function(
       }
     }
 
-    # One C call for all intervals × all mods (with optional per-read fractions).
+    # One C call for all intervals x all mods (with optional per-read fractions).
     # cigars/pos map each call to its genomic position; seg_start/seg_end make
     # counting position-based (each call counts only in its owning interval).
     batch_res <- process_segmeth_batch(
@@ -502,7 +502,7 @@ run_segmeth <- function(
       result[[mc$frac]] <- ifelse(total > 0, meth / total, NA_real_)
     }
 
-    # DMR prediction — batched in C: one GMM fit per interval in a single call.
+    # DMR prediction - batched in C: one GMM fit per interval in a single call.
     # C returns rounded sigmetrics for intervals with a 2-component fit; is_dmr
     # and the comma/character formatting are applied here in R.
     if (predict_dmr && "per_read_fracs" %in% names(batch_res) && nrow(batch_res) > 0) {

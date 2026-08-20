@@ -4,7 +4,7 @@
 \alias{clip_genes_to_view}
 \title{Clip / filter gene models to a genomic view window}
 \usage{
-clip_genes_to_view(gene_model, view_start, view_end, min_overlap_frac = 0.5)
+clip_genes_to_view(gene_model, view_start, view_end, min_overlap_frac = 0.05)
 }
 \arguments{
 \item{gene_model}{List of gene entries (as from \code{\link{load_gtf_genes}}).}
@@ -12,7 +12,7 @@ clip_genes_to_view(gene_model, view_start, view_end, min_overlap_frac = 0.5)
 \item{view_start, view_end}{Window bounds (genomic, 1-based).}
 
 \item{min_overlap_frac}{Minimum overlap fraction of the gene length required
-to keep a partially-overlapping gene (default 0.5).}
+to keep a partially-overlapping gene (default 0.05).}
 }
 \value{
 Filtered + clipped gene_model list.

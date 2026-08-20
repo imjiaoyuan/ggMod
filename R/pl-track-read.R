@@ -31,6 +31,11 @@ pack_reads <- function(read_df) {
 #' @param x Aesthetic mapping for x-axis
 #' @param y Aesthetic mapping for y-axis
 #' @param mod_colors Named vector of colors for modification types
+#' @param color_by Colour source for the modified marks: \code{"mod"} (per
+#'   modification type, using \code{mod_colors}) or \code{"sample"} (per
+#'   sample, using \code{sample_colors}).
+#' @param sample_colors Named vector of colors for samples, used when
+#'   \code{color_by = \"sample\"}. Defaults to the sample palette.
 #' @param shape Point shape for modified marks (default: circle = 16)
 #' @param can_shape Point shape for canonical marks (default: circle = 16)
 #' @param size Point size for modified marks

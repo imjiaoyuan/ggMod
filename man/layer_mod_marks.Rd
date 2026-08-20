@@ -27,7 +27,14 @@ layer_mod_marks(
 
 \item{y}{Aesthetic mapping for y-axis}
 
+\item{color_by}{Colour source for the modified marks: \code{"mod"} (per
+modification type, using \code{mod_colors}) or \code{"sample"} (per
+sample, using \code{sample_colors}).}
+
 \item{mod_colors}{Named vector of colors for modification types}
+
+\item{sample_colors}{Named vector of colors for samples, used when
+\code{color_by = \"sample\"}. Defaults to the sample palette.}
 
 \item{shape}{Point shape for modified marks (default: circle = 16)}
 

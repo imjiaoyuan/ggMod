@@ -37,7 +37,7 @@ run_pipeline <- function(bam_paths, labels = NULL, output_dir = "mod_data",
       mods = mods, verbose = verbose
     )
     if (is.null(mod_data) || nrow(mod_data) == 0) {
-      warning("No modification data extracted from ", bam, " — skipping sample")
+      warning("No modification data extracted from ", bam, " - skipping sample")
       return(NULL)
     }
     write_modcalls(mod_data, modcalls_dir)

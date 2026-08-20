@@ -97,6 +97,10 @@ gtf_auto_index <- function(gtf_file) {
   gz_path
 }
 
+# Session-level memo for gene coordinate queries: the bigwig grid calls this
+# once per gene, and each call otherwise re-scans chromosomes of the GTF
+query_gene_coords_cache <- new.env(parent = emptyenv())
+
 #' Query gene coordinates from GTF annotation using C-based batch parser
 #'
 #' @param gene_name Gene symbol or identifier
@@ -106,10 +110,6 @@ gtf_auto_index <- function(gtf_file) {
 #'   queries, or any other attribute key present in the GTF file.
 #' @return List with chrom, start, end, strand, or NULL if not found
 #' @keywords internal
-# Session-level memo for gene coordinate queries: the bigwig grid calls this
-# once per gene, and each call otherwise re-scans chromosomes of the GTF
-query_gene_coords_cache <- new.env(parent = emptyenv())
-
 query_gene_coords <- function(gene_name, gtf_file = NULL,
                                gtf_tag = "gene_name") {
   # Auto-detect only when no path was given: silently substituting cwd GTFs
