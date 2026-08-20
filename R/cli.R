@@ -504,8 +504,8 @@ locus_specs <- function() {
       "Hide gene name labels",
       category = "Annotations"
     ),
-    flag_spec("--exon-height", "exon_height", "num", 0.8,
-      "Exon rectangle height",
+    flag_spec("--exon-height", "exon_height", "num", 0.3,
+      "Exon/CDS rectangle height (fraction of row height)",
       validate = c(0, 5), category = "Annotations"
     ),
     flag_spec("--exon-width", "exon_width", "num", NULL,
@@ -524,11 +524,11 @@ locus_specs <- function() {
       "Color exons by gene/transcript",
       validate = c("gene_name", "gene_id", "transcript_name"), category = "Annotations"
     ),
-    flag_spec("--intron-width", "intron_width", "num", 0.3,
+    flag_spec("--intron-width", "intron_width", "num", 0.5,
       "Intron line width",
       validate = c(0, 10), category = "Annotations"
     ),
-    flag_spec("--intron-color", "intron_color", "str", "#999999",
+    flag_spec("--intron-color", "intron_color", "str", NULL,
       "Intron line color",
       category = "Annotations"
     ),
@@ -536,15 +536,15 @@ locus_specs <- function() {
       "Intron line type",
       validate = c("solid", "dashed", "dotted", "dotdash", "longdash", "twodash"), category = "Annotations"
     ),
-    flag_spec("--arrow-size", "arrow_size", "num", 0.6,
+    flag_spec("--arrow-size", "arrow_size", "num", 0.3,
       "Strand arrow size",
       validate = c(0.1, 5), category = "Annotations"
     ),
-    flag_spec("--arrow-color", "arrow_color", "str", "#666666",
+    flag_spec("--arrow-color", "arrow_color", "str", NULL,
       "Strand arrow color",
       category = "Annotations"
     ),
-    flag_spec("--arrow-type", "arrow_type", "str", "closed",
+    flag_spec("--arrow-type", "arrow_type", "str", "open",
       "Arrow head style",
       validate = c("closed", "open"), category = "Annotations"
     ),
@@ -556,13 +556,13 @@ locus_specs <- function() {
       "Gene label type",
       validate = c("gene_name", "gene_id", "transcript_name", "none"), category = "Annotations"
     ),
-    flag_spec("--transcript-style", "transcript_style", "str", "expand",
-      "Transcript display: expand = all isoforms (the genome browser RefSeq All), collapse = merged",
+    flag_spec("--transcript-style", "transcript_style", "str", "collapse",
+      "Transcript display: collapse = merged, expand = all isoforms (the genome browser RefSeq All)",
       validate = c("expand", "collapse"), category = "Annotations"
     ),
-    flag_spec("--transcript-label", "transcript_label", "str", "collapse",
-      "Label behavior for expanded transcripts",
-      validate = c("collapse", "expand"), category = "Annotations"
+    flag_spec("--transcript-show", "transcript_show", "str_list", NULL,
+      "Transcript names to show in expand mode (comma-separated; default = all)",
+      category = "Annotations"
     ),
     flag_spec("--max-transcripts", "max_transcripts", "int", 0L,
       "Max transcripts per gene in expand mode (0 = unlimited)",
@@ -576,8 +576,8 @@ locus_specs <- function() {
       "UTR height relative to CDS height (default 0.5, the genome browser/)",
       validate = c(0, 1), category = "Annotations"
     ),
-    flag_spec("--gene-palette", "gene_palette", "str", "viridis",
-      "Gene color palette",
+    flag_spec("--gene-palette", "gene_palette", "str", "browser",
+      "Gene color palette (default: browser blue, browser-style)",
       category = "Annotations"
     ),
     flag_spec("--gene-color", "gene_color", "str", NULL,
@@ -1125,13 +1125,13 @@ bigwig_specs <- function() {
       "Arrow density on gene body (0=hide, smaller=more arrows)",
       validate = c(0, 1), category = "Annotations"
     ),
-    flag_spec("--transcript-style", "transcript_style", "str", "expand",
-      "Gene transcript display: expand = all isoforms (the genome browser RefSeq All), collapse = merged",
+    flag_spec("--transcript-style", "transcript_style", "str", "collapse",
+      "Gene transcript display: collapse = merged, expand = all isoforms (the genome browser RefSeq All)",
       validate = c("expand", "collapse"), category = "Annotations"
     ),
-    flag_spec("--transcript-label", "transcript_label", "str", "collapse",
-      "Per-transcript labels in expand mode",
-      validate = c("collapse", "expand"), category = "Annotations"
+    flag_spec("--transcript-show", "transcript_show", "str_list", NULL,
+      "Transcript names to show in expand mode (comma-separated; default = all)",
+      category = "Annotations"
     ),
     flag_spec("--max-transcripts", "max_transcripts", "int", 0L,
       "Max transcripts per gene in expand mode (0 = unlimited)",
@@ -1268,8 +1268,7 @@ bigwig_specs <- function() {
       validate = c("bottom", "top", "none"), category = "Display"
     ),
     flag_spec("--x-label-pos", "x_label_pos", "str", "bottom",
-      "X-axis label position: bottom, top, or none. 'top' promotes the",
-      "x-label to a centred title and hides the region subtitle",
+      "X-axis label position: bottom, top, or none. 'top' promotes the x-label to a centred title and hides the region subtitle",
       validate = c("bottom", "top", "none"), category = "Display"
     ),
     flag_spec("--grid", "grid", "flag", FALSE,
@@ -1419,8 +1418,8 @@ parse_bigwig_args <- function(args) {
     x_axis_breaks     = xab,
     track_space       = opt$track_space %||% 0.5,
     panel_ratio       = opt$panel_ratio,
-    transcript_style  = opt$transcript_style %||% "expand",
-    transcript_label  = opt$transcript_label %||% "collapse",
+    transcript_style  = opt$transcript_style %||% "collapse",
+    transcript_show   = opt$transcript_show,
     gene_biotype      = opt$gene_biotype,
     # --max-transcripts 0 means unlimited on the CLI; plot_bigwig wants Inf
     max_transcripts   = if (is.null(opt$max_transcripts) ||
