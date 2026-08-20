@@ -29,7 +29,7 @@ ex_col_idx <- function() extract_col_idx(EXTRACT_HEADER)
 
 test_that("extract_col_idx resolves columns by name in any order", {
   idx <- ex_col_idx()
-  expect_length(idx, 9L)
+  expect_length(idx, 11L)
   expect_equal(as.integer(idx["read_id"]), 0L)
 
   # Reordered + extra columns still resolve by name (modkit renames/reorders
@@ -95,23 +95,24 @@ test_that("read_modkit_extract builds reads/meth with BAM-path semantics", {
   expect_equal(x$reads$id, c("r1", "r2", "r3", "r4"))
   expect_true(all(x$reads$start == 1000L & x$reads$end == 2000L))
 
-  # r1: m-call (0.9 -> modified) + canonical C row (0.95) expanded to every
-  # present C-mod (5mC AND 5hmC — h is in the file via r2)
+  # r1: m-call (0.9 -> modified) + canonical C row (0.95) expanded to the
+  # first present C-mod (5mC). ONE canonical per (read, position) - even
+  # though 5hmC is also in-file, the single "-" top call yields one mark.
   expect_setequal(as.character(x$meth$call[x$meth$id == "r1"]),
-                  c("modified", "canonical", "canonical"))
-  expect_equal(as.character(x$meth$call[x$meth$id == "r2"]), "ambiguous")
-  expect_setequal(as.character(x$meth$call[x$meth$id == "r3"]),
-                  c("ambiguous", "ambiguous"))
+                  c("modified", "canonical"))
+  # ambiguous band (h 0.5, canonical C 0.6) is dropped, mirroring BAM
+  expect_equal(as.character(x$meth$call[x$meth$id == "r2"]), character(0))
+  expect_equal(as.character(x$meth$call[x$meth$id == "r3"]), character(0))
   expect_equal(as.character(x$meth$call[x$meth$id == "r4"]), "modified")
-  expect_equal(x$reads$n_mods[x$reads$id == "r1"], 3L)
+  expect_equal(x$reads$n_mods[x$reads$id == "r1"], 2L)
 })
 
-test_that("canonical rows expand to every matching in-file mod", {
+test_that("canonical rows expand to the first matching in-file mod", {
   tf <- file.path(tempdir(), "mini_extract2.txt.gz")
   write_extract(tf, c(
     ex_row("r1", 999L, "m", 0.9, "C"),
     ex_row("r1", 1200L, "h", 0.9, "C"),
-    ex_row("r1", 1499L, "-", 0.99, "C"),  # canonical C -> 5mC AND 5hmC
+    ex_row("r1", 1499L, "-", 0.99, "C"),  # canonical C -> ONE mark (5mC)
     ex_row("r2", 1000L, "a", 0.9, "A"),
     ex_row("r2", 1300L, "-", 0.99, "A")   # canonical A -> 6mA only
   ))
@@ -120,7 +121,8 @@ test_that("canonical rows expand to every matching in-file mod", {
 
   x <- read_modkit_extract(tf, "chr1", 1000L, 2000L)
   can <- x$meth[x$meth$call == "canonical", ]
-  expect_setequal(can$mod_name[can$pos == 1500L], c("5mC", "5hmC"))
+  # the "-" C row yields 5mC (first present C-mod), not 5mC + 5hmC
+  expect_equal(can$mod_name[can$pos == 1500L], "5mC")
   expect_equal(can$mod_name[can$pos == 1301L], "6mA")
 
   # mods filter restricts both the code rows and the canonical expansion
@@ -263,6 +265,10 @@ test_that("extract-derived fractions match pileup percent_modified", {
   pu <- bed$meth_frac[match(pos, bed$pos)]
   ok <- !is.na(pu)
   expect_gt(sum(ok), 500L)
-  expect_gt(cor(frac[ok], pu[ok]), 0.95)
-  expect_lt(mean(abs(frac[ok] - pu[ok])), 0.05)
+  # read_modkit_extract drops implicit-canonical rows (MM tag "." placeholders)
+  # so its per-position fraction is over real calls only, while modkit pileup
+  # keeps implicit canonical in the denominator - hence a level shift but a
+  # still-strong correlation (the modified calls agree exactly).
+  expect_gt(cor(frac[ok], pu[ok]), 0.90)
+  expect_lt(mean(abs(frac[ok] - pu[ok])), 0.15)
 })

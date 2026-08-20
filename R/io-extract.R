@@ -4,7 +4,11 @@
 # header and are passed to C as col_idx.
 EXTRACT_FIELDS <- c("read_id", "ref_position", "chrom", "alignment_start",
                     "alignment_end", "call_code", "call_prob", "ref_strand",
-                    "canonical_base")
+                    "canonical_base", "inferred", "fail")
+# `inferred` and `fail` (trailing) are OPTIONAL: `extract calls` always writes
+# them, but older files may not. When absent the C parser emits empty strings
+# (treated as not-inferred / not-failed) - the implicit-canonical and
+# below-threshold filters are simply no-ops.
 
 # Resolve the header line into 0-based column indices by name. modkit renamed
 # columns between versions (e.g. "name" in bedMethyl), so never trust order.
@@ -12,12 +16,16 @@ EXTRACT_FIELDS <- c("read_id", "ref_position", "chrom", "alignment_start",
 extract_col_idx <- function(header_line) {
   fields <- strsplit(sub("^#", "", header_line), "\t", fixed = TRUE)[[1]]
   idx <- match(EXTRACT_FIELDS, fields)
-  if (any(is.na(idx))) {
+  # Only the leading core columns (up to canonical_base) are mandatory; the
+  # trailing inferred/fail filters may be absent (-1 disables them in C).
+  req <- seq_along(EXTRACT_FIELDS) <= (match("canonical_base", EXTRACT_FIELDS))
+  if (any(is.na(idx[req]))) {
     stop("modkit extract header is missing column(s): ",
-         paste(EXTRACT_FIELDS[is.na(idx)], collapse = ", "),
+         paste(EXTRACT_FIELDS[req][is.na(idx[req])], collapse = ", "),
          ". Header found: ", paste(fields, collapse = ", "))
   }
   out <- as.integer(idx - 1L)
+  out[is.na(out)] <- -1L
   names(out) <- EXTRACT_FIELDS
   out
 }
@@ -37,10 +45,12 @@ extract_col_idx <- function(header_line) {
 #' `"-"` for canonical, and `call_prob` is the probability of that call —
 #' P(mod) for code rows, P(canonical) for `"-"` rows. Classification follows
 #' the BAM path: code rows with `call_prob >= meth_thresh` become `"modified"`,
-#' `<= 1 - can_thresh` become `"canonical"`, else `"ambiguous"`; canonical
-#' rows become `"canonical"` when `call_prob >= can_thresh` and are expanded
-#' to every in-file mod matching their `canonical_base` (e.g. a C position
-#' yields canonical marks for both 5mC and 5hmC), else `"ambiguous"`.
+#' `<= 1 - can_thresh` become `"canonical"`; canonical rows become
+#' `"canonical"` when `call_prob >= can_thresh` and are expanded to the first
+#' in-file mod matching their `canonical_base` (e.g. a C position yields a
+#' 5mC canonical mark), else the call is dropped. Ambiguous calls are dropped
+#' to mirror BAM's `keep_ambiguous = FALSE` path, and each `"-"` row yields at
+#' most ONE canonical mark per (read, position).
 #'
 #' Read backbones come from the file's own `alignment_start`/`alignment_end`
 #' (0-based, half-open end), so unlike a `.modcalls` directory the spans are
@@ -105,37 +115,63 @@ read_modkit_extract <- function(path, chrom, start, end, mods = NULL,
     return(list(reads = empty_reads, meth = empty_meth, n_reads = 0L))
   }
 
+  # Implicit-canonical rows (MM tag "." -> every other base of this type is
+  # canonical) are PLACEHOLDERS, not real calls - they make up the dense
+  # background of hollow marks. modkit pileup excludes them, and excluding
+  # them here collapses the extract track to the BAM-like density. Read
+  # BACKBONES still come from ALL rows so an unmethylated read still appears,
+  # but marks are built from real calls only. (`fail` rows are kept: they are
+  # real calls that merely fell below a threshold, and dropping them distorts
+  # the modified/(modified+canonical) ratio against pileup.)
+  real <- rep(TRUE, nrow(raw))
+  if ("inferred" %in% names(raw)) real <- real & raw$inferred != "true"
+  rm <- raw[real, , drop = FALSE]
+
   codes <- bedmethyl_mod_codes(mods)
-  dash <- raw$call_code == "-"
+  dash <- rm$call_code == "-"
   # Mods actually measured in this file, optionally restricted by `mods`.
-  present <- setdiff(unique(raw$call_code), "-")
+  present <- setdiff(unique(rm$call_code), "-")
   if (!is.null(codes)) present <- intersect(present, codes)
   if (length(present) == 0L) {
     return(list(reads = empty_reads, meth = empty_meth, n_reads = 0L))
   }
 
-  # Per-mod classification of code rows.
-  code_rows <- !dash & raw$call_code %in% present
-  cc <- ifelse(raw$call_prob >= meth_thresh, "modified",
-               ifelse(raw$call_prob <= 1 - can_thresh, "canonical",
+  # Per-mod classification of code rows. Ambiguous band is dropped to
+  # mirror the BAM path (which runs keep_ambiguous = FALSE in plot_locus).
+  code_rows <- !dash & rm$call_code %in% present
+  cc <- ifelse(rm$call_prob >= meth_thresh, "modified",
+               ifelse(rm$call_prob <= 1 - can_thresh, "canonical",
                       "ambiguous"))
+  ci <- which(code_rows & cc != "ambiguous")
   parts <- list(data.frame(
-    id = raw$read_id[code_rows], pos = raw$pos[code_rows],
-    call = cc[code_rows], mod_code = raw$call_code[code_rows],
-    probability = raw$call_prob[code_rows], stringsAsFactors = FALSE))
+    id = rm$read_id[ci], pos = rm$pos[ci],
+    call = cc[ci], mod_code = rm$call_code[ci],
+    probability = rm$call_prob[ci], stringsAsFactors = FALSE))
 
-  # Canonical "-" rows carry no mod identity — expand to every present mod
-  # matching their canonical_base (C -> 5mC and 5hmC, A -> 6mA, ...).
+  # Canonical "-" rows carry no mod identity. Each is a single, unmodified
+  # top call at (read, position), so it becomes ONE canonical mark, assigned
+  # to the first present mod whose base matches (C -> 5mC, not 5mC AND 5hmC).
+  # Emitting one mark per matching mod double-counted a single position and
+  # flooded the track ~2x; BAM's MM/ML only ever records one state per site.
   base_of <- MOD_CONSTANTS$MOD_BASE[present]
   for (cd in present[!is.na(base_of[present])]) {
-    m <- dash & raw$canonical_base == base_of[[cd]]
-    if (!any(m)) next
-    dc <- ifelse(raw$call_prob[m] >= can_thresh, "canonical", "ambiguous")
+    mi <- which(dash & rm$canonical_base == base_of[[cd]])
+    if (!length(mi)) next
+    keep <- rm$call_prob[mi] >= can_thresh
+    mi <- mi[keep]
+    if (!length(mi)) next
     parts[[length(parts) + 1L]] <- data.frame(
-      id = raw$read_id[m], pos = raw$pos[m], call = dc, mod_code = cd,
-      probability = raw$call_prob[m], stringsAsFactors = FALSE)
+      id = rm$read_id[mi], pos = rm$pos[mi],
+      call = rep("canonical", length(mi)), mod_code = cd,
+      probability = rm$call_prob[mi], stringsAsFactors = FALSE)
   }
   meth <- do.call(rbind, parts)
+  if (nrow(meth) > 0L) {
+    # A single "-" row must not become a canonical mark for every present mod
+    # sharing its base (e.g. one unmodified C -> 5mC AND 5hmC). Collapse to
+    # the first: one state per (read, position), as in BAM.
+    meth <- meth[!duplicated(meth[, c("id", "pos")]), , drop = FALSE]
+  }
 
   meth$mod_name <- mod_code_to_name(meth$mod_code, rna_mode)
   unk <- is.na(meth$mod_name)

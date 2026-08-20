@@ -29,7 +29,8 @@
 
 // Field slot order (fixed, mirrored by EXTRACT_FIELDS in R/io-extract.R):
 enum { XI_READ_ID, XI_REF_POS, XI_CHROM, XI_ALN_START, XI_ALN_END,
-       XI_CALL_CODE, XI_CALL_PROB, XI_REF_STRAND, XI_CANON_BASE, XI_N };
+       XI_CALL_CODE, XI_CALL_PROB, XI_REF_STRAND, XI_CANON_BASE,
+       XI_INFERRED, XI_FAIL, XI_N };
 
 typedef struct {
   int has_chrom, has_region, r_start, r_end;
@@ -142,7 +143,7 @@ static int ext_row_keep(ext_filter *fl, const char **f, int *flen,
 
 // Output accumulator shared by both entry points.
 typedef struct {
-  string_vec read, code, strand, canbase;
+  string_vec read, code, strand, canbase, inferred, fail;
   int_vec pos, astart, aend;
   double_vec prob;
 } ext_out;
@@ -150,14 +151,15 @@ typedef struct {
 static void ext_out_init(ext_out *o) {
   sv_init(&o->read, 64);   sv_init(&o->code, 64);
   sv_init(&o->strand, 64); sv_init(&o->canbase, 64);
+  sv_init(&o->inferred, 64); sv_init(&o->fail, 64);
   iv_init(&o->pos, 64);    iv_init(&o->astart, 64); iv_init(&o->aend, 64);
   dv_init(&o->prob, 64);
 }
 
 static void ext_out_free(ext_out *o) {
   sv_free(&o->read); sv_free(&o->code); sv_free(&o->strand);
-  sv_free(&o->canbase); iv_free(&o->pos); iv_free(&o->astart);
-  iv_free(&o->aend); dv_free(&o->prob);
+  sv_free(&o->canbase); sv_free(&o->inferred); sv_free(&o->fail);
+  iv_free(&o->pos); iv_free(&o->astart); iv_free(&o->aend); dv_free(&o->prob);
 }
 
 static void ext_out_push(ext_out *o, const char **f, int *flen,
@@ -176,6 +178,14 @@ static void ext_out_push(ext_out *o, const char **f, int *flen,
   iv_push(&o->aend, atoi(f[xi[XI_ALN_END]]));
   sv_push_len(&o->strand, f[xi[XI_REF_STRAND]], flen[xi[XI_REF_STRAND]]);
   sv_push_len(&o->canbase, f[xi[XI_CANON_BASE]], flen[xi[XI_CANON_BASE]]);
+  // inferred/fail are optional columns; empty string when the file lacks them
+  // (R treats them as not-inferred / not-failed in that case).
+  if (xi[XI_INFERRED] >= 0)
+    sv_push_len(&o->inferred, f[xi[XI_INFERRED]], flen[xi[XI_INFERRED]]);
+  else sv_push(&o->inferred, "");
+  if (xi[XI_FAIL] >= 0)
+    sv_push_len(&o->fail, f[xi[XI_FAIL]], flen[xi[XI_FAIL]]);
+  else sv_push(&o->fail, "");
 }
 
 static SEXP ext_out_dataframe(ext_out *o) {
@@ -190,6 +200,8 @@ static SEXP ext_out_dataframe(ext_out *o) {
   SEXP ae_col  = PROTECT(Rf_allocVector(INTSXP, nrow));
   SEXP st_col  = PROTECT(Rf_allocVector(STRSXP, nrow));
   SEXP cb_col  = PROTECT(Rf_allocVector(STRSXP, nrow));
+  SEXP in_col  = PROTECT(Rf_allocVector(STRSXP, nrow));
+  SEXP fl_col  = PROTECT(Rf_allocVector(STRSXP, nrow));
 
   for (int i = 0; i < nrow; i++) {
     SET_STRING_ELT(rd_col, i, Rf_mkChar(o->read.data[i]));
@@ -200,13 +212,17 @@ static SEXP ext_out_dataframe(ext_out *o) {
     INTEGER(ae_col)[i]  = o->aend.data[i];
     SET_STRING_ELT(st_col, i, Rf_mkChar(o->strand.data[i]));
     SET_STRING_ELT(cb_col, i, Rf_mkChar(o->canbase.data[i]));
+    SET_STRING_ELT(in_col, i, Rf_mkChar(o->inferred.data[i]));
+    SET_STRING_ELT(fl_col, i, Rf_mkChar(o->fail.data[i]));
   }
 
-  SEXP cols[8] = {rd_col, pos_col, cd_col, pr_col, as_col, ae_col, st_col, cb_col};
-  const char *colnames[8] = {"read_id", "pos", "call_code", "call_prob",
-                             "aln_start", "aln_end", "ref_strand", "canonical_base"};
-  SEXP df = PROTECT(make_dataframe(cols, colnames, 8, nrow));
-  UNPROTECT(9);
+  SEXP cols[10] = {rd_col, pos_col, cd_col, pr_col, as_col, ae_col,
+                   st_col, cb_col, in_col, fl_col};
+  const char *colnames[10] = {"read_id", "pos", "call_code", "call_prob",
+                              "aln_start", "aln_end", "ref_strand",
+                              "canonical_base", "inferred", "fail"};
+  SEXP df = PROTECT(make_dataframe(cols, colnames, 10, nrow));
+  UNPROTECT(11);
   return df;
 }
 
@@ -340,7 +356,8 @@ SEXP C_scan_extract_file(
       int missing = 0;
       for (int k = 0; k < XI_N; k++) {
         xi[k] = ext_find_col(s, CHAR(STRING_ELT(field_names_, k)));
-        if (xi[k] < 0) missing = 1;
+        // inferred/fail are optional: missing resolves to -1 (no filter).
+        if (k < XI_INFERRED && xi[k] < 0) missing = 1;
       }
       if (missing) {
         free(buf); gzclose(gz); ext_out_free(&out);
