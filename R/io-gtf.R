@@ -210,8 +210,12 @@ reduce_interval_df <- function(df) {
 #' @param region_start Region start (1-based)
 #' @param region_end Region end (1-based)
 #' @param genes Optional character vector of gene names to keep
-#' @param transcript_style \code{"collapse"} (one merged model per gene) or
-#'   \code{"expand"} (preserve every transcript/isoform). Default \code{"expand"}.
+#' @param transcript_style \code{"collapse"} (one merged model per gene,
+#'   default) or \code{"expand"} (preserve every transcript/isoform).
+#' @param transcript_show Optional character vector of transcript names to keep
+#'   in expand mode (\code{NULL} = all, longest first). Requested names are
+#'   shown in the given order; if none match, all isoforms are kept with a
+#'   warning.
 #' @param max_transcripts Cap on transcripts per gene in expand mode
 #'   (\code{Inf} = no limit). Transcripts are kept longest-first.
 #' @param gene_biotype Optional character vector of gene_biotypes to keep
@@ -222,7 +226,8 @@ reduce_interval_df <- function(df) {
 #' @export
 load_gtf_genes <- function(gtf_file, chrom, region_start, region_end,
                            genes = NULL,
-                           transcript_style = "expand",
+                           transcript_style = "collapse",
+                           transcript_show = NULL,
                            max_transcripts = Inf,
                            gene_biotype = NULL) {
   if (!file.exists(gtf_file)) {
@@ -289,7 +294,7 @@ load_gtf_genes <- function(gtf_file, chrom, region_start, region_end,
 
   transcript_style <- match.arg(transcript_style, c("collapse", "expand"))
 
-  if (transcript_style == "collapse") {
+  if (identical(transcript_style, "collapse")) {
     # Collapse: union all transcripts per gene into one merged model (unchanged).
     merged <- merge_gtf_exons_cpp(raw)
     if (is.null(merged) || nrow(merged) == 0) {
@@ -354,6 +359,26 @@ load_gtf_genes <- function(gtf_file, chrom, region_start, region_end,
       if (nrow(t$exons) > 0) sum(t$exons$end - t$exons$start + 1L) else 0L
     }, integer(1))
     transcripts <- transcripts[order(tx_len, decreasing = TRUE)]
+
+    # transcript_show: keep only the requested isoform names, in caller order.
+    # Fall back to all isoforms (with a warning) if nothing matches.
+    if (!is.null(transcript_show)) {
+      wanted <- unique(as.character(transcript_show))
+      kept <- Filter(function(t) {
+        nm <- t$transcript_name %||% ""
+        !is.null(nm) && !is.na(nm) && as.character(nm) %in% wanted
+      }, transcripts)
+      if (length(kept) == 0) {
+        warning("transcript_show matched no transcripts for gene ",
+                grp$gene_name[rows[1]], "; showing all isoforms",
+                call. = FALSE)
+      } else {
+        nm_order <- match(vapply(kept,
+          function(t) as.character(t$transcript_name %||% ""), character(1)),
+          wanted)
+        transcripts <- kept[order(nm_order)]
+      }
+    }
 
     # Optional cap (longest-first)
     if (is.finite(max_transcripts) && length(transcripts) > max_transcripts) {

@@ -124,6 +124,18 @@ test_that("load_gtf_genes max_transcripts caps per gene", {
   expect_lte(length(gm[[1]]$transcripts), 3L)
 })
 
+test_that("load_gtf_genes transcript_show keeps requested isoforms", {
+  gtf <- ma_human_gtf()
+  skip_if(is.null(gtf), "multi-transcript GTF not available")
+  gm_all <- load_gtf_genes(gtf, "chr12", 6534512L, 6538374L, "GAPDH",
+                           transcript_style = "expand")
+  nm <- gm_all[[1]]$transcripts[[1]]$transcript_name
+  gm_one <- load_gtf_genes(gtf, "chr12", 6534512L, 6538374L, "GAPDH",
+                           transcript_style = "expand", transcript_show = nm)
+  expect_length(gm_one[[1]]$transcripts, 1L)
+  expect_identical(gm_one[[1]]$transcripts[[1]]$transcript_name, nm)
+})
+
 test_that("load_gtf_genes expand/collapse share union exons", {
   gtf <- ma_human_gtf()
   skip_if(is.null(gtf), "multi-transcript GTF not available")
