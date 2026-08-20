@@ -157,8 +157,9 @@
 #' @param intron_width Intron line width.
 #' @param intron_color Intron line colour (`NULL` = inherit exon fill).
 #' @param intron_style Intron line style (`"solid"`, `"dashed"`, etc.).
-#' @param arrow_size Arrow size: stroke width for `"open"` chevrons; overall
-#'   scale (relative to 0.3) for `"closed"` chevrons.
+#' @param arrow_size Overall chevron scale relative to the default 0.3 —
+#'   scales height and depth for both `"open"` and `"closed"` chevrons
+#'   (open stroke width scales along).
 #' @param arrow_color Arrow colour. `NULL` (default) = the genome browser behaviour — white
 #'   chevrons on coding blocks, gene colour on introns. A colour overrides all.
 #' @param arrow_type Arrowhead style: `"open"` (hollow, the genome browser default) or `"closed"`.

@@ -32,8 +32,9 @@
 #' @param arrow_color Arrow colour. \code{NULL} (default) uses the genome browser behaviour —
 #'   white chevrons on coding blocks, gene colour on introns. Set a colour to
 #'   override every chevron.
-#' @param arrow_size Arrow size: stroke width for \code{"open"} chevrons;
-#'   overall chevron scale (relative to the default 0.3) for \code{"closed"}.
+#' @param arrow_size Overall chevron scale relative to the default 0.3 —
+#'   scales height and depth for both \code{"open"} and \code{"closed"}
+#'   chevrons (open stroke width scales along).
 #' @param arrow_type Arrowhead style: \code{"open"} (hollow, the genome browser default) or
 #'   \code{"closed"}.
 #' @param arrow_break Arrow spacing density (default 0.1, matching 
@@ -237,19 +238,14 @@ layer_gene_model <- function(gene_data, y_position = 1, gene_height = 0.5,
       ah <- arrow_height_ratio * cds_half                                  # chevron half-height (y units)
       gpy <- (if (is.na(vw)) gwidth else vw) * 0.15 / gene_height          # genomic bp per y-unit (~6:1 panel aspect)
       dx <- ah * gpy
+      # arrow_size scales the whole mark (height + depth) for both open and
+      # closed chevrons, relative to the default 0.3; open strokes also widen.
+      ch_scale <- arrow_size / 0.3
+      ah <- ah * ch_scale
+      dx <- dx * ch_scale
       if (dx < 1) dx <- 1
       if (dx > step * 0.45) dx <- step * 0.45
       if (!is.na(vw)) dx <- min(dx, vw * 0.02)
-      # Closed chevrons are filled shapes: arrow_size scales the whole mark
-      # (relative to the default 0.3). Open chevrons use it as stroke width.
-      if (arrow_type == "closed") {
-        ch_scale <- arrow_size / 0.3
-        ah <- ah * ch_scale
-        dx <- dx * ch_scale
-        if (dx < 1) dx <- 1
-        if (dx > step * 0.45) dx <- step * 0.45
-        if (!is.na(vw)) dx <- min(dx, vw * 0.02)
-      }
       ch_lw <- arrow_size * 0.5
       # Vectorised chevrons: one geom over a built frame instead of 2 layers
       # per arrow (~20 layers per transcript row at the default arrow_break)
@@ -422,9 +418,10 @@ layer_gene_model <- function(gene_data, y_position = 1, gene_height = 0.5,
         for (l in draw_row(ex, cd, gy, row_h, strand_dir, gstart, gend, fc))
           layers[[length(layers) + 1]] <- l
         # Expand mode labels each isoform row with its transcript name
-        # (the genome browser "RefSeq All" style), so the isoforms are identifiable.
+        # (the genome browser "RefSeq All" style), so the isoforms are identifiable;
+        # gene_label = "none" turns these off along with the gene labels.
         tx_nm <- tx$transcript_name %||% ""
-        if (nzchar(tx_nm)) {
+        if (gene_label != "none" && nzchar(tx_nm)) {
           layers[[length(layers) + 1]] <- ggplot2::annotate("text",
             x = gstart, y = gy - row_h * 0.1,
             label = tx_nm, size = label_size * 0.8,

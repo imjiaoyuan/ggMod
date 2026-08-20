@@ -72,8 +72,9 @@ i.e. UTR is half the CDS height — clearly visible, matching ).}
 white chevrons on coding blocks, gene colour on introns. Set a colour to
 override every chevron.}
 
-\item{arrow_size}{Arrow size: stroke width for \code{"open"} chevrons;
-overall chevron scale (relative to the default 0.3) for \code{"closed"}.}
+\item{arrow_size}{Overall chevron scale relative to the default 0.3 —
+scales height and depth for both \code{"open"} and \code{"closed"}
+chevrons (open stroke width scales along).}
 
 \item{arrow_type}{Arrowhead style: \code{"open"} (hollow, the genome browser default) or
 \code{"closed"}.}

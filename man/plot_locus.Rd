@@ -289,8 +289,9 @@ colours: `"gene_name"`, `"gene_id"`, or `"transcript_name"`
 
 \item{intron_style}{Intron line style (`"solid"`, `"dashed"`, etc.).}
 
-\item{arrow_size}{Arrow size: stroke width for `"open"` chevrons; overall
-scale (relative to 0.3) for `"closed"` chevrons.}
+\item{arrow_size}{Overall chevron scale relative to the default 0.3 —
+scales height and depth for both `"open"` and `"closed"` chevrons
+(open stroke width scales along).}
 
 \item{arrow_color}{Arrow colour. `NULL` (default) = the genome browser behaviour — white
 chevrons on coding blocks, gene colour on introns. A colour overrides all.}

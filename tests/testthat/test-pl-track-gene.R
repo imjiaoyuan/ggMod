@@ -187,3 +187,37 @@ test_that("layer_gene_model expand renders a real multi-transcript gene", {
   expect_silent(ggplot2::ggsave(tempfile(fileext = ".pdf"), p,
                                 width = 8, height = 4))
 })
+
+test_that("arrow_size scales open chevrons overall (height, not just stroke)", {
+  gm <- synth_gene()
+  seg_extent <- function(arrow_size) {
+    ll <- layer_gene_model(gm, y_position = 0, gene_height = 2,
+                           transcript_style = "collapse", gene_label = "none",
+                           arrow_size = arrow_size,
+                           view_start = 1000, view_end = 2000)
+    segs <- Filter(function(ly) inherits(ly$geom, "GeomSegment"), ll)
+    ext <- 0
+    for (ly in segs) {
+      if (is.data.frame(ly$data) && nrow(ly$data) > 0 &&
+          all(c("y", "yend") %in% names(ly$data))) {
+        ext <- max(ext, max(abs(ly$data$y - ly$data$yend), na.rm = TRUE))
+      }
+    }
+    ext
+  }
+  # The backbone segment has |y - yend| = 0, so the max extent is the chevron
+  # half-height; arrow_size = 1.5 is 5x the default 0.3.
+  expect_equal(seg_extent(1.5), 5 * seg_extent(0.3))
+})
+
+test_that("gene_label = 'none' suppresses isoform labels in expand mode", {
+  gm <- synth_gene()
+  texts_of <- function(gene_label) {
+    ll <- layer_gene_model(gm, y_position = 0, gene_height = 2,
+                           transcript_style = "expand", gene_label = gene_label,
+                           view_start = 1000, view_end = 2000)
+    Filter(function(ly) inherits(ly$geom, "GeomText"), ll)
+  }
+  expect_gt(length(texts_of("gene_name")), 0L)
+  expect_length(texts_of("none"), 0L)
+})
