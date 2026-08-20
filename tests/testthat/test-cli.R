@@ -145,3 +145,20 @@ test_that("parse_flag_args handles num_list type", {
   result <- parse_flag_args(c("--thresholds", "0.5,0.8"), specs)
   expect_equal(result$thresholds, c(0.5, 0.8))
 })
+
+test_that("gene-track styling flags map to plot function parameters", {
+  bw <- bigwig_specs()
+  dest_in <- function(specs, dest)
+    any(vapply(specs, function(s) identical(s$dest, dest), logical(1)))
+  new_dests <- c("exon_height", "exon_fill", "exon_color", "exon_color_by",
+                 "exon_color_palette", "intron_width", "intron_color",
+                 "intron_style", "arrow_size", "arrow_color", "arrow_type",
+                 "arrow_height_ratio")
+  for (dest in new_dests) {
+    expect_true(dest_in(bw, dest), info = paste("bigwig missing", dest))
+    expect_true(dest %in% names(formals(ggMod::plot_bigwig)),
+                info = paste("plot_bigwig missing", dest))
+  }
+  expect_true(dest_in(locus_specs(), "arrow_height_ratio"))
+  expect_true("arrow_height_ratio" %in% names(formals(ggMod::plot_locus)))
+})

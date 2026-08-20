@@ -537,7 +537,7 @@ locus_specs <- function() {
       validate = c("solid", "dashed", "dotted", "dotdash", "longdash", "twodash"), category = "Annotations"
     ),
     flag_spec("--arrow-size", "arrow_size", "num", 0.3,
-      "Strand arrow size",
+      "Strand arrow size (overall scale, default 0.3)",
       validate = c(0.1, 5), category = "Annotations"
     ),
     flag_spec("--arrow-color", "arrow_color", "str", NULL,
@@ -547,6 +547,10 @@ locus_specs <- function() {
     flag_spec("--arrow-type", "arrow_type", "str", "open",
       "Arrow head style",
       validate = c("closed", "open"), category = "Annotations"
+    ),
+    flag_spec("--arrow-height-ratio", "arrow_height_ratio", "num", 1.0,
+      "Arrow height as fraction of CDS block height",
+      validate = c(0.1, 3), category = "Annotations"
     ),
     flag_spec("--arrow-break", "arrow_break", "num", 0.1,
       "Arrow density (0=hide, smaller=more arrows)",
@@ -1125,6 +1129,54 @@ bigwig_specs <- function() {
       "Arrow density on gene body (0=hide, smaller=more arrows)",
       validate = c(0, 1), category = "Annotations"
     ),
+    flag_spec("--exon-height", "exon_height", "num", 0.3,
+      "Exon/CDS rectangle height (fraction of row height)",
+      validate = c(0, 5), category = "Annotations"
+    ),
+    flag_spec("--exon-fill", "exon_fill", "str", NULL,
+      "Exon fill color (default: gene palette)",
+      category = "Annotations"
+    ),
+    flag_spec("--exon-color", "exon_color", "str", NULL,
+      "Exon border color",
+      category = "Annotations"
+    ),
+    flag_spec("--exon-color-by", "exon_color_by", "str", NULL,
+      "Color exons by gene/transcript",
+      validate = c("gene_name", "gene_id", "transcript_name"), category = "Annotations"
+    ),
+    flag_spec("--exon-color-palette", "exon_color_palette", "str", "Set2",
+      "Palette for exon-color-by mapping",
+      category = "Annotations"
+    ),
+    flag_spec("--intron-width", "intron_width", "num", 0.5,
+      "Intron line width",
+      validate = c(0, 10), category = "Annotations"
+    ),
+    flag_spec("--intron-color", "intron_color", "str", NULL,
+      "Intron line color",
+      category = "Annotations"
+    ),
+    flag_spec("--intron-style", "intron_style", "str", "solid",
+      "Intron line type",
+      validate = c("solid", "dashed", "dotted", "dotdash", "longdash", "twodash"), category = "Annotations"
+    ),
+    flag_spec("--arrow-size", "arrow_size", "num", 0.3,
+      "Strand arrow size (overall scale, default 0.3)",
+      validate = c(0.1, 5), category = "Annotations"
+    ),
+    flag_spec("--arrow-color", "arrow_color", "str", NULL,
+      "Strand arrow color",
+      category = "Annotations"
+    ),
+    flag_spec("--arrow-type", "arrow_type", "str", "open",
+      "Arrow head style",
+      validate = c("closed", "open"), category = "Annotations"
+    ),
+    flag_spec("--arrow-height-ratio", "arrow_height_ratio", "num", 1.0,
+      "Arrow height as fraction of CDS block height",
+      validate = c(0.1, 3), category = "Annotations"
+    ),
     flag_spec("--transcript-style", "transcript_style", "str", "collapse",
       "Gene transcript display: collapse = merged, expand = all isoforms (the genome browser RefSeq All)",
       validate = c("expand", "collapse"), category = "Annotations"
@@ -1424,7 +1476,19 @@ parse_bigwig_args <- function(args) {
     # --max-transcripts 0 means unlimited on the CLI; plot_bigwig wants Inf
     max_transcripts   = if (is.null(opt$max_transcripts) ||
                             opt$max_transcripts == 0) Inf else opt$max_transcripts,
-    cds_height_ratio  = opt$cds_height_ratio %||% 0.5
+    cds_height_ratio  = opt$cds_height_ratio %||% 0.5,
+    exon_height       = opt$exon_height %||% 0.3,
+    exon_fill         = opt$exon_fill,
+    exon_color        = opt$exon_color,
+    exon_color_by     = opt$exon_color_by,
+    exon_color_palette = opt$exon_color_palette %||% "Set2",
+    intron_width      = opt$intron_width %||% 0.5,
+    intron_color      = opt$intron_color,
+    intron_style      = opt$intron_style %||% "solid",
+    arrow_size        = opt$arrow_size %||% 0.3,
+    arrow_color       = opt$arrow_color,
+    arrow_type        = opt$arrow_type %||% "open",
+    arrow_height_ratio = opt$arrow_height_ratio %||% 1.0
   )
 
   # show_ylim: spec default is TRUE, so params$show_ylim is never NULL here
