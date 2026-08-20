@@ -42,6 +42,18 @@ plot_bigwig(
   max_transcripts = Inf,
   gene_biotype = NULL,
   cds_height_ratio = 0.5,
+  exon_height = 0.3,
+  exon_fill = NULL,
+  exon_color = NA,
+  exon_color_by = NULL,
+  exon_color_palette = "Set2",
+  intron_width = 0.5,
+  intron_color = NULL,
+  intron_style = "solid",
+  arrow_size = 0.3,
+  arrow_color = NULL,
+  arrow_type = "open",
+  arrow_height_ratio = 1,
   gene_palette = "browser",
   panel_ratio = NULL,
   bed_files = NULL,
@@ -162,7 +174,7 @@ is given (default: 1000). Ignored when a region is supplied via
 \item{gene_track_pos}{\code{"top"} (above signals) or \code{"bottom"}.}
 
 \item{gene_arrow_break}{Arrow density (0=hide, smaller=more arrows)
-(default: 3, 0 = no arrows).}
+(default 0.1).}
 
 \item{transcript_style}{Gene transcript display: \code{"collapse"} (merged,
 default) or \code{"expand"} (one labelled row per isoform, the genome browser "RefSeq
@@ -180,6 +192,38 @@ Ignored with a warning when the GTF lacks the attribute.
 
 \item{cds_height_ratio}{UTR height relative to CDS height (default 0.5,
 the the genome browser/ value — UTR is half the CDS height).}
+
+\item{exon_height}{Exon/CDS rectangle height as a fraction of the row
+height (default 0.3).}
+
+\item{exon_fill}{Exon fill colour (\code{NULL} = the \code{gene_palette}
+colours). A single colour or one per gene.}
+
+\item{exon_color}{Exon rectangle outline colour (\code{NA} = none).}
+
+\item{exon_color_by}{Map per-gene / per-transcript colours from this GTF
+column (\code{"gene_name"}, \code{"gene_id"}, \code{"transcript_name"};
+transcript-level only in expand mode).}
+
+\item{exon_color_palette}{Palette for the \code{exon_color_by} mapping.}
+
+\item{intron_width}{Intron backbone line width (default 0.5).}
+
+\item{intron_color}{Intron backbone colour (\code{NULL} = inherit exon
+fill).}
+
+\item{intron_style}{Intron backbone line type (\code{"solid"},
+\code{"dashed"}, etc.).}
+
+\item{arrow_size}{Overall chevron scale relative to the default 0.3.}
+
+\item{arrow_color}{Chevron colour (\code{NULL} = the genome browser behaviour — white on
+coding blocks, gene colour on introns).}
+
+\item{arrow_type}{\code{"open"} (hollow, default) or \code{"closed"}.}
+
+\item{arrow_height_ratio}{Chevron height as a fraction of the CDS block
+height (default 1.0).}
 
 \item{gene_palette}{Palette name for per-gene fill colours (default
 \code{"browser"}, a blue browser-style family, matching \code{plot_locus}). One

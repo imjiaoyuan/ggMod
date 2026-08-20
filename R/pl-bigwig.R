@@ -37,7 +37,27 @@
 #' @param show_gene_track Render the gene annotation panel (default: TRUE).
 #' @param gene_track_pos \code{"top"} (above signals) or \code{"bottom"}.
 #' @param gene_arrow_break Arrow density (0=hide, smaller=more arrows)
-#'   (default: 3, 0 = no arrows).
+#'   (default 0.1).
+#' @param exon_height Exon/CDS rectangle height as a fraction of the row
+#'   height (default 0.3).
+#' @param exon_fill Exon fill colour (\code{NULL} = the \code{gene_palette}
+#'   colours). A single colour or one per gene.
+#' @param exon_color Exon rectangle outline colour (\code{NA} = none).
+#' @param exon_color_by Map per-gene / per-transcript colours from this GTF
+#'   column (\code{"gene_name"}, \code{"gene_id"}, \code{"transcript_name"};
+#'   transcript-level only in expand mode).
+#' @param exon_color_palette Palette for the \code{exon_color_by} mapping.
+#' @param intron_width Intron backbone line width (default 0.5).
+#' @param intron_color Intron backbone colour (\code{NULL} = inherit exon
+#'   fill).
+#' @param intron_style Intron backbone line type (\code{"solid"},
+#'   \code{"dashed"}, etc.).
+#' @param arrow_size Overall chevron scale relative to the default 0.3.
+#' @param arrow_color Chevron colour (\code{NULL} = the genome browser behaviour — white on
+#'   coding blocks, gene colour on introns).
+#' @param arrow_type \code{"open"} (hollow, default) or \code{"closed"}.
+#' @param arrow_height_ratio Chevron height as a fraction of the CDS block
+#'   height (default 1.0).
 #' @param transcript_style Gene transcript display: \code{"collapse"} (merged,
 #'   default) or \code{"expand"} (one labelled row per isoform, the genome browser "RefSeq
 #'   All").
@@ -170,6 +190,18 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
                           max_transcripts = Inf,
                           gene_biotype = NULL,
                           cds_height_ratio = 0.5,
+                          exon_height = 0.3,
+                          exon_fill = NULL,
+                          exon_color = NA,
+                          exon_color_by = NULL,
+                          exon_color_palette = "Set2",
+                          intron_width = 0.5,
+                          intron_color = NULL,
+                          intron_style = "solid",
+                          arrow_size = 0.3,
+                          arrow_color = NULL,
+                          arrow_type = "open",
+                          arrow_height_ratio = 1.0,
                           gene_palette = "browser",
                           panel_ratio = NULL,
                           bed_files = NULL,
@@ -230,7 +262,15 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
       show_genes = show_genes, show_gene_track = show_gene_track,
       gene_track_pos = gene_track_pos, gene_arrow_break = gene_arrow_break,
       gene_biotype = gene_biotype,
+      transcript_style = transcript_style,
       transcript_show = transcript_show,
+      exon_height = exon_height, exon_fill = exon_fill,
+      exon_color = exon_color, exon_color_by = exon_color_by,
+      exon_color_palette = exon_color_palette,
+      intron_width = intron_width, intron_color = intron_color,
+      intron_style = intron_style,
+      arrow_size = arrow_size, arrow_color = arrow_color,
+      arrow_type = arrow_type, arrow_height_ratio = arrow_height_ratio,
       panel_ratio = panel_ratio, bed_files = bed_files, bed_color = bed_color,
       link_data = link_data, link_color = link_color,
       link_curvature = link_curvature, heatmap = heatmap,
@@ -814,8 +854,19 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
     bw_gene_h <- bw_row_h * n_tx
     p_gene <- ggplot2::ggplot() +
       layer_gene_model(gene_model, y_position = 0.1, gene_height = bw_gene_h,
-                       exon_height = 0.3,
-                       exon_fill = palette_colors(gene_palette, length(gene_model)),
+                       exon_height = exon_height,
+                       exon_fill = exon_fill %||%
+                         palette_colors(gene_palette, length(gene_model)),
+                       exon_color = exon_color,
+                       exon_color_by = exon_color_by,
+                       exon_color_palette = exon_color_palette,
+                       intron_width = intron_width,
+                       intron_color = intron_color,
+                       intron_style = intron_style,
+                       arrow_size = arrow_size,
+                       arrow_color = arrow_color,
+                       arrow_type = arrow_type,
+                       arrow_height_ratio = arrow_height_ratio,
                        arrow_break = gene_arrow_break,
                        transcript_style = transcript_style,
                        transcript_show = transcript_show,
