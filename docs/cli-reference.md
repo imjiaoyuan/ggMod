@@ -94,6 +94,29 @@ otherwise               → "ambiguous"  (dropped)
 | `--svg` | flag | off | SVG output |
 | `--output` | str | auto | Output file |
 
+### Gene model
+
+browser-style gene track: `arrow_size` scales the strand chevrons overall
+(height, depth and stroke width); `--gene-palette` doubles as the
+`--exon-color-by` palette in this mode.
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `--transcript-style` | str | collapse | `collapse` (merged per gene) or `expand` (one row per isoform) |
+| `--transcript-show` | str_list | all | Isoform names to keep in expand mode (comma-separated) |
+| `--max-transcripts` | int | 0 | Cap isoforms per gene in expand mode (0 = unlimited) |
+| `--gene-label` | str | gene_name | `gene_id`/`transcript_name`/`none` (`none` also hides isoform labels) |
+| `--gene-biotype` | str_list | — | Keep only these GTF `gene_biotype` values |
+| `--exon-height` | num | 0.3 | CDS rectangle height (fraction of row height) |
+| `--exon-fill` / `--exon-color` | str | — | Exon fill / border colour |
+| `--exon-color-by` | str | — | Colour exons by `gene_name`/`gene_id`/`transcript_name` |
+| `--intron-width` / `--intron-color` / `--intron-style` | num/str/str | 0.5 / auto / solid | Backbone line width / colour / type |
+| `--arrow-size` | num | 0.3 | Chevron overall scale (0.1–5) |
+| `--arrow-color` | str | the genome browser | Chevron colour (default: white on CDS, gene colour on introns) |
+| `--arrow-type` | str | open | `open` (hollow) or `closed` (filled) |
+| `--arrow-height-ratio` | num | 1.0 | Chevron height as a fraction of the CDS block |
+| `--arrow-break` | num | 0.1 | Chevron density (0 = hide, smaller = more) |
+
 ### Examples
 
 ```bash
@@ -231,8 +254,18 @@ Rscript ggMod.R bigwig --bw bw1.bw --gene NAME --gtf annot.gtf [options]
 | `--highlight-alpha` | num | 0.25 | Highlight transparency |
 | `--show-genes` | str_list | all | Filter genes by name |
 | `--no-gene-track` | neg_flag | — | Hide gene panel |
-| `--gene-track-pos` | str | top | `top`/`bottom` |
-| `--gene-arrow-break` | num | 3 | Strand arrow density (0 = off) |
+| `--gene-track-pos` | str | bottom | `top`/`bottom` |
+| `--transcript-style` / `--transcript-show` / `--max-transcripts` | str/str_list/int | collapse / all / 0 | Gene-model engine as in locus mode |
+| `--gene-biotype` | str_list | — | Keep only these GTF `gene_biotype` values |
+| `--exon-height` | num | 0.3 | CDS rectangle height (fraction of row height) |
+| `--exon-fill` / `--exon-color` | str | — | Exon fill / border colour (fill `NULL` = gene palette) |
+| `--exon-color-by` / `--exon-color-palette` | str | — / Set2 | Colour exons by `gene_name`/`gene_id`/`transcript_name` + palette |
+| `--intron-width` / `--intron-color` / `--intron-style` | num/str/str | 0.5 / auto / solid | Backbone line width / colour / type |
+| `--arrow-size` | num | 0.3 | Chevron overall scale (0.1–5) |
+| `--arrow-color` | str | the genome browser | Chevron colour (default: white on CDS, gene colour on introns) |
+| `--arrow-type` | str | open | `open` (hollow) or `closed` (filled) |
+| `--arrow-height-ratio` | num | 1.0 | Chevron height as a fraction of the CDS block |
+| `--gene-arrow-break` | num | 0.1 | Chevron density (0 = hide, smaller = more) |
 | `--heatmap` | flag | off | Render heatmap tiles instead of bars |
 | `--heatmap-low` / `--heatmap-high` | str | #FFF7EC / #1A1A6B | Heatmap colour range |
 | `--x-axis-size` / `--x-axis-angle` | num | — | X tick size / angle |

@@ -851,7 +851,7 @@ CDS, thin UTR — UTR = exon \ CDS via `IRanges::setdiff`)
 | `transcript_style` | `"collapse"` | `"expand"` shows one labelled row per isoform |
 | `transcript_show` | `NULL` | Transcript names to keep in expand mode (all by default) |
 | `max_transcripts` | `Inf` | Cap isoforms per gene |
-| `gene_label` | `"gene_name"` | `gene_id`/`transcript_name`/`none` |
+| `gene_label` | `"gene_name"` | `gene_id`/`transcript_name`/`none` (`none` also hides the isoform labels expand mode draws) |
 | `gene_biotype` | `NULL` | Filter by GTF `gene_biotype` |
 | `gene_palette` | `"browser"` | Per-gene fill palette (blue browser-style default) |
 | `gene_color` | `NULL` | Named vector `c(Gene = "#RRGGBB", ...)` |
@@ -859,8 +859,8 @@ CDS, thin UTR — UTR = exon \ CDS via `IRanges::setdiff`)
 | `exon_width`, `exon_fill`, `exon_color` | `NULL` | Exon style: fill; `exon_color` fills when `exon_fill` is `NULL`, else outlines |
 | `exon_color_by` | `NULL` | Map `gene_name`/`gene_id`/`transcript_name` to per-gene/transcript colours |
 | `intron_width`, `intron_color`, `intron_style` | `0.5`, `NULL`, `"solid"` | Backbone style |
-| `arrow_size`, `arrow_color`, `arrow_type` | `0.3`, `NULL`, `"open"` | Strand chevrons (`"closed"` = filled); `arrow_color` overrides the the genome browser white-on-CDS behaviour |
-| `arrow_break`, `arrow_height_ratio` | `0.1`, `1` | Arrow density (0 = hide) and chevron height |
+| `arrow_size`, `arrow_color`, `arrow_type` | `0.3`, `NULL`, `"open"` | Strand chevrons; `arrow_size` is the overall scale (height and depth, open stroke width follows); `"closed"` = filled; `arrow_color` overrides the the genome browser white-on-CDS behaviour |
+| `arrow_break`, `arrow_height_ratio` | `0.1`, `1` | Arrow density (0 = hide) and chevron height as a fraction of the CDS block |
 | `hide_gene_labels` | `FALSE` | Hide gene names |
 
 **Annotations and highlights**
@@ -978,7 +978,8 @@ p <- plot_bigwig(c("UHRR_barcode01.mods.m6A.bw", "UHRR_barcode01.mods.m5C.bw",
 |---|---|---|
 | `gtf_file`, `show_genes` | `NULL` | Gene panel; gene-name filter |
 | `show_gene_track`, `gene_track_pos` | `TRUE`, `"bottom"` | Panel on/off and position |
-| `transcript_style/label`, `max_transcripts`, `gene_biotype`, `cds_height_ratio`, `gene_palette` | as `plot_locus` | Same gene-model engine |
+| `transcript_style`, `transcript_show`, `max_transcripts`, `gene_biotype` | as `plot_locus` | Same gene-model engine |
+| `exon_height`, `exon_fill`, `exon_color`, `exon_color_by`, `exon_color_palette`, `intron_width`, `intron_color`, `intron_style`, `arrow_size`, `arrow_color`, `arrow_type`, `arrow_height_ratio`, `cds_height_ratio`, `gene_palette` | as `plot_locus` | Full gene-model styling; `exon_fill = NULL` falls back to the `gene_palette` colours |
 | `gene_arrow_break` | `0.1` | Arrow density |
 | `bed_files`, `bed_color` | `NULL` | BED peak track below the signals |
 | `link_data`, `link_color`, `link_curvature` | `NULL`, `"#333333"`, `0.5` | Chromatin links: file path or data.frame; arcs are normalized half-ellipses (fixed apex independent of span) |
@@ -1255,6 +1256,9 @@ attached width/height attributes.
   GTF `gene`/`transcript` records, not from the exons visible in the
   window: a gene clipped at a view edge keeps its backbone running to the
   edge and its label clamped inside, exactly like a genome browser.
+  `arrow_size` scales the strand chevrons overall (height, depth and —
+  for the hollow default — stroke width), and `plot_locus()` and
+  `plot_bigwig()` expose the same gene-model styling parameters.
 - **Legends sit at the bottom** of the whole figure, never hidden.
   Modified marks are filled, canonical marks same-size hollow.
 - **Themes** blank `axis.line` so `panel.border` frames every panel
