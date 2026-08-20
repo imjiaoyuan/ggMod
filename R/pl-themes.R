@@ -152,6 +152,10 @@ palette_colors <- function(palette_name, n) {
     ),
     "highlight" = c(
       "#FCBBA1", "#F79F7E", "#F2825C", "#EE6539", "#E94716"
+    ),
+    "browser" = c(
+      "#2F6FB6", "#6BAED6", "#2171B5", "#08519C", "#9ECAE1",
+      "#3E7FBF", "#1F4E79", "#7FB3D8"
     )
   )
   cols <- if (palette_name %in% names(palettes)) {

@@ -138,28 +138,39 @@
 #'   `"gene_id"`).
 #' @param gene_color Named colour vector for gene-level colour mapping
 #'   (e.g. `c("BRCA1" = "red", "TP53" = "blue")`).
-#' @param gene_palette Gene colour palette name.
-#' @param exon_height Exon rectangle height (fraction of track).
+#' @param gene_palette Gene colour palette name (default `"browser"`, a
+#'   blue browser-style family). One colour per gene.
+#' @param exon_height Exon/CDS rectangle height as a fraction of the row
+#'   height (default 0.3, the genome browser-like thin exons). UTR = `cds_height_ratio` ×
+#'   this height.
 #' @param cds_height_ratio UTR height relative to CDS height (default 0.5,
 #'   the the genome browser/ value — UTR is half the CDS height).
 #' @param exon_width Exon rectangle line width. `NULL` uses auto.
-#' @param exon_fill Exon fill colour. `NULL` uses gene_palette.
-#' @param exon_color Exon outline colour. `NULL` uses auto.
-#' @param exon_color_by Column to colour exons by (e.g. `"gene_name"`,
-#'   `"gene_id"`).
+#' @param exon_fill Exon fill colour. `NULL` uses gene_palette (or
+#'   `exon_color` when that is set).
+#' @param exon_color Exon colour. When `exon_fill` is `NULL` this fills the
+#'   exons (browser-style single colour, default blue); when `exon_fill` is set it
+#'   is the rectangle outline.
+#' @param exon_color_by Column whose values map to per-gene / per-transcript
+#'   colours: `"gene_name"`, `"gene_id"`, or `"transcript_name"`
+#'   (transcript-level only in expand mode).
 #' @param intron_width Intron line width.
 #' @param intron_color Intron line colour (`NULL` = inherit exon fill).
 #' @param intron_style Intron line style (`"solid"`, `"dashed"`, etc.).
-#' @param arrow_size Arrow marker size for strand direction.
-#' @param arrow_color Arrow colour (`NULL` = inherit exon fill).
+#' @param arrow_size Arrow size: stroke width for `"open"` chevrons; overall
+#'   scale (relative to 0.3) for `"closed"` chevrons.
+#' @param arrow_color Arrow colour. `NULL` (default) = the genome browser behaviour — white
+#'   chevrons on coding blocks, gene colour on introns. A colour overrides all.
 #' @param arrow_type Arrowhead style: `"open"` (hollow, the genome browser default) or `"closed"`.
 #' @param arrow_break Arrow density (0 = hide, smaller = more arrows;
 #'   -style: 0.1 = 10 arrows along gene body).
 #' @param arrow_height_ratio Chevron height as a fraction of the CDS block
 #'   height (default 1.0). Chevrons scale with each block and stay a consistent
 #'   shape across genes; lower (e.g. 0.5) for smaller marks.
-#' @param transcript_style `"collapse"` or `"expand"`.
-#' @param transcript_label `"collapse"` or `"expand"`.
+#' @param transcript_style `"collapse"` (default; one merged row per gene) or
+#'   `"expand"` (one labelled row per isoform).
+#' @param transcript_show Optional transcript names to display in expand mode
+#'   (default `NULL` = all isoforms, longest first).
 #' @param max_transcripts Max transcripts per gene in expand mode
 #' @param gene_biotype Keep only genes with these GTF `gene_biotype` values
 #'   (e.g. \code{c("protein_coding","lncRNA")}); NULL keeps all. Ignored with a
@@ -309,14 +320,14 @@ plot_locus <- function(
   highlight_alpha = 0.25,
   genes = NULL,
   hide_gene_labels = FALSE,
-  exon_height = 0.8,
+  exon_height = 0.3,
   cds_height_ratio = 0.5,
-  gene_palette = "viridis",
+  gene_palette = "browser",
   exon_width = NULL,
   exon_fill = NULL,
   exon_color = NULL,
   exon_color_by = NULL,
-  intron_width = 0.3,
+  intron_width = 0.5,
   intron_color = NULL,
   intron_style = "solid",
   arrow_size = 0.3,
@@ -325,8 +336,8 @@ plot_locus <- function(
   arrow_break = 0.1,
   arrow_height_ratio = 1.0,
   gene_label = "gene_name",
-  transcript_style = "expand",
-  transcript_label = "collapse",
+  transcript_style = "collapse",
+  transcript_show = NULL,
   max_transcripts = Inf,
   gene_biotype = NULL,
   gene_color = NULL,
@@ -1275,7 +1286,7 @@ plot_locus <- function(
     if (!is.null(gtf_file) && file.exists(gtf_file)) {
       gene_model <- load_gtf_genes(gtf_file, chrom, r_start, r_end, genes,
         transcript_style = transcript_style, max_transcripts = max_transcripts,
-        gene_biotype = gene_biotype)
+        transcript_show = transcript_show, gene_biotype = gene_biotype)
     } else {
       # Auto-find GTF in current directory
       auto_gtf <- list.files(".",
@@ -1286,7 +1297,7 @@ plot_locus <- function(
         message("Auto-detected GTF: ", auto_gtf[1])
         gene_model <- load_gtf_genes(auto_gtf[1], chrom, r_start, r_end, genes,
           transcript_style = transcript_style, max_transcripts = max_transcripts,
-          gene_biotype = gene_biotype)
+          transcript_show = transcript_show, gene_biotype = gene_biotype)
       }
     }
     # Clip genes to the viewed window so structures and labels don't stick
@@ -1625,7 +1636,7 @@ plot_locus <- function(
       arrow_height_ratio = arrow_height_ratio,
       gene_label = gene_label, hide_gene_labels = hide_gene_labels,
       transcript_style = transcript_style,
-      transcript_label = transcript_label,
+      transcript_show = transcript_show,
       max_transcripts = max_transcripts,
       label_headroom = gene_headroom,
       hide_bed_label = hide_bed_label, no_text = no_text,
@@ -2265,7 +2276,8 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
 #' @param arrow_color,arrow_size,arrow_type,arrow_break Strand arrow styling.
 #' @param gene_label Label type: "gene_name", "gene_id", "transcript_name", "none".
 #' @param transcript_style "collapse" or "expand".
-#' @param transcript_label Label behavior for expanded transcripts.
+#' @param transcript_show Transcript names to keep in expand mode
+#'   (NULL = all).
 #' @param hide_bed_label If TRUE, suppress BED labels.
 #' @param no_text If TRUE, suppress panel labels.
 #' @return A list of ggplot2 layers.
@@ -2275,19 +2287,19 @@ panel_genes <- function(gene_model, bed_data = NULL,
     r_start, r_end, yb, yt, gene_h,
     frame_xlim = NULL,
     hilites = NULL, highlight_alpha = 0.25,
-    gene_palette = "viridis", gene_color = NULL,
+    gene_palette = "browser", gene_color = NULL,
     exon_fill = NULL, exon_color = NULL,
-    exon_width = NULL, exon_height = 0.8,
+    exon_width = NULL, exon_height = 0.3,
     cds_height_ratio = 0.5,
     exon_color_by = NULL,
-    intron_color = NULL, intron_width = 0.3,
+    intron_color = NULL, intron_width = 0.5,
     intron_style = "solid",
     arrow_color = NULL, arrow_size = 0.3,
     arrow_type = "open", arrow_break = 0.1,
     arrow_height_ratio = 1.0,
     gene_label = "gene_name", hide_gene_labels = FALSE,
     text_pos = "middle", rel_text_dist = 0.4,
-    transcript_style = "expand", transcript_label = "collapse",
+    transcript_style = "collapse", transcript_show = NULL,
     max_transcripts = Inf,
     label_headroom = 0,
     hide_bed_label = FALSE, no_text = FALSE,
@@ -2308,11 +2320,21 @@ panel_genes <- function(gene_model, bed_data = NULL,
     named_cols[is.na(named_cols)] <- gene_cols[seq_along(gene_names)][is.na(named_cols)]
     gene_cols <- unname(named_cols)
   }
-  gene_fill <- if (!is.null(exon_fill)) exon_fill else gene_cols
+  # exon_color doubles as the exon fill when exon_fill is NULL (browser-style
+  # single colour, default blue); otherwise it is the rectangle outline.
+  rect_outline <- exon_color
+  gene_fill <- if (!is.null(exon_fill)) {
+    exon_fill
+  } else if (!is.null(exon_color)) {
+    rect_outline <- NA
+    rep(exon_color, length(gene_model))
+  } else {
+    gene_cols
+  }
 
   gene_layers <- layer_gene_model(gene_model,
     y_position = yb, gene_height = gene_h,
-    exon_fill = gene_fill, exon_color = exon_color,
+    exon_fill = gene_fill, exon_color = rect_outline,
     exon_width = exon_width, exon_height = exon_height,
     cds_height_ratio = cds_height_ratio,
     intron_color = intron_color, intron_width = intron_width,
@@ -2325,8 +2347,9 @@ panel_genes <- function(gene_model, bed_data = NULL,
     text_pos = text_pos, rel_text_dist = rel_text_dist,
     view_start = r_start, view_end = r_end,
     exon_color_by = exon_color_by,
+    exon_color_palette = gene_palette,
     transcript_style = transcript_style,
-    transcript_label = transcript_label,
+    transcript_show = transcript_show,
     max_transcripts = max_transcripts,
     label_headroom = label_headroom)
   for (gl in gene_layers) L[[length(L) + 1]] <- gl

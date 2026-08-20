@@ -38,11 +38,11 @@
 #' @param gene_track_pos \code{"top"} (above signals) or \code{"bottom"}.
 #' @param gene_arrow_break Arrow density (0=hide, smaller=more arrows)
 #'   (default: 3, 0 = no arrows).
-#' @param transcript_style Gene transcript display: \code{"expand"} (all
-#'   isoforms, the genome browser "RefSeq All") or \code{"collapse"} (merged). Default
-#'   \code{"expand"}.
-#' @param transcript_label In expand mode, also draw per-transcript names
-#'   (\code{"expand"}) or only the gene-level label (\code{"collapse"}).
+#' @param transcript_style Gene transcript display: \code{"collapse"} (merged,
+#'   default) or \code{"expand"} (one labelled row per isoform, the genome browser "RefSeq
+#'   All").
+#' @param transcript_show Optional transcript names to keep in expand mode
+#'   (\code{NULL} = all isoforms, longest first).
 #' @param max_transcripts Cap on transcripts per gene in expand mode
 #' @param gene_biotype Keep only genes with these GTF \code{gene_biotype}
 #'   values (e.g. \code{c("protein_coding","lncRNA")}); NULL keeps all.
@@ -51,7 +51,8 @@
 #' @param cds_height_ratio UTR height relative to CDS height (default 0.5,
 #'   the the genome browser/ value — UTR is half the CDS height).
 #' @param gene_palette Palette name for per-gene fill colours (default
-#'   \code{"viridis"}, matching \code{plot_locus}). One colour per gene.
+#'   \code{"browser"}, a blue browser-style family, matching \code{plot_locus}). One
+#'   colour per gene.
 #' @param panel_ratio Numeric vector of relative panel heights (signal, and any
 #'   of bed/link/gene in display order). \code{NULL} (default) uses auto ratios.
 #' @param bed_files BED file path(s) for a peak/annotation track below the signal.
@@ -164,12 +165,12 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
                           show_gene_track = TRUE,
                           gene_track_pos = c("bottom", "top"),
                           gene_arrow_break = 0.1,
-                          transcript_style = "expand",
-                          transcript_label = "collapse",
+                          transcript_style = "collapse",
+                          transcript_show = NULL,
                           max_transcripts = Inf,
                           gene_biotype = NULL,
                           cds_height_ratio = 0.5,
-                          gene_palette = "viridis",
+                          gene_palette = "browser",
                           panel_ratio = NULL,
                           bed_files = NULL,
                           bed_color = NULL,
@@ -229,6 +230,7 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
       show_genes = show_genes, show_gene_track = show_gene_track,
       gene_track_pos = gene_track_pos, gene_arrow_break = gene_arrow_break,
       gene_biotype = gene_biotype,
+      transcript_show = transcript_show,
       panel_ratio = panel_ratio, bed_files = bed_files, bed_color = bed_color,
       link_data = link_data, link_color = link_color,
       link_curvature = link_curvature, heatmap = heatmap,
@@ -781,6 +783,7 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
     gene_model <- load_gtf_genes(gtf_file, chrom, start, end,
                                   genes = show_genes,
                                   transcript_style = transcript_style,
+                                  transcript_show = transcript_show,
                                   max_transcripts = max_transcripts,
                                   gene_biotype = gene_biotype)
     # Drop genes that only poke into the window at an edge and clip the rest to
@@ -815,7 +818,7 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
                        exon_fill = palette_colors(gene_palette, length(gene_model)),
                        arrow_break = gene_arrow_break,
                        transcript_style = transcript_style,
-                       transcript_label = transcript_label,
+                       transcript_show = transcript_show,
                        max_transcripts = max_transcripts,
                        cds_height_ratio = cds_height_ratio,
                        gene_label = "gene_name",

@@ -51,12 +51,82 @@ test_that("layer_gene_model max_transcripts reduces rows", {
   expect_lt(length(lcap), length(lfull))
 })
 
-test_that("layer_gene_model default is expand", {
+test_that("layer_gene_model default is collapse", {
   gm <- synth_gene()
   ldefault <- layer_gene_model(gm, y_position = 0, gene_height = 2)
-  lexpand  <- layer_gene_model(gm, y_position = 0, gene_height = 2,
-                               transcript_style = "expand")
-  expect_equal(length(ldefault), length(lexpand))
+  lcollapse <- layer_gene_model(gm, y_position = 0, gene_height = 2,
+                                transcript_style = "collapse")
+  expect_equal(length(ldefault), length(lcollapse))
+})
+
+test_that("transcript_show keeps only requested isoforms", {
+  gm <- synth_gene()
+  lall <- layer_gene_model(gm, y_position = 0, gene_height = 2,
+                           transcript_style = "expand", gene_label = "none",
+                           view_start = 1000, view_end = 2000)
+  lone <- layer_gene_model(gm, y_position = 0, gene_height = 2,
+                           transcript_style = "expand",
+                           transcript_show = "G1-001", gene_label = "none",
+                           view_start = 1000, view_end = 2000)
+  expect_lt(length(lone), length(lall))
+})
+
+test_that("closed chevrons render non-degenerate polygons", {
+  gm <- synth_gene()
+  ll <- layer_gene_model(gm, y_position = 0, gene_height = 2,
+                         transcript_style = "collapse", arrow_type = "closed",
+                         arrow_break = 0.1, gene_label = "none",
+                         view_start = 1000, view_end = 2000)
+  pols <- Filter(function(ly) inherits(ly$geom, "GeomPolygon"), ll)
+  expect_gt(length(pols), 0L)
+  # Each chevron group must have two distinct x positions (apex + wing base),
+  # i.e. a real triangle rather than a zero-width vertical line.
+  for (ly in pols) {
+    d <- ly$data
+    n_x <- tapply(d$x, d$.g, function(x) length(unique(x)))
+    expect_true(all(n_x == 2L))
+  }
+})
+
+test_that("exon_color_by maps values to palette colours", {
+  gm <- synth_gene()
+  ll <- layer_gene_model(gm, y_position = 0, gene_height = 2,
+                         transcript_style = "collapse",
+                         exon_color_by = "gene_name", gene_label = "none",
+                         view_start = 1000, view_end = 2000)
+  p <- ggplot2::ggplot() + ll +
+    ggplot2::coord_cartesian(xlim = c(1000, 2000), ylim = c(0, 2))
+  pb <- ggplot2::ggplot_build(p)
+  fills <- character(0)
+  for (d in pb$data) {
+    if (is.data.frame(d) && "fill" %in% names(d) && nrow(d) > 0) {
+      fills <- c(fills, unique(as.character(d$fill)))
+    }
+  }
+  hex <- fills[grepl("^#[0-9A-Fa-f]{6}$", fills)]
+  expect_gt(length(hex), 0L)
+  expect_false("G1" %in% fills)   # raw value must not be used as a colour
+})
+
+test_that("exon_height controls CDS rectangle height", {
+  gm <- synth_gene()
+  tallest_rect <- function(eh) {
+    ll <- layer_gene_model(gm, y_position = 0, gene_height = 2,
+                           transcript_style = "collapse", exon_height = eh,
+                           gene_label = "none",
+                           view_start = 1000, view_end = 2000)
+    p <- ggplot2::ggplot() + ll +
+      ggplot2::coord_cartesian(xlim = c(1000, 2000), ylim = c(0, 2))
+    pb <- ggplot2::ggplot_build(p)
+    h <- 0
+    for (d in pb$data) {
+      if (is.data.frame(d) && all(c("ymin", "ymax") %in% names(d)) && nrow(d) > 0) {
+        h <- max(h, max(d$ymax - d$ymin, na.rm = TRUE))
+      }
+    }
+    h
+  }
+  expect_lt(tallest_rect(0.2), tallest_rect(0.6))
 })
 
 test_that("layer_gene_model renders without error (expand + collapse)", {
