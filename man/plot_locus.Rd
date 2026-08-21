@@ -67,6 +67,9 @@ plot_locus(
   transcript_show = NULL,
   max_transcripts = Inf,
   gene_biotype = NULL,
+  exclude_genes = NULL,
+  gene_label_size = NULL,
+  max_reads = NULL,
   gene_color = NULL,
   read_marker_size = NULL,
   marker_alpha = 1,
@@ -317,6 +320,19 @@ shape across genes; lower (e.g. 0.5) for smaller marks.}
 \item{max_transcripts}{Max transcripts per gene in expand mode}
 
 \item{gene_biotype}{Keep only genes with these GTF `gene_biotype` values
+(e.g. `c("protein_coding","lncRNA")`); NULL keeps all.}
+
+\item{exclude_genes}{Regular expression(s) matched against gene_name and
+gene_id; matching genes are dropped entirely (e.g. `"^Gm[0-9]+$"` hides
+mouse predicted Gm genes, which biotype filtering can't remove — many Gm
+genes are themselves protein_coding).}
+
+\item{gene_label_size}{Gene name font size in mm; NULL (default) auto-fits
+the gene panel's row height so dense panels don't stack label on label.}
+
+\item{max_reads}{Cap on reads drawn in the reads panel per sample
+(leftmost first); NULL draws all. Aggregate panels (smooth/coverage)
+always use the full read set.
 (e.g. \code{c("protein_coding","lncRNA")}); NULL keeps all. Ignored with a
 warning when the GTF lacks the attribute.
 (\code{Inf} = no limit; longest first).}

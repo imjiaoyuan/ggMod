@@ -41,6 +41,8 @@ plot_bigwig(
   transcript_show = NULL,
   max_transcripts = Inf,
   gene_biotype = NULL,
+  exclude_genes = NULL,
+  gene_label_size = NULL,
   cds_height_ratio = 0.5,
   exon_height = 0.3,
   exon_fill = NULL,
@@ -183,12 +185,20 @@ All").}
 \item{transcript_show}{Optional transcript names to keep in expand mode
 (\code{NULL} = all isoforms, longest first).}
 
-\item{max_transcripts}{Cap on transcripts per gene in expand mode}
+\item{max_transcripts}{Cap on transcripts per gene in expand mode
+(\code{Inf} = no limit; longest first).}
 
 \item{gene_biotype}{Keep only genes with these GTF \code{gene_biotype}
 values (e.g. \code{c("protein_coding","lncRNA")}); NULL keeps all.
-Ignored with a warning when the GTF lacks the attribute.
-(\code{Inf} = no limit; longest first).}
+Ignored with a warning when the GTF lacks the attribute.}
+
+\item{exclude_genes}{Regular expression(s) matched against gene_name and
+gene_id; matching genes are dropped entirely (e.g. \code{"^Gm[0-9]+$"}
+hides mouse predicted Gm genes, which biotype filtering can't remove —
+many Gm genes are themselves protein_coding).}
+
+\item{gene_label_size}{Gene name font size in mm; NULL (default) auto-fits
+to the gene panel's row height so dense panels don't stack label on label.}
 
 \item{cds_height_ratio}{UTR height relative to CDS height (default 0.5,
 the the genome browser/ value — UTR is half the CDS height).}

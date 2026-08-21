@@ -33,6 +33,7 @@ panel_genes(
   arrow_height_ratio = 1,
   gene_label = "gene_name",
   hide_gene_labels = FALSE,
+  gene_label_size = NULL,
   text_pos = "middle",
   rel_text_dist = 0.4,
   transcript_style = "collapse",
@@ -71,6 +72,9 @@ panel_genes(
 \item{arrow_color, arrow_size, arrow_type, arrow_break}{Strand arrow styling.}
 
 \item{gene_label}{Label type: "gene_name", "gene_id", "transcript_name", "none".}
+
+\item{gene_label_size}{Label font size (mm); NULL uses 2.2 or the caller's
+auto-fit value for dense panels.}
 
 \item{transcript_style}{"collapse" or "expand".}
 

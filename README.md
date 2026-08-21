@@ -317,7 +317,9 @@ List of 10
 `transcript_style = "expand"` keeps one labelled entry per transcript;
 `transcript_show` selects specific isoforms by name; `max_transcripts` caps
 isoforms per gene; `gene_biotype` filters
-(e.g. `c("protein_coding", "lncRNA")`). `read_bed_annotations()` loads a
+(e.g. `c("protein_coding", "lncRNA")`), and `exclude_genes` drops
+name/id regex matches entirely (e.g. `"^Gm[0-9]+$"` for the mouse predicted
+genes biotype filtering can't catch). `read_bed_annotations()` loads a
 BED3+ track into a labelled frame (`chrom, start, end, label, strand, color`),
 `read_bigwig()` decodes a region natively:
 
@@ -797,6 +799,7 @@ plots). `region = "chr:start-end"` (1-based, inclusive).
 | `shape` | `"circle"` | Global mark shape (`"triangle"`, `"square"`) |
 | `meth_shape`, `unmeth_shape` | `NULL` | Per-class shape override (`NULL` = follow `shape`) |
 | `read_marker_size` | `NULL` | Mark size (auto-scales with rows when `NULL`) |
+| `max_reads` | `NULL` | Cap reads drawn per sample, leftmost first; the smoothed/coverage panels always use the full read set |
 | `marker_alpha` | `1` | Mark transparency |
 | `meth_fill`, `meth_color` | `NULL` | Modified mark fill/outline; `NULL` = registry mod colours |
 | `unmeth_fill`, `unmeth_size`, `unmeth_alpha` | `"#000000"`, `NULL`, `0.3` | Canonical mark style |
@@ -853,6 +856,8 @@ CDS, thin UTR — UTR = exon \ CDS via `IRanges::setdiff`)
 | `max_transcripts` | `Inf` | Cap isoforms per gene |
 | `gene_label` | `"gene_name"` | `gene_id`/`transcript_name`/`none` (`none` also hides the isoform labels expand mode draws) |
 | `gene_biotype` | `NULL` | Filter by GTF `gene_biotype` |
+| `exclude_genes` | `NULL` | Drop genes whose name/id matches these regex patterns (e.g. `"^Gm[0-9]+$"` hides mouse predicted genes, which biotype filtering can't remove — many are `protein_coding`) |
+| `gene_label_size` | `NULL` | Auto-fits the gene-panel row height; set a mm size to override |
 | `gene_palette` | `"browser"` | Per-gene fill palette (blue browser-style default) |
 | `gene_color` | `NULL` | Named vector `c(Gene = "#RRGGBB", ...)` |
 | `exon_height`, `cds_height_ratio` | `0.3`, `0.5` | CDS height = `exon_height` × row height; UTR = `cds_height_ratio` × CDS |
@@ -978,7 +983,7 @@ p <- plot_bigwig(c("UHRR_barcode01.mods.m6A.bw", "UHRR_barcode01.mods.m5C.bw",
 |---|---|---|
 | `gtf_file`, `show_genes` | `NULL` | Gene panel; gene-name filter |
 | `show_gene_track`, `gene_track_pos` | `TRUE`, `"bottom"` | Panel on/off and position |
-| `transcript_style`, `transcript_show`, `max_transcripts`, `gene_biotype` | as `plot_locus` | Same gene-model engine |
+| `transcript_style`, `transcript_show`, `max_transcripts`, `gene_biotype`, `exclude_genes`, `gene_label_size` | as `plot_locus` | Same gene-model engine |
 | `exon_height`, `exon_fill`, `exon_color`, `exon_color_by`, `exon_color_palette`, `intron_width`, `intron_color`, `intron_style`, `arrow_size`, `arrow_color`, `arrow_type`, `arrow_height_ratio`, `cds_height_ratio`, `gene_palette` | as `plot_locus` | Full gene-model styling; `exon_fill = NULL` falls back to the `gene_palette` colours |
 | `gene_arrow_break` | `0.1` | Arrow density |
 | `bed_files`, `bed_color` | `NULL` | BED peak track below the signals |
