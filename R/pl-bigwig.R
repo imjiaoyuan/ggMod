@@ -64,10 +64,16 @@
 #' @param transcript_show Optional transcript names to keep in expand mode
 #'   (\code{NULL} = all isoforms, longest first).
 #' @param max_transcripts Cap on transcripts per gene in expand mode
+#'   (\code{Inf} = no limit; longest first).
 #' @param gene_biotype Keep only genes with these GTF \code{gene_biotype}
 #'   values (e.g. \code{c("protein_coding","lncRNA")}); NULL keeps all.
 #'   Ignored with a warning when the GTF lacks the attribute.
-#'   (\code{Inf} = no limit; longest first).
+#' @param exclude_genes Regular expression(s) matched against gene_name and
+#'   gene_id; matching genes are dropped entirely (e.g. \code{"^Gm[0-9]+$"}
+#'   hides mouse predicted Gm genes, which biotype filtering can't remove —
+#'   many Gm genes are themselves protein_coding).
+#' @param gene_label_size Gene name font size in mm; NULL (default) auto-fits
+#'   to the gene panel's row height so dense panels don't stack label on label.
 #' @param cds_height_ratio UTR height relative to CDS height (default 0.5,
 #'   the the genome browser/ value — UTR is half the CDS height).
 #' @param gene_palette Palette name for per-gene fill colours (default
@@ -189,6 +195,8 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
                           transcript_show = NULL,
                           max_transcripts = Inf,
                           gene_biotype = NULL,
+                          exclude_genes = NULL,
+                          gene_label_size = NULL,
                           cds_height_ratio = 0.5,
                           exon_height = 0.3,
                           exon_fill = NULL,
@@ -262,6 +270,8 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
       show_genes = show_genes, show_gene_track = show_gene_track,
       gene_track_pos = gene_track_pos, gene_arrow_break = gene_arrow_break,
       gene_biotype = gene_biotype,
+      exclude_genes = exclude_genes,
+      gene_label_size = gene_label_size,
       transcript_style = transcript_style,
       transcript_show = transcript_show,
       exon_height = exon_height, exon_fill = exon_fill,
@@ -825,7 +835,8 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
                                   transcript_style = transcript_style,
                                   transcript_show = transcript_show,
                                   max_transcripts = max_transcripts,
-                                  gene_biotype = gene_biotype)
+                                  gene_biotype = gene_biotype,
+                                  exclude_genes = exclude_genes)
     # Drop genes that only poke into the window at an edge and clip the rest to
     # the view, so structures don't stick out past the panel (the gene panel
     # uses clip = "off" to keep labels visible).
@@ -846,12 +857,39 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
   # ============================================================
 
   # -- Gene panel --
+  # Panel ratios are computed once here, before the gene panel build (the
+  # panel's physical row height drives auto label / UTR sizing) and reused by
+  # the assembly below. Gene panel height scales with transcript rows (capped
+  # at 12 ratio units) but must not dwarf the signal tracks — over a
+  # multi-transcript gene the ribbon panel otherwise collapses to a sliver
+  # where the peaks are easy to miss, so the signal ratio keeps >= ~55% of
+  # the stacked height (bounded at 3x its track-count minimum).
+  sig_ratio <- max(2, length(file_levels))
+  gene_ratio <- min(max(1, n_tx * 0.5), sig_ratio * 1.2, 12)
+  sig_ratio <- max(sig_ratio, min(gene_ratio * 1.25, sig_ratio * 3))
+
   p_gene <- NULL
   if (!is.null(gene_model) && length(gene_model) > 0) {
     # Scale the gene panel with transcript count: one row per transcript,
     # fixed row height, so multi-transcript genes get a taller panel.
     bw_row_h <- 0.5
     bw_gene_h <- bw_row_h * n_tx
+    extra_ratio <- (if (!is.null(bed_files) && length(bed_files) > 0) 0.2 else 0) +
+      (if (!is.null(link_data)) 0.5 else 0)
+    tot_ratio <- sig_ratio + gene_ratio + extra_ratio
+    fig_h <- height %||% (tot_ratio * 1.1)
+    # ~0.9 discount: axis/legend/margins eat into the stacked panel inches.
+    row_in <- fig_h * (gene_ratio / tot_ratio) * 0.9 / max(n_tx, 1L)
+    # Auto label size: labels are fixed-mm text over data-scaled rows; taller
+    # than the row they stack onto the label above (floor 1.2mm ≈ 3.4pt).
+    lbl_auto <- min(max(row_in * 25.4 * 0.9, 1.2), base_size / ggplot2::.pt)
+    # UTR rects at cds_height_ratio of the CDS: once the physical height drops
+    # under ~0.3mm they read as hairlines — raise the ratio (capped at CDS
+    # height, browser-style for tiny genes) to keep the shape visible.
+    cds_eff <- cds_height_ratio
+    utr_mm <- row_in * 25.4 * exon_height * cds_height_ratio
+    if (utr_mm < 0.3)
+      cds_eff <- min(1, 0.3 / (row_in * 25.4 * exon_height))
     p_gene <- ggplot2::ggplot() +
       layer_gene_model(gene_model, y_position = 0.1, gene_height = bw_gene_h,
                        exon_height = exon_height,
@@ -871,9 +909,9 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
                        transcript_style = transcript_style,
                        transcript_show = transcript_show,
                        max_transcripts = max_transcripts,
-                       cds_height_ratio = cds_height_ratio,
+                       cds_height_ratio = cds_eff,
                        gene_label = "gene_name",
-                       label_size = base_size / ggplot2::.pt,
+                       label_size = gene_label_size %||% lbl_auto,
                        show_gene_len = FALSE,
                        view_start = start, view_end = end) +
       ggplot2::coord_cartesian(xlim = c(start, end),
@@ -952,17 +990,7 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
   # ============================================================
   # Assemble panels (order: signal → BED → link → gene)
   # ============================================================
-  # Gene panel height scales with transcript rows (capped at 12 ratio units)
-  # but must not dwarf the signal tracks — over a multi-transcript gene the
-  # ribbon panel otherwise collapses to a sliver where the peaks are easy to
-  # miss. Boost the signal ratio so it keeps >= ~55% of the stacked height
-  # (bounded at 3x its track-count minimum to keep plots from growing huge).
-  sig_ratio <- max(2, length(file_levels))
-  # Gene panel share: one ratio unit per two transcript rows, but never more
-  # than ~1.2x the signal block — a 20-transcript window must not squeeze
-  # two ribbons into a sliver
-  gene_ratio <- min(max(1, n_tx * 0.5), sig_ratio * 1.2, 12)
-  sig_ratio <- max(sig_ratio, min(gene_ratio * 1.25, sig_ratio * 3))
+  # sig_ratio / gene_ratio were computed before the gene panel build above.
   auto_ratio <- c(
     signal = sig_ratio,
     bed    = 0.2,

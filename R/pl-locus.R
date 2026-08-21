@@ -174,6 +174,13 @@
 #'   (default `NULL` = all isoforms, longest first).
 #' @param max_transcripts Max transcripts per gene in expand mode
 #' @param gene_biotype Keep only genes with these GTF `gene_biotype` values
+#'   (e.g. `c("protein_coding","lncRNA")`); NULL keeps all.
+#' @param exclude_genes Regular expression(s) matched against gene_name and
+#'   gene_id; matching genes are dropped entirely (e.g. `"^Gm[0-9]+$"` hides
+#'   mouse predicted Gm genes, which biotype filtering can't remove — many Gm
+#'   genes are themselves protein_coding).
+#' @param gene_label_size Gene name font size in mm; NULL (default) auto-fits
+#'   the gene panel's row height so dense panels don't stack label on label.
 #'   (e.g. \code{c("protein_coding","lncRNA")}); NULL keeps all. Ignored with a
 #'   warning when the GTF lacks the attribute.
 #'   (\code{Inf} = no limit; longest first).
@@ -341,6 +348,8 @@ plot_locus <- function(
   transcript_show = NULL,
   max_transcripts = Inf,
   gene_biotype = NULL,
+  exclude_genes = NULL,
+  gene_label_size = NULL,
   gene_color = NULL,
   read_marker_size = NULL,
   marker_alpha = 1.0,
@@ -1287,7 +1296,8 @@ plot_locus <- function(
     if (!is.null(gtf_file) && file.exists(gtf_file)) {
       gene_model <- load_gtf_genes(gtf_file, chrom, r_start, r_end, genes,
         transcript_style = transcript_style, max_transcripts = max_transcripts,
-        transcript_show = transcript_show, gene_biotype = gene_biotype)
+        transcript_show = transcript_show, gene_biotype = gene_biotype,
+        exclude_genes = exclude_genes)
     } else {
       # Auto-find GTF in current directory
       auto_gtf <- list.files(".",
@@ -1298,7 +1308,8 @@ plot_locus <- function(
         message("Auto-detected GTF: ", auto_gtf[1])
         gene_model <- load_gtf_genes(auto_gtf[1], chrom, r_start, r_end, genes,
           transcript_style = transcript_style, max_transcripts = max_transcripts,
-          transcript_show = transcript_show, gene_biotype = gene_biotype)
+          transcript_show = transcript_show, gene_biotype = gene_biotype,
+          exclude_genes = exclude_genes)
       }
     }
     # Clip genes to the viewed window so structures and labels don't stick
@@ -1408,7 +1419,7 @@ plot_locus <- function(
     n_gene_rows <- max(n_gene_rows, 1L)
   }
   if (ratios[1] > 0) {
-    label_sz <- if (n_genes_shown > 5) 1.5 else 2.2   # matches panel_genes
+    label_sz <- gene_label_size %||% 2.2   # headroom follows the requested size
     n_active <- sum(ratios > 0)
     prov_total <- sum(ratios[ratios > 0]) * 0.25 + 0.06 * (n_active - 1) + 0.4
     in_per_unit <- max(3, prov_total + 0.5) / prov_total
@@ -1419,6 +1430,21 @@ plot_locus <- function(
       if (need > ratios[1] * 0.25)
         ratios[1] <- min(need / 0.25, 8)
     }
+  }
+
+  # Auto gene-label size and UTR height from the gene panel's physical row
+  # height (final ratios): labels are fixed-mm text over data-scaled rows —
+  # taller than their row they stack onto the label above (floor 1.2mm); UTR
+  # rects below ~0.3mm read as hairlines, so the ratio rises toward CDS
+  # height, browser-style for cramped rows.
+  gene_lbl_auto <- 2.2
+  cds_eff_locus <- cds_height_ratio
+  if (ratios[1] > 0 && n_gene_rows > 0) {
+    gene_row_in <- (ratios[1] * 0.25 / n_gene_rows) * in_per_unit
+    gene_lbl_auto <- min(max(gene_row_in * 25.4 * 0.9, 1.2), 2.2)
+    utr_mm <- gene_row_in * 25.4 * exon_height * cds_height_ratio
+    if (utr_mm < 0.3)
+      cds_eff_locus <- min(1, 0.3 / (gene_row_in * 25.4 * exon_height))
   }
 
   unit_h <- 0.25
@@ -1628,7 +1654,8 @@ plot_locus <- function(
       gene_palette = gene_palette, gene_color = gene_color,
       exon_fill = exon_fill, exon_color = exon_color,
       exon_width = exon_width, exon_height = exon_height,
-      cds_height_ratio = cds_height_ratio,
+      cds_height_ratio = cds_eff_locus,
+      gene_label_size = gene_label_size %||% gene_lbl_auto,
       exon_color_by = exon_color_by,
       intron_color = intron_color, intron_width = intron_width,
       intron_style = intron_style,
@@ -2276,6 +2303,8 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
 #' @param intron_color,intron_width,intron_style Intron styling.
 #' @param arrow_color,arrow_size,arrow_type,arrow_break Strand arrow styling.
 #' @param gene_label Label type: "gene_name", "gene_id", "transcript_name", "none".
+#' @param gene_label_size Label font size (mm); NULL uses 2.2 or the caller's
+#'   auto-fit value for dense panels.
 #' @param transcript_style "collapse" or "expand".
 #' @param transcript_show Transcript names to keep in expand mode
 #'   (NULL = all).
@@ -2299,6 +2328,7 @@ panel_genes <- function(gene_model, bed_data = NULL,
     arrow_type = "open", arrow_break = 0.1,
     arrow_height_ratio = 1.0,
     gene_label = "gene_name", hide_gene_labels = FALSE,
+    gene_label_size = NULL,
     text_pos = "middle", rel_text_dist = 0.4,
     transcript_style = "collapse", transcript_show = NULL,
     max_transcripts = Inf,
@@ -2344,7 +2374,7 @@ panel_genes <- function(gene_model, bed_data = NULL,
     arrow_type = arrow_type, arrow_break = arrow_break,
     arrow_height_ratio = arrow_height_ratio,
     gene_label = if (hide_gene_labels) "none" else gene_label,
-    label_size = if (length(gene_model) > 5) 1.5 else 2.2,
+    label_size = gene_label_size %||% 2.2,
     text_pos = text_pos, rel_text_dist = rel_text_dist,
     view_start = r_start, view_end = r_end,
     exon_color_by = exon_color_by,

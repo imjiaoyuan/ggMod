@@ -576,6 +576,14 @@ locus_specs <- function() {
       "Keep only genes with these GTF gene_biotype values (comma-separated, e.g. protein_coding,lncRNA)",
       category = "Annotations"
     ),
+    flag_spec("--exclude-genes", "exclude_genes", "str_list", NULL,
+      "Drop genes whose name/id matches these regex patterns (comma-separated, e.g. ^Gm[0-9]+$)",
+      category = "Annotations"
+    ),
+    flag_spec("--gene-label-size", "gene_label_size", "num", NULL,
+      "Gene label font size in mm (default: auto-fit to the gene panel row height)",
+      category = "Annotations"
+    ),
     flag_spec("--cds-height-ratio", "cds_height_ratio", "num", 0.5,
       "UTR height relative to CDS height (default 0.5, the genome browser/)",
       validate = c(0, 1), category = "Annotations"
@@ -1193,6 +1201,14 @@ bigwig_specs <- function() {
       "Keep only genes with these GTF gene_biotype values (comma-separated, e.g. protein_coding,lncRNA)",
       category = "Annotations"
     ),
+    flag_spec("--exclude-genes", "exclude_genes", "str_list", NULL,
+      "Drop genes whose name/id matches these regex patterns (comma-separated, e.g. ^Gm[0-9]+$)",
+      category = "Annotations"
+    ),
+    flag_spec("--gene-label-size", "gene_label_size", "num", NULL,
+      "Gene label font size in mm (default: auto-fit to the gene panel row height)",
+      category = "Annotations"
+    ),
     flag_spec("--cds-height-ratio", "cds_height_ratio", "num", 0.5,
       "UTR height relative to CDS height (default 0.5, the genome browser/)",
       validate = c(0, 1), category = "Annotations"
@@ -1473,6 +1489,8 @@ parse_bigwig_args <- function(args) {
     transcript_style  = opt$transcript_style %||% "collapse",
     transcript_show   = opt$transcript_show,
     gene_biotype      = opt$gene_biotype,
+    exclude_genes     = opt$exclude_genes,
+    gene_label_size   = opt$gene_label_size,
     # --max-transcripts 0 means unlimited on the CLI; plot_bigwig wants Inf
     max_transcripts   = if (is.null(opt$max_transcripts) ||
                             opt$max_transcripts == 0) Inf else opt$max_transcripts,

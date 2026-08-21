@@ -46,7 +46,10 @@
 #'   consistent shape on every gene; lower this (e.g. 0.5) for smaller marks.
 #' @param gene_label Column used for gene labels: \code{"gene_name"},
 #'   \code{"gene_id"}, \code{"transcript_name"}, or \code{"none"}.
-#' @param label_size Text size for gene name labels.
+#' @param label_size Text size for gene name labels. Callers that know the
+#'   panel's inch-per-row scale should pre-shrink this for dense panels: the
+#'   label has a fixed physical size (mm) while rows scale with the panel, so
+#'   a label taller than its row stacks onto the label above it.
 #' @param label_color Text colour for gene name labels.
 #' @param label_face Font face for gene labels.
 #' @param show_gene_len If \code{TRUE} (default), append gene length and strand
