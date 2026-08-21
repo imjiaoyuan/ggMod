@@ -58,6 +58,15 @@ source(file.path(app_dir, "server.R"), local = TRUE)
 
 options(shiny.maxRequestSize = 200 * 1024^2)
 
+# Headless-safe: runApp() defaults to launching a browser in interactive
+# sessions, and browseURL() aborts the whole app when the session has no
+# browser configured (SSH console: options("browser") is ""). Opt out only
+# in that case — RStudio's viewer sets shiny.launch.browser and is untouched.
+if (interactive() && !nzchar(getOption("browser") %||% "") &&
+    is.null(getOption("shiny.launch.browser"))) {
+  options(shiny.launch.browser = FALSE)
+}
+
 # Standalone launch (Rscript or source()): pick the port and serve. When an
 # outer runner (runApp()/RStudio Run App) sourced this file, hand the app
 # object back instead — the runner controls the port and the browser.
