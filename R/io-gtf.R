@@ -220,6 +220,9 @@ reduce_interval_df <- function(df) {
 #'   (\code{Inf} = no limit). Transcripts are kept longest-first.
 #' @param gene_biotype Optional character vector of gene_biotypes to keep
 #'   (e.g. \code{"protein_coding"}); NULL keeps all.
+#' @param exclude_genes Optional regular expression(s) matched against
+#'   gene_name and gene_id; matching genes are dropped entirely (e.g.
+#'   \code{"^Gm[0-9]+$"} hides mouse predicted Gm genes). NULL keeps all.
 #' @return List of gene entries: id, start, end, strand, exons, cds, and (in
 #'   expand mode) a \code{transcripts} list.
 #' @seealso [plot_metagene_genes()] for gene-body aggregation
@@ -229,7 +232,8 @@ load_gtf_genes <- function(gtf_file, chrom, region_start, region_end,
                            transcript_style = "collapse",
                            transcript_show = NULL,
                            max_transcripts = Inf,
-                           gene_biotype = NULL) {
+                           gene_biotype = NULL,
+                           exclude_genes = NULL) {
   if (!file.exists(gtf_file)) {
     warning("GTF file not found: ", gtf_file)
     return(NULL)
@@ -278,6 +282,23 @@ load_gtf_genes <- function(gtf_file, chrom, region_start, region_end,
     } else {
       keep <- nzchar(bt) & bt %in% gene_biotype
       raw <- raw[keep, , drop = FALSE]
+      if (nrow(raw) == 0) return(NULL)
+    }
+  }
+
+  # Drop genes by name/id pattern (e.g. exclude_genes = "^Gm[0-9]+$" for the
+  # mouse predicted genes that protein_coding biotype filtering can't remove —
+  # 1300+ Gm genes are themselves protein_coding). Same pre-merge position as
+  # the biotype filter.
+  if (!is.null(exclude_genes)) {
+    drop <- rep(FALSE, nrow(raw))
+    for (pat in exclude_genes) {
+      hit_nm <- !is.na(raw$gene_name) & grepl(pat, raw$gene_name)
+      hit_id <- !is.na(raw$gene_id) & grepl(pat, raw$gene_id)
+      drop <- drop | hit_nm | hit_id
+    }
+    if (any(drop)) {
+      raw <- raw[!drop, , drop = FALSE]
       if (nrow(raw) == 0) return(NULL)
     }
   }

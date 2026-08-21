@@ -13,7 +13,8 @@ load_gtf_genes(
   transcript_style = "collapse",
   transcript_show = NULL,
   max_transcripts = Inf,
-  gene_biotype = NULL
+  gene_biotype = NULL,
+  exclude_genes = NULL
 )
 }
 \arguments{
@@ -40,6 +41,10 @@ warning.}
 
 \item{gene_biotype}{Optional character vector of gene_biotypes to keep
 (e.g. \code{"protein_coding"}); NULL keeps all.}
+
+\item{exclude_genes}{Optional regular expression(s) matched against
+gene_name and gene_id; matching genes are dropped entirely (e.g.
+\code{"^Gm[0-9]+$"} hides mouse predicted Gm genes). NULL keeps all.}
 }
 \value{
 List of gene entries: id, start, end, strand, exons, cds, and (in

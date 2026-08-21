@@ -145,3 +145,39 @@ test_that("load_gtf_genes expand/collapse share union exons", {
   expect_equal(sort(paste(gm_e[[1]]$exons$start, gm_e[[1]]$exons$end)),
                sort(paste(gm_c[[1]]$exons$start, gm_c[[1]]$exons$end)))
 })
+
+# ---- gene_biotype / exclude_genes filtering ----
+
+test_that("load_gtf_genes gene_biotype keeps matching biotypes", {
+  gtf <- ma_human_gtf()
+  skip_if(is.null(gtf), "multi-transcript GTF not available")
+  gm <- load_gtf_genes(gtf, "chr12", 6534512L, 6538374L, "GAPDH",
+                       gene_biotype = "protein_coding")
+  expect_length(gm, 1L)  # GAPDH is protein_coding
+})
+
+test_that("load_gtf_genes gene_biotype drops non-matching biotypes", {
+  gtf <- ma_human_gtf()
+  skip_if(is.null(gtf), "multi-transcript GTF not available")
+  gm <- load_gtf_genes(gtf, "chr12", 6534512L, 6538374L, "GAPDH",
+                       gene_biotype = "lncRNA")
+  expect_null(gm)
+})
+
+test_that("load_gtf_genes exclude_genes drops regex-matched genes", {
+  gtf <- ma_human_gtf()
+  skip_if(is.null(gtf), "multi-transcript GTF not available")
+  expect_null(load_gtf_genes(gtf, "chr12", 6534512L, 6538374L, "GAPDH",
+                             exclude_genes = "^GAPDH$"))
+  # non-matching pattern keeps the gene
+  gm <- load_gtf_genes(gtf, "chr12", 6534512L, 6538374L, "GAPDH",
+                       exclude_genes = "^ZZZ_NO_MATCH")
+  expect_length(gm, 1L)
+})
+
+test_that("load_gtf_genes exclude_genes matches gene_id too", {
+  gtf <- ma_human_gtf()
+  skip_if(is.null(gtf), "multi-transcript GTF not available")
+  expect_null(load_gtf_genes(gtf, "chr12", 6534512L, 6538374L, "GAPDH",
+                             exclude_genes = "^ENSG"))
+})
