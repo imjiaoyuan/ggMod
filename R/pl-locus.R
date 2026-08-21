@@ -181,6 +181,9 @@
 #'   genes are themselves protein_coding).
 #' @param gene_label_size Gene name font size in mm; NULL (default) auto-fits
 #'   the gene panel's row height so dense panels don't stack label on label.
+#' @param max_reads Cap on reads drawn in the reads panel per sample
+#'   (leftmost first); NULL draws all. Aggregate panels (smooth/coverage)
+#'   always use the full read set.
 #'   (e.g. \code{c("protein_coding","lncRNA")}); NULL keeps all. Ignored with a
 #'   warning when the GTF lacks the attribute.
 #'   (\code{Inf} = no limit; longest first).
@@ -350,6 +353,7 @@ plot_locus <- function(
   gene_biotype = NULL,
   exclude_genes = NULL,
   gene_label_size = NULL,
+  max_reads = NULL,
   gene_color = NULL,
   read_marker_size = NULL,
   marker_alpha = 1.0,
@@ -515,7 +519,6 @@ plot_locus <- function(
   }
   labels <- labels %||% default_labels(bam_paths)
   if (is.null(names(colors))) names(colors) <- labels
-  if (is.null(read_marker_size)) read_marker_size <- if (n_samples == 1) 2.0 else 1.5
 
   parsed <- parse_interval(region)
   if (is.null(parsed)) {
@@ -994,36 +997,54 @@ plot_locus <- function(
       }
     }
 
+    # Display-only read subsampling: cap the reads panel to the first
+    # max_reads reads (leftmost first) per sample. Aggregate panels
+    # (smooth/coverage/mod-space) keep the full set — full_meth is finalized
+    # through the identical pipeline and collected below, so subsampling
+    # changes only what the reads panel draws.
+    full_meth <- meth_df
+    if (!is.null(max_reads) && nrow(reads) > max_reads) {
+      ord <- order(reads$start, reads$end)
+      keep_ids <- reads$id[ord[seq_len(max_reads)]]
+      reads <- reads[reads$id %in% keep_ids, , drop = FALSE]
+      meth_df <- meth_df[meth_df$id %in% keep_ids, , drop = FALSE]
+      message(sprintf("  reads panel subsampled to %d of %d reads (max_reads)",
+                      max_reads, length(ord)))
+    }
+
     # Read packing: shared by BAM and .modcalls paths
     packed <- pack_reads(reads)
     packed$ypos <- packed$ypos + pack_base
     n_rows <- if (nrow(packed) > 0) max(packed$ypos) - pack_base + 1L else 0L
     pack_base <- pack_base + n_rows + 1L
 
-    # Add numeric call code for smoother
-    if (nrow(meth_df) > 0) {
-      code_map <- c("modified" = 1L, "canonical" = -1L, "ambiguous" = 0L)
-      meth_df$call_code <- code_map[as.character(meth_df$call)]
-      meth_df$call_code[is.na(meth_df$call_code)] <- 0L
-    } else {
-      meth_df$call_code <- integer(0)
+    # Shared per-sample finalizer: numeric call code, per-read mod filtering,
+    # sample tagging. Applied identically to the display copy (meth_df) and
+    # the aggregate copy (full_meth) so the two never diverge structurally.
+    finalize_meth <- function(md) {
+      if (nrow(md) > 0) {
+        code_map <- c("modified" = 1L, "canonical" = -1L, "ambiguous" = 0L)
+        md$call_code <- code_map[as.character(md$call)]
+        md$call_code[is.na(md$call_code)] <- 0L
+        if (!is.null(min_calls_per_read) || !is.null(min_mods_frac) ||
+            !is.null(max_mods_frac)) {
+          md <- filter_by_read(md,
+            min_calls = min_calls_per_read,
+            min_frac  = min_mods_frac,
+            max_frac  = max_mods_frac
+          )
+        }
+        if (nrow(md) > 0) {
+          md$sample <- labels[s]
+          md$color <- colors[s]
+        }
+      } else {
+        md$call_code <- integer(0)
+      }
+      md
     }
-
-    # Per-read modification filtering
-    if (nrow(meth_df) > 0 && (!is.null(min_calls_per_read) || !is.null(min_mods_frac) || !is.null(max_mods_frac))) {
-      meth_df <- filter_by_read(meth_df,
-        min_calls = min_calls_per_read,
-        min_frac  = min_mods_frac,
-        max_frac  = max_mods_frac
-      )
-    }
-
-    # Collect for mod-space
-    if (nrow(meth_df) > 0) {
-      meth_df$sample <- labels[s]
-      meth_df$color <- colors[s]
-    }
-    all_meth_for_modspace[[s]] <- meth_df
+    meth_df <- finalize_meth(meth_df)
+    all_meth_for_modspace[[s]] <- finalize_meth(full_meth)
 
     all_data[[s]] <- list(
       label = labels[s], color = colors[s], reads = packed,
@@ -1630,7 +1651,13 @@ plot_locus <- function(
       newstyle_unmeth_shape = newstyle_unmeth_shape,
       newstyle_size = newstyle_size,
       newstyle_alpha = newstyle_alpha,
-      read_marker_size = read_marker_size, marker_alpha = marker_alpha,
+      read_marker_size = read_marker_size %||% {
+        # Auto marker size scales with read-panel density: fixed-mm dots over
+        # rows that compress as total_rows grows merge into colour bands once
+        # the dot outgrows its row (~sqrt keeps the shrink gentle; floor 0.5).
+        base <- if (n_samples == 1) 2.0 else 1.5
+        min(base, max(0.5, base * sqrt(120 / max(total_rows, 120))))
+      }, marker_alpha = marker_alpha,
       SHAPE = SHAPE, meth_shape = meth_shape, unmeth_shape = unmeth_shape,
       meth_color = meth_color, meth_fill = meth_fill,
       unmeth_fill = unmeth_fill, unmeth_alpha = unmeth_alpha,

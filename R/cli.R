@@ -584,6 +584,10 @@ locus_specs <- function() {
       "Gene label font size in mm (default: auto-fit to the gene panel row height)",
       category = "Annotations"
     ),
+    flag_spec("--max-reads", "max_reads", "int", NULL,
+      "Cap reads drawn in the reads panel per sample, leftmost first (default: all)",
+      validate = c(1, 1e9), category = "Reads"
+    ),
     flag_spec("--cds-height-ratio", "cds_height_ratio", "num", 0.5,
       "UTR height relative to CDS height (default 0.5, the genome browser/)",
       validate = c(0, 1), category = "Annotations"
