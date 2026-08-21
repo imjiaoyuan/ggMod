@@ -57,6 +57,11 @@ split_csv <- function(x) {
   trimws(strsplit(x, ",", fixed = TRUE)[[1]])
 }
 
+csv_or_null <- function(x) {
+  v <- split_csv(x)
+  if (length(v)) v else NULL
+}
+
 existing_paths <- function(x) {
   vapply(x, function(p) file.exists(p) && !dir.exists(p), logical(1))
 }
@@ -378,6 +383,8 @@ run_locus <- function(s, cache) {
         mods = mods,
         labels = labels,
         gtf_file = if (nzchar(s$gtf_file %||% "")) s$gtf_file else NULL,
+        gene_biotype = csv_or_null(s$gene_biotype),
+        exclude_genes = csv_or_null(s$exclude_genes),
         rna_mode = isTRUE(s$rna_mode),
         meth_thresh = s$meth_thresh, can_thresh = s$can_thresh,
         smooth_func = s$smooth_func,
@@ -403,6 +410,8 @@ run_locus <- function(s, cache) {
         region = paste0(parsed$chrom, ":", parsed$start, "-", parsed$end),
         mods = mods, labels = labels,
         gtf_file = if (nzchar(s$gtf_file %||% "")) s$gtf_file else NULL,
+        gene_biotype = csv_or_null(s$gene_biotype),
+        exclude_genes = csv_or_null(s$exclude_genes),
         rna_mode = isTRUE(s$rna_mode),
         meth_thresh = s$meth_thresh, can_thresh = s$can_thresh,
         smooth_func = s$smooth_func,
@@ -470,6 +479,8 @@ run_bigwig <- function(s) {
       bw_labels = if (nzchar(s$bw_labels %||% "")) strsplit(s$bw_labels, ",")[[1]] else NULL,
       bw_colors = if (nzchar(s$bw_colors %||% "")) strsplit(s$bw_colors, ",")[[1]] else NULL,
       gtf_file = if (nzchar(s$gtf_file %||% "")) s$gtf_file else NULL,
+      gene_biotype = csv_or_null(s$gene_biotype),
+      exclude_genes = csv_or_null(s$exclude_genes),
       show_gene_track = isTRUE(s$show_gene_track),
       theme = s$theme,
       heatmap = isTRUE(s$heatmap),
@@ -596,6 +607,12 @@ build_locus_code <- function(s) {
     else paste0("bam_files = c(", paste(qq(s$bam_files), collapse = ", "), ")"),
     paste0("region = ", qq(s$region)),
     if (nzchar(s$gtf_file %||% "")) paste0("gtf_file = ", qq(s$gtf_file)),
+    if (length(split_csv(s$gene_biotype)) == 1)
+      paste0("gene_biotype = ", qq(s$gene_biotype))
+    else if (length(split_csv(s$gene_biotype)) > 1)
+      paste0("gene_biotype = c(", paste(qq(split_csv(s$gene_biotype)), collapse = ", "), ")"),
+    if (nzchar(s$exclude_genes %||% ""))
+      paste0("exclude_genes = ", qq(trimws(s$exclude_genes))),
     if (nzchar(s$mods %||% "")) paste0("mods = ", qq(s$mods)),
     if (isTRUE(s$rna_mode)) "rna_mode = TRUE",
     paste0("meth_thresh = ", s$meth_thresh),
@@ -627,6 +644,12 @@ build_bigwig_code <- function(s) {
     if (nzchar(s$bw_labels %||% ""))
       paste0("bw_labels = c(", paste(qq(strsplit(s$bw_labels, ",")[[1]]), collapse = ", "), ")"),
     if (nzchar(s$gtf_file %||% "")) paste0("gtf_file = ", qq(s$gtf_file)),
+    if (length(split_csv(s$gene_biotype)) == 1)
+      paste0("gene_biotype = ", qq(s$gene_biotype))
+    else if (length(split_csv(s$gene_biotype)) > 1)
+      paste0("gene_biotype = c(", paste(qq(split_csv(s$gene_biotype)), collapse = ", "), ")"),
+    if (nzchar(s$exclude_genes %||% ""))
+      paste0("exclude_genes = ", qq(trimws(s$exclude_genes))),
     paste0("theme = ", qq(s$theme)),
     if (isTRUE(s$heatmap)) "heatmap = TRUE",
     paste0("y_scale = ", qq(s$y_scale)),

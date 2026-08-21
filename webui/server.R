@@ -34,7 +34,11 @@ build_inspector <- function(mode, s, session) {
         shiny::textInput("bam_files", NULL,
           value = paste(s$bam_files, collapse = ", "), width = "100%"),
         inp_label("GTF (optional)"),
-        shiny::textInput("gtf_file", NULL, value = s$gtf_file %||% "", width = "100%")
+        shiny::textInput("gtf_file", NULL, value = s$gtf_file %||% "", width = "100%"),
+        inp_label("Gene biotype filter (comma-separated, e.g. protein_coding,lncRNA)"),
+        shiny::textInput("gene_biotype", NULL, value = s$gene_biotype %||% "", width = "100%"),
+        inp_label("Exclude genes (regex, e.g. ^Gm[0-9]+$)"),
+        shiny::textInput("exclude_genes", NULL, value = s$exclude_genes %||% "", width = "100%")
       ),
       fieldset("MODULATION & FILTER",
         inp_label("Modifications"),
@@ -87,7 +91,11 @@ build_inspector <- function(mode, s, session) {
         inp_label("Track colors (comma-separated hex, optional)"),
         shiny::textInput("bw_colors", NULL, value = s$bw_colors %||% "", width = "100%"),
         inp_label("GTF (gene track, optional)"),
-        shiny::textInput("bw_gtf", NULL, value = s$gtf_file %||% "", width = "100%")
+        shiny::textInput("bw_gtf", NULL, value = s$gtf_file %||% "", width = "100%"),
+        inp_label("Gene biotype filter (comma-separated, e.g. protein_coding,lncRNA)"),
+        shiny::textInput("bw_biotype", NULL, value = s$gene_biotype %||% "", width = "100%"),
+        inp_label("Exclude genes (regex, e.g. ^Gm[0-9]+$)"),
+        shiny::textInput("bw_exclude", NULL, value = s$exclude_genes %||% "", width = "100%")
       ),
       fieldset("RENDERING",
         shiny::div(class = "dual",
@@ -221,6 +229,8 @@ server <- function(input, output, session) {
       list(region = reg,
         bam_files = split_csv(pick("bam_files", paste(s$bam_files, collapse = ", "))),
         gtf_file  = pick("gtf_file", s$gtf_file %||% d$gtf_file),
+        gene_biotype = pick("gene_biotype", s$gene_biotype %||% ""),
+        exclude_genes = pick("exclude_genes", s$exclude_genes %||% ""),
         mods = mods_of("mods", s$mods %||% d$mods),
         rna_mode = isTRUE(pick("rna_mode", isTRUE(s$rna_mode))),
         meth_thresh = num("meth_thresh", s$meth_thresh %||% d$meth_thresh),
@@ -240,6 +250,8 @@ server <- function(input, output, session) {
         bw_labels = pick("bw_labels", s$bw_labels %||% ""),
         bw_colors = pick("bw_colors", s$bw_colors %||% ""),
         gtf_file = pick("bw_gtf", s$gtf_file %||% d$gtf_file),
+        gene_biotype = pick("bw_biotype", s$gene_biotype %||% ""),
+        exclude_genes = pick("bw_exclude", s$exclude_genes %||% ""),
         theme = pick("bw_theme", s$theme %||% d$theme),
         heatmap = isTRUE(pick("bw_heatmap", isTRUE(s$heatmap))),
         y_scale = pick("bw_yscale", s$y_scale %||% d$y_scale),
