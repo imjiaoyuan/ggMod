@@ -46,6 +46,10 @@ build_inspector <- function(mode, s, session) {
           choices = if (isTRUE(s$rna_mode %||% d$rna_mode)) MOD_RNA else MOD_DNA,
           selected = s$mods %||% d$mods, multiple = TRUE, width = "100%"),
         shiny::checkboxInput("rna_mode", "RNA mode (m6A/m5C naming)", isTRUE(s$rna_mode %||% d$rna_mode)),
+        shiny::checkboxInput("show_ambiguous", "Show ambiguous calls (gray dots; stats unaffected)",
+          isTRUE(s$show_ambiguous %||% d$show_ambiguous)),
+        shiny::checkboxInput("exon_filter", "RNA exon-only marks (needs GTF)",
+          isTRUE(s$exon_filter %||% d$exon_filter)),
         inp_label("Prob thresholds"),
         shiny::div(class = "dual",
           shiny::tags$span("meth",
@@ -243,6 +247,8 @@ server <- function(input, output, session) {
         color_preset = pick("color_preset", s$color_preset %||% d$color_preset),
         show_gene = isTRUE(s$show_gene), show_smoothed = isTRUE(s$show_smoothed),
         show_read = isTRUE(s$show_read), show_canonical = isTRUE(s$show_canonical),
+        show_ambiguous = isTRUE(pick("show_ambiguous", isTRUE(s$show_ambiguous))),
+        exon_filter = isTRUE(pick("exon_filter", isTRUE(s$exon_filter))),
         show_link = isTRUE(s$show_link), show_coverage = isTRUE(s$show_coverage))
     } else if (mode == "bigwig") {
       list(region = reg,
@@ -381,6 +387,8 @@ server <- function(input, output, session) {
         shiny::updateTextInput(session, "gtf_file", value = d$gtf_file)
         shiny::updateSelectInput(session, "mods", selected = d$mods)
         shiny::updateCheckboxInput(session, "rna_mode", value = FALSE)
+        shiny::updateCheckboxInput(session, "show_ambiguous", value = TRUE)
+        shiny::updateCheckboxInput(session, "exon_filter", value = TRUE)
         shiny::updateNumericInput(session, "meth_thresh", value = d$meth_thresh)
         shiny::updateNumericInput(session, "can_thresh", value = d$can_thresh)
         shiny::updateNumericInput(session, "min_mapq", value = d$min_mapq)

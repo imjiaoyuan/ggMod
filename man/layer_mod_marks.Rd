@@ -17,7 +17,11 @@ layer_mod_marks(
   can_size = 0.5,
   alpha = 0.7,
   can_alpha = 0.3,
-  can_color = "#999999"
+  can_color = "#999999",
+  show_ambiguous = TRUE,
+  amb_color = "#999999",
+  amb_size = NULL,
+  amb_alpha = 0.5
 )
 }
 \arguments{
@@ -49,6 +53,15 @@ sample, using \code{sample_colors}).}
 \item{can_alpha}{Transparency for canonical marks}
 
 \item{can_color}{Color for canonical marks}
+
+\item{show_ambiguous}{Draw between-threshold ("ambiguous") marks as small
+gray dots (never used by statistics)}
+
+\item{amb_color}{Color for ambiguous marks}
+
+\item{amb_size}{Point size for ambiguous marks (NULL = can_size)}
+
+\item{amb_alpha}{Transparency for ambiguous marks}
 }
 \value{
 A ggplot2 layer object

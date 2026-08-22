@@ -780,7 +780,8 @@ plots). `region = "chr:start-end"` (1-based, inclusive).
 | Argument | Default | Meaning / implementation |
 |---|---|---|
 | `mods` | `NULL` | Mod types to display; `NULL` = all found |
-| `meth_thresh`, `can_thresh` | `0.8` | Dual-threshold classification at read time; calls between are ambiguous and dropped |
+| `meth_thresh`, `can_thresh` | `0.8` | Dual-threshold classification at read time; calls between are ambiguous, drawn as gray reads-panel dots when `show_ambiguous = TRUE` and never counted in statistics |
+| `exon_filter` | `TRUE` | With `rna_mode` + `gtf_file`, keep only calls inside annotated exons; `FALSE` keeps intronic calls too (gene track unaffected) |
 | `min_mapq` | `0` | Drop reads with MAPQ below this |
 | `min_calls_per_read` | `NULL` | Per-read call-count filter (`filter_by_read`) |
 | `min_mods_frac`, `max_mods_frac` | `NULL` | Per-read modified-fraction bounds |
@@ -794,16 +795,18 @@ plots). `region = "chr:start-end"` (1-based, inclusive).
 |---|---|---|
 | `skip_align_plot` | `FALSE` | Hide the reads panel entirely |
 | `show_read_lines` | `TRUE` | Read backbone lines (`geom_segment` per read) |
-| `read_linewidth`, `read_alpha`, `read_line_type` | `0.6`, `0.4`, `"solid"` | Backbone style |
+| `read_linewidth`, `read_alpha`, `read_line_type` | `0.7`, `0.55`, `"solid"` | Backbone style |
 | `read_line_color` | `NULL` | Backbone colour override; `NULL` = per-sample palette |
 | `show_canonical` | `TRUE` | Draw canonical (hollow) marks |
+| `show_ambiguous` | `TRUE` | Draw between-threshold calls as small gray dots; display-only, never enters statistics |
+| `amb_color`, `amb_size`, `amb_alpha` | `"#999999"`, `NULL`, `0.5` | Ambiguous mark style (`NULL` size = canonical size) |
 | `shape` | `"circle"` | Global mark shape (`"triangle"`, `"square"`) |
 | `meth_shape`, `unmeth_shape` | `NULL` | Per-class shape override (`NULL` = follow `shape`) |
 | `read_marker_size` | `NULL` | Mark size (auto-scales with rows when `NULL`) |
 | `max_reads` | `NULL` | Cap reads drawn per sample, leftmost first; the smoothed/coverage panels always use the full read set |
 | `marker_alpha` | `1` | Mark transparency |
 | `meth_fill`, `meth_color` | `NULL` | Modified mark fill/outline; `NULL` = registry mod colours |
-| `unmeth_fill`, `unmeth_size`, `unmeth_alpha` | `"#000000"`, `NULL`, `0.3` | Canonical mark style |
+| `unmeth_fill`, `unmeth_size`, `unmeth_alpha` | `"#000000"`, `NULL`, `0.45` | Canonical mark style |
 | `can_marker_color` | `"#000000"` | Canonical mark outline |
 | `reads_mask` | `NULL` | Comma intervals `"start-end,..."` to grey out |
 | `read_newstyle` | `FALSE` | Accessible two-colour mode (magenta/blue, colour-blind safe) |
@@ -1237,9 +1240,13 @@ attached width/height attributes.
 ## Plot semantics
 
 - **Dual thresholds.** `probability >= meth_thresh` → modified;
-  `probability <= 1 - can_thresh` → canonical; between → ambiguous and
-  dropped (unless `keep_ambiguous = TRUE`). Defaults 0.8/0.8.
-  `auto_threshold()` estimates both from the score distribution.
+  `probability <= 1 - can_thresh` → canonical; between → ambiguous.
+  Ambiguous calls are drawn as small gray dots in the reads panel
+  (`show_ambiguous = TRUE` by default, `--no-ambiguous` to hide) and are
+  always excluded from smoothed statistics, mod-space layout and masking;
+  readers drop them unless called with `keep_ambiguous = TRUE`.
+  Defaults 0.8/0.8. `auto_threshold()` estimates both from the score
+  distribution.
 - **Mod-space.** Genomic coordinates compress to the dense rank of called
   positions; the link panel maps between the two axes. Mod-space positions
   beyond `max_ticks` are thinned by a constant stride

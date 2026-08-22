@@ -107,6 +107,30 @@ test_that("read_modkit_extract builds reads/meth with BAM-path semantics", {
   expect_equal(x$reads$n_mods[x$reads$id == "r1"], 2L)
 })
 
+test_that("read_modkit_extract keep_ambiguous keeps the band rows", {
+  tf <- file.path(tempdir(), "mini_extract_amb.txt.gz")
+  write_extract(tf, c(
+    ex_row("r1", 999L, "m", 0.9, "C"),
+    ex_row("r1", 1499L, "-", 0.95, "C"),
+    ex_row("r2", 1200L, "h", 0.5, "C"),   # ambiguous band at 0.8/0.8
+    ex_row("r3", 1300L, "-", 0.6, "C"),   # ambiguous canonical
+    ex_row("r4", 1400L, "a", 0.99, "A")
+  ))
+  on.exit(unlink(tf), add = TRUE)
+  clear_extract_cache()
+
+  x <- read_modkit_extract(tf, "chr1", 1000L, 2000L, keep_ambiguous = TRUE)
+  # r2's band row survives as an explicit ambiguous call with resolved name
+  expect_equal(as.character(x$meth$call[x$meth$id == "r2"]), "ambiguous")
+  expect_equal(as.character(x$meth$mod_name[x$meth$id == "r2"]), "5hmC")
+  # dash rows below can_thresh are dropped in both modes, never ambiguous
+  expect_equal(as.character(x$meth$call[x$meth$id == "r3"]), character(0))
+  # unambiguous rows unchanged
+  expect_setequal(as.character(x$meth$call[x$meth$id == "r1"]),
+                  c("modified", "canonical"))
+  expect_equal(as.character(x$meth$call[x$meth$id == "r4"]), "modified")
+})
+
 test_that("canonical rows expand to the first matching in-file mod", {
   tf <- file.path(tempdir(), "mini_extract2.txt.gz")
   write_extract(tf, c(

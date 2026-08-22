@@ -16,8 +16,8 @@ plot_locus(
   can_thresh = 0.8,
   window = 100,
   panel_ratios = NULL,
-  read_linewidth = 0.6,
-  read_alpha = 0.4,
+  read_linewidth = 0.7,
+  read_alpha = 0.55,
   shape = c("circle", "triangle", "square"),
   colors = NULL,
   labels = NULL,
@@ -30,6 +30,10 @@ plot_locus(
   smooth_window_step = 1,
   smooth_func = c("hanning", "hamming", "bartlett", "blackman", "flat"),
   show_canonical = TRUE,
+  show_ambiguous = TRUE,
+  amb_color = "#999999",
+  amb_size = NULL,
+  amb_alpha = 0.5,
   show_mod_link = TRUE,
   show_raw_stat = FALSE,
   show_smoothed = TRUE,
@@ -79,7 +83,7 @@ plot_locus(
   meth_fill = NULL,
   unmeth_fill = "#000000",
   meth_color = NULL,
-  unmeth_alpha = 0.3,
+  unmeth_alpha = 0.45,
   unmeth_size = NULL,
   show_read_lines = TRUE,
   read_line_type = "solid",
@@ -148,7 +152,8 @@ plot_locus(
   coverage_ymin = NULL,
   coverage_ymax = NULL,
   max_masked_frac = NULL,
-  rna_mode = FALSE
+  rna_mode = FALSE,
+  exon_filter = TRUE
 )
 }
 \arguments{
@@ -181,7 +186,9 @@ match (or a single file is recycled). Mutually exclusive with
 \item{meth_thresh}{Probability threshold for modified calls (0-1).}
 
 \item{can_thresh}{Probability threshold for canonical calls (0-1).
-Calls between `1 - can_thresh` and `meth_thresh` are filtered as ambiguous.}
+Calls between `1 - can_thresh` and `meth_thresh` are classed as
+ambiguous: drawn as small gray reads-panel marks when
+`show_ambiguous = TRUE` (default) and always excluded from statistics.}
 
 \item{window}{Frequency window size in bp.}
 
@@ -216,6 +223,16 @@ defaults.}
 `"bartlett"`, `"blackman"`, or `"flat"`.}
 
 \item{show_canonical}{Show canonical (unmodified) marks.}
+
+\item{show_ambiguous}{Show between-threshold ("ambiguous") marks as small
+gray dots in the reads panel. Display-only: ambiguous calls never enter
+smoothed statistics, mod-space layout, or masking.}
+
+\item{amb_color}{Color for ambiguous marks.}
+
+\item{amb_size}{Point size for ambiguous marks (`NULL` = canonical size).}
+
+\item{amb_alpha}{Transparency for ambiguous marks.}
 
 \item{show_mod_link}{Show mod-space link panel.}
 
@@ -517,6 +534,10 @@ labels on wide/long regions. Default 10.}
 
 \item{rna_mode}{Read BAMs as RNA modifications via [read_rna_bam()]:
 renames mod codes to m6A/m5C/... and enables exon-only GTF filtering.}
+
+\item{exon_filter}{With `rna_mode` and a `gtf_file`, keep only modification
+calls inside annotated exons (default). `FALSE` disables the mark
+filter; the gene track is drawn from the GTF either way.}
 }
 \value{
 A ggplot object with attributes `width` and `height`.

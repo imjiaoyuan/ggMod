@@ -51,13 +51,16 @@ Rscript ggMod.R <bam1,bam2,...> --gene NAME --gtf annot.gtf [options]
 | `--variants` | str | — | VCF (`.vcf.gz` + `.tbi`) for variant markers |
 | `--splitvar` | str | — | Split reads by variant allele |
 | `--min-mapq` | int | 0 | Minimum mapping quality |
+| `--ambiguous` / `--no-ambiguous` | flag | on | Keep between-threshold calls; draw them as gray dots (never counted in statistics) |
+| `--no-exon-filter` | neg_flag | off | Disable RNA exon-only mark filtering (`--rna` + `--gtf`; gene track unaffected) |
 
 Dual-threshold filtering:
 
 ```
 prob ≥ meth-thresh      → "modified"   (filled marks)
 prob ≤ 1 − can-thresh   → "canonical"  (open marks)
-otherwise               → "ambiguous"  (dropped)
+otherwise               → "ambiguous"  (gray dots; --no-ambiguous drops them;
+                                    never counted in statistics)
 ```
 
 ### Display
@@ -70,6 +73,9 @@ otherwise               → "ambiguous"  (dropped)
 | `--smooth-window-size` | int | auto | Smoothing window (2–1000) |
 | `--raw-stat` / `--no-raw-stat` | flag | off | Per-read probability panel |
 | `--no-canonical` | neg_flag | — | Hide canonical marks |
+| `--amb-color` | str | `#999999` | Ambiguous mark colour |
+| `--amb-size` | num | — | Ambiguous mark size |
+| `--amb-alpha` | num | 0.5 | Ambiguous mark transparency |
 | `--mod-link` / `--no-mod-link` | flag | on | Mod-space link panel |
 | `--heatmap` / `--no-heatmap` | flag | off | Smoothed heatmap mode |
 | `--plot-coverage` | str | — | BAM path for coverage track |

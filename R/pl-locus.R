@@ -28,7 +28,9 @@
 #' @param mods Modification types to display (e.g. `"5mC"`). `NULL` shows all.
 #' @param meth_thresh Probability threshold for modified calls (0-1).
 #' @param can_thresh Probability threshold for canonical calls (0-1).
-#'   Calls between `1 - can_thresh` and `meth_thresh` are filtered as ambiguous.
+#'   Calls between `1 - can_thresh` and `meth_thresh` are classed as
+#'   ambiguous: drawn as small gray reads-panel marks when
+#'   `show_ambiguous = TRUE` (default) and always excluded from statistics.
 #' @param colors Sample color vector (hex). Recycled if shorter than n_samples.
 #' @param labels Sample display labels. Defaults to BAM filenames.
 #' @param min_mapq Minimum mapping quality. Reads below this are filtered out.
@@ -39,6 +41,12 @@
 #' @section Reads panel (`panel_reads`):
 #' @param skip_align_plot Hide read alignment panel entirely.
 #' @param show_canonical Show canonical (unmodified) marks.
+#' @param show_ambiguous Show between-threshold ("ambiguous") marks as small
+#'   gray dots in the reads panel. Display-only: ambiguous calls never enter
+#'   smoothed statistics, mod-space layout, or masking.
+#' @param amb_color Color for ambiguous marks.
+#' @param amb_size Point size for ambiguous marks (`NULL` = canonical size).
+#' @param amb_alpha Transparency for ambiguous marks.
 #' @param read_linewidth Read backbone line width.
 #' @param read_alpha Read backbone transparency.
 #' @param read_line_type Read backbone line type (`"solid"`, `"dashed"`, etc.).
@@ -227,6 +235,9 @@
 #' @param panel_label_size Panel label text size (default 3.5).
 #' @param rna_mode Read BAMs as RNA modifications via [read_rna_bam()]:
 #'   renames mod codes to m6A/m5C/... and enables exon-only GTF filtering.
+#' @param exon_filter With `rna_mode` and a `gtf_file`, keep only modification
+#'   calls inside annotated exons (default). `FALSE` disables the mark
+#'   filter; the gene track is drawn from the GTF either way.
 #' @param theme ggplot2 theme: `"bw"`, `"classic"`, `"minimal"`, `"dark"`,
 #'   `"light"`, `"void"`, `"nanopre"`, `"track"`, or `"chrom"`.
 #' @param no_text Remove all text labels from the plot.
@@ -300,8 +311,8 @@ plot_locus <- function(
   can_thresh = 0.8,
   window = 100,
   panel_ratios = NULL,
-  read_linewidth = 0.6,
-  read_alpha = 0.4,
+  read_linewidth = 0.7,
+  read_alpha = 0.55,
   shape = c("circle", "triangle", "square"),
   colors = NULL,
   labels = NULL,
@@ -314,6 +325,10 @@ plot_locus <- function(
   smooth_window_step = 1,
   smooth_func = c("hanning", "hamming", "bartlett", "blackman", "flat"),
   show_canonical = TRUE,
+  show_ambiguous = TRUE,
+  amb_color = "#999999",
+  amb_size = NULL,
+  amb_alpha = 0.5,
   show_mod_link = TRUE,
   show_raw_stat = FALSE,
   show_smoothed = TRUE,
@@ -363,7 +378,7 @@ plot_locus <- function(
   meth_fill = NULL,
   unmeth_fill = "#000000",
   meth_color = NULL,
-  unmeth_alpha = 0.3,
+  unmeth_alpha = 0.45,
   unmeth_size = NULL,
   show_read_lines = TRUE,
   read_line_type = "solid",
@@ -431,7 +446,8 @@ plot_locus <- function(
   coverage_ymin = NULL,
   coverage_ymax = NULL,
   max_masked_frac = NULL,
-  rna_mode = FALSE
+  rna_mode = FALSE,
+  exon_filter = TRUE
 ) {
   shape <- match.arg(shape)
   SHAPE <- c(circle = 16L, triangle = 17L, square = 15L)[shape]
@@ -538,7 +554,7 @@ plot_locus <- function(
   r_end <- parsed$end
 
   rna_exons <- NULL
-  if (!is.null(rna_gtf_file)) {
+  if (!is.null(rna_gtf_file) && isTRUE(exon_filter)) {
     rna_exons <- load_exon_regions(rna_gtf_file, chroms = chrom)
     if (!is.null(rna_exons))
       message("RNA exon filtering: ", nrow(rna_exons), " exon regions loaded")
@@ -808,7 +824,7 @@ plot_locus <- function(
       message(sprintf("[%d/%d] %s", s, n_samples, labels[s]))
       ed <- read_modkit_extract(extract_files[s], chrom, r_start, r_end,
         mods = mods, meth_thresh = meth_thresh, can_thresh = can_thresh,
-        rna_mode = rna_mode)
+        rna_mode = rna_mode, keep_ambiguous = show_ambiguous)
       reads <- ed$reads
       meth_df <- ed$meth[, c("id", "pos", "call", "mod_name", "probability")]
       if (split_strand && nrow(reads) > 0L) {
@@ -821,6 +837,10 @@ plot_locus <- function(
       reads <- modcalls_data$reads
       meth_df <- modcalls_data$meth
       meth_df <- meth_df[, c("id", "pos", "call", "mod_name", "probability")]
+      # Stored call values pass through verbatim; a cache written with
+      # keep_ambiguous = TRUE must still honor show_ambiguous = FALSE here.
+      if (!show_ambiguous && nrow(meth_df) > 0)
+        meth_df <- meth_df[meth_df$call != "ambiguous", , drop = FALSE]
     } else {
     bam <- bam_paths[s]
     message(sprintf("[%d/%d] %s", s, n_samples, labels[s]))
@@ -909,7 +929,8 @@ plot_locus <- function(
       ct_result <- parse_ct_bam_chunk(chunk,
         meth_thresh = meth_thresh, can_thresh = can_thresh)
       if (!is.null(ct_result) && nrow(ct_result) > 0) {
-        ct_result <- ct_result[ct_result$call != "ambiguous", , drop = FALSE]
+        if (!show_ambiguous)
+          ct_result <- ct_result[ct_result$call != "ambiguous", , drop = FALSE]
         ct_result <- ct_result[ct_result$pos >= r_start &
                                  ct_result$pos <= r_end, , drop = FALSE]
         ct_result <- ct_result[ct_result$id %in% reads$id, , drop = FALSE]
@@ -933,7 +954,8 @@ plot_locus <- function(
       mods_for_c <- if (rna_mode) NULL else mods
       meth_df <- process_locus_chunk_full(
         chunk$qname, chunk$seq, chunk$flag, chunk$tag$MM, chunk$tag$ML,
-        chunk$cigar, chunk$pos, mods_for_c, meth_thresh, can_thresh, FALSE
+        chunk$cigar, chunk$pos, mods_for_c, meth_thresh, can_thresh,
+        show_ambiguous
       )
       if (is.null(meth_df) || nrow(meth_df) == 0) {
         meth_df <- data.frame(
@@ -1062,7 +1084,11 @@ plot_locus <- function(
   if (n_samples == 1L && length(all_data) == 1L) {
     ad <- all_data[[1]]
     if (!is.null(ad$meth) && "mod_name" %in% names(ad$meth) && nrow(ad$meth) > 0) {
-      mods_present <- intersect(names(mod_colors), unique(ad$meth$mod_name))
+      # Lane structure follows non-ambiguous calls only; ambiguous marks stay
+      # inside their lane (drawn) without creating or reordering lanes.
+      lane_src <- if ("call" %in% names(ad$meth))
+        ad$meth[ad$meth$call != "ambiguous", , drop = FALSE] else ad$meth
+      mods_present <- intersect(names(mod_colors), unique(lane_src$mod_name))
       if (length(mods_present) > 1L) {
         block <- ad$n_rows + 1L
         new_all <- vector("list", length(mods_present))
@@ -1165,37 +1191,45 @@ plot_locus <- function(
   # below is skipped because combined_meth is empty).
   smooth_data <- if (use_bedmethyl) smooth_data else NULL
 
+  if (nrow(combined_meth) > 0) {
+    combined_meth$mod_space <- NA_integer_
+    combined_meth$orig_loc <- combined_meth$pos
+  }
+
+  # Statistics read the non-ambiguous subset only: ambiguous calls draw in
+  # the reads panel but never alter mod-space layout, min_calls counting,
+  # smooth fractions, mask coverage, or panel structure. The full set (with
+  # ambiguous rows) feeds the reads and raw-probability panels. Derived after
+  # the orig_loc/mod_space init so the subset carries those columns.
+  stats_idx <- which(combined_meth$call != "ambiguous")
+  stats_meth <- combined_meth[stats_idx, , drop = FALSE]
+
   # Detect multi-mod types for per-mod smoothed-frequency splitting
   multi_mod <- if (use_bedmethyl) multi_mod else
-    (length(unique(combined_meth$mod_name)) > 1L)
+    (length(unique(stats_meth$mod_name)) > 1L)
   # Mod-lane mode already expanded mods into virtual samples, so the per-mod
   # dimension is now the sample dimension — force the single-mod code path so
   # reads/smooth/coverage reuse the multi-sample rendering verbatim (black
   # dots, hollow canonical, per-block stacking) instead of the mod overlay.
   if (mod_lanes) multi_mod <- FALSE
 
-  if (nrow(combined_meth) > 0) {
-    combined_meth$mod_space <- NA_integer_
-    combined_meth$orig_loc <- combined_meth$pos
-  }
-
-  if (nrow(combined_meth) > 0 && show_smoothed) {
-    mod_positions <- sort(unique(combined_meth$pos))
+  if (nrow(stats_meth) > 0 && show_smoothed) {
+    mod_positions <- sort(unique(stats_meth$pos))
     mod_map <- build_mod_space_map(mod_positions)
 
     # Filter by min_calls — now using C for counting+filter+rank
     if (min_calls > 0 && nrow(mod_map) > 0) {
-      ms <- mod_space_assign_cpp(combined_meth$pos, as.integer(min_calls))
+      ms <- mod_space_assign_cpp(stats_meth$pos, as.integer(min_calls))
       mod_map <- data.frame(
         genomic_pos = ms$unique_positions,
         mod_space_pos = ms$mod_space_positions,
         stringsAsFactors = FALSE
       )
-      combined_meth$mod_space <- ms$per_call_mod_space
+      combined_meth$mod_space[stats_idx] <- ms$per_call_mod_space
     } else if (!is.null(mod_map) && nrow(mod_map) > 0) {
       # Map each meth call to mod-space
-      combined_meth$mod_space <- mod_map$mod_space_pos[
-        match(combined_meth$pos, mod_map$genomic_pos)
+      combined_meth$mod_space[stats_idx] <- mod_map$mod_space_pos[
+        match(stats_meth$pos, mod_map$genomic_pos)
       ]
     }
 
@@ -1216,12 +1250,12 @@ plot_locus <- function(
       if (sw_size %% 2 != 0) sw_size <- sw_size + 1
 
       # Per-mod smoothing split
-      all_mod_names <- unique(combined_meth$mod_name)
+      all_mod_names <- unique(stats_meth$mod_name)
 
       smooth_list <- list()
       if (multi_mod) {
         for (mn in all_mod_names) {
-          cm_mod <- combined_meth[combined_meth$mod_name == mn, ]
+          cm_mod <- stats_meth[stats_meth$mod_name == mn, ]
           mod_col <- mod_color(mn)
           for (s in seq_len(n_samples)) {
             sm <- slide_window(cm_mod, labels[s],
@@ -1241,7 +1275,7 @@ plot_locus <- function(
         }
       } else {
         for (s in seq_len(n_samples)) {
-          sm <- slide_window(combined_meth, labels[s],
+          sm <- slide_window(stats_meth, labels[s],
             width = sw_size, step = as.integer(smooth_window_step)
           )
           if (length(sm) > 0) {
@@ -1266,7 +1300,7 @@ plot_locus <- function(
         sd_split <- split(smooth_data, smooth_data[, split_cols], drop = TRUE)
         cm_split <- NULL
         if (!nomask && mask_cutoff > 1)
-          cm_split <- split(combined_meth, combined_meth[, split_cols], drop = TRUE)
+          cm_split <- split(stats_meth, stats_meth[, split_cols], drop = TRUE)
 
         sd_split <- lapply(names(sd_split), function(key) {
           sd <- sd_split[[key]]
@@ -1663,6 +1697,8 @@ plot_locus <- function(
       unmeth_fill = unmeth_fill, unmeth_alpha = unmeth_alpha,
       unmeth_size = unmeth_size, can_marker_color = can_marker_color,
       show_canonical = show_canonical,
+      show_ambiguous = show_ambiguous, amb_color = amb_color,
+      amb_size = amb_size, amb_alpha = amb_alpha,
       sample_label_size = sample_label_size,
       sample_label_family = sample_label_family,
       sample_label_face = sample_label_face,
@@ -2489,9 +2525,11 @@ panel_reads <- function(all_data, sample_order, labels, colors,
     SHAPE = 16L,
     meth_shape = NULL, unmeth_shape = NULL,
     meth_color = NULL, meth_fill = NULL,
-    unmeth_fill = "#000000", unmeth_alpha = 0.3, unmeth_size = NULL,
+    unmeth_fill = "#000000", unmeth_alpha = 0.45, unmeth_size = NULL,
     can_marker_color = "#000000",
     show_canonical = TRUE,
+    show_ambiguous = TRUE, amb_color = "#999999",
+    amb_size = NULL, amb_alpha = 0.5,
     sample_label_size = 7, sample_label_family = "",
     sample_label_face = "plain", sample_label_angle = 0,
     sample_label_position = "none",
@@ -2504,7 +2542,7 @@ panel_reads <- function(all_data, sample_order, labels, colors,
   m_shape <- if (!is.null(meth_shape)) SHAPE_MAP[meth_shape] else SHAPE
   u_shape <- if (!is.null(unmeth_shape)) SHAPE_MAP[unmeth_shape] else 1L
   marker_size <- read_marker_size %||% 2
-  u_size <- if (!is.null(unmeth_size)) unmeth_size else marker_size * 0.55
+  u_size <- if (!is.null(unmeth_size)) unmeth_size else marker_size * 0.65
 
 
   # Collect read backbones and mod marks across all samples
@@ -2638,6 +2676,16 @@ panel_reads <- function(all_data, sample_order, labels, colors,
             color = newstyle_unmeth_fill, stroke = 0.3)
         }
       }
+      if (show_ambiguous) {
+        meth_amb <- combined_marks[combined_marks$call == "ambiguous", , drop = FALSE]
+        if (nrow(meth_amb) > 0) {
+          L[[length(L) + 1]] <- ggplot2::geom_point(
+            data = meth_amb,
+            ggplot2::aes(x = .data$pos, y = .data$yplot),
+            size = amb_size %||% ns_size, alpha = amb_alpha,
+            shape = 19L, color = amb_color)
+        }
+      }
     } else {
       # Default rendering: -style
       # Step 1 — canonical (unmodified) marks: hollow circles with sample edge colour
@@ -2650,6 +2698,16 @@ panel_reads <- function(all_data, sample_order, labels, colors,
           color = meth_can$edge_color,
           size = u_size, alpha = unmeth_alpha,
           shape = 1L, fill = NA, stroke = 0.5)
+      }
+
+      # Between-threshold marks: small solid gray dots, never in statistics
+      meth_amb <- combined_marks[combined_marks$call == "ambiguous", , drop = FALSE]
+      if (show_ambiguous && nrow(meth_amb) > 0) {
+        L[[length(L) + 1]] <- ggplot2::geom_point(
+          data = meth_amb,
+          ggplot2::aes(x = .data$pos, y = .data$yplot),
+          size = amb_size %||% u_size, alpha = amb_alpha,
+          shape = 19L, color = amb_color)
       }
 
       # Step 2 — modified marks: black filled, shape-differentiated by mod type

@@ -48,8 +48,9 @@ extract_col_idx <- function(header_line) {
 #' `<= 1 - can_thresh` become `"canonical"`; canonical rows become
 #' `"canonical"` when `call_prob >= can_thresh` and are expanded to the first
 #' in-file mod matching their `canonical_base` (e.g. a C position yields a
-#' 5mC canonical mark), else the call is dropped. Ambiguous calls are dropped
-#' to mirror BAM's `keep_ambiguous = FALSE` path, and each `"-"` row yields at
+#' 5mC canonical mark), else the call is dropped. Ambiguous calls (probability
+#' between `1 - can_thresh` and `meth_thresh`) are dropped by default to mirror
+#' BAM's `keep_ambiguous = FALSE` path, and each `"-"` row yields at
 #' most ONE canonical mark per (read, position).
 #'
 #' Read backbones come from the file's own `alignment_start`/`alignment_end`
@@ -76,6 +77,9 @@ extract_col_idx <- function(header_line) {
 #' @param cache If `TRUE` (default), memoise the broad read per file+region.
 #' @param rna_mode If TRUE, the DNA/RNA-ambiguous codes `a`/`m` display as
 #'   their RNA names (`m6A`/`m5C`). Forwarded from [plot_locus()].
+#' @param keep_ambiguous If TRUE, keep between-threshold calls as
+#'   `call == "ambiguous"` instead of dropping them. Forwarded from
+#'   [plot_locus()] when `show_ambiguous = TRUE`.
 #' @return A list with `reads` (data.frame: `id, start, end, n_mods, flag`,
 #'   spans in 1-based genomic coordinates), `meth` (data.frame:
 #'   `id, pos, call, mod_name, probability, mod_code`, the same shape
@@ -88,7 +92,8 @@ extract_col_idx <- function(header_line) {
 #' }
 read_modkit_extract <- function(path, chrom, start, end, mods = NULL,
                                 meth_thresh = 0.8, can_thresh = 0.8,
-                                cache = TRUE, rna_mode = FALSE) {
+                                cache = TRUE, rna_mode = FALSE,
+                                keep_ambiguous = FALSE) {
   if (!file.exists(path)) stop("modkit extract file not found: ", path)
   start <- as.integer(start)
   end <- as.integer(end)
@@ -136,13 +141,14 @@ read_modkit_extract <- function(path, chrom, start, end, mods = NULL,
     return(list(reads = empty_reads, meth = empty_meth, n_reads = 0L))
   }
 
-  # Per-mod classification of code rows. Ambiguous band is dropped to
-  # mirror the BAM path (which runs keep_ambiguous = FALSE in plot_locus).
+  # Per-mod classification of code rows. The ambiguous band is dropped by
+  # default to mirror the BAM path (keep_ambiguous = FALSE); callers that
+  # draw ambiguous marks opt in.
   code_rows <- !dash & rm$call_code %in% present
   cc <- ifelse(rm$call_prob >= meth_thresh, "modified",
                ifelse(rm$call_prob <= 1 - can_thresh, "canonical",
                       "ambiguous"))
-  ci <- which(code_rows & cc != "ambiguous")
+  ci <- which(code_rows & (cc != "ambiguous" | keep_ambiguous))
   parts <- list(data.frame(
     id = rm$read_id[ci], pos = rm$pos[ci],
     call = cc[ci], mod_code = rm$call_code[ci],

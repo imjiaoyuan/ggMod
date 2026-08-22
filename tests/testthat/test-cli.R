@@ -162,3 +162,31 @@ test_that("gene-track styling flags map to plot function parameters", {
   expect_true(dest_in(locus_specs(), "arrow_height_ratio"))
   expect_true("arrow_height_ratio" %in% names(formals(ggMod::plot_locus)))
 })
+
+test_that("locus specs expose ambiguous/exon-filter flags matching plot_locus", {
+  sp <- Filter(function(x) !is.null(x$dest), locus_specs())
+  dests <- vapply(sp, function(x) x$dest, character(1))
+  new_dests <- c("show_ambiguous", "exon_filter", "amb_color", "amb_size",
+                 "amb_alpha")
+  expect_true(all(new_dests %in% dests))
+  # defaults: TRUE / TRUE / #999999 / NULL / 0.5
+  expect_equal(sp[[which(dests == "show_ambiguous")[1]]]$default, TRUE)
+  expect_equal(sp[[which(dests == "exon_filter")]]$default, TRUE)
+  expect_equal(sp[[which(dests == "amb_color")]]$default, "#999999")
+  expect_equal(sp[[which(dests == "amb_size")]]$default, NULL)
+  expect_equal(sp[[which(dests == "amb_alpha")]]$default, 0.5)
+  # dests must be real plot_locus params (do.call contract)
+  expect_true(all(new_dests %in% names(formals(ggMod::plot_locus))))
+})
+
+test_that("parse_flag_args handles the ambiguous flag pair", {
+  specs <- list(
+    flag_spec("--ambiguous", "show_ambiguous", type = "flag", default = TRUE,
+              help = "Keep ambiguous"),
+    flag_spec("--no-ambiguous", "show_ambiguous", type = "neg_flag",
+              default = TRUE, help = "Drop ambiguous")
+  )
+  expect_true(parse_flag_args(character(0), specs)$show_ambiguous)
+  expect_false(parse_flag_args(c("--no-ambiguous"), specs)$show_ambiguous)
+  expect_true(parse_flag_args(c("--ambiguous"), specs)$show_ambiguous)
+})

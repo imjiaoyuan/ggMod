@@ -54,6 +54,27 @@ test_that("plot_locus produces a ggplot object", {
   expect_true(!is.null(attr(p, "height")))
 })
 
+test_that("show_ambiguous renders in both modes", {
+  skip_if_not(has_test_data, "Test BAM files not available")
+  for (sa in c(TRUE, FALSE)) {
+    p <- plot_locus(NC_BAM, region = "chr8:105535000-105570000",
+                    mods = "5mC", show_ambiguous = sa)
+    expect_s3_class(p, "ggplot")
+  }
+})
+
+test_that("show_ambiguous leaves smoothed statistics unchanged", {
+  skip_if_not(has_test_data, "Test BAM files not available")
+  tmp <- c(tempfile(fileext = ".csv"), tempfile(fileext = ".csv"))
+  on.exit(unlink(tmp), add = TRUE)
+  for (i in 1:2) {
+    plot_locus(NC_BAM, region = "chr8:105535000-105570000", mods = "5mC",
+               show_ambiguous = i == 1, output_csv = tmp[i])
+  }
+  expect_true(file.exists(tmp[1]) && file.exists(tmp[2]))
+  expect_equal(read.csv(tmp[1]), read.csv(tmp[2]))
+})
+
 test_that("plot_locus handles two samples", {
   skip_if_not(has_test_data, "Test BAM files not available")
   p <- plot_locus(c(NC_BAM, PTFE_BAM),

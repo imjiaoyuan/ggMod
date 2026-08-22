@@ -321,11 +321,11 @@ locus_specs <- function() {
       "Panel height ratios",
       category = "Basic"
     ),
-    flag_spec("--read-linewidth", "read_linewidth", "num", 0.6,
+    flag_spec("--read-linewidth", "read_linewidth", "num", 0.7,
       "Read line width",
       validate = c(0, 10), category = "Basic"
     ),
-    flag_spec("--read-alpha", "read_alpha", "num", 0.4,
+    flag_spec("--read-alpha", "read_alpha", "num", 0.55,
       "Read transparency",
       validate = c(0, 1), category = "Basic"
     ),
@@ -378,6 +378,14 @@ locus_specs <- function() {
     ),
     flag_spec("--no-canonical", "show_canonical", "neg_flag", FALSE,
       "Hide unmodified marks",
+      category = "Smoothing"
+    ),
+    flag_spec("--ambiguous", "show_ambiguous", "flag", TRUE,
+      "Keep between-threshold calls; draw them as gray dots (never counted in statistics)",
+      category = "Smoothing"
+    ),
+    flag_spec("--no-ambiguous", "show_ambiguous", "neg_flag", FALSE,
+      "Drop ambiguous calls entirely",
       category = "Smoothing"
     ),
     flag_spec("--smoothed", "show_smoothed", "flag", TRUE,
@@ -613,6 +621,18 @@ locus_specs <- function() {
       "Canonical marker color",
       category = "Display"
     ),
+    flag_spec("--amb-color", "amb_color", "str", "#999999",
+      "Ambiguous marker color",
+      category = "Display"
+    ),
+    flag_spec("--amb-size", "amb_size", "num", NULL,
+      "Ambiguous mark size",
+      validate = c(0, 20), category = "Display"
+    ),
+    flag_spec("--amb-alpha", "amb_alpha", "num", 0.5,
+      "Ambiguous mark transparency",
+      validate = c(0, 1), category = "Display"
+    ),
     flag_spec("--meth-shape", "meth_shape", "str", NULL,
       "Modified mark shape",
       validate = c("circle", "triangle", "square"), category = "Display"
@@ -633,7 +653,7 @@ locus_specs <- function() {
       "Modified mark border color",
       category = "Display"
     ),
-    flag_spec("--unmeth-alpha", "unmeth_alpha", "num", 0.3,
+    flag_spec("--unmeth-alpha", "unmeth_alpha", "num", 0.45,
       "Unmodified mark transparency",
       validate = c(0, 1), category = "Display"
     ),
@@ -856,6 +876,10 @@ locus_specs <- function() {
       "Min mapping quality",
       validate = c(0, 60), category = "Advanced"
     ),
+    flag_spec("--no-exon-filter", "exon_filter", "neg_flag", TRUE,
+      "Disable RNA exon-only mark filtering (gene track unaffected)",
+      category = "Advanced"
+    ),
     flag_spec("--min-calls-per-read", "min_calls_per_read", "int", NULL,
       "Min mod calls per read",
       validate = c(1, 1e6), category = "Advanced"
@@ -883,7 +907,8 @@ print_locus_help <- function() {
     footer = "Dual-threshold filtering:
   prob >= meth-thresh -> modified (colored marks)
   prob <= 1-can-thresh -> canonical (gray marks)
-  Otherwise -> ambiguous, filtered out
+  Otherwise -> ambiguous (gray dots in the reads panel; --no-ambiguous
+  drops them; never counted in statistics)
 
 Legacy backward-compat: --min-prob N sets meth_thresh=N, can_thresh=1.0
 

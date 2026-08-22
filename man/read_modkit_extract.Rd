@@ -13,7 +13,8 @@ read_modkit_extract(
   meth_thresh = 0.8,
   can_thresh = 0.8,
   cache = TRUE,
-  rna_mode = FALSE
+  rna_mode = FALSE,
+  keep_ambiguous = FALSE
 )
 }
 \arguments{
@@ -40,6 +41,10 @@ rows: `call_prob >= can_thresh`). Forwarded from [plot_locus()].}
 
 \item{rna_mode}{If TRUE, the DNA/RNA-ambiguous codes `a`/`m` display as
 their RNA names (`m6A`/`m5C`). Forwarded from [plot_locus()].}
+
+\item{keep_ambiguous}{If TRUE, keep between-threshold calls as
+`call == "ambiguous"` instead of dropping them. Forwarded from
+[plot_locus()] when `show_ambiguous = TRUE`.}
 }
 \value{
 A list with `reads` (data.frame: `id, start, end, n_mods, flag`,
@@ -65,8 +70,9 @@ the BAM path: code rows with `call_prob >= meth_thresh` become `"modified"`,
 `<= 1 - can_thresh` become `"canonical"`; canonical rows become
 `"canonical"` when `call_prob >= can_thresh` and are expanded to the first
 in-file mod matching their `canonical_base` (e.g. a C position yields a
-5mC canonical mark), else the call is dropped. Ambiguous calls are dropped
-to mirror BAM's `keep_ambiguous = FALSE` path, and each `"-"` row yields at
+5mC canonical mark), else the call is dropped. Ambiguous calls (probability
+between `1 - can_thresh` and `meth_thresh`) are dropped by default to mirror
+BAM's `keep_ambiguous = FALSE` path, and each `"-"` row yields at
 most ONE canonical mark per (read, position).
 
 Read backbones come from the file's own `alignment_start`/`alignment_end`

@@ -123,3 +123,25 @@ test_that("read_modcalls reads all data when no region filter", {
   expect_equal(nrow(result), 10)
   unlink(tmp, recursive = TRUE)
 })
+
+test_that("plot_locus modcalls replay honors show_ambiguous", {
+  x <- make_modcalls(12)
+  x$chr <- "chr1"
+  # inject ambiguous-band rows into the stored calls
+  amb <- data.frame(
+    chr = "chr1", read_id = "read1", pos = 1150L, mod_name = "5mC",
+    call = "ambiguous", probability = 0.5, read_pos = 99L, strand = "+",
+    stringsAsFactors = FALSE
+  )
+  x <- new_modcalls(rbind(
+    as.data.frame(x)[, names(amb)], amb))
+  tmp <- tempfile(fileext = ".modcalls")
+  write_modcalls(x, tmp)
+  on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
+
+  for (sa in c(TRUE, FALSE)) {
+    p <- plot_locus(modcalls = tmp, region = "chr1:900-2300",
+                    show_ambiguous = sa)
+    expect_s3_class(p, "ggplot")
+  }
+})

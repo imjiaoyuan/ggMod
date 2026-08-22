@@ -211,6 +211,7 @@ create_cache_manager <- function() {
       s$mods %||% "any",
       s$meth_thresh %||% "0.8",
       s$can_thresh %||% "0.8",
+      s$show_ambiguous %||% TRUE,
       parsed$chrom
     ), collapse = "\x1f")
   }
@@ -314,15 +315,18 @@ run_locus <- function(s, cache) {
         if (isTRUE(s$rna_mode)) {
           ggMod::read_rna_bam(b, chroms = parsed$chrom,
             meth_thresh = s$meth_thresh, can_thresh = s$can_thresh,
+            keep_ambiguous = isTRUE(s$show_ambiguous),
             verbose = FALSE)
         } else if (isTRUE(s$ct_mode)) {
           ggMod::read_ct_bam(b, chroms = parsed$chrom,
             meth_thresh = s$meth_thresh, can_thresh = s$can_thresh,
+            keep_ambiguous = isTRUE(s$show_ambiguous),
             verbose = FALSE)
         } else {
           ggMod::read_mod_bam(b, chroms = parsed$chrom,
             meth_thresh = s$meth_thresh, can_thresh = s$can_thresh,
-            mods = mods, verbose = FALSE)
+            mods = mods, keep_ambiguous = isTRUE(s$show_ambiguous),
+            verbose = FALSE)
         }
       })
     })
@@ -394,6 +398,8 @@ run_locus <- function(s, cache) {
         show_smoothed = isTRUE(s$show_smoothed),
         show_read_lines = isTRUE(s$show_read),
         show_canonical = isTRUE(s$show_canonical),
+        show_ambiguous = isTRUE(s$show_ambiguous),
+        exon_filter = isTRUE(s$exon_filter),
         show_mod_link = isTRUE(s$show_link),
         show_coverage = isTRUE(s$show_coverage),
         plot_coverage = if (isTRUE(s$show_coverage)) bams else NULL,
@@ -421,6 +427,8 @@ run_locus <- function(s, cache) {
         show_smoothed = isTRUE(s$show_smoothed),
         show_read_lines = isTRUE(s$show_read),
         show_canonical = isTRUE(s$show_canonical),
+        show_ambiguous = isTRUE(s$show_ambiguous),
+        exon_filter = isTRUE(s$exon_filter),
         show_mod_link = isTRUE(s$show_link),
         show_coverage = isTRUE(s$show_coverage),
         plot_coverage = if (isTRUE(s$show_coverage)) bams else NULL,
@@ -626,6 +634,8 @@ build_locus_code <- function(s) {
     if (!isTRUE(s$show_smoothed)) "show_smoothed = FALSE",
     if (!isTRUE(s$show_read)) "show_read_lines = FALSE",
     if (!isTRUE(s$show_canonical)) "show_canonical = FALSE",
+    if (!isTRUE(s$show_ambiguous)) "show_ambiguous = FALSE",
+    if (!isTRUE(s$exon_filter)) "exon_filter = FALSE",
     if (!isTRUE(s$show_link)) "show_mod_link = FALSE",
     if (isTRUE(s$show_coverage)) "show_coverage = TRUE",
     if (!identical(s$color_preset, "default"))
@@ -712,7 +722,8 @@ default_state <- function() {
       motif = "", smooth_func = "hanning", smooth_window_size = 500,
       theme = "classic", color_preset = "default",
       show_gene = TRUE, show_smoothed = TRUE, show_read = TRUE,
-      show_canonical = TRUE, show_link = TRUE, show_coverage = FALSE
+      show_canonical = TRUE, show_link = TRUE, show_coverage = FALSE,
+      show_ambiguous = TRUE, exon_filter = TRUE
     ),
     bigwig = list(
       bw_files = DEFAULT_BW, bw_labels = "", bw_colors = "",

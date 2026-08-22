@@ -86,6 +86,21 @@ test_that("plot_locus rna_mode + gtf renders (chr-column regression)", {
   expect_s3_class(p, "ggplot")
 })
 
+test_that("plot_locus exon_filter = FALSE disables RNA mark filtering", {
+  fx <- rna_fixtures()
+  skip_if(is.null(fx), "test BAM/GTF not available")
+  p_off <- plot_locus(fx$bam, region = fx$region, rna_mode = TRUE,
+                      mods = "m5C", gtf_file = fx$gtf, exon_filter = FALSE)
+  expect_s3_class(p_off, "ggplot")
+  # exon filtering message only prints when the filter is active
+  # (testthat intercepts message(); capture_messages is the test-aware way)
+  msg <- capture_messages(
+    p_on <- plot_locus(fx$bam, region = fx$region, rna_mode = TRUE,
+                       mods = "m5C", gtf_file = fx$gtf))
+  expect_s3_class(p_on, "ggplot")
+  expect_true(any(grepl("RNA exon filtering", msg)))
+})
+
 test_that("run_segmeth rna_mode produces per-interval RNA-name columns", {
   fx <- rna_fixtures()
   skip_if(is.null(fx), "test BAM/BED not available")

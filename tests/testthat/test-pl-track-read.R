@@ -59,6 +59,24 @@ test_that("layer_mod_marks returns list of layers", {
   expect_type(result, "list")
 })
 
+test_that("layer_mod_marks draws ambiguous marks only when asked", {
+  data <- data.frame(
+    pos = c(100, 150, 200),
+    mod_name = c("5mC", "5mC", "5mC"),
+    call = c("modified", "canonical", "ambiguous"),
+    sample = "s1",
+    yplot = c(1, 1, 1)
+  )
+
+  on <- layer_mod_marks(data)
+  expect_length(on, 3)
+  off <- layer_mod_marks(data, show_ambiguous = FALSE)
+  expect_length(off, 2)
+  # no ambiguous rows -> third layer never appears
+  none <- layer_mod_marks(data[data$call != "ambiguous", ])
+  expect_length(none, 2)
+})
+
 test_that("layer_read_segments returns ggplot layer", {
   data <- data.frame(
     start = 100,
