@@ -1,6 +1,7 @@
 # Core plotting function
 export(plot_locus)
 export(plot_circos)
+export(plot_circos_bigwig)
 
 # Data input/output
 export(read_mod_bam)

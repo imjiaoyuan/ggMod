@@ -39,7 +39,12 @@ M <- list(
   bm2_nc = "test/mouse/modkit_pileup/Mouse_NC_dorado_5mC_5hmC_6mA_model_interest_genes_modkit_pileup_bedMethyl.gz",
   bm2_t1 = "test/mouse/modkit_pileup/Mouse_Treat1_dorado_5mC_5hmC_6mA_model_interest_genes_modkit_pileup_bedMethyl.gz",
   ex_nc  = "test/mouse/modkit_extract_calls/Mouse_NC_dorado_5mC_5hmC_6mA_model_interest_genes_modkit_extract_calls_txt.gz",
-  ex_t1  = "test/mouse/modkit_extract_calls/Mouse_Treat1_dorado_5mC_5hmC_6mA_model_interest_genes_modkit_extract_calls_txt.gz"
+  ex_t1  = "test/mouse/modkit_extract_calls/Mouse_Treat1_dorado_5mC_5hmC_6mA_model_interest_genes_modkit_extract_calls_txt.gz",
+  # strand-specific chrM coverage bigwigs (NC/Treat1 x fwd/rev), UCSC chrM
+  chrm_nc_f = "test/mouse/chrm/NC_forward.bigwig",
+  chrm_nc_r = "test/mouse/chrm/NC_reverse.bigwig",
+  chrm_t1_f = "test/mouse/chrm/Treat1_forward.bigwig",
+  chrm_t1_r = "test/mouse/chrm/Treat1_reverse.bigwig"
 )
 ## MCF7 vendor comparison (lowercase Mm/Ml tags — exercises tag coalescing)
 H2 <- list(
@@ -59,7 +64,8 @@ EX_REGION  <- "chr16:23884573-23895958";  EX_GENE <- "Sst"
 ## guard: stop (no silent skip) if core data is missing
 need <- c(H$bam, H$ct, H$gtf, H$bed, H$fa, H$rna_bam, H$rna_bm, H$rna_bw,
           M$nc, M$ptfe, M$gtf, M$gtf1, M$bw1, M$bw2, M$bw3, M$bm_nc, M$bm_t1,
-          H2$atcc, H2$ecacc, M$ig_nc, M$ig_t1, M$ig_t2, M$gtf_full, M$ig_bed)
+          H2$atcc, H2$ecacc, M$ig_nc, M$ig_t1, M$ig_t2, M$gtf_full, M$ig_bed,
+          M$chrm_nc_f, M$chrm_nc_r, M$chrm_t1_f, M$chrm_t1_r)
 if (!all(file.exists(need)))
   stop("missing test data: ", paste(basename(need[!file.exists(need)]), collapse = ", "))
 
@@ -410,6 +416,19 @@ save_plot(plot_bigwig(M$bw1, region = BW_REGION, bw_labels = "RS2", theme = "bw"
 # grid (multi-region / multi-gene)
 save_plot(plot_bigwig_grid(regions = c("chr8:84200000-84400000", BW_REGION), bw_files = c(M$bw1, M$bw2), bw_labels = c("RS2", "RS4"), ncol = 2, facet_yscale = "free", region_colors = c("#E41A1C", "#377EB8")), "output/mouse/bigwig_grid_region.pdf")
 save_plot(plot_bigwig_grid(genes = c("Itfg1", "Phkb", "Trir"), gtf_file = M$gtf, bw_files = c(M$bw1, M$bw2, M$bw3), bw_labels = c("RS2", "RS4", "RS8"), ncol = 3, upstream = 5000, downstream = 5000), "output/mouse/bigwig_grid_gene.pdf")
+
+## ---- MOUSE / circos bigwig (chrM rings; UCSC chrM vs Ensembl MT bridged) ----
+# strand-specific coverage: forward blue, reverse red; per-ring scale
+save_plot(plot_circos_bigwig(c(M$chrm_nc_f, M$chrm_nc_r, M$chrm_t1_f, M$chrm_t1_r),
+  region = "chrM:1-16299", labels = c("NC fwd", "NC rev", "Treat1 fwd", "Treat1 rev"),
+  colors = c("#3B6FB6", "#D64550", "#3B6FB6", "#D64550"),
+  gtf_file = M$gtf_full, label_position = "radial"), "output/mouse/circos_bigwig_chrm.pdf")
+# line rings on a shared scale, labels stacked in the centre, wider gaps
+save_plot(plot_circos_bigwig(c(M$chrm_nc_f, M$chrm_nc_r, M$chrm_t1_f, M$chrm_t1_r),
+  region = "chrM:1-16299", labels = c("NC fwd", "NC rev", "Treat1 fwd", "Treat1 rev"),
+  colors = c("#3B6FB6", "#D64550", "#3B6FB6", "#D64550"),
+  track_type = "line", shared_scale = TRUE, ring_gap = 0.8,
+  gtf_file = M$gtf_full, label_position = "center"), "output/mouse/circos_bigwig_line.pdf")
 
 ## ---- MOUSE / bedMethyl (modkit pileup; NC/Treat1/Treat2 over Sox17) ----------
 save_plot(plot_locus(bedmethyl_files = M$bm_nc, region = BM_REGION, mods = "5mC", gtf_file = M$gtf1, labels = "NC"), "output/mouse/bedmethyl_single.pdf")

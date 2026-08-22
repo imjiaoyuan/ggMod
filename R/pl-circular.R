@@ -139,10 +139,7 @@ plot_circos <- function(
   # === 3. LOAD GENE MODEL ===
   gene_model <- NULL
   if (show_genes && !is.null(gtf_file) && file.exists(gtf_file)) {
-    # Outer gene ring only needs the merged model — collapse to skip transcript
-    # grouping (avoids wasted work; ring rendering reads gm$exons unchanged).
-    gene_model <- load_gtf_genes(gtf_file, chrom, r_start, r_end, genes,
-                                 transcript_style = "collapse")
+    gene_model <- circos_gtf_chrom(gtf_file, chrom, r_start, r_end, genes)
   }
 
   total_rows <- pack_base
@@ -224,70 +221,11 @@ plot_circos <- function(
 
   # --- Gene annotation ring ---
   if (!is.null(gene_model)) {
-    gy_bottom <- GENE_INNER
-    gy_top    <- GENE_INNER + GENE_HEIGHT
-    gy_mid    <- (gy_bottom + gy_top) / 2
-
-    for (gm in gene_model) {
-      exons <- gm$exons
-      if (is.null(exons) || nrow(exons) == 0) next
-
-      L[[length(L) + 1]] <- ggplot2::geom_rect(
-        data    = exons,
-        mapping = ggplot2::aes(
-          xmin = .data$start, xmax = .data$end,
-          ymin = gy_bottom,  ymax = gy_top
-        ),
-        fill  = "#443983",
-        alpha = 0.9,
-        color = NA
-      )
-
-      # Intron connectors
-      ex_sorted <- exons[order(exons$start), , drop = FALSE]
-      if (nrow(ex_sorted) >= 2) {
-        for (ei in seq_len(nrow(ex_sorted) - 1)) {
-          L[[length(L) + 1]] <- ggplot2::annotate("segment",
-            x    = ex_sorted$end[ei],
-            xend = ex_sorted$start[ei + 1],
-            y    = gy_mid,
-            yend = gy_mid,
-            color     = "#999999",
-            linewidth = 0.3
-          )
-        }
-      }
-    }
-
-    # Gene labels: placed on a radius just outside the gene ring. Justification
-    # is vertical in SCREEN space, but the outward direction at a given gene is
-    # radial — a label at the bottom of the circle with vjust = 0 grows upward,
-    # back over the ring and inner tracks. Choose vjust per gene from its
-    # angle: 0 at the top (grow up/out), 1 at the bottom (grow down/out),
-    # 0.5 at the sides.
-    gene_label_y <- gy_top + 0.2
-    for (gm in gene_model) {
-      gene_mid <- (gm$start + gm$end) / 2
-      theta <- 2 * pi * (gene_mid - r_start) / (r_end - r_start)
-      vj <- (1 - cos(theta)) / 2
-      L[[length(L) + 1]] <- ggplot2::annotate("text",
-        x     = gene_mid,
-        y     = gene_label_y,
-        label = gm$gene_name %||% gm$id,
-        size  = 2.8,
-        color = "#333333",
-        hjust = 0.5,
-        vjust = vj
-      )
-    }
-
-    # Gene track border
-    L[[length(L) + 1]] <- ggplot2::annotate("rect",
-      xmin = r_start, xmax = r_end,
-      ymin = gy_bottom, ymax = gy_top,
-      fill  = NA,
-      color = "#CCCCCC"
-    )
+    gr <- circos_gene_ring_layers(gene_model, r_start, r_end,
+      GENE_INNER, GENE_INNER + GENE_HEIGHT,
+      scale_max = MAX_RADIUS, panel_width_in = plot_width)
+    L <- c(L, gr$layers)
+    MAX_RADIUS <- max(MAX_RADIUS, gr$label_max + 0.1)
   }
 
   # --- Sample labels on the left ---
@@ -337,6 +275,403 @@ plot_circos <- function(
       panel.grid.major  = ggplot2::element_line(
         linewidth = 0.15, color = "#E5E7EB"
       ),
+      panel.grid.minor  = ggplot2::element_blank(),
+      panel.border      = ggplot2::element_blank(),
+      plot.margin       = ggplot2::margin(15, 15, 15, 15),
+      legend.position   = "none"
+    )
+
+  attr(p, "width")  <- plot_width
+  attr(p, "height") <- plot_height
+  p
+}
+
+
+#' Load a gene model for circos rings, bridging the mito naming gap
+#'
+#' UCSC-style tracks say "chrM" while Ensembl GTFs say "MT", and
+#' \code{\link{load_gtf_genes}} only toggles the chr prefix, so a chrM query
+#' would silently miss every MT record. Retry with the alternate name before
+#' giving up. Collapsed transcripts: the ring only reads merged exons.
+#' @keywords internal
+circos_gtf_chrom <- function(gtf_file, chrom, r_start, r_end, genes = NULL) {
+  # scanTabix ERRORS (not NULL) when the chrom is absent from a bgz index,
+  # so both attempts need the guard for the retry to ever run.
+  load1 <- function(ch)
+    tryCatch(load_gtf_genes(gtf_file, ch, r_start, r_end, genes,
+                            transcript_style = "collapse"),
+             error = function(e) NULL)
+  gm <- load1(chrom)
+  if (!is.null(gm)) return(gm)
+  alt <- switch(chrom, chrM = "MT", chrmt = "MT", MT = "chrM", NULL)
+  if (is.null(alt)) return(NULL)
+  load1(alt)
+}
+
+#' Gene annotation ring layers shared by the circos plots
+#'
+#' Draws exon rects between \code{gy_bottom} and \code{gy_top} (one fill per
+#' gene via \code{gene_colors}, falling back to the historical single purple),
+#' thin gray intron connectors, the ring border, and gene-name labels outside
+#' the ring. Labels stay horizontal and DOCK dynamically: in polar space a
+#' horizontal text box extends along the tangent, so near the 3/9 o'clock
+#' directions its inner end dips into the ring by half the text width; each
+#' label is pushed outward by exactly that amount (plus a staggered level)
+#' so its whole box clears the figure. Returns a list with \code{layers} and
+#' \code{label_max} (outermost radius reached, for the caller's y-limit).
+#' Genes narrower than \code{min_label_span} bases skip their label.
+#' @keywords internal
+circos_gene_ring_layers <- function(gene_model, r_start, r_end,
+                                    gy_bottom, gy_top,
+                                    gene_colors = NULL,
+                                    gene_label = TRUE,
+                                    gene_label_size = 2.8,
+                                    min_label_span = 0,
+                                    scale_max = gy_top + 2,
+                                    panel_width_in = 8) {
+  L <- list()
+  gy_mid <- (gy_bottom + gy_top) / 2
+
+  for (gi in seq_along(gene_model)) {
+    gm <- gene_model[[gi]]
+    exons <- gm$exons
+    if (is.null(exons) || nrow(exons) == 0) next
+
+    fill <- if (!is.null(gene_colors)) gene_colors[gi] else "#443983"
+    L[[length(L) + 1]] <- ggplot2::geom_rect(
+      data    = exons,
+      mapping = ggplot2::aes(
+        xmin = .data$start, xmax = .data$end,
+        ymin = gy_bottom,  ymax = gy_top
+      ),
+      fill  = fill,
+      alpha = 0.9,
+      color = NA
+    )
+
+    # Intron connectors
+    ex_sorted <- exons[order(exons$start), , drop = FALSE]
+    if (nrow(ex_sorted) >= 2) {
+      for (ei in seq_len(nrow(ex_sorted) - 1)) {
+        L[[length(L) + 1]] <- ggplot2::annotate("segment",
+          x    = ex_sorted$end[ei],
+          xend = ex_sorted$start[ei + 1],
+          y    = gy_mid,
+          yend = gy_mid,
+          color     = "#999999",
+          linewidth = 0.3
+        )
+      }
+    }
+  }
+
+  label_max <- gy_top
+  if (gene_label && isTRUE(length(gene_model) > 0)) {
+    labeled <- Filter(function(gm) (gm$end - gm$start) >= min_label_span,
+                      gene_model)
+    labeled <- labeled[order(vapply(labeled, function(gm) gm$start, 0))]
+    # Data units per mm of device, for converting text extents to radii:
+    # the y scale spans [0, scale_max] over ~half the panel width.
+    panel_mm <- panel_width_in * 25.4 - 12
+    units_per_mm <- 2 * scale_max / panel_mm
+    for (k in seq_along(labeled)) {
+      gm <- labeled[[k]]
+      gene_mid <- (gm$start + gm$end) / 2
+      frac <- (gene_mid - r_start) / (r_end - r_start)
+      txt <- gm$gene_name %||% gm$id
+      # Horizontal text extends along the tangent; near the 3/9 o'clock
+      # directions its inner end sits at radius (r - half width). Push the
+      # anchor out by half-width * |sin(frac)| (1 at the horizontal spoke,
+      # 0 at top/bottom) so the whole box clears gy_top. Chirality-free.
+      hw <- 0.55 * nchar(txt) * gene_label_size * units_per_mm  # full width
+      push <- (hw / 2) * abs(sin(2 * pi * frac))
+      lvl <- (k - 1L) %% 2L
+      label_r <- gy_top + 0.3 + lvl * 0.7 + push
+      label_max <- max(label_max, label_r + 0.35 * gene_label_size *
+                         units_per_mm)
+      L[[length(L) + 1]] <- ggplot2::annotate("segment",
+        x = gene_mid, xend = gene_mid,
+        y = gy_top, yend = label_r - 0.12,
+        color = "#999999", linewidth = 0.25)
+      L[[length(L) + 1]] <- ggplot2::annotate("text",
+        x     = gene_mid,
+        y     = label_r,
+        label = txt,
+        size  = gene_label_size,
+        color = "#333333",
+        hjust = 0.5,
+        vjust = 0.5)
+    }
+  }
+
+  # Ring border
+  L[[length(L) + 1]] <- ggplot2::annotate("rect",
+    xmin = r_start, xmax = r_end,
+    ymin = gy_bottom, ymax = gy_top,
+    fill  = NA,
+    color = "#CCCCCC"
+  )
+
+  list(layers = L, label_max = label_max)
+}
+
+
+#' Circular bigWig signal browser
+#'
+#' Draws aggregate bigWig tracks as concentric rings on a circular genome
+#' (e.g., chrM, plasmids): the first file forms the outermost signal ring,
+#' each subsequent file stacks inward, and bars grow toward the center from
+#' each ring's outer edge. An optional per-gene-coloured annotation ring sits
+#' outside the signal stack. The per-read counterpart is
+#' \code{\link{plot_circos}}.
+#'
+#' @section Data input:
+#' @param bw_files Character vector of bigWig paths.
+#' @param region Region in \code{"chr:start-end"} format. Use the true
+#'   chromosome span — bigWig headers may over-declare mito lengths, and a
+#'   query running past the data silently falls back to coarser zoom bins.
+#' @param labels Track labels (default: file basenames without extension).
+#' @param colors Track colours (default: Set1 palette, recycled).
+#' @param bin_size Aggregate to bins of this many bases before drawing
+#'   (default: reader's 100 bp binning).
+#'
+#' @section Signal rings:
+#' @param track_type \code{"histogram"} (filled bars) or \code{"line"}.
+#' @param track_alpha Bar/line transparency.
+#' @param track_linewidth Line width in \code{"line"} mode.
+#' @param shared_scale \code{FALSE} (default) normalises each ring to its own
+#'   maximum; \code{TRUE} scales all rings by the global maximum so heights
+#'   compare across tracks.
+#' @param ylim Cap scores at this value before scaling.
+#'
+#' @section Ring geometry:
+#' @param inner_radius Radius of the innermost ring's inner edge.
+#' @param ring_width Radial extent each signal ring may fill.
+#' @param ring_gap Radial gap between consecutive signal rings.
+#'
+#' @section Gene annotation ring:
+#' @param show_genes Draw the gene annotation ring.
+#' @param gtf_file Path to GTF/GFF. UCSC/Ensembl mito naming is bridged
+#'   automatically (\code{chrM} matches \code{MT} records).
+#' @param genes Gene names to keep (default: all in region).
+#' @param gene_palette Qualitative palette for per-gene fills.
+#' @param gene_color Single fill override for every gene.
+#' @param gene_height Ring height; \code{gene_gap} separates it from the
+#'   signal stack.
+#' @param gene_label Label gene names outside the ring; genes narrower than
+#'   1.5 percent of the region skip their label. \code{gene_label_size}
+#'   scales the text.
+#'
+#' @section Track labels:
+#' @param label_position \code{"center"} (stacked down the circle's centre,
+#'   default), \code{"radial"} (at the ring start angle), or \code{"none"}.
+#' @param label_colors Label colours (default: the track colours).
+#' @param label_size Label text size.
+#'
+#' @section Layout:
+#' @param theme ggplot2 theme name (\code{"void"}, \code{"bw"},
+#'   \code{"minimal"}).
+#' @param plot_width Plot width in inches.
+#' @param plot_height Plot height in inches.
+#'
+#' @return A ggplot object with attributes \code{width} and \code{height}.
+#' @seealso [plot_circos()], [plot_bigwig()]
+#' @export
+plot_circos_bigwig <- function(
+    bw_files, region,
+    labels = NULL, colors = NULL,
+    bin_size = NULL,
+    track_type = c("histogram", "line"),
+    track_alpha = 0.9, track_linewidth = 0.5,
+    shared_scale = FALSE, ylim = NULL,
+    inner_radius = 1.5, ring_width = 1.2, ring_gap = 0.4,
+    show_genes = TRUE, gtf_file = NULL, genes = NULL,
+    gene_palette = "tab10", gene_color = NULL,
+    gene_height = 1.2, gene_gap = 0.5,
+    gene_label = TRUE, gene_label_size = 2.4,
+    label_position = c("center", "radial", "none"),
+    label_colors = NULL, label_size = 2.6,
+    theme = c("void", "bw", "minimal"),
+    plot_width = 8, plot_height = 8
+) {
+  track_type <- match.arg(track_type)
+  label_position <- match.arg(label_position)
+  theme <- match.arg(theme)
+
+  # === 1. REGION AND TRACKS ===
+  if (is.null(region)) stop("Region is required (chr:start-end).")
+  parsed <- parse_interval(region)
+  if (is.null(parsed))
+    stop("Invalid region format: '", region, "'. Expected chr:start-end.")
+  chrom   <- parsed$chrom
+  r_start <- parsed$start
+  r_end   <- parsed$end
+  width   <- r_end - r_start + 1L
+
+  n <- length(bw_files)
+  if (n == 0L) stop("bw_files is empty.")
+  if (is.null(labels))
+    labels <- sub("\\.(bw|bigwig)$", "", basename(bw_files), ignore.case = TRUE)
+  labels <- rep(labels, length.out = n)
+  if (is.null(colors)) colors <- palette_colors("Set1", n)
+  colors <- rep(colors, length.out = n)
+  if (is.null(label_colors)) label_colors <- colors
+  label_colors <- rep(label_colors, length.out = n)
+
+  bins_n <- if (is.null(bin_size) || bin_size <= 0) NULL
+    else min(max(ceiling(width / bin_size), 1L), 10000L)
+
+  tracks <- vector("list", n)
+  for (i in seq_len(n)) {
+    bw_chrom <- reconcile_chrom(chrom, bw_files[i])
+    d <- read_bigwig(bw_files[i], bw_chrom, r_start, r_end, bins = bins_n)
+    if (is.null(d) || nrow(d) == 0) {
+      # Empty track: one zero row keeps the ring's baseline visible
+      d <- data.frame(start = r_start, end = r_start + 1L, score = 0)
+    }
+    d$score <- pmax(0, d$score)
+    if (!is.null(ylim)) d$score <- pmin(d$score, ylim)
+    d <- d[d$end > r_start & d$start <= r_end, , drop = FALSE]
+    d$start <- pmax(d$start, r_start)
+    d$end   <- pmin(d$end, r_end)
+    d$mid   <- (d$start + d$end) / 2
+    tracks[[i]] <- d
+  }
+
+  # === 2. SCALES ===
+  max_per_track <- vapply(tracks, function(d) max(d$score, na.rm = TRUE), 0)
+  scale_max <- rep(if (isTRUE(shared_scale)) max(max_per_track)
+                   else max_per_track, length.out = n)
+
+  # === 3. RADIAL LAYOUT ===
+  # Ring i (first file = i = 1) is the OUTERMOST signal ring; bars grow
+  # inward from each ring's outer edge R_i toward the center.
+  ring_outer <- vapply(seq_len(n), function(i)
+    inner_radius + (n - i) * (ring_width + ring_gap) + ring_width, 0)
+  gene_inner <- inner_radius + n * ring_width + (n - 1) * ring_gap + gene_gap
+  gene_outer <- gene_inner + gene_height
+  max_radius <- if (show_genes && !is.null(gtf_file)) gene_outer else
+    inner_radius + n * ring_width + (n - 1) * ring_gap
+  max_radius <- max_radius + 1.5  # outward room for staggered gene labels
+
+  # === 4. GENE MODEL ===
+  gene_model <- NULL
+  if (show_genes && !is.null(gtf_file) && file.exists(gtf_file))
+    gene_model <- circos_gtf_chrom(gtf_file, chrom, r_start, r_end, genes)
+
+  # === 5. LAYERS ===
+  L <- list()
+
+  for (i in seq_len(n)) {
+    d <- tracks[[i]]
+    R_i <- ring_outer[i]
+    # Faint full-circle band: sparse/zero bins leave a bare baseline that
+    # reads as speckle; the band shows each ring's extent instead.
+    L[[length(L) + 1]] <- ggplot2::annotate("rect",
+      xmin = r_start, xmax = r_end,
+      ymin = R_i - ring_width, ymax = R_i,
+      fill = colors[i], alpha = 0.07, color = NA)
+    frac <- if (scale_max[i] > 0) d$score / scale_max[i] else rep(0, nrow(d))
+
+    if (track_type == "histogram") {
+      d$ymin <- R_i - frac * ring_width
+      d$ymax <- R_i
+      L[[length(L) + 1]] <- ggplot2::geom_rect(
+        data    = d,
+        mapping = ggplot2::aes(
+          xmin = .data$start, xmax = .data$end,
+          ymin = .data$ymin,  ymax = .data$ymax
+        ),
+        fill  = colors[i],
+        alpha = track_alpha,
+        color = NA
+      )
+    } else {
+      d$yline <- R_i - frac * ring_width
+      L[[length(L) + 1]] <- ggplot2::geom_path(
+        data    = d[order(d$mid), , drop = FALSE],
+        mapping = ggplot2::aes(x = .data$mid, y = .data$yline),
+        color     = colors[i],
+        linewidth = track_linewidth,
+        alpha     = track_alpha
+      )
+    }
+
+    # Baseline circle at each ring's outer edge
+    L[[length(L) + 1]] <- ggplot2::annotate("segment",
+      x = r_start, xend = r_end, y = R_i, yend = R_i,
+      color = "#CCCCCC", linewidth = 0.3)
+  }
+
+  if (!is.null(gene_model)) {
+    gcols <- if (!is.null(gene_color)) rep(gene_color, length(gene_model))
+      else palette_colors(gene_palette, length(gene_model))
+    gr <- circos_gene_ring_layers(gene_model, r_start, r_end,
+      gene_inner, gene_outer,
+      gene_colors = gcols,
+      gene_label = gene_label,
+      gene_label_size = gene_label_size,
+      min_label_span = 0.015 * width,
+      scale_max = max_radius, panel_width_in = plot_width)
+    L <- c(L, gr$layers)
+    max_radius <- max(max_radius, gr$label_max + 0.1)
+  }
+
+  # === 6. TRACK LABELS ===
+  if (label_position != "none") {
+    if (label_position == "radial") {
+      for (i in seq_len(n)) {
+        L[[length(L) + 1]] <- ggplot2::annotate("text",
+          x     = r_start,
+          y     = ring_outer[i] - ring_width / 2,
+          label = labels[i],
+          size  = label_size,
+          color = label_colors[i],
+          hjust = 1.2,
+          vjust = 0.5)
+      }
+    } else {
+      # Center stack along the top spoke (theta = 0): increasing radius
+      # descends from the pole, giving a centered vertical list. Spacing
+      # shrinks when there are more tracks than the inner radius fits.
+      spacing <- min(0.35, (inner_radius - 0.4) / max(n - 1L, 1L))
+      for (i in seq_len(n)) {
+        L[[length(L) + 1]] <- ggplot2::annotate("text",
+          x     = r_start,
+          y     = 0.2 + (i - 1) * spacing,
+          label = labels[i],
+          size  = label_size,
+          color = label_colors[i],
+          hjust = 0.5,
+          vjust = 0.5)
+      }
+    }
+  }
+
+  # === 7. PLOT ===
+  base_theme <- switch(theme,
+    void     = ggplot2::theme_void(base_size = 10),
+    bw       = ggplot2::theme_bw(base_size = 10),
+    minimal  = ggplot2::theme_minimal(base_size = 10)
+  )
+
+  p <- ggplot2::ggplot() +
+    L +
+    ggplot2::scale_x_continuous(
+      expand = c(0, 0),
+      limits = c(r_start, r_end)
+    ) +
+    ggplot2::scale_y_continuous(
+      expand = c(0, 0),
+      limits = c(0, max_radius)
+    ) +
+    ggplot2::coord_polar(theta = "x", start = 0, clip = "off") +
+    base_theme +
+    ggplot2::theme(
+      axis.text         = ggplot2::element_blank(),
+      axis.ticks        = ggplot2::element_blank(),
+      axis.title        = ggplot2::element_blank(),
+      panel.grid.major  = ggplot2::element_blank(),
       panel.grid.minor  = ggplot2::element_blank(),
       panel.border      = ggplot2::element_blank(),
       plot.margin       = ggplot2::margin(15, 15, 15, 15),
