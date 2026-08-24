@@ -49,7 +49,7 @@ Rscript ggMod.R bigwig sample1.bw,sample2.bw chr1:1000000-2000000
 | ✓ | bigWig | `.bw` / `.bigWig` | Signal tracks |
 | ○ | GTF | `.gtf.gz` + `.tbi` | Gene track (`--gtf`) |
 | ○ | BED | BED3+ | Peak track (`--bed`) |
-| ○ | link data | data.frame / file | Chromatin loops (R API: `link_data=` in `plot_bigwig`) |
+| ○ | link data | BED-like / data.frame | Chromatin loops (R API: `link_files=` in `plot_bigwig`; BED5 score column maps to the `value` signal) |
 
 ## Library-only functions
 

@@ -393,6 +393,7 @@ run_locus <- function(s, cache) {
         meth_thresh = s$meth_thresh, can_thresh = s$can_thresh,
         smooth_func = s$smooth_func,
         smooth_window_size = s$smooth_window_size,
+        cds_height_ratio = s$cds_height_ratio %||% 0.5,
         theme = s$theme,
         show_gene = isTRUE(s$show_gene),
         show_smoothed = isTRUE(s$show_smoothed),
@@ -422,6 +423,7 @@ run_locus <- function(s, cache) {
         meth_thresh = s$meth_thresh, can_thresh = s$can_thresh,
         smooth_func = s$smooth_func,
         smooth_window_size = s$smooth_window_size,
+        cds_height_ratio = s$cds_height_ratio %||% 0.5,
         theme = s$theme,
         show_gene = isTRUE(s$show_gene),
         show_smoothed = isTRUE(s$show_smoothed),
@@ -490,6 +492,7 @@ run_bigwig <- function(s) {
       gene_biotype = csv_or_null(s$gene_biotype),
       exclude_genes = csv_or_null(s$exclude_genes),
       show_gene_track = isTRUE(s$show_gene_track),
+      cds_height_ratio = s$cds_height_ratio %||% 0.5,
       theme = s$theme,
       heatmap = isTRUE(s$heatmap),
       y_scale = s$y_scale,
@@ -629,6 +632,8 @@ build_locus_code <- function(s) {
     if (nzchar(s$motif %||% "")) paste0("motif = ", qq(s$motif)),
     paste0("smooth_func = ", qq(s$smooth_func)),
     paste0("smooth_window_size = ", s$smooth_window_size),
+    if (!identical(s$cds_height_ratio %||% 0.5, 0.5))
+      paste0("cds_height_ratio = ", s$cds_height_ratio),
     paste0("theme = ", qq(s$theme)),
     if (!isTRUE(s$show_gene)) "show_gene = FALSE",
     if (!isTRUE(s$show_smoothed)) "show_smoothed = FALSE",
@@ -663,6 +668,8 @@ build_bigwig_code <- function(s) {
     paste0("theme = ", qq(s$theme)),
     if (isTRUE(s$heatmap)) "heatmap = TRUE",
     paste0("y_scale = ", qq(s$y_scale)),
+    if (!identical(s$cds_height_ratio %||% 0.5, 0.5))
+      paste0("cds_height_ratio = ", s$cds_height_ratio),
     if (!isTRUE(s$show_gene_track)) "show_gene_track = FALSE"
   )
   paste0("p <- ggMod::plot_bigwig(\n  ",
@@ -720,6 +727,7 @@ default_state <- function() {
       mods = "5mC", rna_mode = FALSE,
       meth_thresh = 0.8, can_thresh = 0.8, min_mapq = 0L,
       motif = "", smooth_func = "hanning", smooth_window_size = 500,
+      cds_height_ratio = 0.5,
       theme = "classic", color_preset = "default",
       show_gene = TRUE, show_smoothed = TRUE, show_read = TRUE,
       show_canonical = TRUE, show_link = TRUE, show_coverage = FALSE,
@@ -729,7 +737,7 @@ default_state <- function() {
       bw_files = DEFAULT_BW, bw_labels = "", bw_colors = "",
       gtf_file = DEFAULT_GTF, theme = "classic", heatmap = FALSE,
       y_scale = "free", show_gene_track = TRUE, show_ylim = TRUE,
-      bin_size = NA_real_
+      cds_height_ratio = 0.5, bin_size = NA_real_
     ),
     segmeth = list(
       bam_files = DEFAULT_BAM,

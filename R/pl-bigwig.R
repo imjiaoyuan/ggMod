@@ -81,16 +81,50 @@
 #'   colour per gene.
 #' @param panel_ratio Numeric vector of relative panel heights (signal, and any
 #'   of bed/link/gene in display order). \code{NULL} (default) uses auto ratios.
-#' @param bed_files BED file path(s) for a peak/annotation track below the signal.
-#' @param bed_color Fill colour(s) for the BED track rectangles (default red).
-#' @param link_data Chromatin loops/links: a file path, a data.frame with
-#'   \code{start}/\code{end} columns, or a list of such data.frames.
-#' @param link_color Colour for the link arcs (default \code{"#333333"}).
-#' @param link_curvature Apex height of each link arc in panel units
-#'   (default 0.5; clamped to a visible-safe range).
-#' @param heatmap Render as heatmap tiles instead of filled bars.
+#' @param bed_files BED file path(s) for peak/annotation tracks below the
+#'   signal. Each file becomes its own track row.
+#' @param bed_height Rectangle height of each BED track as a fraction of a
+#'   track row (default: 0.1). Shared with \code{\link{plot_bed}}.
+#' @param bed_labels Track labels for the BED files (default: basenames
+#'   without extension, like \code{bw_labels}).
+#' @param bed_space Vertical gap between BED track rows (default: 0.2),
+#'   analogous to \code{track_space}.
+#' @param bed_color Fill colour(s) for the BED track rectangles, one per BED
+#'   file (default red).
+#' @param link_files Chromatin loops/links: file path(s), a data.frame with
+#'   \code{start}/\code{end} columns, or a list of such data.frames. Each
+#'   input becomes its own link track row. Plain BED5 files are supported —
+#'   column 5 (score) becomes the \code{value} signal for colour mapping.
+#' @param link_labels Track labels for the link inputs (default:
+#'   \code{"link1"}, \code{"link2"}, ...).
+#' @param link_colors Static colour per link track, recycled as needed. Only
+#'   used when \code{link_color_col} has no numeric values to map.
+#' @param link_color_col Column name for numeric signal/strength colour
+#'   mapping (default: \code{"value"}; BED score is aliased automatically).
+#'   Set to \code{NULL} to use static track colours.
+#' @param link_palette Colours for the signal gradient when
+#'   \code{link_color_col} is mapped: 2 values (low, high) or a gradientn
+#'   vector.
+#' @param link_linewidth Link line width (default: 0.5).
+#' @param link_linetype Link line type (default: \code{"solid"}).
+#' @param link_arc_height Link arc apex height as a fraction of a track row
+#'   (default: 0.5). Clamped to stay visible.
+#' @param link_space Vertical gap between link track rows (default: 0.2),
+#'   analogous to \code{track_space}.
+#' @param heatmap Render bigwig signal as heatmap tiles instead of filled bars.
 #' @param heatmap_low Low colour for heatmap gradient.
 #' @param heatmap_high High colour for heatmap gradient.
+#' @param ht_matrix Gene expression matrix for a heatmap panel beside the
+#'   signal tracks. Rows (or, failing that, columns) must match
+#'   \code{bw_labels}; each row is one sample aligned with its bigwig track.
+#' @param ht_color Two-element colour vector for the expression heatmap
+#'   gradient (default: blue-to-red).
+#' @param ht_color_range Numeric gradient breaks for \code{ht_matrix}
+#'   (default: \code{c(-2, 0, 2)}), i.e. the value window after scaling.
+#' @param ht_scale Row standardisation for \code{ht_matrix}: \code{"row"}
+#'   (default, z-score per sample row) or \code{"none"} (raw values).
+#' @param ht_pos Heatmap panel placement: \code{"right"} (default) or
+#'   \code{"left"} of the track stack.
 #' @param highlight_region Genomic interval(s) to highlight. Accepts:
 #'   a single \code{"start-end"} string, a character vector of intervals,
 #'   or a data.frame with \code{xmin}, \code{xmax} columns (and optional
@@ -213,13 +247,27 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
                           gene_palette = "browser",
                           panel_ratio = NULL,
                           bed_files = NULL,
+                          bed_height = 0.1,
+                          bed_labels = NULL,
+                          bed_space = 0.2,
                           bed_color = NULL,
-                          link_data = NULL,
-                          link_color = "#333333",
-                          link_curvature = 0.5,
+                          link_files = NULL,
+                          link_labels = NULL,
+                          link_colors = NULL,
+                          link_color_col = "value",
+                          link_palette = NULL,
+                          link_linewidth = 0.5,
+                          link_linetype = "solid",
+                          link_arc_height = 0.5,
+                          link_space = 0.2,
                           heatmap = FALSE,
                           heatmap_low = "#FFF7EC",
                           heatmap_high = "#1A1A6B",
+                          ht_matrix = NULL,
+                          ht_color = c("#2166AC", "#B2182B"),
+                          ht_color_range = c(-2, 0, 2),
+                          ht_scale = c("row", "none"),
+                          ht_pos = c("right", "left"),
                           back_color = FALSE,
                           back_alpha = 0.15,
                           show_ylim = TRUE,
@@ -248,6 +296,16 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
   x_axis_pos <- match.arg(x_axis_pos)
   x_label_pos <- match.arg(x_label_pos)
   theme <- match.arg(theme)
+  ht_scale <- match.arg(ht_scale)
+  ht_pos <- match.arg(ht_pos)
+
+  # The grid assembler recomposes only the vertical panel stack; a side
+  # expression heatmap cannot be placed there yet.
+  if ((!is.null(regions) || !is.null(genes)) && !is.null(ht_matrix)) {
+    warning("plot_bigwig: expression heatmap (ht_*) is not supported in ",
+            "grid mode; ignoring ht_matrix.")
+    ht_matrix <- NULL
+  }
 
   # Multi-region / multi-gene mode: delegate to the grid assembler. Callers that
   # specify chrom/start/end, region, or gene (single-region) skip this and
@@ -281,9 +339,15 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
       intron_style = intron_style,
       arrow_size = arrow_size, arrow_color = arrow_color,
       arrow_type = arrow_type, arrow_height_ratio = arrow_height_ratio,
-      panel_ratio = panel_ratio, bed_files = bed_files, bed_color = bed_color,
-      link_data = link_data, link_color = link_color,
-      link_curvature = link_curvature, heatmap = heatmap,
+      panel_ratio = panel_ratio, bed_files = bed_files,
+      bed_height = bed_height, bed_labels = bed_labels,
+      bed_space = bed_space, bed_color = bed_color,
+      link_files = link_files, link_labels = link_labels,
+      link_colors = link_colors, link_color_col = link_color_col,
+      link_palette = link_palette, link_linewidth = link_linewidth,
+      link_linetype = link_linetype, link_arc_height = link_arc_height,
+      link_space = link_space,
+      heatmap = heatmap,
       heatmap_low = heatmap_low, heatmap_high = heatmap_high,
       back_color = back_color, back_alpha = back_alpha,
       show_ylim = show_ylim, ylim_pos_ratio = ylim_pos_ratio,
@@ -855,6 +919,8 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
   # ============================================================
   # Build auxiliary panels (gene, BED, link)
   # ============================================================
+  n_bed <- if (!is.null(bed_files)) length(bed_files) else 0L
+  n_link <- if (!is.null(link_files)) length(link_files) else 0L
 
   # -- Gene panel --
   # Panel ratios are computed once here, before the gene panel build (the
@@ -874,8 +940,8 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
     # fixed row height, so multi-transcript genes get a taller panel.
     bw_row_h <- 0.5
     bw_gene_h <- bw_row_h * n_tx
-    extra_ratio <- (if (!is.null(bed_files) && length(bed_files) > 0) 0.2 else 0) +
-      (if (!is.null(link_data)) 0.5 else 0)
+    extra_ratio <- (if (n_bed > 0) 0.2 * n_bed else 0) +
+      (if (n_link > 0) 0.5 * n_link else 0)
     tot_ratio <- sig_ratio + gene_ratio + extra_ratio
     fig_h <- height %||% (tot_ratio * 1.1)
     # ~0.9 discount: axis/legend/margins eat into the stacked panel inches.
@@ -923,26 +989,110 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
         plot.margin = ggplot2::margin(t = 2, r = 8, b = 0, l = 4))
   }
 
-  # -- BED panel --
+  # -- BED panel: one stacked row per BED file, labels inside the left edge --
   p_bed <- NULL
-  if (!is.null(bed_files) && length(bed_files) > 0) {
-    bed_list <- lapply(bed_files, function(bf) {
-      x <- read_bed_annotations(bf, chrom, start, end)
-      if (is.null(x) || nrow(x) == 0) return(NULL)
-      x
-    })
-    bed_list <- bed_list[!vapply(bed_list, is.null, logical(1))]
-    if (length(bed_list) > 0) {
-      bed_df <- do.call(rbind, bed_list)
-      bed_df <- bed_df[bed_df$end >= start & bed_df$start <= end, , drop = FALSE]
-      if (nrow(bed_df) > 0) {
-        bcols <- if (!is.null(bed_color)) rep(bed_color, length.out = nrow(bed_df))
-                 else rep("#E41A1C4D", nrow(bed_df))
-        p_bed <- ggplot2::ggplot(bed_df) +
-          ggplot2::geom_rect(
-            ggplot2::aes(xmin = .data$start, xmax = .data$end),
-            ymin = 0, ymax = 1, fill = bcols, color = NA) +
-          ggplot2::coord_cartesian(xlim = c(start, end), expand = FALSE) +
+  if (n_bed > 0) {
+    if (is.null(bed_labels)) {
+      bed_labels <- sub("\\.bed$", "", sub("\\.BED$", "", basename(bed_files)))
+    }
+    if (length(bed_labels) != n_bed) {
+      stop("Length of bed_labels must match length of bed_files.")
+    }
+    bed_tracks <- build_bed_track_data(bed_files, bed_labels, bed_height,
+                                       bed_space, chrom = bw_chrom,
+                                       region_start = start, region_end = end)
+    if (!is.null(bed_tracks) && nrow(bed_tracks$data) > 0) {
+      bed_df <- bed_tracks$data
+      bcols <- if (!is.null(bed_color)) {
+        rep(bed_color, length.out = n_bed)
+      } else {
+        rep("#E41A1C", n_bed)
+      }
+      bed_df$fill <- bcols[as.integer(bed_df$track)]
+      p_bed <- ggplot2::ggplot(bed_df) +
+        ggplot2::geom_rect(
+          ggplot2::aes(xmin = .data$start, xmax = .data$end,
+                       ymin = .data$ymin, ymax = .data$ymax),
+          fill = bed_df$fill, color = NA) +
+        ggplot2::geom_text(
+          data = bed_tracks$labels,
+          ggplot2::aes(x = start + 0.01 * (end - start),
+                       y = .data$y, label = .data$label),
+          hjust = 0, vjust = 0.5,
+          size = max(base_size / ggplot2::.pt * 0.8, 1.8)
+        ) +
+        ggplot2::coord_cartesian(
+          xlim = c(start, end),
+          ylim = c(0, n_bed * (1 + bed_space)),
+          expand = FALSE, clip = "off"
+        ) +
+        ggplot2::scale_x_continuous(expand = c(0, 0)) +
+        ggplot2::theme_void() +
+        ggplot2::theme(
+          plot.margin = ggplot2::margin(t = 2, r = 8, b = 0, l = 4))
+    }
+  }
+
+  # -- Link panel: one stacked row per link input, arcs + labels --
+  p_link <- NULL
+  if (n_link > 0) {
+    link_items <- normalize_link_input(link_files, chrom = bw_chrom,
+                                       region_start = start, region_end = end)
+    if (length(link_items) > 0) {
+      if (is.null(link_labels)) {
+        link_labels <- paste0("link", seq_along(link_items))
+      }
+      if (length(link_labels) != length(link_items)) {
+        stop("Length of link_labels must match the number of link tracks.")
+      }
+      if (is.null(link_colors)) {
+        link_colors <- palette_colors("Set1", length(link_items))
+      }
+      link_colors <- rep(link_colors, length.out = length(link_items))
+      link_tracks <- build_link_track_data(
+        link_items, link_labels, link_color_col,
+        link_arc_height, link_space,
+        chrom = bw_chrom, region_start = start, region_end = end
+      )
+      if (!is.null(link_tracks) && nrow(link_tracks$arcs) > 0) {
+        arcs <- link_tracks$arcs
+        if (link_tracks$has_value) {
+          if (is.null(link_palette)) {
+            link_palette <- c("#339933", "#FF9900")
+          }
+          p_link <- ggplot2::ggplot(arcs) +
+            ggplot2::geom_path(
+              ggplot2::aes(x = .data$x, y = .data$y,
+                           group = .data$.id, color = .data$value),
+              linewidth = link_linewidth, linetype = link_linetype)
+          if (length(link_palette) == 2) {
+            p_link <- p_link + ggplot2::scale_color_gradient(
+              low = link_palette[1], high = link_palette[2],
+              name = link_color_col)
+          } else {
+            p_link <- p_link + ggplot2::scale_color_gradientn(
+              colors = link_palette, name = link_color_col)
+          }
+        } else {
+          p_link <- ggplot2::ggplot(arcs) +
+            ggplot2::geom_path(
+              ggplot2::aes(x = .data$x, y = .data$y,
+                           group = .data$.id, color = .data$.track),
+              linewidth = link_linewidth, linetype = link_linetype) +
+            ggplot2::scale_color_manual(values = link_colors, guide = "none")
+        }
+        p_link <- p_link +
+          ggplot2::geom_text(
+            data = link_tracks$labels,
+            ggplot2::aes(x = start + 0.01 * (end - start),
+                         y = .data$y, label = .data$label),
+            hjust = 0, vjust = 0.5,
+            size = max(base_size / ggplot2::.pt * 0.8, 1.8)
+          ) +
+          ggplot2::coord_cartesian(
+            xlim = c(start, end), ylim = c(0, link_tracks$y_max),
+            expand = FALSE, clip = "off"
+          ) +
           ggplot2::scale_x_continuous(expand = c(0, 0)) +
           ggplot2::theme_void() +
           ggplot2::theme(
@@ -951,40 +1101,14 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
     }
   }
 
-  # -- Link panel --
-  p_link <- NULL
-  if (!is.null(link_data)) {
-    # Accept file paths, data.frame, or a list of data.frames
-    ld <- link_data
-    if (is.character(ld)) {
-      ld_list <- lapply(ld, function(f) {
-        x <- read_bed_annotations(f, chrom, start, end)
-        if (!is.null(x) && nrow(x) > 0) x else NULL
-      })
-      ld_list <- ld_list[!vapply(ld_list, is.null, logical(1))]
-      if (length(ld_list) > 0) ld <- do.call(rbind, ld_list)
-      else ld <- NULL
-    }
-    if (is.data.frame(ld) && nrow(ld) > 0) {
-      # Normalized half-ellipse arcs: apex fixed at link_curvature (capped to
-      # stay inside the panel), independent of span so wide loops aren't
-      # clipped. geom_curve's apex scales with x-span and gets cut off by the
-      # fixed panel ylim — the loop-display bug this replaces.
-      # apex = arc top height in panel units; clamp so arcs stay visible
-      # (>=0.1) and inside the panel (<=0.55, under the 0.6 ylim cap)
-      link_apex <- max(0.1, min(link_curvature, 0.55))
-      arcs <- make_link_arcs(ld$start, ld$end, apex = link_apex)
-      p_link <- ggplot2::ggplot(arcs) +
-        ggplot2::geom_path(
-          ggplot2::aes(x = .data$x, y = .data$y, group = .data$.id),
-          color = link_color, linewidth = 0.5) +
-        ggplot2::coord_cartesian(xlim = c(start, end), expand = FALSE,
-                                 ylim = c(-0.1, 0.6)) +
-        ggplot2::scale_x_continuous(expand = c(0, 0)) +
-        ggplot2::theme_void() +
-        ggplot2::theme(
-          plot.margin = ggplot2::margin(t = 2, r = 8, b = 0, l = 4))
-    }
+  # -- Expression heatmap panel (beside the track stack) --
+  p_ht <- NULL
+  if (!is.null(ht_matrix)) {
+    p_ht <- build_bigwig_ht_panel(
+      ht_matrix, bw_labels = file_levels, ht_color = ht_color,
+      ht_color_range = ht_color_range, ht_scale = ht_scale,
+      ht_pos = ht_pos, base_size = base_size
+    )
   }
 
   # ============================================================
@@ -993,8 +1117,8 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
   # sig_ratio / gene_ratio were computed before the gene panel build above.
   auto_ratio <- c(
     signal = sig_ratio,
-    bed    = 0.2,
-    link   = 0.5,
+    bed    = 0.2 * max(1, n_bed),
+    link   = 0.5 * max(1, n_link),
     gene   = gene_ratio
   )
 
@@ -1007,6 +1131,7 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
       gene           = p_gene,
       bed            = p_bed,
       link           = p_link,
+      ht             = p_ht,
       region_label   = region_label,
       heights_by_type = auto_ratio
     ))
@@ -1078,6 +1203,17 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
     p <- panels[[1]]
   } else {
     p <- patchwork::wrap_plots(panels, ncol = 1, heights = panel_heights)
+  }
+
+  # Side expression heatmap: place beside the assembled track stack. The
+  # heatmap draws one evenly spaced row per sample, which lines up with the
+  # equal-height facet rows of the signal panel.
+  if (!is.null(p_ht)) {
+    p <- if (ht_pos == "left") {
+      patchwork::wrap_plots(p_ht, p, ncol = 2, widths = c(0.22, 1))
+    } else {
+      patchwork::wrap_plots(p, p_ht, ncol = 2, widths = c(1, 0.22))
+    }
   }
 
   total_h <- sum(panel_heights) * 1.1
@@ -1416,7 +1552,7 @@ plot_bigwig_grid <- function(regions = NULL, genes = NULL,
 #' @return A data.frame with columns xmin, xmax, color, alpha, or NULL.
 #' @keywords internal
 parse_highlight_regions <- function(x, default_color = "#FFE066",
-                                     default_alpha = 0.25) {
+                                    default_alpha = 0.25) {
   if (is.null(x)) return(NULL)
 
   # Character vector of "start-end" strings
@@ -1457,4 +1593,86 @@ parse_highlight_regions <- function(x, default_color = "#FFE066",
   }
 
   stop("highlight_region must be a string, character vector, or data.frame")
+}
+
+
+#' Build the expression heatmap panel shown beside bigwig tracks
+#'
+#' Renders \code{ht_matrix} as a tile heatmap with one row per bigwig sample
+#' (aligned with the signal track stack). Rows are preferred over columns as
+#' the sample axis; values are optionally z-scored per row
+#' (\code{ht_scale = "row"}), then clipped to \code{ht_color_range} on a
+#' diverging gradient from \code{ht_color}. @keywords internal
+build_bigwig_ht_panel <- function(ht_matrix, bw_labels, ht_color,
+                                  ht_color_range, ht_scale, ht_pos,
+                                  base_size) {
+  m <- as.data.frame(ht_matrix)
+  if (nrow(m) == 0 || ncol(m) == 0) {
+    stop("ht_matrix must be a non-empty matrix or data.frame.")
+  }
+  # Orientation: rows = samples (one per bigwig track); fall back to columns
+  # when the rownames don't match but the colnames do.
+  rows_ok  <- !is.null(rownames(m)) &&
+    all(bw_labels %in% rownames(m)) &&
+    length(unique(rownames(m))) == length(rownames(m))
+  cols_ok  <- !is.null(colnames(m)) &&
+    all(bw_labels %in% colnames(m)) &&
+    length(unique(colnames(m))) == length(colnames(m))
+  if (!rows_ok && cols_ok) {
+    m <- as.data.frame(t(m))
+  }
+  if (!all(bw_labels %in% rownames(m))) {
+    stop("ht_matrix rows (or columns) must match bw_labels: ",
+         paste(bw_labels, collapse = ", "))
+  }
+  m <- m[bw_labels, , drop = FALSE]
+  num <- suppressWarnings(as.matrix(m))
+  if (!is.numeric(num)) {
+    stop("ht_matrix must contain numeric values.")
+  }
+
+  if (ht_scale == "row" && ncol(num) >= 2) {
+    num <- t(scale(t(num)))
+  }
+  # clip to the colour range so extreme outliers don't dominate the gradient
+  lo <- min(ht_color_range); hi <- max(ht_color_range)
+  num[num < lo] <- lo
+  num[num > hi] <- hi
+
+  df <- data.frame(
+    sample = factor(rep(bw_labels, ncol(num)), levels = rev(bw_labels)),
+    feature = factor(rep(colnames(num), each = nrow(num)),
+                     levels = colnames(num)),
+    value = as.numeric(num),
+    stringsAsFactors = FALSE
+  )
+  n_col <- length(ht_color_range)
+  ramp <- grDevices::colorRampPalette(ht_color)(n_col)
+  vals <- scales::rescale(as.numeric(ht_color_range))
+  if (any(!is.finite(vals))) vals <- NULL
+
+  # Row labels sit on the edge adjacent to the track stack: left edge when
+  # the heatmap is on the right, right edge when on the left.
+  lab_hjust <- if (ht_pos == "right") 1 else 0
+  lab_margin <- if (ht_pos == "right") {
+    ggplot2::margin(r = 2)
+  } else {
+    ggplot2::margin(l = 2)
+  }
+  p <- ggplot2::ggplot(df, ggplot2::aes(x = .data$feature, y = .data$sample,
+                                        fill = .data$value)) +
+    ggplot2::geom_tile(color = NA) +
+    ggplot2::scale_fill_gradientn(
+      colors = ramp, values = vals,
+      limits = c(lo, hi), na.value = "grey90", name = "Expr"
+    ) +
+    ggplot2::scale_y_discrete(expand = c(0, 0)) +
+    ggplot2::scale_x_discrete(expand = c(0, 0)) +
+    ggplot2::theme_void(base_size = base_size) +
+    ggplot2::theme(
+      axis.text.y = ggplot2::element_text(
+        size = base_size, hjust = lab_hjust, margin = lab_margin),
+      plot.margin = ggplot2::margin(t = 8, r = 4, b = 4, l = 4)
+    )
+  p
 }

@@ -1250,6 +1250,14 @@ bigwig_specs <- function() {
       "BED track fill colour(s)",
       category = "Annotations"
     ),
+    flag_spec("--bed-height", "bed_height", "num", 0.1,
+      "BED track rectangle height as a fraction of a track row (default 0.1)",
+      category = "Annotations"
+    ),
+    flag_spec("--bed-space", "bed_space", "num", 0.2,
+      "Vertical gap between BED track rows (default 0.2)",
+      category = "Annotations"
+    ),
     flag_spec("--bw-labels", "bw_labels", "str_list", NULL,
       "Display labels (comma-separated)",
       category = "Display"
@@ -1500,6 +1508,8 @@ parse_bigwig_args <- function(args) {
     gene_track_pos    = opt$gene_track_pos %||% "bottom",
     gene_arrow_break  = opt$gene_arrow_break %||% 0.1,
     bed_files         = opt$bed_files,
+    bed_height        = opt$bed_height %||% 0.1,
+    bed_space         = opt$bed_space %||% 0.2,
     bed_color         = opt$bed_color,
     heatmap           = opt$heatmap %||% FALSE,
     heatmap_low       = opt$heatmap_low %||% "#FFF7EC",

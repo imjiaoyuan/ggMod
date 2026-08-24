@@ -1,0 +1,163 @@
+context("bigwig BED / link / heatmap tracks")
+
+# Fixture: GSE242515 H3K4me3 bigwigs + matching MACS2 peak BEDs (chr1, mm10).
+bigwig_bedlink_fixtures <- function() {
+  root <- "."
+  if (!file.exists(file.path(root, "test"))) root <- "../.."
+  bw <- c(
+    file.path(root, "test/mouse/bigwig/GSE242515_H3K4me3.RS2.merged.ext150.bigWig"),
+    file.path(root, "test/mouse/bigwig/GSE242515_H3K4me3.RS4.merged.ext150.bigWig"),
+    file.path(root, "test/mouse/bigwig/GSE242515_H3K4me3.RS8.merged.ext150.bigWig")
+  )
+  bed <- c(
+    file.path(root, "test/mouse/bed/GSE242515_H3K4me3_RS2_peaks.bed"),
+    file.path(root, "test/mouse/bed/GSE242515_H3K4me3_RS4_peaks.bed"),
+    file.path(root, "test/mouse/bed/GSE242515_H3K4me3_RS8_peaks.bed")
+  )
+  if (!all(file.exists(bw)) || !all(file.exists(bed))) return(NULL)
+  list(bw = bw, bed = bed, region = "chr1:4400000-4700000")
+}
+
+test_that("plot_bed stacks one row per BED file with height and spacing", {
+  fx <- bigwig_bedlink_fixtures()
+  skip_if(is.null(fx), "bigwig/bed test data not available")
+
+  p <- plot_bed(fx$bed, bed_labels = c("RS2", "RS4", "RS8"),
+                bed_height = 0.1, bed_space = 0.2)
+  built <- ggplot2::ggplot_build(p)
+  rects <- built$data[[1]]
+  # three track rows, centres at 0.5 / 1.7 / 2.9 (row height 1 + 0.2 gap):
+  # ymin/ymax land at 0.45/0.55, 1.65/1.75, 2.85/2.95
+  expect_setequal(unique(round(rects$ymin, 2)), c(0.45, 1.65, 2.85))
+  expect_setequal(unique(round(rects$ymax, 2)), c(0.55, 1.75, 2.95))
+  labels <- built$data[[2]]
+  expect_setequal(labels$label, c("RS2", "RS4", "RS8"))
+})
+
+test_that("plot_bed validates bed_labels length", {
+  expect_error(plot_bed(c("a.bed", "b.bed"), bed_labels = "only-one"),
+               "Length of bed_labels")
+})
+
+test_that("plot_link maps a value column to a gradient", {
+  lk <- data.frame(start = c(4410000, 4490000), end = c(4490000, 4580000),
+                   value = c(1, 3), stringsAsFactors = FALSE)
+  p <- plot_link(lk, link_labels = "loops", link_color_col = "value",
+                 link_palette = c("#440154", "#FDE725"),
+                 link_linewidth = 0.8, link_linetype = "dashed",
+                 link_arc_height = 0.3, link_space = 0.2)
+  built <- ggplot2::ggplot_build(p)
+  # path layer (arcs) + text layer (labels)
+  expect_gte(length(built$data), 2L)
+  paths <- built$data[[1]]
+  expect_equal(length(unique(paths$group)), 2L)
+})
+
+test_that("plot_link reads BED5 files with score aliased to value", {
+  tf <- tempfile(fileext = ".bed")
+  writeLines(c("chr1\t4410000\t4490000\tloopA\t50",
+               "chr1\t4490000\t4580000\tloopB\t120"), tf)
+  on.exit(unlink(tf), add = TRUE)
+  p <- plot_link(tf, link_labels = "bed5")
+  expect_s3_class(p, "ggplot")
+  # the gradient is derived from the score column
+  expect_s3_class(p$scales$get_scales("colour"), "ScaleContinuous")
+})
+
+test_that("arc endpoints land exactly on start and end", {
+  # Regression: make_link_arcs used mid + half*t, so x ran from mid to
+  # mid + half*pi -- arcs overshot the right anchor and spilled past the panel.
+  arcs <- make_link_arcs(c(4410000, 4580000), c(4490000, 4660000), apex = 0.4)
+  endpoints <- tapply(arcs$x, arcs$.id, function(x) range(x))
+  expect_equal(unname(sapply(endpoints, `[`, 1L)),
+               c(4410000, 4580000))
+  expect_equal(unname(sapply(endpoints, `[`, 2L)),
+               c(4490000, 4660000))
+})
+
+test_that("boundary-crossing loops are clipped to the region", {
+  # A loop anchored outside the window must draw only its in-window portion;
+  # otherwise its arc extends past the panels and off the figure.
+  S <- 4400000; E <- 4700000
+  lk <- data.frame(start = c(4300000, 4435000, 4600000, 4685000),
+                   end   = c(4460000, 4480000, 4650000, 4750000),
+                   value = c(1.2, 0.8, 2.4, 1.0))
+  items <- normalize_link_input(list(lk), chrom = "chr1",
+                                region_start = S, region_end = E)
+  tr <- build_link_track_data(items, "loops", "value", 0.4, 0.2,
+                              chrom = "chr1",
+                              region_start = S, region_end = E)
+  expect_gte(min(tr$arcs$x), S)
+  expect_lte(max(tr$arcs$x), E)
+})
+
+test_that("plot_bigwig bed_* params add per-file stacked tracks", {
+  fx <- bigwig_bedlink_fixtures()
+  skip_if(is.null(fx), "bigwig/bed test data not available")
+
+  panels <- plot_bigwig(
+    fx$bw, region = fx$region, bw_labels = c("RS2", "RS4", "RS8"),
+    bed_files = fx$bed, bed_labels = c("RS2 peaks", "RS4 peaks", "RS8 peaks"),
+    bed_height = 0.1, bed_space = 0.2,
+    bed_color = c("#E41A1C", "#377EB8", "#4DAF4A"),
+    .return_panels = TRUE)
+  expect_false(is.null(panels$bed))
+  built <- ggplot2::ggplot_build(panels$bed)
+  expect_setequal(built$data[[2]]$label, c("RS2 peaks", "RS4 peaks", "RS8 peaks"))
+  # rect rows land on three distinct track centres
+  expect_gte(length(unique(round(built$data[[1]]$ymin, 2))), 2L)
+})
+
+test_that("plot_bigwig link_* params add arc tracks", {
+  fx <- bigwig_bedlink_fixtures()
+  skip_if(is.null(fx), "bigwig/bed test data not available")
+
+  lk <- data.frame(start = c(4410000, 4490000), end = c(4490000, 4580000),
+                   value = c(1, 3), stringsAsFactors = FALSE)
+  panels <- plot_bigwig(
+    fx$bw, region = fx$region, bw_labels = c("RS2", "RS4", "RS8"),
+    link_files = lk, link_labels = "loops", link_color_col = "value",
+    link_arc_height = 0.4, link_space = 0.2,
+    .return_panels = TRUE)
+  expect_false(is.null(panels$link))
+  built <- ggplot2::ggplot_build(panels$link)
+  expect_equal(length(unique(built$data[[1]]$group)), 2L)
+})
+
+test_that("plot_bigwig ht_matrix adds a sample-aligned heatmap panel", {
+  fx <- bigwig_bedlink_fixtures()
+  skip_if(is.null(fx), "bigwig/bed test data not available")
+
+  ht <- data.frame(row.names = c("RS2", "RS4", "RS8"),
+                   geneA = c(1.2, -0.5, 2.1), geneB = c(-1.8, 0.3, 1.1))
+  p <- plot_bigwig(fx$bw, region = fx$region, bw_labels = c("RS2", "RS4", "RS8"),
+                   ht_matrix = ht, ht_color = c("blue", "red"),
+                   ht_color_range = c(-2, 0, 2), ht_scale = "row",
+                   ht_pos = "right")
+  expect_s3_class(p, "ggplot")
+  expect_s3_class(patchwork::patchworkGrob(p), "gTree")
+})
+
+test_that("plot_bigwig validates ht_matrix sample labels", {
+  fx <- bigwig_bedlink_fixtures()
+  skip_if(is.null(fx), "bigwig/bed test data not available")
+
+  ht <- data.frame(row.names = c("A", "B", "C"), g1 = c(1, 2, 3))
+  expect_error(
+    plot_bigwig(fx$bw, region = fx$region, bw_labels = c("RS2", "RS4", "RS8"),
+                ht_matrix = ht),
+    "must match bw_labels"
+  )
+})
+
+test_that("plot_bigwig warns and ignores ht_matrix in grid mode", {
+  fx <- bigwig_bedlink_fixtures()
+  skip_if(is.null(fx), "bigwig/bed test data not available")
+
+  ht <- data.frame(row.names = c("RS2", "RS4"), g1 = c(1, 2))
+  expect_warning(
+    plot_bigwig(fx$bw[1:2], regions = c(fx$region, "chr1:4800000-5000000"),
+                bw_labels = c("RS2", "RS4"), ht_matrix = ht),
+    "not supported in grid mode"
+  )
+})

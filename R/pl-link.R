@@ -1,11 +1,114 @@
-# Build normalized arc points for genomic links.
+# Read a link/loop file into a normalized data.frame.
 #
-# geom_curve's apex height scales with x-span, so a fixed panel ylim clips
-# wide loops (the loop-rendering bug). We instead emit half-ellipse points
-# with a FIXED apex (`apex`) so every loop fits regardless of span.
-# `extra` rows are carried per-link (e.g. group/color columns) so callers can
-# facet/colour the resulting paths. Returns a data.frame with columns
-# x, y, .id plus any `extra` columns.
+# Accepts BED-like files (chrom, start, end, [label], [score], [strand]) or
+# header-delimited tables with at least start/end columns. A 5th BED column
+# (score) is aliased to `value` so signal/strength colour mapping works on
+# plain MACS-style files without a header.
+read_link_annotations <- function(path, chrom = NULL, region_start = NULL,
+                                  region_end = NULL) {
+  if (!file.exists(path)) {
+    warning("Link file not found, skipping track: ", path)
+    return(NULL)
+  }
+  con <- gzfile(path, "r")
+  on.exit(close(con), add = TRUE)
+  first <- readLines(con, n = 1L, warn = FALSE)
+  if (length(first) == 0L) return(NULL)
+  fields <- strsplit(first, "[ \t]+")[[1]]
+  fields <- fields[nzchar(fields)]
+  # A header line names at least one recognisable column; a plain BED line
+  # starts with a chromosome name, so token matching (not type sniffing)
+  # distinguishes the two without misreading "chr1" as a header.
+  is_header <- any(tolower(fields) %in%
+    c("chrom", "chr", "start", "end", "value", "score", "name", "label"))
+
+  df <- utils::read.table(path, header = is_header, sep = "\t",
+                          quote = "", comment.char = "#",
+                          stringsAsFactors = FALSE, fill = TRUE)
+  if (nrow(df) == 0) return(NULL)
+  if (!is_header) {
+    nms <- c("chrom", "start", "end", "label", "score", "strand")
+    names(df) <- nms[seq_len(ncol(df))]
+  }
+  # value alias: a header may name the column "value", but plain BED5 uses
+  # column 5 ("score") — treat either as the strength signal.
+  if (!"value" %in% names(df) && "score" %in% names(df)) {
+    df$value <- df$score
+  }
+  need <- c("start", "end")
+  missing <- setdiff(need, names(df))
+  if (length(missing) > 0) {
+    warning("Link file lacks required column(s): ", path,
+            " (", paste(missing, collapse = ", "), ")")
+    return(NULL)
+  }
+  df$start <- suppressWarnings(as.numeric(df$start))
+  df$end   <- suppressWarnings(as.numeric(df$end))
+  df <- df[is.finite(df$start) & is.finite(df$end), , drop = FALSE]
+  if (nrow(df) == 0) return(NULL)
+
+  if (!is.null(chrom)) {
+    if ("chrom" %in% names(df)) {
+      df <- df[as.character(df$chrom) == chrom, , drop = FALSE]
+    } else if (is.null(region_start) || is.null(region_end)) {
+      # No chrom column and no region: cannot validate — keep all rows.
+    }
+  }
+  if (!is.null(region_start) && !is.null(region_end)) {
+    df <- df[df$end >= region_start & df$start <= region_end, , drop = FALSE]
+  }
+  if (nrow(df) == 0) return(NULL)
+  df
+}
+
+
+#' Normalize link inputs into a list of per-track data.frames
+#'
+#' Accepts file path(s), a data.frame, or a list of data.frames; each element
+#' becomes one link track. @keywords internal
+normalize_link_input <- function(link_files, chrom = NULL,
+                                 region_start = NULL, region_end = NULL) {
+  items <- if (is.character(link_files)) {
+    lapply(link_files, read_link_annotations, chrom = chrom,
+           region_start = region_start, region_end = region_end)
+  } else if (is.data.frame(link_files)) {
+    list(link_files)
+  } else if (is.list(link_files)) {
+    link_files
+  } else {
+    stop("link_files must be file path(s), a data.frame, or a list of ",
+         "data.frames.")
+  }
+  # data.frame inputs are not filtered by the file reader — apply the same
+  # region/chrom overlap semantics here.
+  if (!is.null(chrom) || !is.null(region_start) || !is.null(region_end)) {
+    items <- lapply(items, function(df) {
+      if (is.null(df) || nrow(df) == 0) return(df)
+      if (!is.null(chrom) && "chrom" %in% names(df)) {
+        df <- df[as.character(df$chrom) == chrom, , drop = FALSE]
+      }
+      if (!is.null(region_start) && !is.null(region_end) &&
+          all(c("start", "end") %in% names(df))) {
+        df <- df[df$end >= region_start & df$start <= region_end, , drop = FALSE]
+      }
+      df
+    })
+  }
+  items <- items[!vapply(items, function(x) is.null(x) || nrow(x) == 0,
+                         logical(1))]
+  if (length(items) == 0) stop("No link data provided.")
+  items
+}
+
+
+#' Build normalized arc points for genomic links.
+#'
+#' geom_curve's apex height scales with x-span, so a fixed panel ylim clips
+#' wide loops (the loop-rendering bug). We instead emit half-ellipse points
+#' with a FIXED apex (`apex`) so every loop fits regardless of span.
+#' `extra` rows are carried per-link (e.g. group/color columns) so callers can
+#' facet/colour the resulting paths. Returns a data.frame with columns
+#' x, y, .id plus any `extra` columns.
 make_link_arcs <- function(start, end, apex = 0.5, n = 60L, extra = NULL) {
   if (length(start) == 0L || length(end) == 0L) {
     empty <- data.frame(x = numeric(0), y = numeric(0),
@@ -22,7 +125,7 @@ make_link_arcs <- function(start, end, apex = 0.5, n = 60L, extra = NULL) {
   half <- (end - start) / 2
   rep_t <- rep(t, n_l)
   out <- data.frame(
-    x   = rep(mid, each = n) + rep(half, each = n) * rep_t,
+    x   = rep(mid, each = n) + rep(half, each = n) * cos(rep_t),
     y   = rep(apex, each = n) * sin(rep_t),
     .id = rep(seq_len(n_l), each = n),
     check.names = FALSE
@@ -32,159 +135,179 @@ make_link_arcs <- function(start, end, apex = 0.5, n = 60L, extra = NULL) {
 }
 
 
+#' Build stacked link-track data (arc points + labels)
+#'
+#' Each link file/data.frame becomes one track row, laid out exactly like BED
+#' tracks: track \code{i} is centred at \code{(i - 1) * (1 + link_space) + 0.5}
+#' and arcs rise within that row to \code{link_arc_height} (as a fraction of
+#' the row height). @keywords internal
+build_link_track_data <- function(link_items, link_labels, link_color_col,
+                                  link_arc_height, link_space,
+                                  chrom = NULL, region_start = NULL,
+                                  region_end = NULL) {
+  n <- length(link_items)
+  if (is.null(link_labels)) {
+    link_labels <- paste0("link", seq_len(n))
+  }
+  if (length(link_labels) != n) {
+    stop("Length of link_labels must match the number of link tracks.")
+  }
+
+  apex <- max(0.05, min(link_arc_height, 0.95))
+  arcs <- list()
+  has_value <- FALSE
+  for (i in seq_len(n)) {
+    df <- link_items[[i]]
+    if (is.null(df) || nrow(df) == 0) next
+    if (!all(c("start", "end") %in% names(df))) next
+    # Clip anchor points to the visible region so a loop that only overlaps
+    # the window draws its in-window portion, anchored on the region edge,
+    # instead of spilling past the panel (the loop-overflow bug).
+    if (!is.null(region_start) && !is.null(region_end)) {
+      df$start <- pmax(df$start, region_start)
+      df$end   <- pmin(df$end, region_end)
+      df <- df[df$start < df$end, , drop = FALSE]
+      if (nrow(df) == 0) next
+    }
+    # value column for signal/strength colour mapping (default "value")
+    use_value <- !is.null(link_color_col) &&
+      link_color_col %in% names(df) &&
+      is.numeric(df[[link_color_col]])
+    if (use_value) has_value <- TRUE
+    extra <- if (use_value) df[, link_color_col, drop = FALSE] else NULL
+    center <- (i - 1) * (1 + link_space) + 0.5
+    arc_i <- make_link_arcs(df$start, df$end, apex = apex, extra = extra)
+    # lift the normalized arc into this track's row: arc spans
+    # [center - 0.5, center - 0.5 + apex] within a unit-height row
+    arc_i$y <- arc_i$y + center - 0.5
+    if (use_value) {
+      names(arc_i)[names(arc_i) == link_color_col] <- "value"
+    }
+    arc_i$.track <- factor(link_labels[i], levels = link_labels)
+    arcs[[length(arcs) + 1L]] <- arc_i
+  }
+  if (length(arcs) == 0) return(NULL)
+  arc_df <- do.call(rbind, arcs)
+  labels <- data.frame(
+    x = min(arc_df$x) - 0.02 * max(diff(range(arc_df$x)), 1),
+    y = (seq_len(n) - 1) * (1 + link_space) + 0.5,
+    label = link_labels,
+    stringsAsFactors = FALSE
+  )
+  list(arcs = arc_df, labels = labels, has_value = has_value,
+       y_max = n * (1 + link_space))
+}
+
+
 #' Visualize genomic coordinate links as curved arcs
 #'
 #' Draws curved links (e.g. chromatin interactions, peak-to-gene connections)
 #' between pairs of genomic coordinates. Inspired by  linkVis.
 #'
 #' Arcs are rendered as normalized half-ellipses with a fixed apex height
-#' (\code{curvature}) so loops of any span draw completely within the panel —
-#' unlike \code{geom_curve}, whose arc height grows with x-span and gets clipped.
+#' (\code{link_arc_height}) so loops of any span draw completely within the
+#' panel — unlike \code{geom_curve}, whose arc height grows with x-span and
+#' gets clipped. Each input file/data.frame becomes its own track row, so
+#' multiple link sets stack with \code{link_space} gaps (mirroring
+#' \code{bed_space} in \code{plot_bed()}).
 #'
-#' @param link_data Data frame with at minimum \code{start} and \code{end}
-#'   columns. Optional: a group column for faceting, and a color column for
-#'   link colour mapping.
-#' @param start_col Column name for link start positions (default: \code{"start"}).
-#' @param end_col Column name for link end positions (default: \code{"end"}).
-#' @param group_col Column name for faceting groups (default: NULL).
-#' @param color_col Column name for link colour mapping (default: NULL).
-#' @param link_color Static link colour (used when \code{color_col} is NULL).
-#' @param link_palette Colours for colour scale when \code{color_col} is
-#'   numeric (2-element vector: low, high) or character (named vector).
-#' @param line_size Link line width (default: 0.5).
-#' @param curvature Arc apex height in panel units (default: 0.5). Larger =
-#'   taller arcs. Unlike \code{geom_curve}'s curvature this is the fixed apex,
-#'   independent of link span.
-#' @param yshift Bottom margin as a fraction of \code{curvature} (default: 0.1).
-#' @param legend_title Legend title (default: \code{""}).
-#' @param facet If TRUE, facet by \code{group_col}.
-#' @param facet.fill Facet strip fill colour (default: \code{"grey90"}).
-#' @param facet.color Facet strip border colour (default: \code{"black"}).
-#' @param facet.text.angle Facet strip text angle in degrees (default: 90).
-#' @param base_size Base font size (default: 14).
-#' @param xaxis_info If FALSE, hide x-axis text and ticks.
+#' @param link_files Link data: file path(s), a data.frame with at minimum
+#'   \code{start} and \code{end} columns, or a list of such data.frames. Plain
+#'   BED5 files are supported — column 5 (score) becomes the \code{value}
+#'   signal for colour mapping.
+#' @param link_labels Character vector of track labels (default:
+#'   \code{"link1"}, \code{"link2"}, ...).
+#' @param link_colors Static colour per link track, recycled as needed. Only
+#'   used when \code{link_color_col} has no numeric values to map.
+#' @param link_color_col Column name holding a numeric signal/strength value
+#'   for dynamic colour mapping (default: \code{"value"}; BED score is
+#'   aliased automatically). Set to \code{NULL} to use static track colours.
+#' @param link_palette Colours for the signal gradient when
+#'   \code{link_color_col} is mapped: 2 values (low, high) or a vector used
+#'   as gradientn stops (default: green-to-orange).
+#' @param link_linewidth Link line width (default: 0.5).
+#' @param link_linetype Link line type (default: \code{"solid"}).
+#' @param link_arc_height Arc apex height as a fraction of a track row
+#'   (default: 0.5). Larger = taller arcs. Clamped to stay visible.
+#' @param link_space Vertical gap between link track rows (default: 0.2),
+#'   analogous to \code{track_space} in \code{plot_bigwig()}.
 #'
 #' @return A ggplot2 object.
 #' @export
-plot_link <- function(link_data = NULL,
-                    start_col = "start",
-                    end_col = "end",
-                    group_col = NULL,
-                    color_col = NULL,
-                    link_color = "#333333",
-                    link_palette = NULL,
-                    line_size = 0.5,
-                    curvature = 0.5,
-                    yshift = 0.1,
-                    legend_title = "",
-                    facet = TRUE,
-                    facet.fill = "grey90",
-                    facet.color = "black",
-                    facet.text.angle = 90,
-                    base_size = 14,
-                    xaxis_info = TRUE) {
-  if (is.null(link_data) || nrow(link_data) == 0) {
+plot_link <- function(link_files = NULL,
+                      link_labels = NULL,
+                      link_colors = NULL,
+                      link_color_col = "value",
+                      link_palette = NULL,
+                      link_linewidth = 0.5,
+                      link_linetype = "solid",
+                      link_arc_height = 0.5,
+                      link_space = 0.2) {
+  if (is.null(link_files) || length(link_files) == 0) {
     stop("No link data provided.")
   }
-
-  start <- link_data[[start_col]]
-  end   <- link_data[[end_col]]
-  # apex = fixed arc top height; floor at 0.1 so tiny curvature stays visible
-  apex  <- max(0.1, curvature)
-
-  has_group <- !is.null(group_col) && group_col %in% names(link_data)
-  has_color <- !is.null(color_col) && color_col %in% names(link_data)
-
-  # Carry group/color columns per-link into the arc point frame
-  extra_cols <- character(0)
-  if (has_group) extra_cols <- c(extra_cols, group_col)
-  if (has_color) extra_cols <- c(extra_cols, color_col)
-  extra <- if (length(extra_cols)) link_data[, extra_cols, drop = FALSE] else NULL
-
-  arcs <- make_link_arcs(start, end, apex = apex, extra = extra)
-
-  # Synthesize a group column when none supplied so faceting still works
-  # (matches the original single-panel strip behaviour)
-  if (!has_group) {
-    arcs$.group <- "links"
-    facet_var   <- ".group"
-  } else {
-    facet_var <- group_col
+  items <- normalize_link_input(link_files)
+  n <- length(items)
+  if (is.null(link_labels)) link_labels <- paste0("link", seq_len(n))
+  if (length(link_labels) != n) {
+    stop("Length of link_labels must match the number of link tracks.")
   }
+  if (is.null(link_colors)) {
+    link_colors <- palette_colors("Set1", n)
+  }
+  link_colors <- rep(link_colors, length.out = n)
 
-  if (has_color) {
+  tracks <- build_link_track_data(items, link_labels, link_color_col,
+                                  link_arc_height, link_space)
+  if (is.null(tracks)) stop("No link intervals in the data.")
+  arcs <- tracks$arcs
+
+  if (tracks$has_value) {
     p <- ggplot2::ggplot(arcs) +
       ggplot2::geom_path(
         ggplot2::aes(x = .data$x, y = .data$y,
-                     group = .data$.id, color = .data[[color_col]]),
-        linewidth = line_size
+                     group = .data$.id, color = .data$value),
+        linewidth = link_linewidth, linetype = link_linetype
       )
   } else {
     p <- ggplot2::ggplot(arcs) +
       ggplot2::geom_path(
-        ggplot2::aes(x = .data$x, y = .data$y, group = .data$.id),
-        color = link_color, linewidth = line_size
-      )
+        ggplot2::aes(x = .data$x, y = .data$y,
+                     group = .data$.id, color = .data$.track),
+        linewidth = link_linewidth, linetype = link_linetype
+      ) +
+      ggplot2::scale_color_manual(values = link_colors, guide = "none")
   }
 
-  if (facet) {
-    p <- p + ggplot2::facet_wrap(
-      ggplot2::vars(.data[[facet_var]]), ncol = 1,
-      scales = "free_y", strip.position = "left"
-    )
-  }
-
-  # Arcs span y in [0, apex]; add a small bottom margin via yshift
-  y_min <- -apex * yshift
-  y_max <- apex * (1 + yshift)
-  p <- p + ggplot2::ylim(c(y_min, y_max))
-
-  # Colour scale
-  if (has_color) {
-    col_vals <- link_data[[color_col]]
-    if (is.null(link_palette)) {
-      if (is.numeric(col_vals)) {
-        link_palette <- c("#339933", "#FF9900")
-      }
-    }
-    if (is.numeric(col_vals)) {
+  # Colour scale for signal mapping
+  if (tracks$has_value) {
+    if (is.null(link_palette)) link_palette <- c("#339933", "#FF9900")
+    if (length(link_palette) == 2) {
       p <- p + ggplot2::scale_color_gradient(
-        low = link_palette[1], high = link_palette[2], name = legend_title
+        low = link_palette[1], high = link_palette[2],
+        name = link_color_col
       )
     } else {
-      if (!is.null(link_palette)) {
-        p <- p + ggplot2::scale_color_manual(
-          values = link_palette, name = legend_title
-        )
-      } else {
-        p <- p + ggplot2::scale_color_discrete(name = legend_title)
-      }
+      p <- p + ggplot2::scale_color_gradientn(
+        colors = link_palette, name = link_color_col
+      )
     }
   }
 
-  # Theme
   p <- p +
-    ggplot2::theme_bw(base_size = base_size) +
+    ggplot2::geom_text(
+      data = tracks$labels,
+      ggplot2::aes(x = .data$x, y = .data$y, label = .data$label),
+      hjust = 1, vjust = 0.5, size = 3
+    ) +
+    ggplot2::coord_cartesian(expand = TRUE, clip = "off") +
+    ggplot2::scale_y_continuous(limits = c(0, tracks$y_max), expand = c(0, 0)) +
+    ggplot2::theme_bw(base_size = 10) +
     ggplot2::xlab("") + ggplot2::ylab("") +
     ggplot2::theme(
       axis.ticks.y      = ggplot2::element_blank(),
       axis.text.y       = ggplot2::element_blank(),
-      panel.grid        = ggplot2::element_blank(),
-      strip.placement   = "outside",
-      strip.background  = ggplot2::element_rect(
-        fill = facet.fill, color = facet.color
-      ),
-      strip.text.y.left = ggplot2::element_text(
-        angle = facet.text.angle, size = base_size
-      )
+      panel.grid        = ggplot2::element_blank()
     )
-
-  if (!xaxis_info) {
-    p <- p + ggplot2::theme(
-      axis.text.x  = ggplot2::element_blank(),
-      axis.ticks.x = ggplot2::element_blank()
-    )
-  }
-
   p
 }

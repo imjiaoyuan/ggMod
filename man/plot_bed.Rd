@@ -5,46 +5,30 @@
 \title{Visualize BED intervals as stacked tracks}
 \usage{
 plot_bed(
-  bd_files = NULL,
-  chr = NULL,
-  region_min = NULL,
-  region_max = NULL,
-  track_width = 0.1,
-  collapse = FALSE,
-  fill = NULL,
-  show_legend = TRUE,
-  add_label = FALSE,
-  label_column = NULL,
-  label_vjust = 0.1
+  bed_files = NULL,
+  bed_height = 0.1,
+  bed_labels = NULL,
+  bed_space = 0.2
 )
 }
 \arguments{
-\item{bd_files}{Character vector of paths to BED files.}
+\item{bed_files}{Character vector of paths to BED files.}
 
-\item{chr}{Chromosome name (e.g. \code{"chr10"}).}
+\item{bed_height}{Rectangle height as a fraction of a track row
+(default: 0.1). Larger values draw taller rectangles.}
 
-\item{region_min}{Region start (1-based). NULL for all.}
+\item{bed_labels}{Character vector of track labels (default: file basenames
+without extension, like \code{bw_labels}).}
 
-\item{region_max}{Region end (1-based). NULL for all.}
-
-\item{track_width}{Track height as fraction (default: 0.1).}
-
-\item{collapse}{If TRUE, collapse all intervals onto a single row.}
-
-\item{fill}{Character vector of fill colours for tracks.}
-
-\item{show_legend}{Show fill colour legend.}
-
-\item{add_label}{If TRUE, add peak name labels.}
-
-\item{label_column}{Column name for peak labels.}
-
-\item{label_vjust}{Vertical adjustment for labels.}
+\item{bed_space}{Vertical gap between track rows (default: 0.2), analogous
+to \code{track_space} in \code{\link{plot_bigwig}}.}
 }
 \value{
 A ggplot2 object.
 }
 \description{
-Reads one or more BED files and renders them as horizontal track rows.
-Each BED file becomes a separate track. Inspired by  bedVis.
+Reads one or more BED files and renders each file as a horizontal track row.
+Each BED file becomes a separate track with its own label; inspired by
+ bedVis and parameterised like the \code{bed_*} arguments of
+\code{\link{plot_bigwig}} (the two share the same layout rules).
 }

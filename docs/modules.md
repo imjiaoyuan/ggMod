@@ -189,8 +189,8 @@ auto_smooth_window_size(n)                   # round(0.0167 * n + 18), forced ev
 plot_locus(bam_files, region, mods, ...)                          # 6-panel per-read plot
 plot_bigwig(bw_files, chrom, start, end, ...)                     # multi-track bigWig browser
 plot_bigwig_grid(regions, genes, bw_files, gtf_file, ...)         # multi-region/gene grid
-plot_bed(bd_files, chr, region_min, region_max, ...)              # BED track
-plot_link(link_data, group_col, color_col, ...)                   # chromatin loop arcs
+plot_bed(bed_files, bed_height, bed_labels, bed_space, ...)       # BED track
+plot_link(link_files, link_labels, link_colors, link_color_col, ...) # chromatin loop arcs
 plot_composite(bam_files, intervals, ...)                         # composite TE profile
 plot_segplot(segmeth_data, type, ...)                             # strip/violin/ridge
 plot_scoredist(bam_files, mods, ...)                              # probability density

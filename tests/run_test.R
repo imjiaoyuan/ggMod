@@ -31,6 +31,11 @@ M <- list(
   bw1  = "test/mouse/bigwig/GSE242515_H3K4me3.RS2.merged.ext150.bigWig",
   bw2  = "test/mouse/bigwig/GSE242515_H3K4me3.RS4.merged.ext150.bigWig",
   bw3  = "test/mouse/bigwig/GSE242515_H3K4me3.RS8.merged.ext150.bigWig",
+  # MACS2 peak calls for the same GSE242515 samples (chr1, mm10); each file
+  # pairs 1:1 with the bigwig of the same sample (RS2/RS4/RS8)
+  bed1 = "test/mouse/bed/GSE242515_H3K4me3_RS2_peaks.bed",
+  bed2 = "test/mouse/bed/GSE242515_H3K4me3_RS4_peaks.bed",
+  bed3 = "test/mouse/bed/GSE242515_H3K4me3_RS8_peaks.bed",
   bm_nc = "test/mouse/bedmethyl/Mouse_NC_dorado_1.0.2_5mC_5hmC_6mA_model_chr1_modkit_pileup_bedMethyl.gz",
   bm_t1 = "test/mouse/bedmethyl/Mouse_Treat1_dorado_1.0.2_5mC_5hmC_6mA_model_chr1_modkit_pileup_bedMethyl.gz",
   bm_t2 = "test/mouse/bedmethyl/Mouse_Treat2_dorado_1.0.2_5mC_5hmC_6mA_model_chr1_modkit_pileup_bedMethyl.gz",
@@ -58,6 +63,7 @@ CT_REGION  <- "chr12:6517169-6555718"
 RNA_REGION <- "chr1:2220000-2330000";    RNA_GENE <- "SKI"
 M_REGION   <- "chr8:105535000-105650000"; M_GENE <- "Agrp"
 BW_REGION  <- "chr8:85000000-86000000";   BW_GENE <- "Itfg1"
+BW_PEAK_REGION <- "chr1:4400000-4700000"  # GSE242515 H3K4me3 peaks (chr1)
 BM_REGION  <- "chr1:4485000-4500000";     BM_GENE <- "Sox17"
 EX_REGION  <- "chr16:23884573-23895958";  EX_GENE <- "Sst"
 
@@ -404,6 +410,33 @@ save_plot(plot_bigwig(M$bw1, region = BW_REGION, bw_labels = "RS2", highlight_re
 save_plot(plot_bigwig(M$bw1, region = BW_REGION, bw_labels = "RS2", gtf_file = M$gtf, gene = BW_GENE, upstream = 3000, downstream = 3000, gene_track_pos = "bottom", gene_arrow_break = 0.05, transcript_style = "expand"), "output/mouse/bigwig_gene.pdf")
 save_plot(plot_bigwig(M$bw1, region = BW_REGION, bw_labels = "RS2", x_axis_angle = 45, x_axis_pos = "bottom", x_axis_breaks = 5, x_label = "chr8"), "output/mouse/bigwig_xaxis.pdf")
 save_plot(plot_bigwig(c(M$bw1, M$bw2, M$bw3), region = BW_REGION, bw_labels = c("RS2", "RS4", "RS8"), sample_order = c("RS8", "RS4", "RS2")), "output/mouse/bigwig_sample_order.pdf")
+# BED peak tracks stacked below the signal (one row per BED file, like plot_bed)
+save_plot(plot_bigwig(c(M$bw1, M$bw2, M$bw3), region = BW_PEAK_REGION, bw_labels = c("RS2", "RS4", "RS8"),
+  bed_files = c(M$bed1, M$bed2, M$bed3),
+  bed_labels = c("RS2 peaks", "RS4 peaks", "RS8 peaks"),
+  bed_height = 0.1, bed_space = 0.2,
+  bed_color = c("#E41A1C", "#377EB8", "#4DAF4A")), "output/mouse/bigwig_bed_peaks.pdf")
+# link arcs below the signal (link file/data.frame, per-track rows)
+lk_df <- data.frame(start = c(4410000, 4490000, 4580000),
+                    end = c(4490000, 4580000, 4660000),
+                    value = c(1.2, 0.8, 2.4), stringsAsFactors = FALSE)
+save_plot(plot_bigwig(c(M$bw1, M$bw2, M$bw3), region = BW_PEAK_REGION, bw_labels = c("RS2", "RS4", "RS8"),
+  link_files = lk_df, link_labels = "loops", link_color_col = "value",
+  link_palette = c("#440154", "#FDE725"), link_linewidth = 0.8,
+  link_linetype = "dashed", link_arc_height = 0.4, link_space = 0.2),
+  "output/mouse/bigwig_link.pdf")
+# RNA expression heatmap beside the tracks (rows = samples; right by default)
+ht_expr <- data.frame(
+  row.names = c("RS2", "RS4", "RS8"),
+  geneA = c(1.2, -0.5, 2.1), geneB = c(-1.8, 0.3, 1.1),
+  geneC = c(0.4, 1.9, -2.0), geneD = c(0.9, -1.2, 0.6))
+save_plot(plot_bigwig(c(M$bw1, M$bw2, M$bw3), region = BW_PEAK_REGION, bw_labels = c("RS2", "RS4", "RS8"),
+  ht_matrix = ht_expr, ht_color = c("blue", "red"),
+  ht_color_range = c(-2, 0, 2), ht_scale = "row", ht_pos = "right"),
+  "output/mouse/bigwig_ht_heatmap.pdf")
+save_plot(plot_bigwig(c(M$bw1, M$bw2, M$bw3), region = BW_PEAK_REGION, bw_labels = c("RS2", "RS4", "RS8"),
+  ht_matrix = ht_expr, ht_pos = "left"),
+  "output/mouse/bigwig_ht_heatmap_left.pdf")
 # theme variants + grid control (grid defaults off -> clean blank background, like classic)
 save_plot(plot_bigwig(c(M$bw1, M$bw2, M$bw3), region = BW_REGION, bw_labels = c("RS2", "RS4", "RS8"), theme = "bw"), "output/mouse/bigwig_theme_bw.pdf")
 save_plot(plot_bigwig(c(M$bw1, M$bw2, M$bw3), region = BW_REGION, bw_labels = c("RS2", "RS4", "RS8"), theme = "bw", grid = TRUE), "output/mouse/bigwig_theme_bw_grid.pdf")
@@ -470,12 +503,15 @@ if (file.exists(M$ex_nc))
     gtf_file = M$gtf, labels = "NC"), "output/mouse/extract_6ma.pdf")
 
 ## ---- MOUSE / BED track + link track -----------------------------------------
-pk <- tempfile(fileext = ".bed")
-writeLines(c("chr8\t85020000\t85040000\tpeakA", "chr8\t85060000\t85080000\tpeakB"), pk)
-save_plot(plot_bed(pk, chr = "chr8", region_min = 85000000, region_max = 85100000, track_width = 0.4, collapse = TRUE, fill = c("#E41A1C", "#377EB8"), add_label = TRUE, label_column = 4, label_vjust = -0.5, show_legend = FALSE), "output/mouse/bed_track.pdf")
-lk <- data.frame(start = c(85010000, 85040000), end = c(85040000, 85080000),
-                 group = c("A", "B"), score = c(100, 200), stringsAsFactors = FALSE)
-save_plot(plot_link(lk, group_col = "group", color_col = "score", link_palette = c("#440154", "#FDE725"), line_size = 0.8, curvature = 0.3, yshift = 0.05, legend_title = "score"), "output/mouse/link_track.pdf")
+save_plot(plot_bed(c(M$bed1, M$bed2), bed_labels = c("RS2 peaks", "RS4 peaks"),
+  bed_height = 0.1, bed_space = 0.2), "output/mouse/bed_track.pdf")
+lk <- data.frame(start = c(4410000, 4490000, 4580000),
+                 end = c(4490000, 4580000, 4660000),
+                 value = c(100, 200, 150), stringsAsFactors = FALSE)
+save_plot(plot_link(lk, link_labels = "loops", link_color_col = "value",
+  link_palette = c("#440154", "#FDE725"), link_linewidth = 0.8,
+  link_linetype = "solid", link_arc_height = 0.3, link_space = 0.2),
+  "output/mouse/link_track.pdf")
 
 ## ---- MOUSE / composite (TE consensus) ---------------------------------------
 # plot_composite needs a TE-consensus FASTA (ref_fasta) + TE-interval BED,

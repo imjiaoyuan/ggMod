@@ -5,64 +5,46 @@
 \title{Visualize genomic coordinate links as curved arcs}
 \usage{
 plot_link(
-  link_data = NULL,
-  start_col = "start",
-  end_col = "end",
-  group_col = NULL,
-  color_col = NULL,
-  link_color = "#333333",
+  link_files = NULL,
+  link_labels = NULL,
+  link_colors = NULL,
+  link_color_col = "value",
   link_palette = NULL,
-  line_size = 0.5,
-  curvature = 0.5,
-  yshift = 0.1,
-  legend_title = "",
-  facet = TRUE,
-  facet.fill = "grey90",
-  facet.color = "black",
-  facet.text.angle = 90,
-  base_size = 14,
-  xaxis_info = TRUE
+  link_linewidth = 0.5,
+  link_linetype = "solid",
+  link_arc_height = 0.5,
+  link_space = 0.2
 )
 }
 \arguments{
-\item{link_data}{Data frame with at minimum \code{start} and \code{end}
-columns. Optional: a group column for faceting, and a color column for
-link colour mapping.}
+\item{link_files}{Link data: file path(s), a data.frame with at minimum
+\code{start} and \code{end} columns, or a list of such data.frames. Plain
+BED5 files are supported — column 5 (score) becomes the \code{value}
+signal for colour mapping.}
 
-\item{start_col}{Column name for link start positions (default: \code{"start"}).}
+\item{link_labels}{Character vector of track labels (default:
+\code{"link1"}, \code{"link2"}, ...).}
 
-\item{end_col}{Column name for link end positions (default: \code{"end"}).}
+\item{link_colors}{Static colour per link track, recycled as needed. Only
+used when \code{link_color_col} has no numeric values to map.}
 
-\item{group_col}{Column name for faceting groups (default: NULL).}
+\item{link_color_col}{Column name holding a numeric signal/strength value
+for dynamic colour mapping (default: \code{"value"}; BED score is
+aliased automatically). Set to \code{NULL} to use static track colours.}
 
-\item{color_col}{Column name for link colour mapping (default: NULL).}
+\item{link_palette}{Colours for the signal gradient when
+\code{link_color_col} is mapped: 2 values (low, high) or a vector used
+as gradientn stops (default: green-to-orange).}
 
-\item{link_color}{Static link colour (used when \code{color_col} is NULL).}
+\item{link_linewidth}{Link line width (default: 0.5).}
 
-\item{link_palette}{Colours for colour scale when \code{color_col} is
-numeric (2-element vector: low, high) or character (named vector).}
+\item{link_linetype}{Link line type (default: \code{"solid"}).}
 
-\item{line_size}{Link line width (default: 0.5).}
+\item{link_arc_height}{Arc apex height as a fraction of a track row
+(default: 0.5). Larger = taller arcs. Clamped to stay visible.}
 
-\item{curvature}{Arc apex height in panel units (default: 0.5). Larger =
-taller arcs. Unlike \code{geom_curve}'s curvature this is the fixed apex,
-independent of link span.}
-
-\item{yshift}{Bottom margin as a fraction of \code{curvature} (default: 0.1).}
-
-\item{legend_title}{Legend title (default: \code{""}).}
-
-\item{facet}{If TRUE, facet by \code{group_col}.}
-
-\item{facet.fill}{Facet strip fill colour (default: \code{"grey90"}).}
-
-\item{facet.color}{Facet strip border colour (default: \code{"black"}).}
-
-\item{facet.text.angle}{Facet strip text angle in degrees (default: 90).}
-
-\item{base_size}{Base font size (default: 14).}
-
-\item{xaxis_info}{If FALSE, hide x-axis text and ticks.}
+\item{link_space}{Vertical gap between link track rows (default: 0.2),
+analogous to \code{track_space} in \code{plot_bigwig()}.}
 }
 \value{
 A ggplot2 object.
@@ -73,6 +55,9 @@ between pairs of genomic coordinates. Inspired by  linkVis.
 }
 \details{
 Arcs are rendered as normalized half-ellipses with a fixed apex height
-(\code{curvature}) so loops of any span draw completely within the panel —
-unlike \code{geom_curve}, whose arc height grows with x-span and gets clipped.
+(\code{link_arc_height}) so loops of any span draw completely within the
+panel — unlike \code{geom_curve}, whose arc height grows with x-span and
+gets clipped. Each input file/data.frame becomes its own track row, so
+multiple link sets stack with \code{link_space} gaps (mirroring
+\code{bed_space} in \code{plot_bed()}).
 }

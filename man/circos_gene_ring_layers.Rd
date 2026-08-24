@@ -13,14 +13,21 @@ circos_gene_ring_layers(
   gene_colors = NULL,
   gene_label = TRUE,
   gene_label_size = 2.8,
-  min_label_span = 0
+  min_label_span = 0,
+  scale_max = gy_top + 2,
+  panel_width_in = 8
 )
 }
 \description{
 Draws exon rects between \code{gy_bottom} and \code{gy_top} (one fill per
 gene via \code{gene_colors}, falling back to the historical single purple),
 thin gray intron connectors, the ring border, and gene-name labels outside
-the ring with angle-aware vjust. Genes narrower than
-\code{min_label_span} bases skip their label (37 crowded mt genes).
+the ring. Labels stay horizontal and DOCK dynamically: in polar space a
+horizontal text box extends along the tangent, so near the 3/9 o'clock
+directions its inner end dips into the ring by half the text width; each
+label is pushed outward by exactly that amount (plus a staggered level)
+so its whole box clears the figure. Returns a list with \code{layers} and
+\code{label_max} (outermost radius reached, for the caller's y-limit).
+Genes narrower than \code{min_label_span} bases skip their label.
 }
 \keyword{internal}

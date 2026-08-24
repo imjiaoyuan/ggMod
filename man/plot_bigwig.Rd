@@ -59,13 +59,27 @@ plot_bigwig(
   gene_palette = "browser",
   panel_ratio = NULL,
   bed_files = NULL,
+  bed_height = 0.1,
+  bed_labels = NULL,
+  bed_space = 0.2,
   bed_color = NULL,
-  link_data = NULL,
-  link_color = "#333333",
-  link_curvature = 0.5,
+  link_files = NULL,
+  link_labels = NULL,
+  link_colors = NULL,
+  link_color_col = "value",
+  link_palette = NULL,
+  link_linewidth = 0.5,
+  link_linetype = "solid",
+  link_arc_height = 0.5,
+  link_space = 0.2,
   heatmap = FALSE,
   heatmap_low = "#FFF7EC",
   heatmap_high = "#1A1A6B",
+  ht_matrix = NULL,
+  ht_color = c("#2166AC", "#B2182B"),
+  ht_color_range = c(-2, 0, 2),
+  ht_scale = c("row", "none"),
+  ht_pos = c("right", "left"),
   back_color = FALSE,
   back_alpha = 0.15,
   show_ylim = TRUE,
@@ -242,23 +256,71 @@ colour per gene.}
 \item{panel_ratio}{Numeric vector of relative panel heights (signal, and any
 of bed/link/gene in display order). \code{NULL} (default) uses auto ratios.}
 
-\item{bed_files}{BED file path(s) for a peak/annotation track below the signal.}
+\item{bed_files}{BED file path(s) for peak/annotation tracks below the
+signal. Each file becomes its own track row.}
 
-\item{bed_color}{Fill colour(s) for the BED track rectangles (default red).}
+\item{bed_height}{Rectangle height of each BED track as a fraction of a
+track row (default: 0.1). Shared with \code{\link{plot_bed}}.}
 
-\item{link_data}{Chromatin loops/links: a file path, a data.frame with
-\code{start}/\code{end} columns, or a list of such data.frames.}
+\item{bed_labels}{Track labels for the BED files (default: basenames
+without extension, like \code{bw_labels}).}
 
-\item{link_color}{Colour for the link arcs (default \code{"#333333"}).}
+\item{bed_space}{Vertical gap between BED track rows (default: 0.2),
+analogous to \code{track_space}.}
 
-\item{link_curvature}{Apex height of each link arc in panel units
-(default 0.5; clamped to a visible-safe range).}
+\item{bed_color}{Fill colour(s) for the BED track rectangles, one per BED
+file (default red).}
 
-\item{heatmap}{Render as heatmap tiles instead of filled bars.}
+\item{link_files}{Chromatin loops/links: file path(s), a data.frame with
+\code{start}/\code{end} columns, or a list of such data.frames. Each
+input becomes its own link track row. Plain BED5 files are supported —
+column 5 (score) becomes the \code{value} signal for colour mapping.}
+
+\item{link_labels}{Track labels for the link inputs (default:
+\code{"link1"}, \code{"link2"}, ...).}
+
+\item{link_colors}{Static colour per link track, recycled as needed. Only
+used when \code{link_color_col} has no numeric values to map.}
+
+\item{link_color_col}{Column name for numeric signal/strength colour
+mapping (default: \code{"value"}; BED score is aliased automatically).
+Set to \code{NULL} to use static track colours.}
+
+\item{link_palette}{Colours for the signal gradient when
+\code{link_color_col} is mapped: 2 values (low, high) or a gradientn
+vector.}
+
+\item{link_linewidth}{Link line width (default: 0.5).}
+
+\item{link_linetype}{Link line type (default: \code{"solid"}).}
+
+\item{link_arc_height}{Link arc apex height as a fraction of a track row
+(default: 0.5). Clamped to stay visible.}
+
+\item{link_space}{Vertical gap between link track rows (default: 0.2),
+analogous to \code{track_space}.}
+
+\item{heatmap}{Render bigwig signal as heatmap tiles instead of filled bars.}
 
 \item{heatmap_low}{Low colour for heatmap gradient.}
 
 \item{heatmap_high}{High colour for heatmap gradient.}
+
+\item{ht_matrix}{Gene expression matrix for a heatmap panel beside the
+signal tracks. Rows (or, failing that, columns) must match
+\code{bw_labels}; each row is one sample aligned with its bigwig track.}
+
+\item{ht_color}{Two-element colour vector for the expression heatmap
+gradient (default: blue-to-red).}
+
+\item{ht_color_range}{Numeric gradient breaks for \code{ht_matrix}
+(default: \code{c(-2, 0, 2)}), i.e. the value window after scaling.}
+
+\item{ht_scale}{Row standardisation for \code{ht_matrix}: \code{"row"}
+(default, z-score per sample row) or \code{"none"} (raw values).}
+
+\item{ht_pos}{Heatmap panel placement: \code{"right"} (default) or
+\code{"left"} of the track stack.}
 
 \item{back_color}{Add alternating per-track background shading
 (default: FALSE).}
