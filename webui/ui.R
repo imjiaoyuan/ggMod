@@ -6,14 +6,14 @@
 
 ui <- shiny::fluidPage(
   shiny::tags$head(
-    shiny::tags$link(rel = "stylesheet", type = "text/css", href = "/style.css"),
-    shiny::tags$script(src = "/app.js"),
+    shiny::tags$link(rel = "stylesheet", type = "text/css", href = "/style.css?v=4"),
+    shiny::tags$script(src = "/app.js?v=4"),
     shiny::tags$style(HTML("
       .mode-btn { border:1px solid #000; background:#fff; color:#000;
-                  margin-right:2px; padding:3px 10px; cursor:pointer; font-family:monospace; }
+                  margin-right:2px; padding:3px 10px; cursor:pointer; }
       .mode-btn.active { background:#000; color:#fff; }
       .pill { border:1px solid #555; background:#fff; color:#222;
-              margin-right:4px; cursor:pointer; font-family:monospace; font-size:12px; }
+              margin-right:4px; cursor:pointer; font-size:12px; }
       .pill.on  { background:#1a1a1a; color:#fff; }
       .pill.off { background:#eee; color:#999; }
     "))

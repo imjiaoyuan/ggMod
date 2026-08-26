@@ -10,6 +10,44 @@ APP_PORT   <- 8790L   # fixed port (override with env GG_MOD_WEBUI_PORT)
 APP_HOST   <- "127.0.0.1"  # override with env GG_MOD_WEBUI_HOST ("0.0.0.0" for LAN)
 CACHE_ROOT <- "output/webui_cache"   # per-session tabix replay cache
 EXPORT_DIR <- "output/webui"
+UPLOAD_DIR <- "output/webui_uploads" # browser fileInput uploads land here (per session)
+
+# Browser file upload support. The app drives the native ggMod library on
+# server-side files, so clicking a fileInput uploads it to a per-session dir and
+# the resulting path is auto-filled into the (still editable) path field. Large
+# genomics files / index pairs are often better referenced by path, so the text
+# path field is kept alongside.
+UPLOAD_FIELDS <- list(
+  up_bam_files = list(text = "bam_files", state = "bam_files",    multiple = TRUE),
+  up_gtf_file  = list(text = "gtf_file",  state = "gtf_file",     multiple = FALSE),
+  up_bw_files  = list(text = "bw_files",  state = "bw_files",     multiple = TRUE),
+  up_bw_gtf    = list(text = "bw_gtf",    state = "gtf_file",     multiple = FALSE),
+  up_seg_bams  = list(text = "seg_bams",  state = "bam_files",    multiple = TRUE),
+  up_seg_bed   = list(text = "seg_bed",   state = "intervals_bed", multiple = FALSE),
+  up_qc_bam    = list(text = "qc_bam",    state = "qc_bam",       multiple = FALSE)
+)
+
+upload_field <- function(id, label, multiple = TRUE) {
+  shiny::fileInput(id, label, multiple = multiple, width = "100%")
+}
+
+# Copy uploaded fileInput output (data.frame with datapath/name/size/type) into a
+# persistent per-session upload dir and return the written file paths. The
+# browser temp files are removed after the request, so they must be copied now.
+store_uploaded <- function(info, session_id, id) {
+  if (is.null(info) || !is.data.frame(info) || nrow(info) == 0L) return(NULL)
+  dir <- file.path(UPLOAD_DIR, session_id, id)
+  dir.create(dir, recursive = TRUE, showWarnings = FALSE)
+  out <- character(nrow(info))
+  for (i in seq_len(nrow(info))) {
+    src <- info$datapath[i]
+    name <- basename(info$name[i])
+    dst <- file.path(dir, name)
+    if (file.copy(src, dst, overwrite = TRUE)) out[i] <- dst
+    else warning("Failed to store upload: ", name)
+  }
+  out[nzchar(out)]
+}
 
 MOD_DNA <- c("5mC", "5hmC", "5fC", "5caC", "5hmU", "5fU", "5caU",
              "6mA", "8oxoG", "Xao", "4mC", "Inosine", "pseU",

@@ -9,17 +9,25 @@
   --panel: #ffffff;
   --hair: #b9b9b0;
   --hair-dark: #000000;
-  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --accent: #0047ab;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
+/* Force the platform's default UI typeface everywhere. Shiny injects Bootstrap,
+   which sets its own font-family on body/buttons/inputs/tables, and form
+   controls use a browser-native font shorthand, so the UI was a mix of fonts.
+   system-ui = the browser/OS default UI font; inheriting it on every element
+   (and resetting the control font shorthand) unifies the whole app. */
+html, body {
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+               "Helvetica Neue", Arial, sans-serif !important;
+}
+*, *::before, *::after { font-family: inherit !important; }
+
 html, body {
   background: var(--bg);
   color: var(--fg);
-  font-family: var(--sans);
   font-size: 13px;
   height: 100%;
 }
@@ -47,15 +55,15 @@ html, body {
   flex-wrap: wrap;
 }
 .brand {
-  font-family: var(--mono);
+ 
   font-weight: 700;
   letter-spacing: 0.5px;
   text-transform: uppercase;
   font-size: 12px;
 }
-.sep { color: var(--hair); font-family: var(--mono); }
+.sep { color: var(--hair); }
 .field-label {
-  font-family: var(--mono);
+ 
   font-size: 11px;
   text-transform: uppercase;
   color: #444;
@@ -66,7 +74,7 @@ html, body {
   border-radius: 0 !important;
   background: #fff;
   color: #000;
-  font-family: var(--mono);
+ 
   font-size: 11px;
   padding: 3px 9px;
   cursor: pointer;
@@ -85,7 +93,7 @@ html, body {
   height: 24px;
   border-radius: 0 !important;
   border: 1px solid var(--hair);
-  font-family: var(--mono);
+ 
   font-size: 12px;
   padding: 2px 6px;
 }
@@ -135,7 +143,7 @@ html, body {
   min-height: 26px;
 }
 .banner {
-  font-family: var(--mono);
+ 
   font-size: 12px;
   padding: 5px 8px;
   border: 1px solid var(--hair);
@@ -152,7 +160,7 @@ html, body {
 .banner .status-ready   { color: #444; }
 
 .msglog {
-  font-family: var(--mono);
+ 
   font-size: 11px;
   color: #555;
   padding: 2px 8px 6px 8px;
@@ -174,7 +182,7 @@ html, body {
   align-items: flex-start;
 }
 .placeholder {
-  font-family: var(--mono);
+ 
   color: #888;
   padding: 40px 20px;
   text-align: center;
@@ -182,7 +190,7 @@ html, body {
 }
 
 .canvas-footer {
-  font-family: var(--mono);
+ 
   font-size: 11px;
   color: #444;
   padding: 6px 4px 0 4px;
@@ -196,7 +204,7 @@ html, body {
   background: #fbfbf9;
 }
 .fs-title {
-  font-family: var(--mono);
+ 
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1px;
@@ -208,7 +216,7 @@ html, body {
 }
 .inp-label {
   display: block;
-  font-family: var(--mono);
+ 
   font-size: 10px;
   color: #555;
   margin: 6px 0 2px 0;
@@ -218,7 +226,7 @@ html, body {
 .inspector .selectize-input {
   border-radius: 0 !important;
   border: 1px solid var(--hair);
-  font-family: var(--mono);
+ 
   font-size: 12px;
 }
 .dual {
@@ -257,7 +265,7 @@ html, body {
 #code_block {
   margin: 0;
   padding: 10px 12px;
-  font-family: var(--mono);
+ 
   font-size: 12px;
   line-height: 1.5;
   white-space: pre-wrap;
@@ -287,5 +295,5 @@ html, body {
 }
 
 /* DT table inside the canvas */
-.table.dataTable { font-family: var(--mono); font-size: 11px; }
+.table.dataTable { font-size: 11px; }
 .dataTables_wrapper { width: 100%; }

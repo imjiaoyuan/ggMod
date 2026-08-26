@@ -56,10 +56,10 @@ if (interactive() && is.null(getOption("shiny.launch.browser")) &&
 
 if (run_by_runner) {
   # An outer runner (RStudio Run App / a single-file-runApp) sourced this file
-  # and is responsible for serving. Hand the app object back. Register the
-  # www/ assets at the app root so /style.css and /app.js resolve; the classic
-  # two-file path (ui.R + server.R + global.R) serves www/ at root itself.
-  shiny::addResourcePath("", file.path(app_dir, "www"))
+  # and is responsible for serving. Hand the app object back. Note: this branch
+  # is only reached when the dir is served as a single-file app (no server.R);
+  # the classic two-file path used by shiny::runApp("webui") ignores app.R and
+  # serves www/ at the app root itself.
   source(file.path(app_dir, "global.R"), local = TRUE)
   source(file.path(app_dir, "ui.R"), local = TRUE)
   source(file.path(app_dir, "server.R"), local = TRUE)

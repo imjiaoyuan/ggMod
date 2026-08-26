@@ -31,9 +31,11 @@ build_inspector <- function(mode, s, session) {
     shiny::tagList(
       fieldset("DATA SOURCES",
         inp_label("BAM (comma-separated for multi-sample)"),
+        upload_field("up_bam_files", "Upload BAM(s)", multiple = TRUE),
         shiny::textInput("bam_files", NULL,
           value = paste(s$bam_files, collapse = ", "), width = "100%"),
         inp_label("GTF (optional)"),
+        upload_field("up_gtf_file", "Upload GTF", multiple = FALSE),
         shiny::textInput("gtf_file", NULL, value = s$gtf_file %||% "", width = "100%"),
         inp_label("Gene biotype filter (comma-separated, e.g. protein_coding,lncRNA)"),
         shiny::textInput("gene_biotype", NULL, value = s$gene_biotype %||% "", width = "100%"),
@@ -94,6 +96,7 @@ build_inspector <- function(mode, s, session) {
     shiny::tagList(
       fieldset("DATA SOURCES",
         inp_label("BigWig files (comma-separated)"),
+        upload_field("up_bw_files", "Upload bigWig(s)", multiple = TRUE),
         shiny::textInput("bw_files", NULL,
           value = paste(s$bw_files, collapse = ", "), width = "100%"),
         inp_label("Track labels (comma-separated, optional)"),
@@ -101,6 +104,7 @@ build_inspector <- function(mode, s, session) {
         inp_label("Track colors (comma-separated hex, optional)"),
         shiny::textInput("bw_colors", NULL, value = s$bw_colors %||% "", width = "100%"),
         inp_label("GTF (gene track, optional)"),
+        upload_field("up_bw_gtf", "Upload GTF (gene track)", multiple = FALSE),
         shiny::textInput("bw_gtf", NULL, value = s$gtf_file %||% "", width = "100%"),
         inp_label("Gene biotype filter (comma-separated, e.g. protein_coding,lncRNA)"),
         shiny::textInput("bw_biotype", NULL, value = s$gene_biotype %||% "", width = "100%"),
@@ -134,9 +138,11 @@ build_inspector <- function(mode, s, session) {
     shiny::tagList(
       fieldset("DATA SOURCES",
         inp_label("BAM files (comma-separated)"),
+        upload_field("up_seg_bams", "Upload BAM(s)", multiple = TRUE),
         shiny::textInput("seg_bams", NULL,
           value = paste(s$bam_files, collapse = ", "), width = "100%"),
         inp_label("Intervals BED (BED3+)"),
+        upload_field("up_seg_bed", "Upload intervals BED", multiple = FALSE),
         shiny::textInput("seg_bed", NULL, value = s$intervals_bed %||% "", width = "100%")
       ),
       fieldset("MODULATION & FILTER",
@@ -168,6 +174,7 @@ build_inspector <- function(mode, s, session) {
     shiny::tagList(
       fieldset("DATA SOURCES",
         inp_label("BAM file"),
+        upload_field("up_qc_bam", "Upload BAM (QC)", multiple = FALSE),
         shiny::textInput("qc_bam", NULL, value = s$qc_bam %||% "", width = "100%"),
         inp_label("Max reads to parse"),
         shiny::numericInput("qc_maxreads", NULL, value = s$max_reads %||% 20000,
@@ -229,6 +236,22 @@ server <- function(input, output, session) {
   shiny::observeEvent(input$btn_mode_bigwig,  set_mode("bigwig"),  ignoreNULL = TRUE)
   shiny::observeEvent(input$btn_mode_segmeth, set_mode("segmeth"), ignoreNULL = TRUE)
   shiny::observeEvent(input$btn_mode_qc,      set_mode("qc"),      ignoreNULL = TRUE)
+
+  # ---- browser file uploads: copy to a session dir, auto-fill the path ----
+  for (.up in names(UPLOAD_FIELDS)) {
+    local({
+      up_id <- .up
+      shiny::observeEvent(input[[up_id]], {
+        info <- input[[up_id]]
+        if (is.null(info)) return()
+        meta <- UPLOAD_FIELDS[[up_id]]
+        paths <- store_uploaded(info, session$token, up_id)
+        if (length(paths) == 0L) return()
+        shiny::updateTextInput(session, meta$text, value = paste(paths, collapse = ", "))
+        state$s[[meta$state]] <- paths
+      }, ignoreNULL = TRUE)
+    })
+  }
 
   # ---- config collection (memory + input merge) ----
   collect_cfg <- function() {
