@@ -1,26 +1,13 @@
 # =============================================================================
 # ggMod WebUI — UI definition (utilitarian console style, no decorations)
 # =============================================================================
-
-theme_select <- function(id, label, choices, selected) {
-  selectInput(id, label, choices = choices, selected = selected,
-              width = "100%")
-}
-
-pill_button <- function(id, label, state) {
-  actionButton(id, label,
-    class = paste("pill", if (isTRUE(state)) "on" else "off"),
-    style = "padding: 2px 8px;")
-}
-
-mode_button <- function(id, label, active) {
-  actionButton(id, label, class = paste("mode-btn", if (active) "active" else ""))
-}
+# Theme select / pill / mode-button helpers live in global.R (shared by ui.R and
+# server.R) — see the comment there for why they must not be defined here.
 
 ui <- shiny::fluidPage(
   shiny::tags$head(
-    shiny::tags$link(rel = "stylesheet", type = "text/css", href = "/assets/style.css"),
-    shiny::tags$script(src = "/assets/app.js"),
+    shiny::tags$link(rel = "stylesheet", type = "text/css", href = "/style.css"),
+    shiny::tags$script(src = "/app.js"),
     shiny::tags$style(HTML("
       .mode-btn { border:1px solid #000; background:#fff; color:#000;
                   margin-right:2px; padding:3px 10px; cursor:pointer; font-family:monospace; }

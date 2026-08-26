@@ -23,6 +23,24 @@ THEMES_BIGWIG <- c("classic", "bw", "minimal", "gray", "dark", "light",
 KERNELS <- c("hanning", "hamming", "bartlett", "blackman", "flat")
 COLOR_PRESETS <- c("default", "Set1", "Dark2", "Paired", "Accent", "Pastel1", "Spectral")
 
+# --- Shared UI/HTML helpers. Must live here (global.R), not ui.R: in a classic
+#     two-file Shiny app the ui.R helpers are not visible to server.R, so this
+#     global scope is the place both sides can use. ----------------------------
+theme_select <- function(id, label, choices, selected) {
+  selectInput(id, label, choices = choices, selected = selected,
+              width = "100%")
+}
+
+pill_button <- function(id, label, state) {
+  actionButton(id, label,
+    class = paste("pill", if (isTRUE(state)) "on" else "off"),
+    style = "padding: 2px 8px;")
+}
+
+mode_button <- function(id, label, active) {
+  actionButton(id, label, class = paste("mode-btn", if (active) "active" else ""))
+}
+
 DEFAULT_REGION <- "chr19:56172382-56187168"
 MAX_CACHE_ENTRIES <- 4L   # LRU cap on in-memory parse cache (per session)
 
