@@ -316,8 +316,7 @@ List of 10
 ```
 
 `transcript_style = "expand"` keeps one labelled entry per transcript;
-`transcript_show` selects specific isoforms by name; `max_transcripts` caps
-isoforms per gene; `gene_biotype` filters
+`transcript_show` selects specific isoforms by name; `gene_biotype` filters
 (e.g. `c("protein_coding", "lncRNA")`), and `exclude_genes` drops
 name/id regex matches entirely (e.g. `"^Gm[0-9]+$"` for the mouse predicted
 genes biotype filtering can't catch). `read_bed_annotations()` loads a
@@ -857,19 +856,18 @@ CDS, thin UTR — UTR = exon \ CDS via `IRanges::setdiff`)
 | `genes` | `NULL` | Keep only these gene names |
 | `transcript_style` | `"collapse"` | `"expand"` shows one labelled row per isoform |
 | `transcript_show` | `NULL` | Transcript names to keep in expand mode (all by default) |
-| `max_transcripts` | `Inf` | Cap isoforms per gene |
 | `gene_label` | `"gene_name"` | `gene_id`/`transcript_name`/`none` (`none` also hides the isoform labels expand mode draws) |
 | `gene_biotype` | `NULL` | Filter by GTF `gene_biotype` |
 | `exclude_genes` | `NULL` | Drop genes whose name/id matches these regex patterns (e.g. `"^Gm[0-9]+$"` hides mouse predicted genes, which biotype filtering can't remove — many are `protein_coding`) |
 | `gene_label_size` | `NULL` | Auto-fits the gene-panel row height; set a mm size to override |
 | `gene_palette` | `"browser"` | Per-gene fill palette (blue browser-style default) |
 | `gene_color` | `NULL` | Named vector `c(Gene = "#RRGGBB", ...)` |
-| `exon_height`, `cds_height_ratio` | `0.3`, `0.5` | CDS height = `exon_height` × row height; UTR = `cds_height_ratio` × CDS |
-| `exon_width`, `exon_fill`, `exon_color` | `NULL` | Exon style: fill; `exon_color` fills when `exon_fill` is `NULL`, else outlines |
+| `exon_height`, `utr_height_ratio` | `0.3`, `0.5` | CDS height = `exon_height` × row height; UTR = `utr_height_ratio` × CDS |
+| `exon_width`, `exon_color` | `NULL` | Exon fill colour (`NULL` = gene palette; no outline is drawn) |
 | `exon_color_by` | `NULL` | Map `gene_name`/`gene_id`/`transcript_name` to per-gene/transcript colours |
-| `intron_width`, `intron_color`, `intron_style` | `0.5`, `NULL`, `"solid"` | Backbone style |
-| `arrow_size`, `arrow_color`, `arrow_type` | `0.3`, `NULL`, `"open"` | Strand chevrons; `arrow_size` is the overall scale (height and depth, open stroke width follows); `"closed"` = filled; `arrow_color` overrides the the genome browser white-on-CDS behaviour |
-| `arrow_break`, `arrow_height_ratio` | `0.1`, `1` | Arrow density (0 = hide) and chevron height as a fraction of the CDS block |
+| `intron_width`, `intron_color`, `intron_linetype` | `0.5`, `NULL`, `"solid"` | Backbone style |
+| `arrow_size`, `arrow_color`, `arrow_type` | `1`, `NULL`, `"open"` | Strand chevrons; `arrow_size` is the overall scale (height and depth, open stroke width follows); `"closed"` = filled; `arrow_color` overrides the the genome browser white-on-CDS behaviour |
+| `arrow_height_ratio` | `0.1` | Chevron height as a fraction of the CDS block |
 | `hide_gene_labels` | `FALSE` | Hide gene names |
 
 **Annotations and highlights**
@@ -987,9 +985,8 @@ p <- plot_bigwig(c("UHRR_barcode01.mods.m6A.bw", "UHRR_barcode01.mods.m5C.bw",
 |---|---|---|
 | `gtf_file`, `show_genes` | `NULL` | Gene panel; gene-name filter |
 | `show_gene_track`, `gene_track_pos` | `TRUE`, `"bottom"` | Panel on/off and position |
-| `transcript_style`, `transcript_show`, `max_transcripts`, `gene_biotype`, `exclude_genes`, `gene_label_size` | as `plot_locus` | Same gene-model engine |
-| `exon_height`, `exon_fill`, `exon_color`, `exon_color_by`, `exon_color_palette`, `intron_width`, `intron_color`, `intron_style`, `arrow_size`, `arrow_color`, `arrow_type`, `arrow_height_ratio`, `cds_height_ratio`, `gene_palette` | as `plot_locus` | Full gene-model styling; `exon_fill = NULL` falls back to the `gene_palette` colours |
-| `gene_arrow_break` | `0.1` | Arrow density |
+| `transcript_style`, `transcript_show`, `gene_biotype`, `exclude_genes`, `gene_label_size` | as `plot_locus` | Same gene-model engine |
+| `exon_height`, `exon_color`, `exon_color_by`, `exon_color_palette`, `intron_width`, `intron_color`, `intron_linetype`, `arrow_size`, `arrow_color`, `arrow_type`, `arrow_height_ratio`, `utr_height_ratio`, `gene_palette` | as `plot_locus` | Full gene-model styling; `exon_color = NULL` falls back to the `gene_palette` colours |
 | `bed_files`, `bed_color` | `NULL` | BED peak track below the signals |
 | `link_data`, `link_color`, `link_curvature` | `NULL`, `"#333333"`, `0.5` | Chromatin links: file path or data.frame; arcs are normalized half-ellipses (fixed apex independent of span) |
 | `highlight_region`, `highlight_color`, `highlight_alpha` | `NULL`, `"#FFE066"`, `0.25` | Shaded intervals |
@@ -1012,11 +1009,13 @@ p <- plot_bigwig(c("UHRR_barcode01.mods.m6A.bw", "UHRR_barcode01.mods.m5C.bw",
 `row_space`/`col_space`, per-region `region_colors`; all other arguments pass
 through to `plot_bigwig()`.
 
-Standalone annotation drawers: `plot_bed()` (BED track, optional labels and
-collapse) and `plot_link()` (link arcs from a start/end data.frame or file):
+Standalone annotation drawers: `plot_bed()` (stacked BED tracks, per-file
+`bed_colors` as a palette name or colour vector, optional `region` window) and
+`plot_link()` (link arcs from a start/end data.frame or file):
 
 ```r
-plot_bed("MCF7.example.segments.bed", "chr19", 56172382, 56187168)
+plot_bed("MCF7.example.segments.bed", region = "chr19:56172382-56187168",
+         bed_colors = "tab10")
 plot_link(data.frame(start = c(56172500, 56175000, 56179000),
                      end   = c(56184000, 56187000, 56186000)),
           curvature = 0.6)

@@ -105,7 +105,7 @@ save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", read_newstyle = TRUE, newsty
 save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", smooth_func = "hanning", smooth_window_size = 300, smooth_window_step = 50, smooth_alpha = 0.8, smooth_linewidth = 1.2, labels = "MCF7"), "output/human/locus_smooth.pdf")
 save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", nomask = TRUE, mask_cutoff = 5, min_calls = 3, labels = "MCF7"), "output/human/locus_mask.pdf")
 # gene model — the new browser-style renderer (white open chevrons on CDS, unified colour)
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", gtf_file = H$gtf, genes = H_GENE, exon_height = 0.6, cds_height_ratio = 0.4, exon_fill = "#E8F5E9", exon_color = "#2E7D32", exon_color_by = "gene_name", intron_width = 0.5, arrow_size = 0.4, arrow_type = "open", arrow_break = 0.08, arrow_height_ratio = 0.8, gene_palette = "Set2", gene_color = "#555555", transcript_style = "expand", max_transcripts = 5, gene_label = "gene_name", hide_gene_labels = FALSE, labels = "MCF7"), "output/human/locus_gene_full.pdf")
+save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", gtf_file = H$gtf, genes = H_GENE, exon_height = 0.6, utr_height_ratio = 0.4, exon_color = "#2E7D32", exon_color_by = "gene_name", intron_width = 0.5, arrow_size = 0.4, arrow_type = "open", arrow_height_ratio = 0.8, gene_palette = "Set2", gene_color = "#555555", transcript_style = "expand", gene_label = "gene_name", hide_gene_labels = FALSE, labels = "MCF7"), "output/human/locus_gene_full.pdf")
 save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", gtf_file = H$gtf, transcript_style = "collapse", labels = "MCF7"), "output/human/locus_gene_collapse.pdf")
 save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", gtf_file = H$gtf, genes = H_GENE, transcript_style = "expand", transcript_show = "GALP-201", arrow_type = "closed", arrow_color = "red", arrow_size = 1.2, labels = "MCF7"), "output/human/locus_gene_show_isoform.pdf")
 # highlight + x-axis zoom
@@ -175,7 +175,7 @@ rm(.smooth_roughness, .r5, .r300)
 ## ---- unexercised styling/axis params (consolidated sweep) ----
 save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", labels = "MCF7",
   gtf_file = H$gtf, genes = H_GENE,
-  exon_width = 0.9, intron_color = "#888888", intron_style = "dashed",
+  exon_width = 0.9, intron_color = "#888888", intron_linetype = "dashed",
   arrow_color = "#333333", x_axis_line_width = 0.5,
   unmeth_fill = "#1F77B4", meth_color = "#D62728", unmeth_size = 1.1,
   highlight_regions = list(list(start = 56178000, end = 56180000, color = "#FFC107"))),
@@ -407,7 +407,7 @@ save_plot(plot_bigwig(c(M$bw1, M$bw2, M$bw3), region = BW_REGION, bw_labels = c(
 save_plot(plot_bigwig(M$bw1, region = BW_REGION, bw_labels = "RS2", label_pos = "inside", label_color = "#E41A1C", show_ylim = TRUE, ylim_pos_ratio = 0.95), "output/mouse/bigwig_inside_label.pdf")
 save_plot(plot_bigwig(c(M$bw1, M$bw2, M$bw3), region = BW_REGION, bw_labels = c("RS2", "RS4", "RS8"), y_scale = "fixed", ylim = c(-2, 20), label_pos = "strip"), "output/mouse/bigwig_fixed_ylim.pdf")
 save_plot(plot_bigwig(M$bw1, region = BW_REGION, bw_labels = "RS2", highlight_region = "85030000-85040000", highlight_color = "#FFE066", highlight_alpha = 0.3), "output/mouse/bigwig_highlight.pdf")
-save_plot(plot_bigwig(M$bw1, region = BW_REGION, bw_labels = "RS2", gtf_file = M$gtf, gene = BW_GENE, upstream = 3000, downstream = 3000, gene_track_pos = "bottom", gene_arrow_break = 0.05, transcript_style = "expand"), "output/mouse/bigwig_gene.pdf")
+save_plot(plot_bigwig(M$bw1, region = BW_REGION, bw_labels = "RS2", gtf_file = M$gtf, gene = BW_GENE, upstream = 3000, downstream = 3000, gene_track_pos = "bottom", transcript_style = "expand"), "output/mouse/bigwig_gene.pdf")
 save_plot(plot_bigwig(M$bw1, region = BW_REGION, bw_labels = "RS2", x_axis_angle = 45, x_axis_pos = "bottom", x_axis_breaks = 5, x_label = "chr8"), "output/mouse/bigwig_xaxis.pdf")
 save_plot(plot_bigwig(c(M$bw1, M$bw2, M$bw3), region = BW_REGION, bw_labels = c("RS2", "RS4", "RS8"), sample_order = c("RS8", "RS4", "RS2")), "output/mouse/bigwig_sample_order.pdf")
 # BED peak tracks stacked below the signal (one row per BED file, like plot_bed)

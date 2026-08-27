@@ -42,15 +42,6 @@ test_that("layer_gene_model expand draws more rows than collapse", {
   expect_gt(length(lexpand), length(lcollapse))
 })
 
-test_that("layer_gene_model max_transcripts reduces rows", {
-  gm <- synth_gene()
-  lfull <- layer_gene_model(gm, y_position = 0, gene_height = 2,
-                            transcript_style = "expand", max_transcripts = Inf)
-  lcap  <- layer_gene_model(gm, y_position = 0, gene_height = 2,
-                            transcript_style = "expand", max_transcripts = 1)
-  expect_lt(length(lcap), length(lfull))
-})
-
 test_that("layer_gene_model default is collapse", {
   gm <- synth_gene()
   ldefault <- layer_gene_model(gm, y_position = 0, gene_height = 2)
@@ -75,7 +66,7 @@ test_that("closed chevrons render non-degenerate polygons", {
   gm <- synth_gene()
   ll <- layer_gene_model(gm, y_position = 0, gene_height = 2,
                          transcript_style = "collapse", arrow_type = "closed",
-                         arrow_break = 0.1, gene_label = "none",
+                         gene_label = "none",
                          view_start = 1000, view_end = 2000)
   pols <- Filter(function(ly) inherits(ly$geom, "GeomPolygon"), ll)
   expect_gt(length(pols), 0L)
@@ -206,7 +197,7 @@ test_that("arrow_size scales open chevrons overall (height, not just stroke)", {
     ext
   }
   # The backbone segment has |y - yend| = 0, so the max extent is the chevron
-  # half-height; arrow_size = 1.5 is 5x the default 0.3.
+  # half-height; scale is linear in arrow_size (0.3 = the original baseline).
   expect_equal(seg_extent(1.5), 5 * seg_extent(0.3))
 })
 

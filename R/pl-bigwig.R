@@ -36,13 +36,10 @@
 #' @param show_genes Character vector of gene names to display (NULL = all).
 #' @param show_gene_track Render the gene annotation panel (default: TRUE).
 #' @param gene_track_pos \code{"top"} (above signals) or \code{"bottom"}.
-#' @param gene_arrow_break Arrow density (0=hide, smaller=more arrows)
-#'   (default 0.1).
 #' @param exon_height Exon/CDS rectangle height as a fraction of the row
 #'   height (default 0.3).
-#' @param exon_fill Exon fill colour (\code{NULL} = the \code{gene_palette}
-#'   colours). A single colour or one per gene.
-#' @param exon_color Exon rectangle outline colour (\code{NA} = none).
+#' @param exon_color Exon fill colour (\code{NULL} = the \code{gene_palette}
+#'   colours). A single colour or one per gene; no outline is drawn.
 #' @param exon_color_by Map per-gene / per-transcript colours from this GTF
 #'   column (\code{"gene_name"}, \code{"gene_id"}, \code{"transcript_name"};
 #'   transcript-level only in expand mode).
@@ -50,21 +47,19 @@
 #' @param intron_width Intron backbone line width (default 0.5).
 #' @param intron_color Intron backbone colour (\code{NULL} = inherit exon
 #'   fill).
-#' @param intron_style Intron backbone line type (\code{"solid"},
+#' @param intron_linetype Intron backbone line type (\code{"solid"},
 #'   \code{"dashed"}, etc.).
-#' @param arrow_size Overall chevron scale relative to the default 0.3.
+#' @param arrow_size Overall chevron scale (default 1).
 #' @param arrow_color Chevron colour (\code{NULL} = the genome browser behaviour — white on
 #'   coding blocks, gene colour on introns).
 #' @param arrow_type \code{"open"} (hollow, default) or \code{"closed"}.
 #' @param arrow_height_ratio Chevron height as a fraction of the CDS block
-#'   height (default 1.0).
+#'   height (default 0.1, small the genome browser-like marks).
 #' @param transcript_style Gene transcript display: \code{"collapse"} (merged,
 #'   default) or \code{"expand"} (one labelled row per isoform, the genome browser "RefSeq
 #'   All").
 #' @param transcript_show Optional transcript names to keep in expand mode
 #'   (\code{NULL} = all isoforms, longest first).
-#' @param max_transcripts Cap on transcripts per gene in expand mode
-#'   (\code{Inf} = no limit; longest first).
 #' @param gene_biotype Keep only genes with these GTF \code{gene_biotype}
 #'   values (e.g. \code{c("protein_coding","lncRNA")}); NULL keeps all.
 #'   Ignored with a warning when the GTF lacks the attribute.
@@ -74,7 +69,7 @@
 #'   many Gm genes are themselves protein_coding).
 #' @param gene_label_size Gene name font size in mm; NULL (default) auto-fits
 #'   to the gene panel's row height so dense panels don't stack label on label.
-#' @param cds_height_ratio UTR height relative to CDS height (default 0.5,
+#' @param utr_height_ratio UTR height relative to CDS height (default 0.5,
 #'   the the genome browser/ value — UTR is half the CDS height).
 #' @param gene_palette Palette name for per-gene fill colours (default
 #'   \code{"browser"}, a blue browser-style family, matching \code{plot_locus}). One
@@ -136,7 +131,9 @@
 #'   (default: 0.25).
 #' @param x_label X-axis label (default: chromosome coordinates). When
 #'   \code{x_label_pos = "top"}, promoted to a centred plot title and the
-#'   auto region subtitle (\code{chr:start-end}) is dropped.
+#'   auto region subtitle (\code{chr:start-end}) is dropped. A bottom
+#'   \code{x_label} that restates the region string is not drawn, so the
+#'   coordinates render only once (as the region subtitle).
 #' @param x_label_pos X-axis label position: \code{"bottom"} (default, axis
 #'   title), \code{"top"} (centred plot title), or \code{"none"}. Mirrors
 #'   \code{x_axis_pos}; \code{"top"} lets \code{x_label} (e.g. a coordinate
@@ -224,26 +221,23 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
                           show_genes = NULL,
                           show_gene_track = TRUE,
                           gene_track_pos = c("bottom", "top"),
-                          gene_arrow_break = 0.1,
                           transcript_style = "collapse",
                           transcript_show = NULL,
-                          max_transcripts = Inf,
                           gene_biotype = NULL,
                           exclude_genes = NULL,
                           gene_label_size = NULL,
-                          cds_height_ratio = 0.5,
+                          utr_height_ratio = 0.5,
                           exon_height = 0.3,
-                          exon_fill = NULL,
-                          exon_color = NA,
+                          exon_color = NULL,
                           exon_color_by = NULL,
                           exon_color_palette = "Set2",
                           intron_width = 0.5,
                           intron_color = NULL,
-                          intron_style = "solid",
-                          arrow_size = 0.3,
+                          intron_linetype = "solid",
+                          arrow_size = 1,
                           arrow_color = NULL,
                           arrow_type = "open",
-                          arrow_height_ratio = 1.0,
+                          arrow_height_ratio = 0.1,
                           gene_palette = "browser",
                           panel_ratio = NULL,
                           bed_files = NULL,
@@ -326,17 +320,17 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
       highlight_region = highlight_region, highlight_color = highlight_color,
       highlight_alpha = highlight_alpha, sample_order = sample_order,
       show_genes = show_genes, show_gene_track = show_gene_track,
-      gene_track_pos = gene_track_pos, gene_arrow_break = gene_arrow_break,
+      gene_track_pos = gene_track_pos,
       gene_biotype = gene_biotype,
       exclude_genes = exclude_genes,
       gene_label_size = gene_label_size,
       transcript_style = transcript_style,
       transcript_show = transcript_show,
-      exon_height = exon_height, exon_fill = exon_fill,
-      exon_color = exon_color, exon_color_by = exon_color_by,
+      exon_height = exon_height, exon_color = exon_color,
+      exon_color_by = exon_color_by,
       exon_color_palette = exon_color_palette,
       intron_width = intron_width, intron_color = intron_color,
-      intron_style = intron_style,
+      intron_linetype = intron_linetype,
       arrow_size = arrow_size, arrow_color = arrow_color,
       arrow_type = arrow_type, arrow_height_ratio = arrow_height_ratio,
       panel_ratio = panel_ratio, bed_files = bed_files,
@@ -517,6 +511,12 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
   if (is.null(x_label)) {
     x_label <- paste0("Position on ", chrom, " (bp)")
   }
+  # A user x_label that just restates the region string duplicates the auto
+  # region subtitle (chr:start-end on the top panel); flag it so only one
+  # coordinate string renders.
+  x_label_is_region <- length(x_label) == 1 &&
+    gsub("[,[:space:]]", "", x_label) ==
+      sprintf("%s:%s-%s", chrom, start, end)
 
   # ============================================================
   # Build signal tracks plot (facet_wrap)
@@ -725,66 +725,10 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
       ggplot2::scale_color_identity()
   }
 
-  # -- Multi-colour strip labels (native strip text supports only one colour) --
-  if (multi_color_strip) {
-    if (y_scale == "fixed") {
-      strip_label_info <- data.frame(
-        file = factor(file_levels, levels = file_levels),
-        label = file_levels,
-        x = start,
-        y = (y_min + y_max) / 2,
-        label_color = label_colors[file_levels],
-        stringsAsFactors = FALSE
-      )
-    } else {
-      strip_label_info <- data.frame(
-        file = factor(file_levels, levels = file_levels),
-        label = file_levels,
-        x = start,
-        y = (per_min_free + per_max_free) / 2,
-        label_color = label_colors[file_levels],
-        stringsAsFactors = FALSE
-      )
-    }
-    p_signal <- p_signal +
-      ggplot2::geom_text(
-        data = strip_label_info,
-        ggplot2::aes(x = .data$x, y = .data$y, label = .data$label,
-                     color = .data$label_color),
-        size = base_size / ggplot2::.pt, fontface = "bold",
-        hjust = 1, vjust = 0.5,
-        show.legend = FALSE, inherit.aes = FALSE
-      ) +
-      ggplot2::scale_color_identity()
-  }
-
-  # -- Base theme --
-  base_theme <- switch(theme,
-    classic  = ggplot2::theme_classic(base_size = base_size),
-    bw       = ggplot2::theme_bw(base_size = base_size),
-    minimal  = ggplot2::theme_minimal(base_size = base_size),
-    gray     = ggplot2::theme_gray(base_size = base_size),
-    dark     = ggplot2::theme_dark(base_size = base_size),
-    light    = ggplot2::theme_light(base_size = base_size),
-    void     = ggplot2::theme_void(base_size = base_size),
-    nanopre  = theme_ggmod("nanopre", base_size = base_size),
-    track    = theme_ggmod("track", base_size = base_size, grid = FALSE)
-  )
-
-  # Strip text: hidden for inside/none and for multi-colour strip (the manual
-  # coloured-text layer above draws those labels into the left margin).
-  if (label_pos %in% c("inside", "none") || multi_color_strip) {
-    strip_text <- ggplot2::element_blank()
-  } else {
-    strip_text <- ggplot2::element_text(angle = 0, face = "bold",
-                                         size = base_size,
-                                         hjust = 1, vjust = 0.5,
-                                         color = label_color[1])
-  }
-
+  # -- Margins (needed by the multi-colour strip labels below) --
   # Left margin: widen when multi-colour strip labels are drawn outside the
-  # panel. The labels are geom_text at x = start, hjust = 1 (right-aligned),
-  # spilling left into this margin. Text height ~= base_size pt, and a bold
+  # panel. The labels are geom_text right-aligned just left of x = start,
+  # spilling into this margin. Text height ~= base_size pt, and a bold
   # proportional glyph averages ~0.65x its height in width, so reserve ~0.8x
   # base_size per character (headroom for wide glyphs M/W and the boldest
   # faces) to avoid the leftmost characters being clipped at the plot edge.
@@ -816,6 +760,70 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
     margin_r <- margin_r + strip_w
   }
 
+  # Keep a fixed ~5pt gutter between the strip labels' right edge and the
+  # panel border; x is genomic, so convert through the panel width in pt.
+  panel_w_pt <- max(72, width * 72 - margin_l - margin_r)
+  strip_gap_x <- 5 / panel_w_pt * (end - start)
+
+  # -- Multi-colour strip labels (native strip text supports only one colour) --
+  if (multi_color_strip) {
+    if (y_scale == "fixed") {
+      strip_label_info <- data.frame(
+        file = factor(file_levels, levels = file_levels),
+        label = file_levels,
+        x = start - strip_gap_x,
+        y = (y_min + y_max) / 2,
+        label_color = label_colors[file_levels],
+        stringsAsFactors = FALSE
+      )
+    } else {
+      strip_label_info <- data.frame(
+        file = factor(file_levels, levels = file_levels),
+        label = file_levels,
+        x = start - strip_gap_x,
+        y = (per_min_free + per_max_free) / 2,
+        label_color = label_colors[file_levels],
+        stringsAsFactors = FALSE
+      )
+    }
+    p_signal <- p_signal +
+      ggplot2::geom_text(
+        data = strip_label_info,
+        ggplot2::aes(x = .data$x, y = .data$y, label = .data$label,
+                     color = .data$label_color),
+        size = base_size / ggplot2::.pt, fontface = "bold",
+        hjust = 1, vjust = 0.5,
+        show.legend = FALSE, inherit.aes = FALSE
+      ) +
+      ggplot2::scale_color_identity()
+  }
+
+  # -- Base theme --
+  base_theme <- switch(theme,
+    classic  = ggplot2::theme_classic(base_size = base_size),
+    bw       = ggplot2::theme_bw(base_size = base_size),
+    minimal  = ggplot2::theme_minimal(base_size = base_size),
+    gray     = ggplot2::theme_gray(base_size = base_size),
+    dark     = ggplot2::theme_dark(base_size = base_size),
+    light    = ggplot2::theme_light(base_size = base_size),
+    void     = ggplot2::theme_void(base_size = base_size),
+    nanopre  = theme_ggmod("nanopre", base_size = base_size),
+    track    = theme_ggmod("track", base_size = base_size, grid = FALSE)
+  )
+
+  # Strip text: hidden for inside/none and for multi-colour strip (the manual
+  # coloured-text layer above draws those labels into the left margin). The
+  # right margin keeps the hjust = 1 text from touching the panel border.
+  if (label_pos %in% c("inside", "none") || multi_color_strip) {
+    strip_text <- ggplot2::element_blank()
+  } else {
+    strip_text <- ggplot2::element_text(angle = 0, face = "bold",
+                                         size = base_size,
+                                         hjust = 1, vjust = 0.5,
+                                         margin = ggplot2::margin(r = 4),
+                                         color = label_color[1])
+  }
+
   # -- Region subtitle --
   region_label <- sprintf("%s:%s-%s",
     chrom,
@@ -828,8 +836,12 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
     # x_label as bottom axis title only when x_label_pos = "bottom". "top"
     # promotes it to a centred plot title (added on the top panel below);
     # "none" shows no x-axis label. axis.title.x is blanked above for the
-    # non-bottom cases, so the bottom title simply isn't drawn then.
-    (if (x_label_pos == "bottom") ggplot2::xlab(x_label) else NULL) +
+    # non-bottom cases, so the bottom title simply isn't drawn then. A bottom
+    # x_label that restates the region string is skipped too: the auto region
+    # subtitle already headlines the coordinates, so the axis title would
+    # duplicate them.
+    (if (x_label_pos == "bottom" && !x_label_is_region)
+      ggplot2::xlab(x_label) else NULL) +
     ggplot2::coord_cartesian(
       xlim = c(start, end),
       ylim = if (y_scale == "fixed" || !is.null(ylim)) c(y_min, y_max) else NULL,
@@ -898,20 +910,16 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
                                   genes = show_genes,
                                   transcript_style = transcript_style,
                                   transcript_show = transcript_show,
-                                  max_transcripts = max_transcripts,
                                   gene_biotype = gene_biotype,
                                   exclude_genes = exclude_genes)
     # Drop genes that only poke into the window at an edge and clip the rest to
     # the view, so structures don't stick out past the panel (the gene panel
     # uses clip = "off" to keep labels visible).
     gene_model <- clip_genes_to_view(gene_model, start, end)
-    # Total transcript rows in the gene panel (capped). Collapse = 1 per gene.
+    # Total transcript rows in the gene panel. Collapse = 1 per gene.
     if (!is.null(gene_model) && length(gene_model) > 0) {
       n_tx <- if (!is.null(gene_model[[1]]$transcripts)) {
-        sum(vapply(gene_model, function(gm) {
-          nt <- length(gm$transcripts)
-          if (is.finite(max_transcripts)) as.integer(min(nt, max_transcripts)) else nt
-        }, integer(1)))
+        sum(vapply(gene_model, function(gm) length(gm$transcripts), integer(1)))
       } else length(gene_model)
     }
   }
@@ -949,33 +957,30 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
     # Auto label size: labels are fixed-mm text over data-scaled rows; taller
     # than the row they stack onto the label above (floor 1.2mm ≈ 3.4pt).
     lbl_auto <- min(max(row_in * 25.4 * 0.9, 1.2), base_size / ggplot2::.pt)
-    # UTR rects at cds_height_ratio of the CDS: once the physical height drops
+    # UTR rects at utr_height_ratio of the CDS: once the physical height drops
     # under ~0.3mm they read as hairlines — raise the ratio (capped at CDS
     # height, browser-style for tiny genes) to keep the shape visible.
-    cds_eff <- cds_height_ratio
-    utr_mm <- row_in * 25.4 * exon_height * cds_height_ratio
+    utr_eff <- utr_height_ratio
+    utr_mm <- row_in * 25.4 * exon_height * utr_height_ratio
     if (utr_mm < 0.3)
-      cds_eff <- min(1, 0.3 / (row_in * 25.4 * exon_height))
+      utr_eff <- min(1, 0.3 / (row_in * 25.4 * exon_height))
     p_gene <- ggplot2::ggplot() +
       layer_gene_model(gene_model, y_position = 0.1, gene_height = bw_gene_h,
                        exon_height = exon_height,
-                       exon_fill = exon_fill %||%
+                       exon_color = exon_color %||%
                          palette_colors(gene_palette, length(gene_model)),
-                       exon_color = exon_color,
                        exon_color_by = exon_color_by,
                        exon_color_palette = exon_color_palette,
                        intron_width = intron_width,
                        intron_color = intron_color,
-                       intron_style = intron_style,
+                       intron_linetype = intron_linetype,
                        arrow_size = arrow_size,
                        arrow_color = arrow_color,
                        arrow_type = arrow_type,
                        arrow_height_ratio = arrow_height_ratio,
-                       arrow_break = gene_arrow_break,
                        transcript_style = transcript_style,
                        transcript_show = transcript_show,
-                       max_transcripts = max_transcripts,
-                       cds_height_ratio = cds_eff,
+                       utr_height_ratio = utr_eff,
                        gene_label = "gene_name",
                        label_size = gene_label_size %||% lbl_auto,
                        show_gene_len = FALSE,
@@ -1178,7 +1183,9 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
   # x_label_pos = "top" promotes x_label to a centred plot title and drops the
   # auto region subtitle (the user's label owns the top margin, e.g. when they
   # pass the coordinate string themselves via x_label). "bottom"/"none" keep
-  # the region subtitle, now centred (plot.subtitle hjust = 0.5 above).
+  # the region subtitle, now centred (plot.subtitle hjust = 0.5 above); a
+  # region-restating bottom x_label was already skipped above, so the
+  # coordinates render exactly once, at the top.
   if (x_label_pos == "top") {
     panels[[1]] <- panels[[1]] + ggplot2::labs(title = x_label)
   } else {
@@ -1413,11 +1420,50 @@ plot_bigwig_grid <- function(regions = NULL, genes = NULL,
     region_colors <- rep(region_colors, length.out = n_regions)
   }
 
+  # exon_color_by: each per-region panel builds its own value→colour map from
+  # the genes present IN that region, so a multi-region grid would hand
+  # palette slot 1 to every column's (only) gene. Resolve one global map
+  # across all regions instead and pass each region its genes' colours
+  # positionally. Transcript-level mapping stays per-region (transcripts
+  # rarely repeat across regions).
+  region_exon_colors <- NULL
+  if (!is.null(dots$exon_color_by) &&
+      !identical(dots$exon_color_by, "transcript_name") &&
+      isTRUE(dots$show_gene_track) && !is.null(resolved_gtf)) {
+    per_region_keys <- vector("list", n_regions)
+    all_keys <- character(0)
+    for (i in seq_len(n_regions)) {
+      r <- region_list[[i]]
+      gm <- load_gtf_genes(resolved_gtf, r$chrom, r$start, r$end,
+                           genes = dots$show_genes,
+                           gene_biotype = dots$gene_biotype,
+                           exclude_genes = dots$exclude_genes)
+      ks <- if (!is.null(gm)) {
+        unique(vapply(gm, function(g)
+          as.character(g[[dots$exon_color_by]] %||% ""), character(1)))
+      } else character(0)
+      ks <- ks[nzchar(ks)]
+      per_region_keys[[i]] <- ks
+      all_keys <- c(all_keys, setdiff(ks, all_keys))
+    }
+    if (length(all_keys) > 0) {
+      gmap <- palette_colors(dots$exon_color_palette %||% "Set2",
+                             length(all_keys))
+      names(gmap) <- all_keys
+      region_exon_colors <- lapply(per_region_keys, function(ks)
+        unname(gmap[ks]))
+      dots$exon_color_by <- NULL
+      dots$exon_color_palette <- NULL
+    }
+  }
+
   # -- Build component panels per region (un-assembled, via .return_panels) --
   panels_list <- vector("list", n_regions)
   for (i in seq_len(n_regions)) {
     r <- region_list[[i]]
     args <- c(list(chrom = r$chrom, start = r$start, end = r$end), dots)
+    if (!is.null(region_exon_colors))
+      args$exon_color <- region_exon_colors[[i]]
     if (!is.null(region_colors)) {
       n_files <- length(dots$bw_files %||% character(0))
       if (n_files > 0) args$bw_colors <- rep(region_colors[i], n_files)

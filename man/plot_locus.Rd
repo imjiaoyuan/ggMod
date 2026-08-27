@@ -52,24 +52,21 @@ plot_locus(
   genes = NULL,
   hide_gene_labels = FALSE,
   exon_height = 0.3,
-  cds_height_ratio = 0.5,
+  utr_height_ratio = 0.5,
   gene_palette = "browser",
   exon_width = NULL,
-  exon_fill = NULL,
   exon_color = NULL,
   exon_color_by = NULL,
   intron_width = 0.5,
   intron_color = NULL,
-  intron_style = "solid",
-  arrow_size = 0.3,
+  intron_linetype = "solid",
+  arrow_size = 1,
   arrow_color = NULL,
   arrow_type = "open",
-  arrow_break = 0.1,
-  arrow_height_ratio = 1,
+  arrow_height_ratio = 0.1,
   gene_label = "gene_name",
   transcript_style = "collapse",
   transcript_show = NULL,
-  max_transcripts = Inf,
   gene_biotype = NULL,
   exclude_genes = NULL,
   gene_label_size = NULL,
@@ -281,10 +278,10 @@ vector, or comma-separated string of `"start-end"` pairs).}
 \item{hide_gene_labels}{Hide gene name labels.}
 
 \item{exon_height}{Exon/CDS rectangle height as a fraction of the row
-height (default 0.3, the genome browser-like thin exons). UTR = `cds_height_ratio` ×
+height (default 0.3, the genome browser-like thin exons). UTR = `utr_height_ratio` ×
 this height.}
 
-\item{cds_height_ratio}{UTR height relative to CDS height (default 0.5,
+\item{utr_height_ratio}{UTR height relative to CDS height (default 0.5,
 the the genome browser/ value — UTR is half the CDS height).}
 
 \item{gene_palette}{Gene colour palette name (default `"browser"`, a
@@ -292,12 +289,8 @@ blue browser-style family). One colour per gene.}
 
 \item{exon_width}{Exon rectangle line width. `NULL` uses auto.}
 
-\item{exon_fill}{Exon fill colour. `NULL` uses gene_palette (or
-`exon_color` when that is set).}
-
-\item{exon_color}{Exon colour. When `exon_fill` is `NULL` this fills the
-exons (browser-style single colour, default blue); when `exon_fill` is set it
-is the rectangle outline.}
+\item{exon_color}{Exon fill colour. `NULL` uses gene_palette; a colour
+fills all exons (browser-style single colour). No outline is drawn.}
 
 \item{exon_color_by}{Column whose values map to per-gene / per-transcript
 colours: `"gene_name"`, `"gene_id"`, or `"transcript_name"`
@@ -307,23 +300,20 @@ colours: `"gene_name"`, `"gene_id"`, or `"transcript_name"`
 
 \item{intron_color}{Intron line colour (`NULL` = inherit exon fill).}
 
-\item{intron_style}{Intron line style (`"solid"`, `"dashed"`, etc.).}
+\item{intron_linetype}{Intron line style (`"solid"`, `"dashed"`, etc.).}
 
-\item{arrow_size}{Overall chevron scale relative to the default 0.3 —
-scales height and depth for both `"open"` and `"closed"` chevrons
-(open stroke width scales along).}
+\item{arrow_size}{Overall chevron scale (default 1) — scales height and
+depth for both `"open"` and `"closed"` chevrons (open stroke width
+scales along).}
 
 \item{arrow_color}{Arrow colour. `NULL` (default) = the genome browser behaviour — white
 chevrons on coding blocks, gene colour on introns. A colour overrides all.}
 
 \item{arrow_type}{Arrowhead style: `"open"` (hollow, the genome browser default) or `"closed"`.}
 
-\item{arrow_break}{Arrow density (0 = hide, smaller = more arrows;
--style: 0.1 = 10 arrows along gene body).}
-
 \item{arrow_height_ratio}{Chevron height as a fraction of the CDS block
-height (default 1.0). Chevrons scale with each block and stay a consistent
-shape across genes; lower (e.g. 0.5) for smaller marks.}
+height (default 0.1, small the genome browser-like marks). Chevrons scale with each
+block and stay a consistent shape across genes; raise for larger marks.}
 
 \item{gene_label}{Column to use for gene labels (e.g. `"gene_name"`,
 `"gene_id"`).}
@@ -333,8 +323,6 @@ shape across genes; lower (e.g. 0.5) for smaller marks.}
 
 \item{transcript_show}{Optional transcript names to display in expand mode
 (default `NULL` = all isoforms, longest first).}
-
-\item{max_transcripts}{Max transcripts per gene in expand mode}
 
 \item{gene_biotype}{Keep only genes with these GTF `gene_biotype` values
 (e.g. `c("protein_coding","lncRNA")`); NULL keeps all.}
@@ -349,10 +337,7 @@ the gene panel's row height so dense panels don't stack label on label.}
 
 \item{max_reads}{Cap on reads drawn in the reads panel per sample
 (leftmost first); NULL draws all. Aggregate panels (smooth/coverage)
-always use the full read set.
-(e.g. \code{c("protein_coding","lncRNA")}); NULL keeps all. Ignored with a
-warning when the GTF lacks the attribute.
-(\code{Inf} = no limit; longest first).}
+always use the full read set.}
 
 \item{gene_color}{Named colour vector for gene-level colour mapping
 (e.g. `c("BRCA1" = "red", "TP53" = "blue")`).}

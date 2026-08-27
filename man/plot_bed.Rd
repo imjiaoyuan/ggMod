@@ -8,7 +8,9 @@ plot_bed(
   bed_files = NULL,
   bed_height = 0.1,
   bed_labels = NULL,
-  bed_space = 0.2
+  bed_space = 0.2,
+  bed_colors = NULL,
+  region = NULL
 )
 }
 \arguments{
@@ -22,6 +24,14 @@ without extension, like \code{bw_labels}).}
 
 \item{bed_space}{Vertical gap between track rows (default: 0.2), analogous
 to \code{track_space} in \code{\link{plot_bigwig}}.}
+
+\item{bed_colors}{Fill colours, one per BED file (recycled), or a single
+palette name resolved through \code{palette_colors()} (\code{"Set1"},
+\code{"tab10"}, \code{"viridis"}, \code{"browser"}, ...). Default: Set1.}
+
+\item{region}{Optional \code{"chr:start-end"} window; intervals overlapping
+it are kept, everything else is dropped. \code{NULL} (default) draws the
+full span of every file.}
 }
 \value{
 A ggplot2 object.

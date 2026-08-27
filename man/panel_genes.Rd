@@ -17,20 +17,18 @@ panel_genes(
   highlight_alpha = 0.25,
   gene_palette = "browser",
   gene_color = NULL,
-  exon_fill = NULL,
   exon_color = NULL,
   exon_width = NULL,
   exon_height = 0.3,
-  cds_height_ratio = 0.5,
+  utr_height_ratio = 0.5,
   exon_color_by = NULL,
   intron_color = NULL,
   intron_width = 0.5,
-  intron_style = "solid",
+  intron_linetype = "solid",
   arrow_color = NULL,
-  arrow_size = 0.3,
+  arrow_size = 1,
   arrow_type = "open",
-  arrow_break = 0.1,
-  arrow_height_ratio = 1,
+  arrow_height_ratio = 0.1,
   gene_label = "gene_name",
   hide_gene_labels = FALSE,
   gene_label_size = NULL,
@@ -38,7 +36,6 @@ panel_genes(
   rel_text_dist = 0.4,
   transcript_style = "collapse",
   transcript_show = NULL,
-  max_transcripts = Inf,
   label_headroom = 0,
   hide_bed_label = FALSE,
   no_text = FALSE,
@@ -61,15 +58,15 @@ panel_genes(
 
 \item{gene_color}{Named vector of gene-to-color mapping.}
 
-\item{exon_fill, exon_color}{Exon styling.}
+\item{exon_color}{Exon fill colour (NULL = gene palette).}
 
 \item{exon_width, exon_height}{Exon dimensions.}
 
 \item{exon_color_by}{Color exons by "gene_name", "gene_id", "transcript_name".}
 
-\item{intron_color, intron_width, intron_style}{Intron styling.}
+\item{intron_color, intron_width, intron_linetype}{Intron styling.}
 
-\item{arrow_color, arrow_size, arrow_type, arrow_break}{Strand arrow styling.}
+\item{arrow_color, arrow_size, arrow_type}{Strand arrow styling.}
 
 \item{gene_label}{Label type: "gene_name", "gene_id", "transcript_name", "none".}
 

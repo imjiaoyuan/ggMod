@@ -8,19 +8,17 @@ layer_gene_model(
   gene_data,
   y_position = 1,
   gene_height = 0.5,
-  exon_fill = "#443983",
-  exon_color = NA,
+  exon_color = "#443983",
   exon_width = NULL,
   exon_height = 0.3,
-  cds_height_ratio = 0.5,
+  utr_height_ratio = 0.5,
   intron_color = NULL,
   intron_width = 0.5,
-  intron_style = "solid",
+  intron_linetype = "solid",
   arrow_color = NULL,
-  arrow_size = 0.3,
+  arrow_size = 1,
   arrow_type = c("open", "closed"),
-  arrow_break = 0.1,
-  arrow_height_ratio = 1,
+  arrow_height_ratio = 0.1,
   gene_label = c("gene_name", "gene_id", "transcript_name", "none"),
   label_size = 2.5,
   label_color = "#333333",
@@ -34,7 +32,6 @@ layer_gene_model(
   exon_color_palette = "Set2",
   transcript_style = c("collapse", "expand"),
   transcript_show = NULL,
-  max_transcripts = Inf,
   gene_color = NULL,
   label_headroom = 0
 )
@@ -49,44 +46,39 @@ is a list with \code{id}, \code{start}, \code{end}, \code{strand},
 
 \item{gene_height}{Height of the gene track.}
 
-\item{exon_fill}{Fill colour for exon/CDS/UTR rectangles.}
-
-\item{exon_color}{Outline colour for rectangles (\code{NA} = no outline).}
+\item{exon_color}{Fill colour for exon/CDS/UTR rectangles (no outline is
+drawn). Scalar or per-gene vector.}
 
 \item{exon_width}{(Legacy, ignored in the genome browser rectangle mode.)}
 
 \item{exon_height}{Exon/CDS rectangle height as a fraction of the row
 height (default 0.3, the genome browser-like thin exons). UTR rectangles render at
-\code{cds_height_ratio} × this height.}
+\code{utr_height_ratio} × this height.}
 
-\item{cds_height_ratio}{UTR height relative to CDS height (default 0.5,
+\item{utr_height_ratio}{UTR height relative to CDS height (default 0.5,
 i.e. UTR is half the CDS height — clearly visible, matching ).}
 
 \item{intron_color}{Backbone line colour (\code{NULL} = inherit exon fill).}
 
 \item{intron_width}{Backbone line width.}
 
-\item{intron_style}{Backbone line type (\code{"solid"}, \code{"dashed"}, etc.).}
+\item{intron_linetype}{Backbone line type (\code{"solid"},
+\code{"dashed"}, etc.).}
 
-\item{arrow_color}{Arrow colour. \code{NULL} (default) uses the genome browser behaviour —
-white chevrons on coding blocks, gene colour on introns. Set a colour to
-override every chevron.}
+\item{arrow_color}{Arrow colour. \code{NULL} (default) uses the gene fill
+colour. Chevrons are drawn on introns only (never inside exons).}
 
-\item{arrow_size}{Overall chevron scale relative to the default 0.3 —
-scales height and depth for both \code{"open"} and \code{"closed"}
-chevrons (open stroke width scales along).}
+\item{arrow_size}{Overall chevron scale (default 1) — scales height and
+depth for both \code{"open"} and \code{"closed"} chevrons (open stroke
+width scales along).}
 
 \item{arrow_type}{Arrowhead style: \code{"open"} (hollow, the genome browser default) or
 \code{"closed"}.}
 
-\item{arrow_break}{Arrow spacing density (default 0.1, matching 
-\code{mid_place=seq(0,1,0.1)}). Smaller values = more arrows. Set to
-0 to disable arrows.}
-
 \item{arrow_height_ratio}{Chevron height as a fraction of the CDS block
-height (default 1.0 = chevron spans the full block). Chevrons scale with
-each block and their angle is normalised across genes, so they render a
-consistent shape on every gene; lower this (e.g. 0.5) for smaller marks.}
+height (default 0.1 — small the genome browser-like marks). Chevrons scale with each
+block and their angle is normalised across genes, so they render a
+consistent shape on every gene; raise it for larger marks.}
 
 \item{gene_label}{Column used for gene labels: \code{"gene_name"},
 \code{"gene_id"}, \code{"transcript_name"}, or \code{"none"}.}
@@ -131,9 +123,6 @@ with its transcript name). Default \code{"collapse"}.}
 display in expand mode (\code{NULL} = all, longest first). If a requested
 name is not found, the remaining transcripts are shown with a warning.}
 
-\item{max_transcripts}{Cap on transcripts drawn per gene in expand mode
-(\code{Inf} = no limit; longest first).}
-
 \item{gene_color}{Named vector of gene-to-color mappings.}
 
 \item{label_headroom}{Vertical space (in \code{gene_height} units) reserved
@@ -150,7 +139,7 @@ A list of ggplot2 layer objects.
 \description{
 Renders gene structure browser-style: exons as filled rectangles — CDS as tall
 rectangles, UTR (5'/3', derived as exon \ CDS) as shorter rectangles
-(\code{cds_height_ratio} of CDS height). Exons are connected by a thin
+(\code{utr_height_ratio} of CDS height). Exons are connected by a thin
 intron backbone with directional strand arrows. Non-coding transcripts
 render all exons at CDS height.
 }

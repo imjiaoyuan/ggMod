@@ -65,11 +65,19 @@ build_bed_track_data <- function(bed_files, bed_labels, bed_height,
 #'   without extension, like \code{bw_labels}).
 #' @param bed_space Vertical gap between track rows (default: 0.2), analogous
 #'   to \code{track_space} in \code{\link{plot_bigwig}}.
+#' @param bed_colors Fill colours, one per BED file (recycled), or a single
+#'   palette name resolved through \code{palette_colors()} (\code{"Set1"},
+#'   \code{"tab10"}, \code{"viridis"}, \code{"browser"}, ...). Default: Set1.
+#' @param region Optional \code{"chr:start-end"} window; intervals overlapping
+#'   it are kept, everything else is dropped. \code{NULL} (default) draws the
+#'   full span of every file.
 #'
-#' @return A ggplot2 object.
+#' @return A ggplot2 object with \code{width} / \code{height} attributes (one
+#'   slim row per track).
 #' @export
 plot_bed <- function(bed_files = NULL, bed_height = 0.1,
-                     bed_labels = NULL, bed_space = 0.2) {
+                     bed_labels = NULL, bed_space = 0.2,
+                     bed_colors = NULL, region = NULL) {
   if (is.null(bed_files) || length(bed_files) == 0) {
     stop("No BED files provided.")
   }
@@ -80,17 +88,59 @@ plot_bed <- function(bed_files = NULL, bed_height = 0.1,
     stop("Length of bed_labels must match length of bed_files.")
   }
 
-  tracks <- build_bed_track_data(bed_files, bed_labels, bed_height, bed_space)
+  # Optional chr:start-end window filter (overlap semantics)
+  chrom <- r_start <- r_end <- NULL
+  if (!is.null(region)) {
+    parsed <- parse_interval(region)
+    if (is.null(parsed)) stop("Invalid region format. Use: chr:start-end")
+    chrom <- parsed$chrom; r_start <- parsed$start; r_end <- parsed$end
+  }
+
+  tracks <- build_bed_track_data(bed_files, bed_labels, bed_height, bed_space,
+                                 chrom = chrom,
+                                 region_start = r_start, region_end = r_end)
   if (is.null(tracks) || nrow(tracks$data) == 0) {
     stop("No intervals found in the BED files.")
   }
   d <- tracks$data
 
+  # bed_colors: palette name or per-file colour vector (default: Set1)
+  bed_pals <- c("viridis", "magma", "mako", "Blues", "tab10", "Set1", "browser")
+  bed_fill <- if (is.null(bed_colors)) {
+    palette_colors("Set1", length(bed_files))
+  } else if (length(bed_colors) == 1 && bed_colors %in% bed_pals) {
+    palette_colors(bed_colors, length(bed_files))
+  } else {
+    rep(bed_colors, length.out = length(bed_files))
+  }
+  d$fill <- bed_fill[as.integer(d$track)]
+
+  # Track labels are right-aligned just left of the data and spill into the
+  # plot margin (clip = "off"), so the left margin must fit the longest
+  # label or it gets clipped at the canvas edge. Measure it in pt.
+  lab_pt <- tryCatch({
+    cex_val <- (3 * 2.845) / 12   # geom_text size 3 (mm) -> pt -> cex
+    max(graphics::strwidth(bed_labels, units = "inches", cex = cex_val)) * 72
+  }, error = function(e) max(nchar(bed_labels)) * 5)
+  margin_l <- ceiling(lab_pt) + 12
+
+  # browser-style integer kb / 1-decimal Mb tick labels (matches plot_locus).
+  # Guard: ggplot probes the label fn with empty/NA vectors during setup.
+  x_fmt <- function(x) {
+    xv <- x[is.finite(x)]
+    if (length(xv) == 0) return(rep("", length(x)))
+    if (max(xv) - min(xv) < 5e5)
+      paste0(formatC(round(x / 1e3), format = "d", big.mark = ","), " kb")
+    else
+      paste0(formatC(x / 1e6, format = "f", digits = 1, big.mark = ","), " Mb")
+  }
+  x_chrom <- unique(d$chrom)
+
   p <- ggplot2::ggplot(d) +
     ggplot2::geom_rect(
       ggplot2::aes(xmin = .data$start, xmax = .data$end,
                    ymin = .data$ymin, ymax = .data$ymax),
-      fill = "#E41A1C", color = NA
+      fill = d$fill, color = NA
     ) +
     ggplot2::geom_text(
       data = tracks$labels,
@@ -103,12 +153,19 @@ plot_bed <- function(bed_files = NULL, bed_height = 0.1,
     ggplot2::scale_y_continuous(
       limits = c(0, length(bed_files) * (1 + bed_space)), expand = c(0, 0)
     ) +
+    ggplot2::scale_x_continuous(labels = x_fmt) +
+    (if (length(x_chrom) == 1)
+      ggplot2::xlab(paste0("Position on ", x_chrom)) else NULL) +
     ggplot2::theme_bw(base_size = 10) +
     ggplot2::theme(
       panel.grid   = ggplot2::element_blank(),
-      axis.text    = ggplot2::element_blank(),
-      axis.ticks   = ggplot2::element_blank(),
-      axis.title   = ggplot2::element_blank()
+      axis.text.y  = ggplot2::element_blank(),
+      axis.ticks.y = ggplot2::element_blank(),
+      axis.title.y = ggplot2::element_blank(),
+      plot.margin  = ggplot2::margin(t = 6, r = 12, b = 4, l = margin_l)
     )
+  # Compact canvas: one slim row per track instead of a tall empty panel
+  attr(p, "width")  <- 10
+  attr(p, "height") <- max(1.6, length(bed_files) * 0.6 + 0.8)
   p
 }

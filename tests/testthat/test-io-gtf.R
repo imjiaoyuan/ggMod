@@ -116,14 +116,6 @@ test_that("load_gtf_genes collapse has no transcripts field", {
   expect_true(nrow(gm[[1]]$exons) > 0)
 })
 
-test_that("load_gtf_genes max_transcripts caps per gene", {
-  gtf <- ma_human_gtf()
-  skip_if(is.null(gtf), "multi-transcript GTF not available")
-  gm <- load_gtf_genes(gtf, "chr12", 6534512L, 6538374L, "GAPDH",
-                       transcript_style = "expand", max_transcripts = 3)
-  expect_lte(length(gm[[1]]$transcripts), 3L)
-})
-
 test_that("load_gtf_genes transcript_show keeps requested isoforms", {
   gtf <- ma_human_gtf()
   skip_if(is.null(gtf), "multi-transcript GTF not available")

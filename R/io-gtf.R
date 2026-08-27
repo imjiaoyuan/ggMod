@@ -216,8 +216,6 @@ reduce_interval_df <- function(df) {
 #'   in expand mode (\code{NULL} = all, longest first). Requested names are
 #'   shown in the given order; if none match, all isoforms are kept with a
 #'   warning.
-#' @param max_transcripts Cap on transcripts per gene in expand mode
-#'   (\code{Inf} = no limit). Transcripts are kept longest-first.
 #' @param gene_biotype Optional character vector of gene_biotypes to keep
 #'   (e.g. \code{"protein_coding"}); NULL keeps all.
 #' @param exclude_genes Optional regular expression(s) matched against
@@ -231,7 +229,6 @@ load_gtf_genes <- function(gtf_file, chrom, region_start, region_end,
                            genes = NULL,
                            transcript_style = "collapse",
                            transcript_show = NULL,
-                           max_transcripts = Inf,
                            gene_biotype = NULL,
                            exclude_genes = NULL) {
   if (!file.exists(gtf_file)) {
@@ -399,11 +396,6 @@ load_gtf_genes <- function(gtf_file, chrom, region_start, region_end,
           wanted)
         transcripts <- kept[order(nm_order)]
       }
-    }
-
-    # Optional cap (longest-first)
-    if (is.finite(max_transcripts) && length(transcripts) > max_transcripts) {
-      transcripts <- transcripts[seq_len(max_transcripts)]
     }
 
     # Top-level exons/cds = union across kept transcripts. Keeps callers that

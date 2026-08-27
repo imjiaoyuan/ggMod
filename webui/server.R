@@ -85,8 +85,8 @@ build_inspector <- function(mode, s, session) {
         ),
         shiny::div(class = "dual",
           shiny::tags$span("utr ratio",
-            shiny::numericInput("cds_ratio", NULL,
-              value = s$cds_height_ratio %||% d$cds_height_ratio,
+            shiny::numericInput("utr_ratio", NULL,
+              value = s$utr_height_ratio %||% d$utr_height_ratio,
               min = 0.1, max = 1, step = 0.1, width = "90px"))
         ),
         inp_label("Track toggles live on the canvas pills above the plot.")
@@ -125,8 +125,8 @@ build_inspector <- function(mode, s, session) {
         shiny::checkboxInput("bw_ylim", "Show Y axis limits", isTRUE(s$show_ylim %||% d$show_ylim)),
         shiny::div(class = "dual",
           shiny::tags$span("utr ratio",
-            shiny::numericInput("bw_cds_ratio", NULL,
-              value = s$cds_height_ratio %||% d$cds_height_ratio,
+            shiny::numericInput("bw_utr_ratio", NULL,
+              value = s$utr_height_ratio %||% d$utr_height_ratio,
               min = 0.1, max = 1, step = 0.1, width = "90px"))
         ),
         inp_label("Bin size (bp, empty = auto)"),
@@ -278,7 +278,7 @@ server <- function(input, output, session) {
         motif = pick("motif", s$motif %||% ""),
         smooth_func = pick("smooth_func", s$smooth_func %||% d$smooth_func),
         smooth_window_size = num("smooth_window_size", s$smooth_window_size %||% d$smooth_window_size),
-        cds_height_ratio = num("cds_ratio", s$cds_height_ratio %||% d$cds_height_ratio),
+        utr_height_ratio = num("utr_ratio", s$utr_height_ratio %||% d$utr_height_ratio),
         theme = pick("theme", s$theme %||% d$theme),
         color_preset = pick("color_preset", s$color_preset %||% d$color_preset),
         show_gene = isTRUE(s$show_gene), show_smoothed = isTRUE(s$show_smoothed),
@@ -299,7 +299,7 @@ server <- function(input, output, session) {
         y_scale = pick("bw_yscale", s$y_scale %||% d$y_scale),
         show_gene_track = isTRUE(pick("bw_gene_track", isTRUE(s$show_gene_track))),
         show_ylim = isTRUE(pick("bw_ylim", isTRUE(s$show_ylim))),
-        cds_height_ratio = num("bw_cds_ratio", s$cds_height_ratio %||% d$cds_height_ratio),
+        utr_height_ratio = num("bw_utr_ratio", s$utr_height_ratio %||% d$utr_height_ratio),
         bin_size = num("bw_binsize", s$bin_size %||% d$bin_size))
     } else if (mode == "segmeth") {
       list(region = reg,

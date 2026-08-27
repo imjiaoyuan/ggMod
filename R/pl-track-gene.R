@@ -3,7 +3,7 @@
 #'
 #' Renders gene structure browser-style: exons as filled rectangles — CDS as tall
 #' rectangles, UTR (5'/3', derived as exon \ CDS) as shorter rectangles
-#' (\code{cds_height_ratio} of CDS height). Exons are connected by a thin
+#' (\code{utr_height_ratio} of CDS height). Exons are connected by a thin
 #' intron backbone with directional strand arrows. Non-coding transcripts
 #' render all exons at CDS height.
 #'
@@ -18,32 +18,29 @@
 #'   \code{cds} (data.frame with \code{start}/\code{end} for CDS regions).
 #' @param y_position Y-position for the gene track bottom.
 #' @param gene_height Height of the gene track.
-#' @param exon_fill Fill colour for exon/CDS/UTR rectangles.
-#' @param exon_color Outline colour for rectangles (\code{NA} = no outline).
+#' @param exon_color Fill colour for exon/CDS/UTR rectangles (no outline is
+#'   drawn). Scalar or per-gene vector.
 #' @param exon_width (Legacy, ignored in the genome browser rectangle mode.)
 #' @param exon_height Exon/CDS rectangle height as a fraction of the row
 #'   height (default 0.3, the genome browser-like thin exons). UTR rectangles render at
-#'   \code{cds_height_ratio} × this height.
-#' @param cds_height_ratio UTR height relative to CDS height (default 0.5,
+#'   \code{utr_height_ratio} × this height.
+#' @param utr_height_ratio UTR height relative to CDS height (default 0.5,
 #'   i.e. UTR is half the CDS height — clearly visible, matching ).
 #' @param intron_color Backbone line colour (\code{NULL} = inherit exon fill).
 #' @param intron_width Backbone line width.
-#' @param intron_style Backbone line type (\code{"solid"}, \code{"dashed"}, etc.).
-#' @param arrow_color Arrow colour. \code{NULL} (default) uses the genome browser behaviour —
-#'   white chevrons on coding blocks, gene colour on introns. Set a colour to
-#'   override every chevron.
-#' @param arrow_size Overall chevron scale relative to the default 0.3 —
-#'   scales height and depth for both \code{"open"} and \code{"closed"}
-#'   chevrons (open stroke width scales along).
+#' @param intron_linetype Backbone line type (\code{"solid"},
+#'   \code{"dashed"}, etc.).
+#' @param arrow_color Arrow colour. \code{NULL} (default) uses the gene fill
+#'   colour. Chevrons are drawn on introns only (never inside exons).
+#' @param arrow_size Overall chevron scale (default 1) — scales height and
+#'   depth for both \code{"open"} and \code{"closed"} chevrons (open stroke
+#'   width scales along).
 #' @param arrow_type Arrowhead style: \code{"open"} (hollow, the genome browser default) or
 #'   \code{"closed"}.
-#' @param arrow_break Arrow spacing density (default 0.1, matching 
-#'   \code{mid_place=seq(0,1,0.1)}). Smaller values = more arrows. Set to
-#'   0 to disable arrows.
 #' @param arrow_height_ratio Chevron height as a fraction of the CDS block
-#'   height (default 1.0 = chevron spans the full block). Chevrons scale with
-#'   each block and their angle is normalised across genes, so they render a
-#'   consistent shape on every gene; lower this (e.g. 0.5) for smaller marks.
+#'   height (default 0.1 — small the genome browser-like marks). Chevrons scale with each
+#'   block and their angle is normalised across genes, so they render a
+#'   consistent shape on every gene; raise it for larger marks.
 #' @param gene_label Column used for gene labels: \code{"gene_name"},
 #'   \code{"gene_id"}, \code{"transcript_name"}, or \code{"none"}.
 #' @param label_size Text size for gene name labels. Callers that know the
@@ -75,8 +72,6 @@
 #' @param transcript_show Optional character vector of transcript names to
 #'   display in expand mode (\code{NULL} = all, longest first). If a requested
 #'   name is not found, the remaining transcripts are shown with a warning.
-#' @param max_transcripts Cap on transcripts drawn per gene in expand mode
-#'   (\code{Inf} = no limit; longest first).
 #' @param gene_color Named vector of gene-to-color mappings.
 #' @param label_headroom Vertical space (in \code{gene_height} units) reserved
 #'   above the transcript rows for the gene-name labels. Gene labels have a
@@ -88,15 +83,14 @@
 #' @return A list of ggplot2 layer objects.
 #' @export
 layer_gene_model <- function(gene_data, y_position = 1, gene_height = 0.5,
-                             exon_fill = "#443983", exon_color = NA,
+                             exon_color = "#443983",
                              exon_width = NULL, exon_height = 0.3,
-                             cds_height_ratio = 0.5,
+                             utr_height_ratio = 0.5,
                              intron_color = NULL, intron_width = 0.5,
-                             intron_style = "solid",
-                             arrow_color = NULL, arrow_size = 0.3,
+                             intron_linetype = "solid",
+                             arrow_color = NULL, arrow_size = 1,
                              arrow_type = c("open", "closed"),
-                             arrow_break = 0.1,
-                             arrow_height_ratio = 1.0,
+                             arrow_height_ratio = 0.1,
                              gene_label = c("gene_name", "gene_id",
                                             "transcript_name", "none"),
                              label_size = 2.5, label_color = "#333333",
@@ -110,7 +104,6 @@ layer_gene_model <- function(gene_data, y_position = 1, gene_height = 0.5,
                              exon_color_palette = "Set2",
                              transcript_style = c("collapse", "expand"),
                              transcript_show = NULL,
-                             max_transcripts = Inf,
                              gene_color = NULL,
                              label_headroom = 0) {
   if (is.null(gene_data)) {
@@ -132,7 +125,7 @@ layer_gene_model <- function(gene_data, y_position = 1, gene_height = 0.5,
   n_genes <- length(gene_data)
 
   # the genome browser rectangle style: exons as rectangles — CDS = tall rect, UTR = short
-  # rect (~cds_height_ratio of CDS). Rectangles are sized relative to each
+  # rect (~utr_height_ratio of CDS). Rectangles are sized relative to each
   # row's height (passed in as row_h); exon_height sets the CDS height as a
   # fraction of the row. The intron backbone + strand arrows remain line
   # segments. exon_width (legacy line width from the old  line
@@ -140,11 +133,6 @@ layer_gene_model <- function(gene_data, y_position = 1, gene_height = 0.5,
   bb_lw  <- intron_width
   # View width (genomic) — used to size chevrons relative to the panel scale.
   vw <- if (!is.null(view_start) && !is.null(view_end)) view_end - view_start else NA_real_
-  # geom_rect outline colour (NA -> transparent, avoiding ggplot's
-  # "Ignoring empty aesthetic: colour" warning)
-  rect_outline <- exon_color
-  if (is.null(rect_outline) || (length(rect_outline) == 1 && is.na(rect_outline)))
-    rect_outline <- "transparent"
 
   # exon_color_by: map the chosen column's values (gene_name / gene_id /
   # transcript_name) onto distinct palette colours instead of using the raw
@@ -176,7 +164,7 @@ layer_gene_model <- function(gene_data, y_position = 1, gene_height = 0.5,
     L <- list()
     gwidth <- gend - gstart
     cds_half <- row_h * exon_height / 2   # CDS rect = exon_height * row_h tall
-    utr_half <- cds_half * cds_height_ratio
+    utr_half <- cds_half * utr_height_ratio
     # Unified colour: intron backbone + strand arrows inherit the exon fill
     # unless explicitly set (the genome browser /  style — one colour per gene).
     bb_col  <- intron_color %||% fill_color
@@ -187,10 +175,10 @@ layer_gene_model <- function(gene_data, y_position = 1, gene_height = 0.5,
     # rectangles cover it within exons.
     L[[length(L) + 1]] <- ggplot2::annotate("segment",
       x = gstart, xend = gend, y = gy, yend = gy,
-      color = bb_col, linewidth = bb_lw, linetype = intron_style)
+      color = bb_col, linewidth = bb_lw, linetype = intron_linetype)
 
     # Exon rectangles: CDS tall, UTR short (exon \ CDS). Non-coding exons
-    # render at CDS height.
+    # render at CDS height. No outline (the genome browser fills).
     if (has_cds) {
       ex_ir <- IRanges::IRanges(ex$start, ex$end)
       cd_ir <- IRanges::IRanges(cd$start, cd$end)
@@ -200,35 +188,38 @@ layer_gene_model <- function(gene_data, y_position = 1, gene_height = 0.5,
           data = as.data.frame(utr_ir),
           mapping = ggplot2::aes(xmin = .data$start, xmax = .data$end),
           ymin = gy - utr_half, ymax = gy + utr_half,
-          fill = fill_color, color = rect_outline)
+          fill = fill_color)
       }
       L[[length(L) + 1]] <- ggplot2::geom_rect(
         data = cd,
         mapping = ggplot2::aes(xmin = .data$start, xmax = .data$end),
         ymin = gy - cds_half, ymax = gy + cds_half,
-        fill = fill_color, color = rect_outline)
+        fill = fill_color)
     } else {
       L[[length(L) + 1]] <- ggplot2::geom_rect(
         data = ex,
         mapping = ggplot2::aes(xmin = .data$start, xmax = .data$end),
         ymin = gy - cds_half, ymax = gy + cds_half,
-        fill = fill_color, color = rect_outline)
+        fill = fill_color)
     }
 
-    # Strand-direction chevrons, browser-style (the genome browserFeatureRenderer.drawStrandArrows):
-    # a regular grid of chevrons along the gene body. By default a chevron is
-    # WHITE where it falls on a coding block (so it reads on the coloured
-    # exon, like the genome browser's white exon arrows) and gene-coloured where it falls on
-    # an intron; an explicit arrow_color overrides both. UTR portions of
-    # coding exons are skipped, matching the genome browser which clips its white arrows to
-    # the CDS. Chevrons are drawn in DATA units with vertical extent == CDS
-    # block height, so they scale with the block (not fixed in inches) and
-    # stay proportionate at any panel size.
-    if (arrow_break > 0) {
-      step <- gwidth * arrow_break
+    # Strand-direction chevrons along the gene body (the genome browserFeatureRenderer.
+    # drawStrandArrows style): a regular grid of marks in the gene colour
+    # (or an explicit arrow_color). Chevrons that fall INSIDE an exon are
+    # dropped entirely — the white-on-CDS arrows read inconsistently against
+    # varied exon widths, and direction stays legible from the intron marks
+    # alone. Chevrons are drawn in DATA units with vertical extent scaled to
+    # the CDS block height, so they stay proportionate at any panel size.
+    {
+      # Fixed chevron density: 10 per gene span ( mid_place =
+      # seq(0, 1, 0.1)). Guard the degenerate case — a gene shorter than one
+      # step makes seq() error on the 'by' sign — with a single mid-gene mark.
+      step <- gwidth * 0.1
       if (step < 1) step <- 1
-      xs <- seq(gstart + step / 2, gend - step / 2, by = step)
-      if (length(xs) == 0) xs <- (gstart + gend) / 2
+      xs <- if (gwidth > step)
+        seq(gstart + step / 2, gend - step / 2, by = step)
+      else
+        (gstart + gend) / 2
       # Chevron geometry in DATA units, normalised across genes. Height tracks
       # the CDS block (arrow_height_ratio * cds_half per side) so the
       # chevron:Block ratio is identical for every gene. Depth (dx, genomic)
@@ -242,7 +233,7 @@ layer_gene_model <- function(gene_data, y_position = 1, gene_height = 0.5,
       gpy <- (if (is.na(vw)) gwidth else vw) * 0.15 / gene_height          # genomic bp per y-unit (~6:1 panel aspect)
       dx <- ah * gpy
       # arrow_size scales the whole mark (height + depth) for both open and
-      # closed chevrons, relative to the default 0.3; open strokes also widen.
+      # closed chevrons (0.3 = the original baseline); open strokes also widen.
       ch_scale <- arrow_size / 0.3
       ah <- ah * ch_scale
       dx <- dx * ch_scale
@@ -251,16 +242,12 @@ layer_gene_model <- function(gene_data, y_position = 1, gene_height = 0.5,
       if (!is.na(vw)) dx <- min(dx, vw * 0.02)
       ch_lw <- arrow_size * 0.5
       # Vectorised chevrons: one geom over a built frame instead of 2 layers
-      # per arrow (~20 layers per transcript row at the default arrow_break)
-      in_exon   <- vapply(xs, function(x) any(ex$start <= x & ex$end >= x), logical(1))
-      in_coding <- if (has_cds)
-        vapply(xs, function(x) any(cd$start <= x & cd$end >= x), logical(1)) else in_exon
-      keep <- in_coding | !in_exon          # drop UTR-portion chevrons
+      # per arrow (~20 layers per transcript row at the default density)
+      in_exon <- vapply(xs, function(x) any(ex$start <= x & ex$end >= x), logical(1))
+      keep <- !in_exon                     # intron chevrons only
       if (any(keep)) {
         xsv  <- xs[keep]
-        cols <- ifelse(in_coding[keep],
-                       if (is.null(arrow_color)) "white" else arr_col,
-                       arr_col)
+        cols <- rep(arr_col, length(xsv))
         xb   <- if (strand_dir == "+") xsv - dx else xsv + dx
         if (arrow_type == "closed") {
           # Filled chevron triangle: apex on the backbone at xsv, wings at
@@ -306,12 +293,12 @@ layer_gene_model <- function(gene_data, y_position = 1, gene_height = 0.5,
         return(unname(exon_color_map[[key]]))
       }
     }
-    fc <- if (is.null(exon_fill) || length(exon_fill) == 0) {
+    fc <- if (is.null(exon_color) || length(exon_color) == 0) {
       "#443983"
-    } else if (length(exon_fill) >= gi && !is.na(exon_fill[gi])) {
-      exon_fill[gi]
+    } else if (length(exon_color) >= gi && !is.na(exon_color[gi])) {
+      exon_color[gi]
     } else {
-      exon_fill[1]
+      exon_color[1]
     }
     fc
   }
@@ -370,11 +357,11 @@ layer_gene_model <- function(gene_data, y_position = 1, gene_height = 0.5,
 
   if (transcript_style == "expand") {
     # One row per transcript, stacked. Row height = row area / total
-    # transcripts (capped); the row area is gene_height minus the label
-    # headroom, so the top row and its label stay clear of the panel border.
+    # transcripts; the row area is gene_height minus the label headroom, so
+    # the top row and its label stay clear of the panel border. All isoforms
+    # render (transcript_show selects specific ones).
     n_tx_per_gene <- vapply(gene_data, function(gm) {
-      nt <- if (!is.null(gm$transcripts)) length(gm$transcripts) else 1L
-      if (is.finite(max_transcripts)) as.integer(min(nt, max_transcripts)) else nt
+      if (!is.null(gm$transcripts)) length(gm$transcripts) else 1L
     }, integer(1))
     total_rows <- max(sum(n_tx_per_gene), 1L)
     row_h <- (gene_height - headroom) / total_rows
@@ -405,9 +392,6 @@ layer_gene_model <- function(gene_data, y_position = 1, gene_height = 0.5,
           txs <- kept[order(order_idx)]
         }
       }
-      if (is.finite(max_transcripts) && length(txs) > max_transcripts) {
-        txs <- txs[seq_len(max_transcripts)]
-      }
       for (tx in txs) {
         fc <- fill_for(gi, gm, tx)
         ex <- tx$exons
@@ -421,14 +405,23 @@ layer_gene_model <- function(gene_data, y_position = 1, gene_height = 0.5,
         for (l in draw_row(ex, cd, gy, row_h, strand_dir, gstart, gend, fc))
           layers[[length(layers) + 1]] <- l
         # Expand mode labels each isoform row with its transcript name
-        # (the genome browser "RefSeq All" style), so the isoforms are identifiable;
-        # gene_label = "none" turns these off along with the gene labels.
+        # (the genome browser "RefSeq All" style), so the isoforms are identifiable. The
+        # label sits LEFT of the transcript start (right-aligned) so it never
+        # overlaps the first exon; near the left view edge there is no room,
+        # so it falls back to the right of the start. gene_label = "none"
+        # turns these off along with the gene labels.
         tx_nm <- tx$transcript_name %||% ""
         if (gene_label != "none" && nzchar(tx_nm)) {
+          vw_range <- if (!is.null(view_start) && !is.null(view_end))
+            view_end - view_start else NA_real_
+          left_room <- is.na(vw_range) ||
+            (gstart - view_start) > 0.2 * vw_range
           layers[[length(layers) + 1]] <- ggplot2::annotate("text",
-            x = gstart, y = gy - row_h * 0.1,
+            x = if (left_room) gstart - 0.005 * vw_range else gstart,
+            y = gy,
             label = tx_nm, size = label_size * 0.8,
-            color = label_color, hjust = 0, vjust = 1)
+            color = label_color,
+            hjust = if (left_room) 1 else 0, vjust = 0.5)
         }
         rr <- rr + 1
       }

@@ -149,38 +149,32 @@
 #' @param gene_palette Gene colour palette name (default `"browser"`, a
 #'   blue browser-style family). One colour per gene.
 #' @param exon_height Exon/CDS rectangle height as a fraction of the row
-#'   height (default 0.3, the genome browser-like thin exons). UTR = `cds_height_ratio` ×
+#'   height (default 0.3, the genome browser-like thin exons). UTR = `utr_height_ratio` ×
 #'   this height.
-#' @param cds_height_ratio UTR height relative to CDS height (default 0.5,
+#' @param utr_height_ratio UTR height relative to CDS height (default 0.5,
 #'   the the genome browser/ value — UTR is half the CDS height).
 #' @param exon_width Exon rectangle line width. `NULL` uses auto.
-#' @param exon_fill Exon fill colour. `NULL` uses gene_palette (or
-#'   `exon_color` when that is set).
-#' @param exon_color Exon colour. When `exon_fill` is `NULL` this fills the
-#'   exons (browser-style single colour, default blue); when `exon_fill` is set it
-#'   is the rectangle outline.
+#' @param exon_color Exon fill colour. `NULL` uses gene_palette; a colour
+#'   fills all exons (browser-style single colour). No outline is drawn.
 #' @param exon_color_by Column whose values map to per-gene / per-transcript
 #'   colours: `"gene_name"`, `"gene_id"`, or `"transcript_name"`
 #'   (transcript-level only in expand mode).
 #' @param intron_width Intron line width.
 #' @param intron_color Intron line colour (`NULL` = inherit exon fill).
-#' @param intron_style Intron line style (`"solid"`, `"dashed"`, etc.).
-#' @param arrow_size Overall chevron scale relative to the default 0.3 —
-#'   scales height and depth for both `"open"` and `"closed"` chevrons
-#'   (open stroke width scales along).
+#' @param intron_linetype Intron line style (`"solid"`, `"dashed"`, etc.).
+#' @param arrow_size Overall chevron scale (default 1) — scales height and
+#'   depth for both `"open"` and `"closed"` chevrons (open stroke width
+#'   scales along).
 #' @param arrow_color Arrow colour. `NULL` (default) = the genome browser behaviour — white
 #'   chevrons on coding blocks, gene colour on introns. A colour overrides all.
 #' @param arrow_type Arrowhead style: `"open"` (hollow, the genome browser default) or `"closed"`.
-#' @param arrow_break Arrow density (0 = hide, smaller = more arrows;
-#'   -style: 0.1 = 10 arrows along gene body).
 #' @param arrow_height_ratio Chevron height as a fraction of the CDS block
-#'   height (default 1.0). Chevrons scale with each block and stay a consistent
-#'   shape across genes; lower (e.g. 0.5) for smaller marks.
+#'   height (default 0.1, small the genome browser-like marks). Chevrons scale with each
+#'   block and stay a consistent shape across genes; raise for larger marks.
 #' @param transcript_style `"collapse"` (default; one merged row per gene) or
 #'   `"expand"` (one labelled row per isoform).
 #' @param transcript_show Optional transcript names to display in expand mode
 #'   (default `NULL` = all isoforms, longest first).
-#' @param max_transcripts Max transcripts per gene in expand mode
 #' @param gene_biotype Keep only genes with these GTF `gene_biotype` values
 #'   (e.g. `c("protein_coding","lncRNA")`); NULL keeps all.
 #' @param exclude_genes Regular expression(s) matched against gene_name and
@@ -192,9 +186,6 @@
 #' @param max_reads Cap on reads drawn in the reads panel per sample
 #'   (leftmost first); NULL draws all. Aggregate panels (smooth/coverage)
 #'   always use the full read set.
-#'   (e.g. \code{c("protein_coding","lncRNA")}); NULL keeps all. Ignored with a
-#'   warning when the GTF lacks the attribute.
-#'   (\code{Inf} = no limit; longest first).
 #'
 #' @section Annotations:
 #' @param bed_file Path to BED annotation track.
@@ -347,24 +338,21 @@ plot_locus <- function(
   genes = NULL,
   hide_gene_labels = FALSE,
   exon_height = 0.3,
-  cds_height_ratio = 0.5,
+  utr_height_ratio = 0.5,
   gene_palette = "browser",
   exon_width = NULL,
-  exon_fill = NULL,
   exon_color = NULL,
   exon_color_by = NULL,
   intron_width = 0.5,
   intron_color = NULL,
-  intron_style = "solid",
-  arrow_size = 0.3,
+  intron_linetype = "solid",
+  arrow_size = 1,
   arrow_color = NULL,
   arrow_type = "open",
-  arrow_break = 0.1,
-  arrow_height_ratio = 1.0,
+  arrow_height_ratio = 0.1,
   gene_label = "gene_name",
   transcript_style = "collapse",
   transcript_show = NULL,
-  max_transcripts = Inf,
   gene_biotype = NULL,
   exclude_genes = NULL,
   gene_label_size = NULL,
@@ -1350,7 +1338,7 @@ plot_locus <- function(
   if (show_gene) {
     if (!is.null(gtf_file) && file.exists(gtf_file)) {
       gene_model <- load_gtf_genes(gtf_file, chrom, r_start, r_end, genes,
-        transcript_style = transcript_style, max_transcripts = max_transcripts,
+        transcript_style = transcript_style,
         transcript_show = transcript_show, gene_biotype = gene_biotype,
         exclude_genes = exclude_genes)
     } else {
@@ -1362,7 +1350,7 @@ plot_locus <- function(
       if (length(auto_gtf) > 0) {
         message("Auto-detected GTF: ", auto_gtf[1])
         gene_model <- load_gtf_genes(auto_gtf[1], chrom, r_start, r_end, genes,
-          transcript_style = transcript_style, max_transcripts = max_transcripts,
+          transcript_style = transcript_style,
           transcript_show = transcript_show, gene_biotype = gene_biotype,
           exclude_genes = exclude_genes)
       }
@@ -1435,8 +1423,7 @@ plot_locus <- function(
   if (n_genes_shown > 0 && identical(transcript_style, "expand") &&
       !is.null(gene_model[[1]]$transcripts)) {
     n_gene_rows <- sum(vapply(gene_model, function(gm) {
-      nt <- length(gm$transcripts)
-      if (is.finite(max_transcripts)) as.integer(min(nt, max_transcripts)) else nt
+      length(gm$transcripts)
     }, integer(1)))
   } else {
     n_gene_rows <- n_genes_shown
@@ -1493,13 +1480,13 @@ plot_locus <- function(
   # rects below ~0.3mm read as hairlines, so the ratio rises toward CDS
   # height, browser-style for cramped rows.
   gene_lbl_auto <- 2.2
-  cds_eff_locus <- cds_height_ratio
+  utr_eff_locus <- utr_height_ratio
   if (ratios[1] > 0 && n_gene_rows > 0) {
     gene_row_in <- (ratios[1] * 0.25 / n_gene_rows) * in_per_unit
     gene_lbl_auto <- min(max(gene_row_in * 25.4 * 0.9, 1.2), 2.2)
-    utr_mm <- gene_row_in * 25.4 * exon_height * cds_height_ratio
+    utr_mm <- gene_row_in * 25.4 * exon_height * utr_height_ratio
     if (utr_mm < 0.3)
-      cds_eff_locus <- min(1, 0.3 / (gene_row_in * 25.4 * exon_height))
+      utr_eff_locus <- min(1, 0.3 / (gene_row_in * 25.4 * exon_height))
   }
 
   unit_h <- 0.25
@@ -1715,20 +1702,19 @@ plot_locus <- function(
       frame_xlim = eff_xlim,
       hilites = hilites, highlight_alpha = highlight_alpha,
       gene_palette = gene_palette, gene_color = gene_color,
-      exon_fill = exon_fill, exon_color = exon_color,
+      exon_color = exon_color,
       exon_width = exon_width, exon_height = exon_height,
-      cds_height_ratio = cds_eff_locus,
+      utr_height_ratio = utr_eff_locus,
       gene_label_size = gene_label_size %||% gene_lbl_auto,
       exon_color_by = exon_color_by,
       intron_color = intron_color, intron_width = intron_width,
-      intron_style = intron_style,
+      intron_linetype = intron_linetype,
       arrow_color = arrow_color, arrow_size = arrow_size,
-      arrow_type = arrow_type, arrow_break = arrow_break,
+      arrow_type = arrow_type,
       arrow_height_ratio = arrow_height_ratio,
       gene_label = gene_label, hide_gene_labels = hide_gene_labels,
       transcript_style = transcript_style,
       transcript_show = transcript_show,
-      max_transcripts = max_transcripts,
       label_headroom = gene_headroom,
       hide_bed_label = hide_bed_label, no_text = no_text,
       panel_label_size = panel_label_size,
@@ -1842,12 +1828,15 @@ plot_locus <- function(
     format(r_start, big.mark = ",", scientific = FALSE),
     format(r_end, big.mark = ",", scientific = FALSE))
 
-  # Adaptive x-axis label formatting: use kb for regions <500kb, Mb otherwise
+  # Adaptive x-axis label formatting: use integer kb for regions <500kb,
+  # 1-decimal Mb otherwise, with browser-style thousands separators
   region_span <- r_end - r_start
   if (region_span < 5e5) {
-    x_label_fmt <- function(x) sprintf("%.1f kb", x / 1e3)
+    x_label_fmt <- function(x)
+      paste0(formatC(round(x / 1e3), format = "d", big.mark = ","), " kb")
   } else {
-    x_label_fmt <- function(x) sprintf("%.2f Mb", x / 1e6)
+    x_label_fmt <- function(x)
+      paste0(formatC(x / 1e6, format = "f", digits = 1, big.mark = ","), " Mb")
   }
   x_axis_title <- if (!is.null(x_axis_label)) {
     x_axis_label
@@ -2050,8 +2039,10 @@ custom_mod_plot <- function(mod_data, chrom, start, end, ...) {
     scale_x_continuous(
       limits = c(start, end),
       labels = function(x) {
-        if ((end - start) < 5e5) sprintf("%.1f kb", x / 1e3)
-        else sprintf("%.2f Mb", x / 1e6)
+        if ((end - start) < 5e5)
+          paste0(formatC(round(x / 1e3), format = "d", big.mark = ","), " kb")
+        else
+          paste0(formatC(x / 1e6, format = "f", digits = 1, big.mark = ","), " Mb")
       }
     ) +
     labs(x = if ((end - start) < 5e5) paste(chrom, "(kb)") else paste(chrom, "(Mb)"), y = NULL) +
@@ -2360,11 +2351,11 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
 #' @param gene_h Panel height in plot units.
 #' @param gene_palette Palette name for gene colors.
 #' @param gene_color Named vector of gene-to-color mapping.
-#' @param exon_fill,exon_color Exon styling.
+#' @param exon_color Exon fill colour (NULL = gene palette).
 #' @param exon_width,exon_height Exon dimensions.
 #' @param exon_color_by Color exons by "gene_name", "gene_id", "transcript_name".
-#' @param intron_color,intron_width,intron_style Intron styling.
-#' @param arrow_color,arrow_size,arrow_type,arrow_break Strand arrow styling.
+#' @param intron_color,intron_width,intron_linetype Intron styling.
+#' @param arrow_color,arrow_size,arrow_type Strand arrow styling.
 #' @param gene_label Label type: "gene_name", "gene_id", "transcript_name", "none".
 #' @param gene_label_size Label font size (mm); NULL uses 2.2 or the caller's
 #'   auto-fit value for dense panels.
@@ -2381,20 +2372,19 @@ panel_genes <- function(gene_model, bed_data = NULL,
     frame_xlim = NULL,
     hilites = NULL, highlight_alpha = 0.25,
     gene_palette = "browser", gene_color = NULL,
-    exon_fill = NULL, exon_color = NULL,
+    exon_color = NULL,
     exon_width = NULL, exon_height = 0.3,
-    cds_height_ratio = 0.5,
+    utr_height_ratio = 0.5,
     exon_color_by = NULL,
     intron_color = NULL, intron_width = 0.5,
-    intron_style = "solid",
-    arrow_color = NULL, arrow_size = 0.3,
-    arrow_type = "open", arrow_break = 0.1,
-    arrow_height_ratio = 1.0,
+    intron_linetype = "solid",
+    arrow_color = NULL, arrow_size = 1,
+    arrow_type = "open",
+    arrow_height_ratio = 0.1,
     gene_label = "gene_name", hide_gene_labels = FALSE,
     gene_label_size = NULL,
     text_pos = "middle", rel_text_dist = 0.4,
     transcript_style = "collapse", transcript_show = NULL,
-    max_transcripts = Inf,
     label_headroom = 0,
     hide_bed_label = FALSE, no_text = FALSE,
     panel_label_size = 3.5,
@@ -2414,13 +2404,9 @@ panel_genes <- function(gene_model, bed_data = NULL,
     named_cols[is.na(named_cols)] <- gene_cols[seq_along(gene_names)][is.na(named_cols)]
     gene_cols <- unname(named_cols)
   }
-  # exon_color doubles as the exon fill when exon_fill is NULL (browser-style
-  # single colour, default blue); otherwise it is the rectangle outline.
-  rect_outline <- exon_color
-  gene_fill <- if (!is.null(exon_fill)) {
-    exon_fill
-  } else if (!is.null(exon_color)) {
-    rect_outline <- NA
+  # exon_color fills the exons when set (browser-style single colour); otherwise
+  # the gene palette colours apply.
+  gene_fill <- if (!is.null(exon_color)) {
     rep(exon_color, length(gene_model))
   } else {
     gene_cols
@@ -2428,23 +2414,23 @@ panel_genes <- function(gene_model, bed_data = NULL,
 
   gene_layers <- layer_gene_model(gene_model,
     y_position = yb, gene_height = gene_h,
-    exon_fill = gene_fill, exon_color = rect_outline,
+    exon_color = gene_fill,
     exon_width = exon_width, exon_height = exon_height,
-    cds_height_ratio = cds_height_ratio,
+    utr_height_ratio = utr_height_ratio,
     intron_color = intron_color, intron_width = intron_width,
-    intron_style = intron_style,
+    intron_linetype = intron_linetype,
     arrow_color = arrow_color, arrow_size = arrow_size,
-    arrow_type = arrow_type, arrow_break = arrow_break,
+    arrow_type = arrow_type,
     arrow_height_ratio = arrow_height_ratio,
     gene_label = if (hide_gene_labels) "none" else gene_label,
     label_size = gene_label_size %||% 2.2,
+    show_gene_len = FALSE,
     text_pos = text_pos, rel_text_dist = rel_text_dist,
     view_start = r_start, view_end = r_end,
     exon_color_by = exon_color_by,
     exon_color_palette = gene_palette,
     transcript_style = transcript_style,
     transcript_show = transcript_show,
-    max_transcripts = max_transcripts,
     label_headroom = label_headroom)
   for (gl in gene_layers) L[[length(L) + 1]] <- gl
 

@@ -36,26 +36,23 @@ plot_bigwig(
   show_genes = NULL,
   show_gene_track = TRUE,
   gene_track_pos = c("bottom", "top"),
-  gene_arrow_break = 0.1,
   transcript_style = "collapse",
   transcript_show = NULL,
-  max_transcripts = Inf,
   gene_biotype = NULL,
   exclude_genes = NULL,
   gene_label_size = NULL,
-  cds_height_ratio = 0.5,
+  utr_height_ratio = 0.5,
   exon_height = 0.3,
-  exon_fill = NULL,
-  exon_color = NA,
+  exon_color = NULL,
   exon_color_by = NULL,
   exon_color_palette = "Set2",
   intron_width = 0.5,
   intron_color = NULL,
-  intron_style = "solid",
-  arrow_size = 0.3,
+  intron_linetype = "solid",
+  arrow_size = 1,
   arrow_color = NULL,
   arrow_type = "open",
-  arrow_height_ratio = 1,
+  arrow_height_ratio = 0.1,
   gene_palette = "browser",
   panel_ratio = NULL,
   bed_files = NULL,
@@ -128,7 +125,9 @@ uses finest bigwig zoom level).}
 
 \item{x_label}{X-axis label (default: chromosome coordinates). When
 \code{x_label_pos = "top"}, promoted to a centred plot title and the
-auto region subtitle (\code{chr:start-end}) is dropped.}
+auto region subtitle (\code{chr:start-end}) is dropped. A bottom
+\code{x_label} that restates the region string is not drawn, so the
+coordinates render only once (as the region subtitle).}
 
 \item{label_color}{Track label colour (default: \code{"black"}).}
 
@@ -189,18 +188,12 @@ is given (default: 1000). Ignored when a region is supplied via
 
 \item{gene_track_pos}{\code{"top"} (above signals) or \code{"bottom"}.}
 
-\item{gene_arrow_break}{Arrow density (0=hide, smaller=more arrows)
-(default 0.1).}
-
 \item{transcript_style}{Gene transcript display: \code{"collapse"} (merged,
 default) or \code{"expand"} (one labelled row per isoform, the genome browser "RefSeq
 All").}
 
 \item{transcript_show}{Optional transcript names to keep in expand mode
 (\code{NULL} = all isoforms, longest first).}
-
-\item{max_transcripts}{Cap on transcripts per gene in expand mode
-(\code{Inf} = no limit; longest first).}
 
 \item{gene_biotype}{Keep only genes with these GTF \code{gene_biotype}
 values (e.g. \code{c("protein_coding","lncRNA")}); NULL keeps all.
@@ -214,16 +207,14 @@ many Gm genes are themselves protein_coding).}
 \item{gene_label_size}{Gene name font size in mm; NULL (default) auto-fits
 to the gene panel's row height so dense panels don't stack label on label.}
 
-\item{cds_height_ratio}{UTR height relative to CDS height (default 0.5,
+\item{utr_height_ratio}{UTR height relative to CDS height (default 0.5,
 the the genome browser/ value — UTR is half the CDS height).}
 
 \item{exon_height}{Exon/CDS rectangle height as a fraction of the row
 height (default 0.3).}
 
-\item{exon_fill}{Exon fill colour (\code{NULL} = the \code{gene_palette}
-colours). A single colour or one per gene.}
-
-\item{exon_color}{Exon rectangle outline colour (\code{NA} = none).}
+\item{exon_color}{Exon fill colour (\code{NULL} = the \code{gene_palette}
+colours). A single colour or one per gene; no outline is drawn.}
 
 \item{exon_color_by}{Map per-gene / per-transcript colours from this GTF
 column (\code{"gene_name"}, \code{"gene_id"}, \code{"transcript_name"};
@@ -236,10 +227,10 @@ transcript-level only in expand mode).}
 \item{intron_color}{Intron backbone colour (\code{NULL} = inherit exon
 fill).}
 
-\item{intron_style}{Intron backbone line type (\code{"solid"},
+\item{intron_linetype}{Intron backbone line type (\code{"solid"},
 \code{"dashed"}, etc.).}
 
-\item{arrow_size}{Overall chevron scale relative to the default 0.3.}
+\item{arrow_size}{Overall chevron scale (default 1).}
 
 \item{arrow_color}{Chevron colour (\code{NULL} = the genome browser behaviour — white on
 coding blocks, gene colour on introns).}
@@ -247,7 +238,7 @@ coding blocks, gene colour on introns).}
 \item{arrow_type}{\code{"open"} (hollow, default) or \code{"closed"}.}
 
 \item{arrow_height_ratio}{Chevron height as a fraction of the CDS block
-height (default 1.0).}
+height (default 0.1, small the genome browser-like marks).}
 
 \item{gene_palette}{Palette name for per-gene fill colours (default
 \code{"browser"}, a blue browser-style family, matching \code{plot_locus}). One

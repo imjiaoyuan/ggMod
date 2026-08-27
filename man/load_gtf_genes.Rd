@@ -12,7 +12,6 @@ load_gtf_genes(
   genes = NULL,
   transcript_style = "collapse",
   transcript_show = NULL,
-  max_transcripts = Inf,
   gene_biotype = NULL,
   exclude_genes = NULL
 )
@@ -35,9 +34,6 @@ default) or \code{"expand"} (preserve every transcript/isoform).}
 in expand mode (\code{NULL} = all, longest first). Requested names are
 shown in the given order; if none match, all isoforms are kept with a
 warning.}
-
-\item{max_transcripts}{Cap on transcripts per gene in expand mode
-(\code{Inf} = no limit). Transcripts are kept longest-first.}
 
 \item{gene_biotype}{Optional character vector of gene_biotypes to keep
 (e.g. \code{"protein_coding"}); NULL keeps all.}
