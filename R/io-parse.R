@@ -39,3 +39,31 @@ read_to_ref_map <- function(cigar, ref_start, seq_length) {
   }
   read_to_ref_map_cpp(cigar, ref_start, seq_length)
 }
+
+
+#' Read a gene expression matrix for the bigwig side heatmap
+#'
+#' Tab- or comma-delimited table with a header; the first column is used as
+#' row names when it is non-numeric (sample/gene ids). Row or column names
+#' must match \code{bw_labels} — \code{build_bigwig_ht_panel()} detects the
+#' orientation. Feeds \code{ht_matrix} in \code{\link{plot_bigwig}}.
+#'
+#' @param path Path to a .tsv/.txt/.csv file.
+#' @return A data.frame with row names.
+#' @export
+read_expr_matrix <- function(path) {
+  if (!file.exists(path)) {
+    stop("Expression matrix file not found: ", path)
+  }
+  sep <- if (grepl("\\.csv$", path, ignore.case = TRUE)) "," else "\t"
+  m <- utils::read.table(path, header = TRUE, sep = sep, quote = "",
+                         comment.char = "#", check.names = FALSE,
+                         stringsAsFactors = FALSE, fill = TRUE)
+  # A leading id column (e.g. "sample") becomes the row names; R-exported
+  # tables with one header field fewer are already handled by read.table.
+  if (ncol(m) > 1L && !is.numeric(m[[1]])) {
+    rownames(m) <- as.character(m[[1]])
+    m <- m[, -1L, drop = FALSE]
+  }
+  m
+}

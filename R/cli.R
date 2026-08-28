@@ -1237,6 +1237,62 @@ bigwig_specs <- function() {
       "Vertical gap between BED track rows (default 0.2)",
       category = "Annotations"
     ),
+    flag_spec("--links", "link_files", "str_list", NULL,
+      "Link/loop files (comma-separated; BED-like or headered table with start/end, BED5 score maps to colour)",
+      category = "Annotations"
+    ),
+    flag_spec("--link-labels", "link_labels", "str_list", NULL,
+      "Link track labels (comma-separated; default link1,link2,...)",
+      category = "Annotations"
+    ),
+    flag_spec("--link-colors", "link_colors", "str_list", NULL,
+      "Static colour per link track (comma-separated; default Set1 palette)",
+      category = "Annotations"
+    ),
+    flag_spec("--link-color-col", "link_color_col", "str", "value",
+      "Numeric column for link colour mapping (default: value = BED5 score)",
+      category = "Annotations"
+    ),
+    flag_spec("--link-palette", "link_palette", "str_list", NULL,
+      "Link signal gradient colours (2 = low,high; >2 = gradientn stops; default green-to-orange)",
+      category = "Annotations"
+    ),
+    flag_spec("--link-linewidth", "link_linewidth", "num", 0.5,
+      "Link arc line width (default 0.5)",
+      category = "Annotations"
+    ),
+    flag_spec("--link-linetype", "link_linetype", "str", "solid",
+      "Link arc line type",
+      validate = c("solid", "dashed", "dotted", "dotdash", "longdash", "twodash"), category = "Annotations"
+    ),
+    flag_spec("--link-arc-height", "link_arc_height", "num", 0.5,
+      "Link arc apex height as a fraction of a track row (default 0.5)",
+      validate = c(0.05, 0.95), category = "Annotations"
+    ),
+    flag_spec("--link-space", "link_space", "num", 0.2,
+      "Vertical gap between link track rows (default 0.2)",
+      validate = c(0, 5), category = "Annotations"
+    ),
+    flag_spec("--ht-matrix", "ht_matrix", "str", NULL,
+      "RNAseq expression matrix file (tsv/csv; row or column names must match track labels)",
+      category = "Annotations"
+    ),
+    flag_spec("--ht-color", "ht_color", "str_list", c("#2166AC", "#B2182B"),
+      "Expression heatmap gradient colours (low,high)",
+      category = "Annotations"
+    ),
+    flag_spec("--ht-color-range", "ht_color_range", "num_list", c(-2, 0, 2),
+      "Expression heatmap gradient breaks (e.g. -2,0,2)",
+      category = "Annotations"
+    ),
+    flag_spec("--ht-scale", "ht_scale", "str", "row",
+      "Expression heatmap scaling",
+      validate = c("row", "none"), category = "Annotations"
+    ),
+    flag_spec("--ht-pos", "ht_pos", "str", "right",
+      "Expression heatmap placement beside the tracks",
+      validate = c("right", "left"), category = "Annotations"
+    ),
     flag_spec("--bw-labels", "bw_labels", "str_list", NULL,
       "Display labels (comma-separated)",
       category = "Display"
@@ -1489,6 +1545,21 @@ parse_bigwig_args <- function(args) {
     bed_height        = opt$bed_height %||% 0.1,
     bed_space         = opt$bed_space %||% 0.2,
     bed_color         = opt$bed_color,
+    link_files        = opt$link_files,
+    link_labels       = opt$link_labels,
+    link_colors       = opt$link_colors,
+    link_color_col    = opt$link_color_col %||% "value",
+    link_palette      = opt$link_palette,
+    link_linewidth    = opt$link_linewidth %||% 0.5,
+    link_linetype     = opt$link_linetype %||% "solid",
+    link_arc_height   = opt$link_arc_height %||% 0.5,
+    link_space        = opt$link_space %||% 0.2,
+    ht_matrix         = if (!is.null(opt$ht_matrix))
+      read_expr_matrix(opt$ht_matrix) else NULL,
+    ht_color          = opt$ht_color %||% c("#2166AC", "#B2182B"),
+    ht_color_range    = opt$ht_color_range %||% c(-2, 0, 2),
+    ht_scale          = opt$ht_scale %||% "row",
+    ht_pos            = opt$ht_pos %||% "right",
     heatmap           = opt$heatmap %||% FALSE,
     heatmap_low       = opt$heatmap_low %||% "#FFF7EC",
     heatmap_high      = opt$heatmap_high %||% "#1A1A6B",

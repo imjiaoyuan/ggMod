@@ -108,6 +108,7 @@ export(layer_bed_annotations)
 # Bigwig utilities
 export(read_bigwig)
 export(bigwig_chroms)
+export(read_expr_matrix)
 export(plot_bigwig)
 export(plot_bigwig_grid)
 

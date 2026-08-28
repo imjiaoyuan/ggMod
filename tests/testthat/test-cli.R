@@ -163,6 +163,27 @@ test_that("gene-track styling flags map to plot function parameters", {
   expect_true("arrow_height_ratio" %in% names(formals(ggMod::plot_locus)))
 })
 
+test_that("link and heatmap flags map to plot_bigwig parameters", {
+  bw <- bigwig_specs()
+  dest_in <- function(specs, dest)
+    any(vapply(specs, function(s) identical(s$dest, dest), logical(1)))
+  dests <- c("link_files", "link_labels", "link_colors", "link_color_col",
+             "link_palette", "link_linewidth", "link_linetype",
+             "link_arc_height", "link_space",
+             "ht_matrix", "ht_color", "ht_color_range", "ht_scale", "ht_pos")
+  for (dest in dests) {
+    expect_true(dest_in(bw, dest), info = paste("bigwig missing", dest))
+    expect_true(dest %in% names(formals(ggMod::plot_bigwig)),
+                info = paste("plot_bigwig missing", dest))
+  }
+  # --links parses as a comma-split file list
+  opt <- parse_flag_args(c("--links", "a.bed5,b.bed5"), bigwig_specs())
+  expect_equal(opt$link_files, c("a.bed5", "b.bed5"))
+  # --ht-color-range parses negative values as a num_list
+  opt <- parse_flag_args(c("--ht-color-range", "-2,0,2"), bigwig_specs())
+  expect_equal(opt$ht_color_range, c(-2, 0, 2))
+})
+
 test_that("locus specs expose ambiguous/exon-filter flags matching plot_locus", {
   sp <- Filter(function(x) !is.null(x$dest), locus_specs())
   dests <- vapply(sp, function(x) x$dest, character(1))
