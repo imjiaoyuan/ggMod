@@ -64,6 +64,46 @@ test_that("plot_link reads BED5 files with score aliased to value", {
   expect_s3_class(p$scales$get_scales("colour"), "ScaleContinuous")
 })
 
+test_that("plot_link region filter keeps overlapping links and clips anchors", {
+  lk <- data.frame(chrom = "chr1",
+                   start = c(4410000, 4450000, 4600000),
+                   end   = c(4490000, 4470000, 4660000),
+                   value = c(1, 2, 3), stringsAsFactors = FALSE)
+  # window [4440000, 4500000]: loop 1 overlaps (kept, anchors clipped),
+  # loop 2 is inside, loop 3 is fully outside (dropped)
+  p <- plot_link(lk, link_labels = "loops", region = "chr1:4440000-4500000")
+  built <- ggplot2::ggplot_build(p)
+  paths <- built$data[[1]]
+  expect_equal(length(unique(paths$group)), 2L)
+  # clipped anchors: no x before 4440000 or after 4500000
+  expect_gte(min(paths$x), 4440000)
+  expect_lte(max(paths$x), 4500000)
+  # invalid region string is a hard error, matching plot_bed()
+  expect_error(plot_link(lk, region = "chr1:zzz"), "Invalid region format")
+})
+
+test_that("read_expr_matrix reads tsv/csv with id first column", {
+  tf <- tempfile(fileext = ".tsv")
+  writeLines(c("sample\tSst\tNpy", "L\t2.1\t-1.2", "mP\t0.3\t1.4"), tf)
+  on.exit(unlink(tf), add = TRUE)
+  m <- read_expr_matrix(tf)
+  expect_equal(rownames(m), c("L", "mP"))
+  expect_equal(ncol(m), 2L)
+  expect_error(read_expr_matrix(tempfile(fileext = ".tsv")), "not found")
+})
+
+test_that("build_bigwig_ht_panel rows align with bw_labels and z-scores", {
+  m <- matrix(c(1, 2, 3, 4), nrow = 2,
+              dimnames = list(c("s1", "s2"), c("g1", "g2")))
+  # columns-oriented input is transposed automatically
+  p <- build_bigwig_ht_panel(t(m), bw_labels = c("s1", "s2"),
+                             ht_color = c("blue", "red"),
+                             ht_color_range = c(-2, 0, 2),
+                             ht_scale = "row", ht_pos = "right", base_size = 10)
+  expect_setequal(as.character(p$data$sample), c("s1", "s2"))
+  expect_equal(nrow(p$data), 4L)
+})
+
 test_that("arc endpoints land exactly on start and end", {
   # Regression: make_link_arcs used mid + half*t, so x ran from mid to
   # mid + half*pi -- arcs overshot the right anchor and spilled past the panel.

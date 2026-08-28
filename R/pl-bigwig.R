@@ -1212,15 +1212,34 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
     p <- patchwork::wrap_plots(panels, ncol = 1, heights = panel_heights)
   }
 
-  # Side expression heatmap: place beside the assembled track stack. The
-  # heatmap draws one evenly spaced row per sample, which lines up with the
-  # equal-height facet rows of the signal panel.
+  # Side expression heatmap: one row per sample, aligned with the signal
+  # panel's facet rows — NOT the whole stack (bed/link/gene panels below
+  # would stretch the rows off the tracks). The heatmap column mirrors the
+  # signal panel's share of the stacked height, padded where the signal
+  # panel itself carries the region subtitle (top) or the x-axis (bottom);
+  # a spacer column keeps a visible gutter between tracks and tiles.
   if (!is.null(p_ht)) {
+    i_sig <- which(names(panels) == "signal")
+    sig_frac <- panel_heights[[i_sig]] / sum(panel_heights)
+    top_pad <- if (i_sig == 1L)
+      base_size * 1.8 else 2          # region subtitle strip
+    bot_pad <- if (i_sig == length(panels))
+      base_size * 1.7 else 2          # x-axis strip
+    p_ht <- p_ht + ggplot2::theme(
+      plot.margin = ggplot2::margin(t = top_pad, r = 4, b = bot_pad, l = 4)
+    )
+    ht_col <- patchwork::wrap_plots(
+      p_ht, patchwork::plot_spacer(), ncol = 1,
+      heights = c(sig_frac, 1 - sig_frac))
+    gutter <- patchwork::plot_spacer()
     p <- if (ht_pos == "left") {
-      patchwork::wrap_plots(p_ht, p, ncol = 2, widths = c(0.22, 1))
+      patchwork::wrap_plots(ht_col, gutter, p, ncol = 3,
+                            widths = c(0.22, 0.015, 1), guides = "collect")
     } else {
-      patchwork::wrap_plots(p, p_ht, ncol = 2, widths = c(1, 0.22))
+      patchwork::wrap_plots(p, gutter, ht_col, ncol = 3,
+                            widths = c(1, 0.015, 0.22), guides = "collect")
     }
+    p <- p & ggplot2::theme(legend.position = "bottom")
   }
 
   total_h <- sum(panel_heights) * 1.1
@@ -1652,6 +1671,10 @@ parse_highlight_regions <- function(x, default_color = "#FFE066",
 build_bigwig_ht_panel <- function(ht_matrix, bw_labels, ht_color,
                                   ht_color_range, ht_scale, ht_pos,
                                   base_size) {
+  # Explicit NULLs (do.call with a partial arg list) fall back to the
+  # plot_bigwig defaults instead of breaking rescale/colorRampPalette.
+  ht_color <- ht_color %||% c("#2166AC", "#B2182B")
+  ht_color_range <- ht_color_range %||% c(-2, 0, 2)
   m <- as.data.frame(ht_matrix)
   if (nrow(m) == 0 || ncol(m) == 0) {
     stop("ht_matrix must be a non-empty matrix or data.frame.")
@@ -1697,14 +1720,9 @@ build_bigwig_ht_panel <- function(ht_matrix, bw_labels, ht_color,
   vals <- scales::rescale(as.numeric(ht_color_range))
   if (any(!is.finite(vals))) vals <- NULL
 
-  # Row labels sit on the edge adjacent to the track stack: left edge when
-  # the heatmap is on the right, right edge when on the left.
-  lab_hjust <- if (ht_pos == "right") 1 else 0
-  lab_margin <- if (ht_pos == "right") {
-    ggplot2::margin(r = 2)
-  } else {
-    ggplot2::margin(l = 2)
-  }
+  # Sample labels are deliberately omitted: rows align 1:1 with the signal
+  # tracks, which already carry their own labels — repeating them on the tiles
+  # just clutters the gradient.
   p <- ggplot2::ggplot(df, ggplot2::aes(x = .data$feature, y = .data$sample,
                                         fill = .data$value)) +
     ggplot2::geom_tile(color = NA) +
@@ -1716,9 +1734,8 @@ build_bigwig_ht_panel <- function(ht_matrix, bw_labels, ht_color,
     ggplot2::scale_x_discrete(expand = c(0, 0)) +
     ggplot2::theme_void(base_size = base_size) +
     ggplot2::theme(
-      axis.text.y = ggplot2::element_text(
-        size = base_size, hjust = lab_hjust, margin = lab_margin),
-      plot.margin = ggplot2::margin(t = 8, r = 4, b = 4, l = 4)
+      axis.text.y = ggplot2::element_blank(),
+      plot.margin = ggplot2::margin(t = 2, r = 4, b = 4, l = 4)
     )
   p
 }
