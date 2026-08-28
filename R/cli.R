@@ -62,10 +62,17 @@ parse_flag_args <- function(args, specs, start_idx = 1L) {
     }
   }
   specs <- flat_specs
-  # Initialize result with defaults (first spec per dest wins)
-  result <- list()
+  # Initialize result with defaults (first spec per dest wins). Keys are
+  # pre-seeded for EVERY dest even when the default is NULL: [[<- drops
+  # NULL-valued entries, and once "gene" is gone opt$gene partial-matches
+  # "gene_track_pos" and silently picks up "bottom" (list $ access does
+  # partial matching). unique() keeps one key per dest — flag/neg_flag pairs
+  # share a dest and a duplicated name would make do.call() see multiple
+  # actual arguments for one formal.
+  dests <- vapply(specs, function(s) s$dest, character(1))
+  result <- setNames(vector("list", length(unique(dests))), unique(dests))
   for (s in specs) {
-    if (!s$dest %in% names(result)) {
+    if (is.null(result[[s$dest]]) && !is.null(s$default)) {
       result[[s$dest]] <- s$default
     }
   }
