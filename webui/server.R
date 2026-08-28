@@ -111,6 +111,82 @@ build_inspector <- function(mode, s, session) {
         inp_label("Exclude genes (regex, e.g. ^Gm[0-9]+$)"),
         shiny::textInput("bw_exclude", NULL, value = s$exclude_genes %||% "", width = "100%")
       ),
+      fieldset("BED TRACKS",
+        inp_label("BED files (comma-separated, optional)"),
+        upload_field("up_bw_bed", "Upload BED(s)", multiple = TRUE),
+        shiny::textInput("bw_bed_files", NULL,
+          value = paste(s$bed_files %||% "", collapse = ", "), width = "100%"),
+        inp_label("Track labels (optional)"),
+        shiny::textInput("bw_bed_labels", NULL, value = s$bed_labels %||% "", width = "100%"),
+        inp_label("Fill colors (comma-separated hex, optional)"),
+        shiny::textInput("bw_bed_colors", NULL, value = s$bed_colors %||% "", width = "100%"),
+        shiny::div(class = "dual",
+          shiny::tags$span("height",
+            shiny::numericInput("bw_bed_height", NULL,
+              value = s$bed_height %||% 0.1, min = 0.01, max = 1, step = 0.05,
+              width = "90px")),
+          shiny::tags$span("space",
+            shiny::numericInput("bw_bed_space", NULL,
+              value = s$bed_space %||% 0.2, min = 0, max = 2, step = 0.05,
+              width = "90px"))
+        )
+      ),
+      fieldset("LINK TRACKS",
+        inp_label("Link files (comma-separated, optional; BED5 score = value)"),
+        upload_field("up_bw_links", "Upload link file(s)", multiple = TRUE),
+        shiny::textInput("bw_link_files", NULL,
+          value = paste(s$link_files %||% "", collapse = ", "), width = "100%"),
+        inp_label("Track labels (optional)"),
+        shiny::textInput("bw_link_labels", NULL, value = s$link_labels %||% "", width = "100%"),
+        inp_label("Static colors (comma-separated hex, optional)"),
+        shiny::textInput("bw_link_colors", NULL, value = s$link_colors %||% "", width = "100%"),
+        shiny::div(class = "dual",
+          shiny::tags$span("color col",
+            shiny::textInput("bw_link_color_col", NULL,
+              value = s$link_color_col %||% "value", width = "90px")),
+          shiny::tags$span("palette",
+            shiny::textInput("bw_link_palette", NULL,
+              value = s$link_palette %||% "", width = "90px"))
+        ),
+        shiny::div(class = "dual",
+          shiny::tags$span("linewidth",
+            shiny::numericInput("bw_link_linewidth", NULL,
+              value = s$link_linewidth %||% 0.5, min = 0.1, max = 5, step = 0.1,
+              width = "90px")),
+          shiny::tags$span("arc height",
+            shiny::numericInput("bw_link_arc_height", NULL,
+              value = s$link_arc_height %||% 0.5, min = 0.05, max = 0.95,
+              step = 0.05, width = "90px"))
+        ),
+        shiny::div(class = "dual",
+          shiny::tags$span("linetype",
+            theme_select("bw_link_linetype", NULL,
+              c("solid", "dashed", "dotted", "dotdash", "longdash", "twodash"),
+              s$link_linetype %||% "solid")),
+          shiny::tags$span("space",
+            shiny::numericInput("bw_link_space", NULL,
+              value = s$link_space %||% 0.2, min = 0, max = 2, step = 0.05,
+              width = "90px"))
+        )
+      ),
+      fieldset("EXPRESSION HEATMAP",
+        inp_label("Matrix file (tsv/csv; row/column names = track labels)"),
+        upload_field("up_bw_htmat", "Upload matrix", multiple = FALSE),
+        shiny::textInput("bw_ht_matrix", NULL,
+          value = paste(s$ht_matrix %||% "", collapse = ", "), width = "100%"),
+        inp_label("Colors (low,high hex)"),
+        shiny::textInput("bw_ht_color", NULL, value = s$ht_color %||% "", width = "100%"),
+        inp_label("Color range (e.g. -2,0,2)"),
+        shiny::textInput("bw_ht_range", NULL, value = s$ht_range %||% "", width = "100%"),
+        shiny::div(class = "dual",
+          shiny::tags$span("scale",
+            theme_select("bw_ht_scale", NULL, c("row", "none"),
+              s$ht_scale %||% d$ht_scale)),
+          shiny::tags$span("position",
+            theme_select("bw_ht_pos", NULL, c("right", "left"),
+              s$ht_pos %||% d$ht_pos))
+        )
+      ),
       fieldset("RENDERING",
         shiny::div(class = "dual",
           shiny::tags$span("theme",
@@ -300,7 +376,26 @@ server <- function(input, output, session) {
         show_gene_track = isTRUE(pick("bw_gene_track", isTRUE(s$show_gene_track))),
         show_ylim = isTRUE(pick("bw_ylim", isTRUE(s$show_ylim))),
         utr_height_ratio = num("bw_utr_ratio", s$utr_height_ratio %||% d$utr_height_ratio),
-        bin_size = num("bw_binsize", s$bin_size %||% d$bin_size))
+        bin_size = num("bw_binsize", s$bin_size %||% d$bin_size),
+        bed_files = pick("bw_bed_files", s$bed_files %||% ""),
+        bed_labels = pick("bw_bed_labels", s$bed_labels %||% ""),
+        bed_colors = pick("bw_bed_colors", s$bed_colors %||% ""),
+        bed_height = num("bw_bed_height", s$bed_height %||% d$bed_height),
+        bed_space = num("bw_bed_space", s$bed_space %||% d$bed_space),
+        link_files = pick("bw_link_files", s$link_files %||% ""),
+        link_labels = pick("bw_link_labels", s$link_labels %||% ""),
+        link_colors = pick("bw_link_colors", s$link_colors %||% ""),
+        link_color_col = pick("bw_link_color_col", s$link_color_col %||% d$link_color_col),
+        link_palette = pick("bw_link_palette", s$link_palette %||% ""),
+        link_linewidth = num("bw_link_linewidth", s$link_linewidth %||% d$link_linewidth),
+        link_linetype = pick("bw_link_linetype", s$link_linetype %||% d$link_linetype),
+        link_arc_height = num("bw_link_arc_height", s$link_arc_height %||% d$link_arc_height),
+        link_space = num("bw_link_space", s$link_space %||% d$link_space),
+        ht_matrix = pick("bw_ht_matrix", s$ht_matrix %||% ""),
+        ht_color = pick("bw_ht_color", s$ht_color %||% ""),
+        ht_range = pick("bw_ht_range", s$ht_range %||% ""),
+        ht_scale = pick("bw_ht_scale", s$ht_scale %||% d$ht_scale),
+        ht_pos = pick("bw_ht_pos", s$ht_pos %||% d$ht_pos))
     } else if (mode == "segmeth") {
       list(region = reg,
         bam_files = split_csv(pick("seg_bams", paste(s$bam_files, collapse = ", "))),
@@ -365,6 +460,14 @@ server <- function(input, output, session) {
   toggle("pill_cov", "show_coverage")
   toggle("pill_link", "show_link")
   toggle("pill_canonical", "show_canonical")
+
+  # RNA mods are discrete sites: flipping RNA mode on turns the smooth panel
+  # off by default (the pill can still re-enable it explicitly).
+  shiny::observeEvent(input$rna_mode, {
+    if (state$mode != "locus") return()
+    state$s$show_smoothed <- !isTRUE(input$rna_mode)
+    state$bump <- state$bump + 1L
+  })
 
   # ---- region navigation ----
   nav <- function(fn) {
@@ -445,6 +548,25 @@ server <- function(input, output, session) {
         shiny::updateCheckboxInput(session, "bw_heatmap", value = FALSE)
         shiny::updateCheckboxInput(session, "bw_ylim", value = TRUE)
         shiny::updateNumericInput(session, "bw_binsize", value = NA)
+        shiny::updateTextInput(session, "bw_bed_files", value = "")
+        shiny::updateTextInput(session, "bw_bed_labels", value = "")
+        shiny::updateTextInput(session, "bw_bed_colors", value = "")
+        shiny::updateNumericInput(session, "bw_bed_height", value = d$bed_height)
+        shiny::updateNumericInput(session, "bw_bed_space", value = d$bed_space)
+        shiny::updateTextInput(session, "bw_link_files", value = "")
+        shiny::updateTextInput(session, "bw_link_labels", value = "")
+        shiny::updateTextInput(session, "bw_link_colors", value = "")
+        shiny::updateTextInput(session, "bw_link_color_col", value = d$link_color_col)
+        shiny::updateTextInput(session, "bw_link_palette", value = "")
+        shiny::updateNumericInput(session, "bw_link_linewidth", value = d$link_linewidth)
+        shiny::updateSelectInput(session, "bw_link_linetype", selected = d$link_linetype)
+        shiny::updateNumericInput(session, "bw_link_arc_height", value = d$link_arc_height)
+        shiny::updateNumericInput(session, "bw_link_space", value = d$link_space)
+        shiny::updateTextInput(session, "bw_ht_matrix", value = "")
+        shiny::updateTextInput(session, "bw_ht_color", value = "")
+        shiny::updateTextInput(session, "bw_ht_range", value = "")
+        shiny::updateSelectInput(session, "bw_ht_scale", selected = d$ht_scale)
+        shiny::updateSelectInput(session, "bw_ht_pos", selected = d$ht_pos)
       } else if (prev_mode == "segmeth") {
         shiny::updateTextInput(session, "seg_bams", value = paste(d$bam_files, collapse = ", "))
         shiny::updateTextInput(session, "seg_bed", value = d$intervals_bed)

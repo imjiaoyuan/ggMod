@@ -22,6 +22,9 @@ UPLOAD_FIELDS <- list(
   up_gtf_file  = list(text = "gtf_file",  state = "gtf_file",     multiple = FALSE),
   up_bw_files  = list(text = "bw_files",  state = "bw_files",     multiple = TRUE),
   up_bw_gtf    = list(text = "bw_gtf",    state = "gtf_file",     multiple = FALSE),
+  up_bw_bed    = list(text = "bw_bed_files", state = "bed_files", multiple = TRUE),
+  up_bw_links  = list(text = "bw_link_files", state = "link_files", multiple = TRUE),
+  up_bw_htmat  = list(text = "bw_ht_matrix", state = "ht_matrix", multiple = FALSE),
   up_seg_bams  = list(text = "seg_bams",  state = "bam_files",    multiple = TRUE),
   up_seg_bed   = list(text = "seg_bed",   state = "intervals_bed", multiple = FALSE),
   up_qc_bam    = list(text = "qc_bam",    state = "qc_bam",       multiple = FALSE)
@@ -118,6 +121,19 @@ csv_or_null <- function(x) {
   if (length(v)) v else NULL
 }
 
+# Path fields hold either a comma string (typed/default) or a character vector
+# (browser uploads write vectors into state) — normalize both to a vector.
+paths_of <- function(x) {
+  if (is.null(x)) return(character(0))
+  if (length(x) > 1) return(trimws(x))
+  split_csv(x)
+}
+
+paths_or_null <- function(x) {
+  v <- paths_of(x)
+  if (length(v)) v else NULL
+}
+
 existing_paths <- function(x) {
   vapply(x, function(p) file.exists(p) && !dir.exists(p), logical(1))
 }
@@ -171,6 +187,8 @@ validate_mode_inputs <- function(mode, s) {
   } else if (mode == "bigwig") {
     paths <- c(paths, s$bw_files)
     if (nzchar(s$gtf_file %||% "")) paths <- c(paths, s$gtf_file)
+    paths <- c(paths, paths_of(s$bed_files), paths_of(s$link_files))
+    if (nzchar(s$ht_matrix %||% "")) paths <- c(paths, s$ht_matrix)
   } else if (mode == "segmeth") {
     paths <- c(paths, s$bam_files, s$intervals_bed)
   } else if (mode == "qc") {
@@ -553,7 +571,28 @@ run_bigwig <- function(s) {
       heatmap = isTRUE(s$heatmap),
       y_scale = s$y_scale,
       show_ylim = isTRUE(s$show_ylim),
-      binSize = if (!is.na(s$bin_size)) s$bin_size else NULL
+      binSize = if (!is.na(s$bin_size)) s$bin_size else NULL,
+      bed_files = paths_or_null(s$bed_files),
+      bed_labels = csv_or_null(s$bed_labels),
+      bed_color = csv_or_null(s$bed_colors),
+      bed_height = s$bed_height %||% 0.1,
+      bed_space = s$bed_space %||% 0.2,
+      link_files = paths_or_null(s$link_files),
+      link_labels = csv_or_null(s$link_labels),
+      link_colors = csv_or_null(s$link_colors),
+      link_color_col = s$link_color_col %||% "value",
+      link_palette = csv_or_null(s$link_palette),
+      link_linewidth = s$link_linewidth %||% 0.5,
+      link_linetype = s$link_linetype %||% "solid",
+      link_arc_height = s$link_arc_height %||% 0.5,
+      link_space = s$link_space %||% 0.2,
+      ht_matrix = if (nzchar(s$ht_matrix %||% "")) ggMod::read_expr_matrix(s$ht_matrix) else NULL,
+      ht_color = csv_or_null(s$ht_color),
+      ht_color_range = { rv <- suppressWarnings(as.numeric(
+        strsplit(trimws(s$ht_range %||% ""), ",")[[1]]))
+        if (length(rv) >= 2 && !anyNA(rv)) rv else NULL },
+      ht_scale = s$ht_scale %||% "row",
+      ht_pos = s$ht_pos %||% "right"
     )
   })
   if (!chunk$ok) {
@@ -693,6 +732,8 @@ build_locus_code <- function(s) {
     paste0("theme = ", qq(s$theme)),
     if (!isTRUE(s$show_gene)) "show_gene = FALSE",
     if (!isTRUE(s$show_smoothed)) "show_smoothed = FALSE",
+    if (isTRUE(s$show_smoothed) && isTRUE(s$rna_mode))
+      "show_smoothed = TRUE",   # RNA default is off; make re-runs faithful
     if (!isTRUE(s$show_read)) "show_read_lines = FALSE",
     if (!isTRUE(s$show_canonical)) "show_canonical = FALSE",
     if (!isTRUE(s$show_ambiguous)) "show_ambiguous = FALSE",
@@ -726,7 +767,42 @@ build_bigwig_code <- function(s) {
     paste0("y_scale = ", qq(s$y_scale)),
     if (!identical(s$utr_height_ratio %||% 0.5, 0.5))
       paste0("utr_height_ratio = ", s$utr_height_ratio),
-    if (!isTRUE(s$show_gene_track)) "show_gene_track = FALSE"
+    if (!isTRUE(s$show_gene_track)) "show_gene_track = FALSE",
+    if (length(paths_of(s$bed_files)))
+      paste0("bed_files = c(", paste(qq(paths_of(s$bed_files)), collapse = ", "), ")"),
+    if (nzchar(s$bed_labels %||% ""))
+      paste0("bed_labels = c(", paste(qq(strsplit(s$bed_labels, ",")[[1]]), collapse = ", "), ")"),
+    if (nzchar(s$bed_colors %||% ""))
+      paste0("bed_color = c(", paste(qq(strsplit(s$bed_colors, ",")[[1]]), collapse = ", "), ")"),
+    if (!identical(s$bed_height %||% 0.1, 0.1)) paste0("bed_height = ", s$bed_height),
+    if (!identical(s$bed_space %||% 0.2, 0.2)) paste0("bed_space = ", s$bed_space),
+    if (length(paths_of(s$link_files)))
+      paste0("link_files = c(", paste(qq(paths_of(s$link_files)), collapse = ", "), ")"),
+    if (nzchar(s$link_labels %||% ""))
+      paste0("link_labels = c(", paste(qq(strsplit(s$link_labels, ",")[[1]]), collapse = ", "), ")"),
+    if (nzchar(s$link_colors %||% ""))
+      paste0("link_colors = c(", paste(qq(strsplit(s$link_colors, ",")[[1]]), collapse = ", "), ")"),
+    if (!identical(s$link_color_col %||% "value", "value"))
+      paste0("link_color_col = ", qq(s$link_color_col)),
+    if (nzchar(s$link_palette %||% ""))
+      paste0("link_palette = c(", paste(qq(strsplit(s$link_palette, ",")[[1]]), collapse = ", "), ")"),
+    if (!identical(s$link_linewidth %||% 0.5, 0.5))
+      paste0("link_linewidth = ", s$link_linewidth),
+    if (!identical(s$link_linetype %||% "solid", "solid"))
+      paste0("link_linetype = ", qq(s$link_linetype)),
+    if (!identical(s$link_arc_height %||% 0.5, 0.5))
+      paste0("link_arc_height = ", s$link_arc_height),
+    if (!identical(s$link_space %||% 0.2, 0.2)) paste0("link_space = ", s$link_space),
+    if (nzchar(s$ht_matrix %||% ""))
+      paste0("ht_matrix = ggMod::read_expr_matrix(", qq(s$ht_matrix), ")"),
+    if (nzchar(s$ht_color %||% ""))
+      paste0("ht_color = c(", paste(qq(strsplit(s$ht_color, ",")[[1]]), collapse = ", "), ")"),
+    if (nzchar(s$ht_range %||% ""))
+      paste0("ht_color_range = c(", s$ht_range, ")"),
+    if (!identical(s$ht_scale %||% "row", "row"))
+      paste0("ht_scale = ", qq(s$ht_scale)),
+    if (!identical(s$ht_pos %||% "right", "right"))
+      paste0("ht_pos = ", qq(s$ht_pos))
   )
   paste0("p <- ggMod::plot_bigwig(\n  ",
          paste(args, collapse = ",\n  "), "\n)")
@@ -793,7 +869,14 @@ default_state <- function() {
       bw_files = DEFAULT_BW, bw_labels = "", bw_colors = "",
       gtf_file = DEFAULT_GTF, theme = "classic", heatmap = FALSE,
       y_scale = "free", show_gene_track = TRUE, show_ylim = TRUE,
-      utr_height_ratio = 0.5, bin_size = NA_real_
+      utr_height_ratio = 0.5, bin_size = NA_real_,
+      bed_files = "", bed_labels = "", bed_colors = "",
+      bed_height = 0.1, bed_space = 0.2,
+      link_files = "", link_labels = "", link_colors = "",
+      link_color_col = "value", link_palette = "", link_linewidth = 0.5,
+      link_linetype = "solid", link_arc_height = 0.5, link_space = 0.2,
+      ht_matrix = "", ht_color = "", ht_range = "", ht_scale = "row",
+      ht_pos = "right"
     ),
     segmeth = list(
       bam_files = DEFAULT_BAM,
