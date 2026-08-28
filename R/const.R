@@ -194,6 +194,30 @@ mod_name_to_code <- function(name) {
   unname(MOD_CONSTANTS$NAME_TO_CODE[name])
 }
 
+#' Normalize user-supplied `mods` values to canonical display names.
+#'
+#' Accepts canonical names ("5mC","6mA","m6A"), raw SAM/MM codes ("m","a",
+#' "21839") and registered synonyms ("PseU","inosine"), case-insensitively —
+#' a wrong-case token like "6ma" would otherwise filter out everything and
+#' render an empty plot. Unknown tokens warn (listing the valid names) and
+#' pass through unchanged. @keywords internal
+canonical_mod_names <- function(mods, rna_mode = FALSE) {
+  if (is.null(mods)) return(NULL)
+  lut <- MOD_CONSTANTS$NAME_TO_CODE
+  idx <- match(tolower(mods), tolower(names(lut)))
+  ok <- !is.na(idx)
+  out <- character(length(mods))
+  out[ok] <- mod_code_to_name(unname(lut[idx[ok]]), rna_mode = rna_mode)
+  out[!ok] <- mods[!ok]
+  if (any(!ok)) {
+    warning("Unknown modification name(s): ",
+            paste(mods[!ok], collapse = ", "),
+            "\n  DNA names:  ", paste(sort(unique(MOD_CONSTANTS$MOD_NAMES)), collapse = ", "),
+            "\n  RNA names:  ", paste(sort(unique(MOD_CONSTANTS$RNA_NAMES)), collapse = ", "))
+  }
+  out
+}
+
 #' Format chromosome names consistently
 #' @param x Character vector of chromosome names
 #' @return Cleaned chromosome names

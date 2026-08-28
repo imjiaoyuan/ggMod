@@ -120,3 +120,29 @@ test_that("write_wgmeth rna_mode emits RNA-named bedMethyl rows", {
   expect_true(all(out$mod_name == "m5C"))
   expect_true(all(c("chrom", "start", "end", "mod_name", "meth_frac") %in% names(out)))
 })
+
+test_that("canonical_mod_names resolves case-insensitive synonyms and codes", {
+  expect_equal(canonical_mod_names(c("6ma", "5hmC", "m6A")), c("6mA", "5hmC", "6mA"))
+  # raw SAM codes and numeric ChEBI tokens
+  expect_equal(canonical_mod_names(c("m", "21839")), c("5mC", "4mC"))
+  # rna_mode flips ambiguous letter codes to RNA names
+  expect_equal(canonical_mod_names(c("m6A", "m"), rna_mode = TRUE), c("m6A", "m5C"))
+  # unknown names warn and pass through unchanged
+  expect_warning(out <- canonical_mod_names("brdU"), "Unknown modification")
+  expect_equal(out, "brdU")
+  expect_null(canonical_mod_names(NULL))
+})
+
+test_that("plot_locus rna_mode defaults the smooth panel off", {
+  fx <- rna_fixtures()
+  skip_if(is.null(fx), "test BAM not available")
+  p_rna <- plot_locus(fx$bam, fx$region, gtf_file = fx$gtf, rna_mode = TRUE,
+                      max_reads = 50)
+  p_off <- plot_locus(fx$bam, fx$region, gtf_file = fx$gtf, rna_mode = TRUE,
+                      show_smoothed = FALSE, max_reads = 50)
+  # default == explicitly off (the smooth panel is what changes figure height)
+  expect_equal(attr(p_rna, "height"), attr(p_off, "height"))
+  p_on <- plot_locus(fx$bam, fx$region, gtf_file = fx$gtf, rna_mode = TRUE,
+                     show_smoothed = TRUE, max_reads = 50)
+  expect_gt(attr(p_on, "height"), attr(p_rna, "height"))
+})

@@ -36,7 +36,7 @@ plot_locus(
   amb_alpha = 0.5,
   show_mod_link = TRUE,
   show_raw_stat = FALSE,
-  show_smoothed = TRUE,
+  show_smoothed = NULL,
   show_heatmap = FALSE,
   skip_align_plot = FALSE,
   plot_coverage = NULL,
@@ -159,7 +159,13 @@ plot_locus(
 \item{region}{Genomic region in `"chr:start-end"` format
 (e.g. `"chr8:105535000-105650000"`).}
 
-\item{modcalls}{Path to .modcalls directory for pre-extracted mod data.
+\item{modcalls}{Path to a `.modcalls` directory produced earlier by
+[write_modcalls()] (or the WebUI cache under `output/webui_cache/`):
+re-plot the same data without touching the BAM — the "extract once, use
+many times" path. Pass the directory itself, e.g.
+`plot_locus(modcalls = "output/locus_modcalls", "chr19:...")`; the
+chromosome is read from the region string and only that chromosome's
+`chrN.tsv.gz` is scanned.
 When set, skips BAM reading and uses tabix random access instead.}
 
 \item{bedmethyl_files}{Optional modkit pileup `bedMethyl.gz` file(s) —
@@ -178,7 +184,14 @@ match (or a single file is recycled). Mutually exclusive with
 
 \item{ctbam_files}{Character vector of C/T substitution BAM paths.}
 
-\item{mods}{Modification types to display (e.g. `"5mC"`). `NULL` shows all.}
+\item{mods}{Modification types to display, e.g. `mods = "5mC"` or
+`c("5mC", "5hmC")`; `NULL` shows all. Names are matched
+case-insensitively against the registry, so `"6mA"`, `"6ma"`, `"m6A"`
+(RNA naming), raw SAM codes (`"m"`, `"a"`, `"21839"`) and synonyms
+(`"Inosine"`, `"pseU"`) all resolve. DNA names: 5mC, 5hmC, 5fC, 5caC,
+5hmU, 5fU, 5caU, 6mA, 8oxoG, Xao, 4mC, Inosine, pseU, 2OmeC, 2OmeA,
+2OmeG, 2OmeU; with `rna_mode = TRUE` ambiguous codes display as RNA
+names (m6A, m5C).}
 
 \item{meth_thresh}{Probability threshold for modified calls (0-1).}
 
@@ -235,7 +248,10 @@ smoothed statistics, mod-space layout, or masking.}
 
 \item{show_raw_stat}{Show raw probability panel.}
 
-\item{show_smoothed}{Show smoothed frequency panel.}
+\item{show_smoothed}{Show smoothed frequency panel. Defaults to
+\code{TRUE} for DNA and \code{FALSE} in `rna_mode` (RNA modifications are
+discrete sites, drawn directly as per-read marks; smoothing is
+meaningless and DNA-only).}
 
 \item{show_heatmap}{When \code{TRUE}, render smoothed panel as heatmap
 (geom_tile) instead of line plot. Each sample gets a horizontal strip.}
@@ -518,7 +534,10 @@ labels on wide/long regions. Default 10.}
 (0-1). Windows exceeding this are hidden in the smoothed panel.}
 
 \item{rna_mode}{Read BAMs as RNA modifications via [read_rna_bam()]:
-renames mod codes to m6A/m5C/... and enables exon-only GTF filtering.}
+renames mod codes to m6A/m5C/..., enables exon-only GTF filtering, and
+turns the smoothed panel off by default (RNA mods are discrete sites,
+drawn directly as per-read marks; pass `show_smoothed = TRUE` to
+override).}
 
 \item{exon_filter}{With `rna_mode` and a `gtf_file`, keep only modification
 calls inside annotated exons (default). `FALSE` disables the mark

@@ -395,11 +395,11 @@ locus_specs <- function() {
       "Drop ambiguous calls entirely",
       category = "Smoothing"
     ),
-    flag_spec("--smoothed", "show_smoothed", "flag", TRUE,
-      "Show smoothed meth panel",
+    flag_spec("--smoothed", "show_smoothed", "flag", NULL,
+      "Show smoothed meth panel (default: on for DNA, off with --rna)",
       category = "Smoothing"
     ),
-    flag_spec("--no-smoothed", "show_smoothed", "neg_flag", FALSE,
+    flag_spec("--no-smoothed", "show_smoothed", "neg_flag", NULL,
       "Hide smoothed meth panel",
       category = "Smoothing"
     ),
