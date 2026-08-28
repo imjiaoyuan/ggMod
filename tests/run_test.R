@@ -510,7 +510,8 @@ lk <- data.frame(start = c(4410000, 4490000, 4580000),
                  value = c(100, 200, 150), stringsAsFactors = FALSE)
 save_plot(plot_link(lk, link_labels = "loops", link_color_col = "value",
   link_palette = c("#440154", "#FDE725"), link_linewidth = 0.8,
-  link_linetype = "solid", link_arc_height = 0.3, link_space = 0.2),
+  link_linetype = "solid", link_arc_height = 0.3, link_space = 0.2,
+  region = "chr8:4440000-4600000"),
   "output/mouse/link_track.pdf")
 
 ## ---- MOUSE / composite (TE consensus) ---------------------------------------

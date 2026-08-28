@@ -13,7 +13,8 @@ plot_link(
   link_linewidth = 0.5,
   link_linetype = "solid",
   link_arc_height = 0.5,
-  link_space = 0.2
+  link_space = 0.2,
+  region = NULL
 )
 }
 \arguments{
@@ -45,6 +46,11 @@ as gradientn stops (default: green-to-orange).}
 
 \item{link_space}{Vertical gap between link track rows (default: 0.2),
 analogous to \code{track_space} in \code{plot_bigwig()}.}
+
+\item{region}{Optional \code{"chr:start-end"} window; links overlapping it
+are kept (anchors clipped to the edges), everything else is dropped.
+\code{NULL} (default) draws the full span of every file — in
+\code{\link{plot_bigwig}} the shared \code{region} plays this role.}
 }
 \value{
 A ggplot2 object.

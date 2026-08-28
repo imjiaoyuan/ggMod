@@ -231,6 +231,10 @@ build_link_track_data <- function(link_items, link_labels, link_color_col,
 #'   (default: 0.5). Larger = taller arcs. Clamped to stay visible.
 #' @param link_space Vertical gap between link track rows (default: 0.2),
 #'   analogous to \code{track_space} in \code{plot_bigwig()}.
+#' @param region Optional \code{"chr:start-end"} window; links overlapping it
+#'   are kept (anchors clipped to the edges), everything else is dropped.
+#'   \code{NULL} (default) draws the full span of every file — in
+#'   \code{\link{plot_bigwig}} the shared \code{region} plays this role.
 #'
 #' @return A ggplot2 object.
 #' @export
@@ -242,11 +246,19 @@ plot_link <- function(link_files = NULL,
                       link_linewidth = 0.5,
                       link_linetype = "solid",
                       link_arc_height = 0.5,
-                      link_space = 0.2) {
+                      link_space = 0.2,
+                      region = NULL) {
   if (is.null(link_files) || length(link_files) == 0) {
     stop("No link data provided.")
   }
-  items <- normalize_link_input(link_files)
+  chrom <- r_start <- r_end <- NULL
+  if (!is.null(region)) {
+    parsed <- parse_interval(region)
+    if (is.null(parsed)) stop("Invalid region format. Use: chr:start-end")
+    chrom <- parsed$chrom; r_start <- parsed$start; r_end <- parsed$end
+  }
+  items <- normalize_link_input(link_files, chrom = chrom,
+                                region_start = r_start, region_end = r_end)
   n <- length(items)
   if (is.null(link_labels)) link_labels <- paste0("link", seq_len(n))
   if (length(link_labels) != n) {
@@ -258,7 +270,9 @@ plot_link <- function(link_files = NULL,
   link_colors <- rep(link_colors, length.out = n)
 
   tracks <- build_link_track_data(items, link_labels, link_color_col,
-                                  link_arc_height, link_space)
+                                  link_arc_height, link_space,
+                                  chrom = chrom,
+                                  region_start = r_start, region_end = r_end)
   if (is.null(tracks)) stop("No link intervals in the data.")
   arcs <- tracks$arcs
 
