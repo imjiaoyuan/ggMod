@@ -34,7 +34,8 @@ it are kept, everything else is dropped. \code{NULL} (default) draws the
 full span of every file.}
 }
 \value{
-A ggplot2 object.
+A ggplot2 object with \code{width} / \code{height} attributes (one
+  slim row per track).
 }
 \description{
 Reads one or more BED files and renders each file as a horizontal track row.

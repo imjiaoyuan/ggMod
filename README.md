@@ -64,6 +64,28 @@ on first use if needed.
 
 ## Input data
 
+### Modification names and registry
+
+Every reader and plot shares one registry (`const.R`) keyed by the SAM/MM
+mod-code token, and you select types with display names via `mods =`. The
+names are case-sensitive canonical tokens in the readers; `plot_locus()`
+additionally resolves them case-insensitively and accepts raw SAM codes
+(`"m"`, `"a"`, `"21839"`) and synonyms (`"Inosine"`, `"pseU"`, `"m6A"`) —
+so `mods = "6mA"`, `"6ma"`, `"a"` and `"m6A"` all resolve, and an unknown
+name warns with the valid list instead of silently plotting nothing:
+
+- DNA: `5mC 5hmC 5fC 5caC 5hmU 5fU 5caU 6mA 8oxoG Xao 4mC Inosine pseU 2OmeC 2OmeA 2OmeG 2OmeU`
+- RNA (`rna_mode = TRUE`; ambiguous letter codes flip meaning): `m6A m5C Inosine pseU 2OmeC 2OmeA 2OmeG 2OmeU`
+
+The single-letter codes `a`/`m` are DNA/RNA-shared: A+a is 6mA in DNA but
+m6A in RNA, C+m is 5mC in DNA but m5C in RNA — `rna_mode` decides which
+name you see. Numeric ChEBI codes (`21839` = 4mC, `17596` = Inosine,
+`17802` = pseU, `19228`/`69426`/`19229`/`19227` = 2OmeC/A/G/U) are
+unambiguous. In RNA mode the smoothed panel is off by default — RNA
+modifications are discrete sites, so per-read marks draw directly and a
+smoothed frequency curve would be misleading (DNA plots keep it; pass
+`show_smoothed = TRUE` to force it back on).
+
 ### DNA modification BAMs (MM/ML tags)
 
 Dorado/guppy basecalls with `MM`/`ML` tags: `MM` lists per-strand modification
@@ -255,6 +277,20 @@ as a bgzip+tabix directory (one `chrN.tsv.gz` + `.tbi` per chromosome),
 ```r
 write_modcalls(md, "output/example.modcalls")
 y <- read_modcalls("output/example.modcalls", "chr19", 56172382, 56187168)
+```
+
+The `.modcalls` directory is also a first-class input to `plot_locus()`:
+pass the directory path as `modcalls` instead of `bam_files` and the plot
+re-renders from the stored calls without touching the BAM — thresholds and
+aesthetics can be re-tuned at plot speed. The same directory the WebUI
+leaves under `output/webui_cache/` works the same way:
+
+```r
+# first run: extract from BAM once
+md <- read_mod_bam(bam, "chr19", 56172382, 56187168)
+write_modcalls(md, "output/gapdh.modcalls")
+# later runs: re-plot from the extraction, no BAM needed
+plot_locus(modcalls = "output/gapdh.modcalls", "chr19:56172382-56187168")
 ```
 
 ```text
@@ -963,6 +999,41 @@ p <- plot_bigwig(c("UHRR_barcode01.mods.m6A.bw", "UHRR_barcode01.mods.m5C.bw",
 
 ![bigwig-rna](docs/assets/bigwig-rna.webp)
 
+BED peaks stack as slim per-file rows below the signal tracks, and link
+files (loops, peak-to-gene connections) draw one arc row per file. Links
+accept plain BED5 — the score column is aliased to `value`, and when the
+colour column holds numbers the arcs map onto a signal gradient
+(`link_palette`, two colours = low/high) instead of static per-track
+colours. The shared `region` governs every panel: overlapping intervals
+and loop anchors are kept and clipped at the edges, so nothing spills and
+nothing overlapping is silently dropped:
+
+```r
+p <- plot_bigwig(mouse_bw, region = "chr8:105535000-105650000",
+                 bw_labels = c("H3K4me3 L", "H3K4me3 mP"),
+                 bed_files = "peaks.bed", bed_labels = "MACS2",
+                 link_files = "loops.bed5", link_labels = "Hi-C",
+                 link_color_col = "value",
+                 link_palette = c("#2166AC", "#B2182B"))
+```
+
+An RNA-seq expression matrix can ride along beside the tracks
+(`ht_matrix`): rows line up with the signal tracks — one row per
+`bw_labels` entry, orientation detected from whichever dimension matches —
+values are optionally row z-scored (`ht_scale = "row"`, the default),
+clipped to `ht_color_range` on a `ht_color` gradient, and the panel sits
+left or right of the stack (`ht_pos`) with its rows aligned to the
+ribbons, not stretched over the gene model. `read_expr_matrix()` loads a
+plain tsv/csv (first column used as row names when it is non-numeric):
+
+```r
+expr <- read_expr_matrix("rnaseq.tsv")           # rows = samples, cols = genes
+p <- plot_bigwig(mouse_bw, region = "chr8:105535000-105650000",
+                 bw_labels = c("H3K4me3 L", "H3K4me3 mP"),
+                 ht_matrix = expr, ht_color = c("#2166AC", "#B2182B"),
+                 ht_color_range = c(-2, 0, 2), ht_pos = "right")
+```
+
 ### `plot_bigwig()` parameter reference
 
 **Tracks and region**
@@ -987,8 +1058,9 @@ p <- plot_bigwig(c("UHRR_barcode01.mods.m6A.bw", "UHRR_barcode01.mods.m5C.bw",
 | `show_gene_track`, `gene_track_pos` | `TRUE`, `"bottom"` | Panel on/off and position |
 | `transcript_style`, `transcript_show`, `gene_biotype`, `exclude_genes`, `gene_label_size` | as `plot_locus` | Same gene-model engine |
 | `exon_height`, `exon_color`, `exon_color_by`, `exon_color_palette`, `intron_width`, `intron_color`, `intron_linetype`, `arrow_size`, `arrow_color`, `arrow_type`, `arrow_height_ratio`, `utr_height_ratio`, `gene_palette` | as `plot_locus` | Full gene-model styling; `exon_color = NULL` falls back to the `gene_palette` colours |
-| `bed_files`, `bed_color` | `NULL` | BED peak track below the signals |
-| `link_data`, `link_color`, `link_curvature` | `NULL`, `"#333333"`, `0.5` | Chromatin links: file path or data.frame; arcs are normalized half-ellipses (fixed apex independent of span) |
+| `bed_files`, `bed_labels`, `bed_color`, `bed_height`, `bed_space` | `NULL`, basenames, Set1, `0.1`, `0.2` | BED peak tracks below the signals, one slim row per file |
+| `link_files`, `link_labels`, `link_colors`, `link_color_col`, `link_palette`, `link_linewidth`, `link_linetype`, `link_arc_height`, `link_space` | `NULL`, `link1...`, Set1, `"value"`, green-orange, `0.5`, `"solid"`, `0.5`, `0.2` | Chromatin links: file path(s) / data.frame(s), one arc row per input; arcs are normalized half-ellipses with a fixed apex; a numeric `link_color_col` (BED5 score aliases to `value`) maps arcs onto the `link_palette` gradient |
+| `ht_matrix`, `ht_color`, `ht_color_range`, `ht_scale`, `ht_pos` | `NULL`, blue-red, `c(-2,0,2)`, `"row"`, `"right"` | RNA-seq expression heatmap beside the tracks; rows align with `bw_labels`; `read_expr_matrix()` loads tsv/csv |
 | `highlight_region`, `highlight_color`, `highlight_alpha` | `NULL`, `"#FFE066"`, `0.25` | Shaded intervals |
 
 **Display**
