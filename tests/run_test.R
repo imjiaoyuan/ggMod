@@ -51,6 +51,16 @@ M <- list(
   chrm_t1_f = "test/mouse/chrm/Treat1_forward.bigwig",
   chrm_t1_r = "test/mouse/chrm/Treat1_reverse.bigwig"
 )
+# Zebrafish GRCz11 RNA/PacBio brain-testis pools (AB/TU strains). The RNA files
+# keep ~1800 sequences behind a multi-leaf chrom B+ tree (KZ alt scaffolds),
+# the PacBio files a single leaf — the two layouts the bigwig parser must both
+# walk correctly.
+Z <- list(
+  rna_ab = "test/zebrafish/bigwig/AB_Brain_Testis_pool_align_GRCz11_genome_uniq.sort.bigwig",
+  rna_tu = "test/zebrafish/bigwig/TU_Brain_Testis_pool_align_GRCz11_genome_uniq.sort.bigwig",
+  pb_ab  = "test/zebrafish/bigwig/AB_Brain_Testis_pool_Pacbio_align_GRCz11_sort.bigwig",
+  pb_tu  = "test/zebrafish/bigwig/TU_Brain_Testis_pool_Pacbio_align_GRCz11_sort.bigwig"
+)
 ## MCF7 vendor comparison (lowercase Mm/Ml tags — exercises tag coalescing)
 H2 <- list(
   atcc  = "test/human/dna_bam/MCF7_ATCC.modification_tags.bam",
@@ -66,17 +76,20 @@ BW_REGION  <- "chr8:85000000-86000000";   BW_GENE <- "Itfg1"
 BW_PEAK_REGION <- "chr1:4400000-4700000"  # GSE242515 H3K4me3 peaks (chr1)
 BM_REGION  <- "chr1:4485000-4500000";     BM_GENE <- "Sox17"
 EX_REGION  <- "chr16:23884573-23895958";  EX_GENE <- "Sst"
+ZF_REGION  <- "chr18:1-17000"
 
 ## guard: stop (no silent skip) if core data is missing
 need <- c(H$bam, H$ct, H$gtf, H$bed, H$fa, H$rna_bam, H$rna_bm, H$rna_bw,
           M$nc, M$ptfe, M$gtf, M$gtf1, M$bw1, M$bw2, M$bw3, M$bm_nc, M$bm_t1,
           H2$atcc, H2$ecacc, M$ig_nc, M$ig_t1, M$ig_t2, M$gtf_full, M$ig_bed,
-          M$chrm_nc_f, M$chrm_nc_r, M$chrm_t1_f, M$chrm_t1_r)
+          M$chrm_nc_f, M$chrm_nc_r, M$chrm_t1_f, M$chrm_t1_r,
+          Z$rna_ab, Z$rna_tu, Z$pb_ab, Z$pb_tu)
 if (!all(file.exists(need)))
   stop("missing test data: ", paste(basename(need[!file.exists(need)]), collapse = ", "))
 
 dir.create("output/human", recursive = TRUE, showWarnings = FALSE)
 dir.create("output/mouse", recursive = TRUE, showWarnings = FALSE)
+dir.create("output/zebrafish", recursive = TRUE, showWarnings = FALSE)
 
 # ###########################################################################
 ##  HUMAN  (GRCh38)
@@ -557,4 +570,19 @@ if (nzchar(Sys.which("samtools"))) {
   message("csi check needs samtools — skipped")
 }
 
-cat("Done. Outputs under output/{human,mouse}/\n")
+# ###########################################################################
+##  ZEBRAFISH  (GRCz11; RNA + PacBio bigWigs over an alt-scaffold-rich genome)
+# ###########################################################################
+
+## ---- ZEBRAFISH / bigWig (multi-leaf chrom B+ tree vs single-leaf) -----------
+# RNA short-read + PacBio long-read pools of the AB and TU strains
+save_plot(plot_bigwig(c(Z$rna_ab, Z$rna_tu, Z$pb_ab, Z$pb_tu), region = ZF_REGION,
+  bw_labels = c("AB_RNA", "TU_RNA", "AB_Pacbio", "TU_Pacbio"),
+  bw_colors = c("#4C72B0", "#DD8452", "#55A868", "#C44E52")),
+  "output/zebrafish/bigwig_brain_testis_chr18.pdf")
+# free y scale: RNA depth and Pacbio coverage live on different magnitudes
+save_plot(plot_bigwig(c(Z$rna_ab, Z$pb_ab), region = ZF_REGION,
+  bw_labels = c("AB_RNA", "AB_Pacbio"), y_scale = "free",
+  bw_colors = c("#4C72B0", "#55A868")), "output/zebrafish/bigwig_free_scale.pdf")
+
+cat("Done. Outputs under output/{human,mouse,zebrafish}/\n")

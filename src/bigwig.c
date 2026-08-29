@@ -96,8 +96,11 @@ static int bpt_find(FILE *fp, uint64_t tree_off, const char *chrom,
     uint8_t  is_leaf = node[0];
     uint16_t count   = node[2] | ((uint16_t)node[3] << 8);
 
-    uint64_t data_sz  = (uint64_t)count * item_sz;
-    uint64_t child_sz = is_leaf ? 0ULL : ((uint64_t)count + 1ULL) * 8ULL;
+    /* Leaf items are key + value; interior items are key + childOffset(u64)
+     * followed by one trailing offset slot (often zero padding). */
+    size_t node_item = is_leaf ? item_sz : (size_t)key_size + 8;
+    uint64_t data_sz  = (uint64_t)count * node_item;
+    uint64_t child_sz = is_leaf ? 0ULL : 8ULL;
     uint64_t total_sz = 4ULL + data_sz + child_sz;
     if (total_sz > SIZE_MAX) break;
 
@@ -114,7 +117,7 @@ static int bpt_find(FILE *fp, uint64_t tree_off, const char *chrom,
 
     if (is_leaf) {
       for (uint16_t i = 0; i < count; i++) {
-        const unsigned char *key = node + 4 + i * item_sz;
+        const unsigned char *key = node + 4 + i * node_item;
         size_t klen = strnlen((const char *)key, (size_t)key_size);
         if (klen == chrom_len && memcmp(key, chrom, chrom_len) == 0) {
           const unsigned char *val = key + key_size;
@@ -126,20 +129,24 @@ static int bpt_find(FILE *fp, uint64_t tree_off, const char *chrom,
       }
       break;
     } else {
-      uint16_t child_idx = count;
+      if (count == 0) break;
+      /* Separator key i is the FIRST key of child i, so the query belongs to
+       * the LAST child whose separator is <= query; a query below every key
+       * can only be child 0. */
+      uint16_t child_idx = 0;
       for (uint16_t i = 0; i < count; i++) {
-        const unsigned char *key = node + 4 + i * item_sz;
+        const unsigned char *key = node + 4 + i * node_item;
         // B+ tree keys are fixed-width, not null-terminated — safe compare
         // within key_size bounds
         int cmp = strncmp(chrom, (const char *)key,
                           (size_t)key_size < chrom_len ? (size_t)key_size : chrom_len);
-        if (cmp < 0 || (cmp == 0 && chrom_len < (size_t)key_size)) {
-          child_idx = i;
-          break;
-        }
+        if (cmp < 0 || (cmp == 0 && chrom_len < (size_t)key_size)) break;
+        child_idx = i;
       }
-      const unsigned char *children = node + 4 + data_sz;
-      node_off = u64_at(children + child_idx * 8);
+      /* Child offsets are interleaved with the keys, not a contiguous
+       * array at the node end: each key is directly followed by its
+       * child's file offset. */
+      node_off = u64_at(node + 4 + (size_t)child_idx * node_item + key_size);
     }
   }
 
@@ -183,8 +190,11 @@ static char *bpt_list_chroms(FILE *fp, uint64_t tree_off) {
     uint8_t  is_leaf = node[0];
     uint16_t count   = node[2] | ((uint16_t)node[3] << 8);
 
-    uint64_t data_sz  = (uint64_t)count * item_sz;
-    uint64_t child_sz = is_leaf ? 0ULL : ((uint64_t)count + 1ULL) * 8ULL;
+    /* Leaf items are key + value; interior items are key + childOffset(u64)
+     * plus one trailing offset slot (often zero padding). */
+    size_t node_item = is_leaf ? item_sz : (size_t)key_size + 8;
+    uint64_t data_sz  = (uint64_t)count * node_item;
+    uint64_t child_sz = is_leaf ? 0ULL : 8ULL;
     uint64_t total_sz = 4ULL + data_sz + child_sz;
     if (total_sz > SIZE_MAX) { u64v_free(&leaves); u64v_free(&stack); free(node); return NULL; }
 
@@ -202,9 +212,13 @@ static char *bpt_list_chroms(FILE *fp, uint64_t tree_off) {
     if (is_leaf) {
       u64v_push(&leaves, off);
     } else {
-      const unsigned char *children = node + 4 + data_sz;
-      for (uint16_t i = count + 1; i > 0; i--)
-        u64v_push(&stack, u64_at(children + (i - 1) * 8));
+      /* Child offsets are interleaved with the separator keys (key_i directly
+       * followed by child i's offset); the trailing slot holds the final child
+       * or zero padding — push it first so the LIFO stack visits it last. */
+      uint64_t tail = u64_at(node + 4 + (size_t)count * node_item);
+      if (tail != 0) u64v_push(&stack, tail);
+      for (uint16_t i = count; i > 0; i--)
+        u64v_push(&stack, u64_at(node + 4 + (size_t)(i - 1) * node_item + key_size));
     }
   }
 

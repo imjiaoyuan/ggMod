@@ -254,3 +254,60 @@ test_that("gene mode reconciles the GTF chromosome and still reads signal", {
   }, numeric(1)), na.rm = TRUE)
   expect_gt(ribbon_max, 0)
 })
+
+# ---- zebrafish GRCz11: multi-leaf chrom B+ tree regression ----
+# GRCz11 carries ~1900 sequences (25 chromosomes + KZ alt scaffolds + KN/Un
+# scaffolds), so bigWigs written by Kent tools (blockSize 256) store the chrom
+# tree as an interior root over 8+ leaves. The RNA files use that layout; the
+# PacBio files keep every chromosome in a single leaf. Regression for the
+# interleaved child offsets and first-key separators in the B+ tree walk.
+zebrafish_fixtures <- function() {
+  root <- "."
+  if (!file.exists(file.path(root, "test"))) root <- "../.."
+  rna <- file.path(root, "test/zebrafish/bigwig/AB_Brain_Testis_pool_align_GRCz11_genome_uniq.sort.bigwig")
+  pb  <- file.path(root, "test/zebrafish/bigwig/AB_Brain_Testis_pool_Pacbio_align_GRCz11_sort.bigwig")
+  if (!file.exists(rna) || !file.exists(pb)) return(NULL)
+  list(rna = rna, pb = pb, region = "chr18:1-17000")
+}
+
+test_that("bigwig_chroms walks a multi-leaf B+ tree (GRCz11 alt scaffolds)", {
+  fx <- zebrafish_fixtures()
+  skip_if(is.null(fx), "zebrafish bigwig test data not available")
+  chrs <- bigwig_chroms(fx$rna)
+  # full assembly listed: 1800+ sequences incl. chr18 and KZ alt scaffolds
+  expect_gte(length(chrs), 1800L)
+  expect_true("chr18" %in% chrs)
+  expect_true(any(grepl("^chr18_KZ.*v1_alt$", chrs)))
+  # names exist that exactly fill the fixed-width key slot (20 chars, no NUL)
+  expect_true(any(nchar(chrs) == 20L))
+  # all names clean printable ASCII: a mis-read tree leaks control bytes
+  expect_true(all(grepl("^[[:print:]]+$", chrs)))
+})
+
+test_that("read_bigwig descends interior nodes correctly on GRCz11", {
+  fx <- zebrafish_fixtures()
+  skip_if(is.null(fx), "zebrafish bigwig test data not available")
+  # chr18 sits one leaf past its separator (first-key semantics): a wrong
+  # descent lands on the next leaf and reports the chromosome as missing
+  r <- read_bigwig(fx$rna, "chr18", 1, 17000, bins = 170)
+  expect_false(is.null(r))
+  expect_gt(max(r$score), 0)
+  # a 20-char name is an exact leaf separator and fills the key slot without
+  # a NUL terminator; it must still be found and carry signal
+  alt <- read_bigwig(fx$rna, "chr16_KZ115505v1_alt", 1, 200000, bins = 200)
+  expect_false(is.null(alt))
+  expect_gt(max(alt$score), 0)
+  # the single-leaf layout (all chromosomes in one leaf) keeps working
+  pb <- read_bigwig(fx$pb, "chr18", 1, 17000, bins = 170)
+  expect_gt(max(pb$score), 0)
+})
+
+test_that("plot_bigwig renders RNA and PacBio tracks over GRCz11", {
+  fx <- zebrafish_fixtures()
+  skip_if(is.null(fx), "zebrafish bigwig test data not available")
+  p <- plot_bigwig(c(fx$rna, fx$pb), region = fx$region,
+                   bw_labels = c("AB_RNA", "AB_Pacbio"))
+  expect_s3_class(p, "ggplot")
+  # plain ggplot or patchwork depending on panels; ggplotGrob covers both
+  expect_silent(ggplot2::ggplotGrob(p))
+})
