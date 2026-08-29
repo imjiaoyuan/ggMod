@@ -2,8 +2,9 @@
 # =============================================================================
 # ggMod WebUI — minimal engineering-console interface over the native ggMod API
 #
-#   Launch:  Rscript webui/app.R
-#   or from R: shiny::runApp("webui", port = 8790)
+#   Launch:  ggMod::run_webui()          (installed package; RStudio: Addins menu)
+#   or:      Rscript inst/webui/app.R    (source checkout)
+#   or from R: shiny::runApp("inst/webui", port = 8790)
 #   or in RStudio: open ui.R / server.R and press Run App
 #
 # Fixed port 8790 by default; if it is already taken the next free port is used

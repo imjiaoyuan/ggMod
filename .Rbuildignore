@@ -14,3 +14,5 @@
 ^test$
 ^tests/run_test\.R$
 .code-review-graph
+^inst/webui/output$
+^inst/webui/Rplots\.pdf$

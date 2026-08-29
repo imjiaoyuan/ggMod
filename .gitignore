@@ -17,5 +17,5 @@ docs/audit-report.md
 .code-review-graph/
 
 # WebUI runtime artifacts
-webui/output/
-webui/Rplots.pdf
+inst/webui/output/
+inst/webui/Rplots.pdf

@@ -115,6 +115,7 @@ export(plot_bigwig_grid)
 # BED track and link visualization
 export(plot_bed)
 export(plot_link)
+export(run_webui)
 
 useDynLib(ggMod, .registration = TRUE)
 

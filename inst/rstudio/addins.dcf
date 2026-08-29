@@ -1,0 +1,4 @@
+Name: Start ggMod WebUI
+Description: Launch the ggMod Shiny web interface (locus / bigwig / segmeth / QC)
+Binding: run_webui
+Interactive: true

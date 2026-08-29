@@ -60,7 +60,8 @@ only a C compiler and zlib (`Makevars`: `PKG_LIBS = -lz`).
 
 BAM files need an index (`.bai`, or `.csi` for large genomes —
 `samtools index --csi in.bam`). GTF/GFF files are auto-bgzipped and tabix-indexed
-on first use if needed.
+on first use if needed. The install bundles the Shiny web interface
+(`run_webui()`, see [Web interface](#web-interface)).
 
 ## Input data
 
@@ -1388,7 +1389,7 @@ function parameters in kebab-case (`--smooth-window-size` ↔
 
 ## Web interface
 
-`webui/` is a standalone Shiny app that drives the installed ggMod library
+The Shiny app bundled inside the package drives the installed ggMod library
 in-process, with no CLI round-trips or subprocesses, so parameter changes
 re-render in a couple of seconds. It covers the four everyday modes: locus,
 bigwig, segmeth and QC. The workbench layout is a top bar for region and
@@ -1396,20 +1397,24 @@ execution, a plot canvas, a collapsible inspector for per-mode parameters,
 and a console that live-generates the equivalent R call, so anything you
 build in the browser can be copied into a script.
 
-```sh
-Rscript webui/app.R        # terminal: serves on port 8790
+After installing ggMod, start it with one call, no source checkout needed:
+
+```r
+ggMod::run_webui()         # serves on port 8790 and opens the browser
 ```
 
-The same file also opens directly in RStudio: open `webui/app.R` (or
-`ui.R`/`server.R`) and press Run App, or from an R console run
-`shiny::runApp("webui")`. If port 8790 is already taken the launcher walks
+In RStudio the app is also one click away under Addins → Start ggMod WebUI.
+The interface ships inside the package (`inst/webui/` in a source checkout),
+and `shiny` and `DT` are app dependencies, checked at launch with an
+install hint when missing. If port 8790 is already taken the launcher walks
 forward to the next free port; `GG_MOD_WEBUI_PORT` and `GG_MOD_WEBUI_HOST`
-override the defaults. `shiny` and `DT` are app dependencies (install them
-separately), and the app loads the installed ggMod, so reinstall the package
-before testing R changes against it. On a headless session the launcher
-disables browser auto-open by itself; when calling `runApp()` yourself, pass
-`launch.browser = FALSE` and open the URL in your own browser (over SSH,
-forward the port first, e.g. `ssh -L 8790:localhost:8790`).
+override the defaults, and `run_webui(host =, port =, launch.browser =)`
+covers the rest (over SSH, forward the port first, e.g.
+`ssh -L 8790:localhost:8790`, and open the URL in your own browser). From a
+source checkout the same app also runs via `Rscript inst/webui/app.R`,
+`shiny::runApp("inst/webui")`, or by opening `inst/webui/app.R` in RStudio
+and pressing Run App. The app loads the installed ggMod, so reinstall the
+package before testing R changes against it.
 
 ## Development
 

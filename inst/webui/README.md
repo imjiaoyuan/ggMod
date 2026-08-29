@@ -7,17 +7,22 @@ no shadows, no rounded corners.
 
 ## Launch
 
-```bash
-# from the repo root
-Rscript webui/app.R
-# -> http://127.0.0.1:8790  (default fixed port; auto-falls back to a free port if taken)
-#    override with GG_MOD_WEBUI_PORT / GG_MOD_WEBUI_HOST
-```
-
-From R (port fallback is automatic here too):
+From the installed package (no source checkout needed):
 
 ```r
-shiny::runApp("webui")
+ggMod::run_webui()
+# -> http://127.0.0.1:8790  (default fixed port; auto-falls back to a free port if taken)
+#    override with GG_MOD_WEBUI_PORT / GG_MOD_WEBUI_HOST or run_webui(port =)
+```
+
+In RStudio: Addins → Start ggMod WebUI. From a source checkout:
+
+```bash
+Rscript inst/webui/app.R
+```
+
+```r
+shiny::runApp("inst/webui")
 ```
 
 Requirements: `shiny`, `DT` (both already installed alongside the package).

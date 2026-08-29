@@ -1917,3 +1917,75 @@ ggMod_cli <- function(args = commandArgs(trailingOnly = TRUE)) {
 
   invisible(NULL)
 }
+
+
+#' Launch the ggMod web interface
+#'
+#' Starts the Shiny app bundled inside the installed package, so no source
+#' checkout or file paths are needed: after installing ggMod just call
+#' \code{run_webui()}. The app drives the installed ggMod library in-process
+#' (reinstall the package before testing R changes against it).
+#'
+#' @param host Bind address. Defaults to \code{GG_MOD_WEBUI_HOST} or
+#'   \code{127.0.0.1}.
+#' @param port First port to try; when already taken the next free port is
+#'   used. Defaults to \code{GG_MOD_WEBUI_PORT} or 8790.
+#' @param launch.browser Whether to open a browser automatically. \code{NULL}
+#'   (default) opens one in interactive sessions with a browser configured
+#'   (RStudio qualifies); headless sessions stay quiet.
+#' @return Called for its side effect; blocks the R session until the app is
+#'   stopped.
+#' @export
+run_webui <- function(host = NULL, port = NULL, launch.browser = NULL) {
+  if (!requireNamespace("shiny", quietly = TRUE))
+    stop("run_webui() needs the 'shiny' package: install.packages(\"shiny\")")
+  if (!requireNamespace("DT", quietly = TRUE))
+    stop("the web interface needs the 'DT' package: install.packages(\"DT\")")
+
+  app_dir <- system.file("webui", package = "ggMod")
+  if (!nzchar(app_dir) || !file.exists(file.path(app_dir, "server.R")))
+    stop("webui/ is missing from the installed ggMod; reinstall the package")
+
+  if (is.null(host) || !nzchar(host))
+    host <- Sys.getenv("GG_MOD_WEBUI_HOST", "127.0.0.1")
+  if (is.null(host) || !nzchar(host)) host <- "127.0.0.1"
+  if (is.null(port))
+    port <- suppressWarnings(as.integer(Sys.getenv("GG_MOD_WEBUI_PORT")))
+  if (is.na(port) || port <= 0L) port <- 8790L
+
+  # same fallback as inst/webui/app.R: candidate busy -> walk forward
+  port_free <- function(p) {
+    con <- tryCatch(
+      suppressWarnings(socketConnection("127.0.0.1", p, open = "r", timeout = 0.2)),
+      error = function(e) NULL)
+    if (is.null(con)) TRUE else { close(con); FALSE }
+  }
+  try_port <- port
+  if (!port_free(port)) {
+    for (p in seq.int(port + 1L, port + 200L)) {
+      if (port_free(p)) { try_port <- p; break }
+    }
+  }
+
+  if (is.null(launch.browser)) {
+    lb <- getOption("shiny.launch.browser")
+    if (!is.null(lb)) {
+      launch.browser <- lb
+    } else {
+      # like webui/app.R: only auto-open where a browser is actually configured,
+      # otherwise browseURL() aborts the app (SSH console, options("browser") = "")
+      br <- getOption("browser")
+      launch.browser <- interactive() && !is.null(br) && nzchar(br)
+    }
+  }
+
+  cat(sprintf(
+    "\n  ggMod WebUI  ->  http://%s:%d%s\n\n",
+    if (host == "0.0.0.0") "localhost" else host, try_port,
+    if (try_port != port)
+      sprintf("  (port %d in use - fell back to %d)", port, try_port) else ""
+  ))
+
+  shiny::runApp(app_dir, host = host, port = try_port,
+                launch.browser = launch.browser)
+}

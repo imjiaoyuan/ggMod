@@ -2,7 +2,7 @@
 
 ## Project Structure & Module Organization
 
-ggMod is an R package with a C backend for nanopore methylation and RNA-modification visualization. Source lives in `R/` as prefixed modules: `const.R` (mod registry), `io-*` (readers/writers), `mod-*` (classification/motifs), `proc-*` (pipelines), `calc-*` (aggregation/stats), `xfm-*` (transforms), `pl-*` (plotting/themes), `cli.R` (CLI), and `RcppExports.R` (C bridge). C sources live in `src/` (pure R C API, zlib only); `man/` holds roxygenized docs. Tests are in `tests/testthat/` as `test-<module>.R` files, with a declarative API driver at `tests/run_test.R`. Large gitignored fixtures are under `test/` (human/mouse); `docs/` and `webui/` hold guides and the Shiny app.
+ggMod is an R package with a C backend for nanopore methylation and RNA-modification visualization. Source lives in `R/` as prefixed modules: `const.R` (mod registry), `io-*` (readers/writers), `mod-*` (classification/motifs), `proc-*` (pipelines), `calc-*` (aggregation/stats), `xfm-*` (transforms), `pl-*` (plotting/themes), `cli.R` (CLI), and `RcppExports.R` (C bridge). C sources live in `src/` (pure R C API, zlib only); `man/` holds roxygenized docs. Tests are in `tests/testthat/` as `test-<module>.R` files, with a declarative API driver at `tests/run_test.R`. Large gitignored fixtures are under `test/` (human/mouse/zebrafish); `docs/` holds guides, and the Shiny app lives in `inst/webui/` so it ships inside the installed package.
 
 ## Build, Test, and Development Commands
 
