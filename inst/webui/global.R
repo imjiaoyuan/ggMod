@@ -8,9 +8,18 @@
 
 APP_PORT   <- 8790L   # fixed port (override with env GG_MOD_WEBUI_PORT)
 APP_HOST   <- "127.0.0.1"  # override with env GG_MOD_WEBUI_HOST ("0.0.0.0" for LAN)
-CACHE_ROOT <- "output/webui_cache"   # per-session tabix replay cache
-EXPORT_DIR <- "output/webui"
-UPLOAD_DIR <- "output/webui_uploads" # browser fileInput uploads land here (per session)
+# runApp() serves the app with the working directory set to the app dir, which
+# for an installed package sits inside the R library — relative paths would
+# write into the package install. run_webui() exports the caller's cwd via
+# GG_MOD_WEBUI_WD; source launches (Rscript app.R) keep getwd().
+launch_dir <- function() {
+  env <- Sys.getenv("GG_MOD_WEBUI_WD")
+  if (nzchar(env)) env else getwd()
+}
+OUT_ROOT   <- file.path(launch_dir(), "output")
+CACHE_ROOT <- file.path(OUT_ROOT, "webui_cache")   # per-session tabix replay cache
+EXPORT_DIR <- file.path(OUT_ROOT, "webui")
+UPLOAD_DIR <- file.path(OUT_ROOT, "webui_uploads") # browser fileInput uploads land here (per session)
 
 # Browser file upload support. The app drives the native ggMod library on
 # server-side files, so clicking a fileInput uploads it to a per-session dir and
@@ -85,14 +94,26 @@ mode_button <- function(id, label, active) {
 DEFAULT_REGION <- "chr19:56172382-56187168"
 MAX_CACHE_ENTRIES <- 4L   # LRU cap on in-memory parse cache (per session)
 
-DEFAULT_BAM <- normalizePath(file.path(getwd(), "test", "human", "dna_bam",
-                        "MCF7_ATCC.modification_tags.caps_MM_ML.bam"), mustWork = FALSE)
-DEFAULT_GTF <- normalizePath(file.path(getwd(), "test", "human", "gtf",
-                        "Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz"), mustWork = FALSE)
-DEFAULT_BW  <- normalizePath(file.path(getwd(), "test", "human", "bigwig",
-                        "HG002_barcode01.mods.m5C.bw"), mustWork = FALSE)
-DEFAULT_BED <- normalizePath(file.path(getwd(), "test", "human", "bed",
-                        "MCF7.example.segments.bed"), mustWork = FALSE)
+# Dev convenience only: seed the path fields when the repo's test/ fixtures are
+# reachable — from a repo-root cwd (Rscript app.R) or two levels above the app
+# dir (runApp from a source checkout, where wd = inst/webui). An installed
+# package has no fixtures, so the fields start empty instead of pointing at
+# phantom paths inside the R library.
+test_fixture <- function(...) {
+  for (root in c(launch_dir(), file.path(launch_dir(), "..", ".."))) {
+    p <- file.path(root, "test", ...)
+    if (file.exists(p)) return(normalizePath(p, mustWork = FALSE))
+  }
+  ""
+}
+DEFAULT_BAM <- test_fixture("human", "dna_bam",
+                            "MCF7_ATCC.modification_tags.caps_MM_ML.bam")
+DEFAULT_GTF <- test_fixture("human", "gtf",
+                            "Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz")
+DEFAULT_BW  <- test_fixture("human", "bigwig",
+                            "HG002_barcode01.mods.m5C.bw")
+DEFAULT_BED <- test_fixture("human", "bed",
+                            "MCF7.example.segments.bed")
 
 # ---------------------------------------------------------------------------
 # Small utilities

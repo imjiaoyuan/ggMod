@@ -1986,6 +1986,11 @@ run_webui <- function(host = NULL, port = NULL, launch.browser = NULL) {
       sprintf("  (port %d in use - fell back to %d)", port, try_port) else ""
   ))
 
+  # runApp() serves with wd = app dir (inside the R library when installed);
+  # the app resolves output dirs and dev defaults against this cwd instead.
+  Sys.setenv(GG_MOD_WEBUI_WD = getwd())
+  on.exit(Sys.unsetenv("GG_MOD_WEBUI_WD"), add = TRUE)
+
   shiny::runApp(app_dir, host = host, port = try_port,
                 launch.browser = launch.browser)
 }
