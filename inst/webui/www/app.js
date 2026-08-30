@@ -20,7 +20,7 @@
   function reportSize() {
     if (!canvasEl) return;
     var w = canvasEl.clientWidth || 960;
-    var h = window.innerHeight || 900;
+    var h = canvasEl.clientHeight || window.innerHeight || 900;
     if (window.Shiny && Shiny.setInputValue) {
       Shiny.setInputValue("vw_w", w, { priority: "event" });
       Shiny.setInputValue("vw_h", h, { priority: "event" });

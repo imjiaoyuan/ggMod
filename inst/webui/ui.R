@@ -6,8 +6,8 @@
 
 ui <- shiny::fluidPage(
   shiny::tags$head(
-    shiny::tags$link(rel = "stylesheet", type = "text/css", href = "/style.css?v=4"),
-    shiny::tags$script(src = "/app.js?v=4"),
+    shiny::tags$link(rel = "stylesheet", type = "text/css", href = "/style.css?v=5"),
+    shiny::tags$script(src = "/app.js?v=5"),
     shiny::tags$style(HTML("
       .mode-btn { border:1px solid #000; background:#fff; color:#000;
                   margin-right:2px; padding:3px 10px; cursor:pointer; }
@@ -19,35 +19,37 @@ ui <- shiny::fluidPage(
     "))
   ),
 
-  shiny::div(class = "topbar",
-    shiny::span(class = "brand", "ggMod Workbench"),
-    shiny::span(class = "sep", "|"),
-    shiny::span(class = "field-label", "Mode:"),
-    shiny::uiOutput("mode_buttons"),
-
-    shiny::span(class = "sep", "|"),
-    shiny::span(class = "field-label", "Region:"),
-    shiny::textInput("region", NULL, value = DEFAULT_REGION,
-                     width = "300px", placeholder = "chr:start-end"),
-
-    shiny::actionButton("btn_step_back", "< Step", class = "top-btn"),
-    shiny::actionButton("btn_zoom_out", "Zoom -", class = "top-btn"),
-    shiny::actionButton("btn_zoom_in", "Zoom +", class = "top-btn"),
-    shiny::actionButton("btn_step_fwd", "Step >", class = "top-btn"),
-
-    shiny::span(class = "sep", "|"),
-    shiny::actionButton("btn_execute", "EXECUTE (Ctrl+Enter)",
-                        class = "top-btn execute"),
-    shiny::actionButton("btn_reset", "RESET", class = "top-btn"),
-    shiny::actionButton("btn_panel", "PANEL", class = "top-btn"),
-
-    shiny::span(class = "sep", "|"),
-    shiny::selectInput("export_format", NULL,
-      choices = c("png", "pdf", "svg"), selected = "png", width = "70px"),
-    shiny::downloadButton("btn_download", "EXPORT", class = "top-btn", icon = NULL)
-  ),
-
+  # One 100vh flex frame: topbar + (canvas | inspector) + console — everything
+  # fits the viewport; panels scroll internally instead of the page scrolling.
   shiny::div(class = "app-root",
+    shiny::div(class = "topbar",
+      shiny::span(class = "brand", "ggMod Workbench"),
+      shiny::span(class = "sep", "|"),
+      shiny::span(class = "field-label", "Mode:"),
+      shiny::uiOutput("mode_buttons"),
+
+      shiny::span(class = "sep", "|"),
+      shiny::span(class = "field-label", "Region:"),
+      shiny::textInput("region", NULL, value = DEFAULT_REGION,
+                       width = "300px", placeholder = "chr:start-end"),
+
+      shiny::actionButton("btn_step_back", "< Step", class = "top-btn"),
+      shiny::actionButton("btn_zoom_out", "Zoom -", class = "top-btn"),
+      shiny::actionButton("btn_zoom_in", "Zoom +", class = "top-btn"),
+      shiny::actionButton("btn_step_fwd", "Step >", class = "top-btn"),
+
+      shiny::span(class = "sep", "|"),
+      shiny::actionButton("btn_execute", "EXECUTE (Ctrl+Enter)",
+                          class = "top-btn execute"),
+      shiny::actionButton("btn_reset", "RESET", class = "top-btn"),
+      shiny::actionButton("btn_panel", "PANEL", class = "top-btn"),
+
+      shiny::span(class = "sep", "|"),
+      shiny::selectInput("export_format", NULL,
+        choices = c("png", "pdf", "svg"), selected = "png", width = "70px"),
+      shiny::downloadButton("btn_download", "EXPORT", class = "top-btn", icon = NULL)
+    ),
+
     shiny::div(class = "layout",
       shiny::div(class = "canvas-wrap",
         shiny::div(class = "pills-row", id = "pills-row",

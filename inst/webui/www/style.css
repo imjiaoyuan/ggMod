@@ -32,8 +32,10 @@ html, body {
   height: 100%;
 }
 
-/* App frame fills the viewport: topbar + (canvas row) + console,
-   so the console stays visible without scrolling the page. */
+/* App frame fills the viewport: topbar + (canvas row) + console, all inside
+   one 100vh flex column, so nothing scrolls the page — panels scroll
+   internally. fluidPage wraps everything in .container-fluid padding. */
+.container-fluid { padding: 0 !important; margin: 0 !important; width: 100%; }
 .app-root {
   height: 100vh;
   display: flex;
@@ -49,9 +51,7 @@ html, body {
   padding: 6px 10px;
   background: var(--panel);
   border-bottom: 2px solid var(--hair-dark);
-  position: sticky;
-  top: 0;
-  z-index: 50;
+  flex: 0 0 auto;
   flex-wrap: wrap;
 }
 .brand {
@@ -119,7 +119,7 @@ html, body {
   transition: width 0.25s ease;
 }
 
-/* right inspector: fixed 280px, always visible on wide screens */
+/* right inspector: fixed 280px, scrolls inside the layout row */
 .inspector {
   width: 280px;
   min-width: 280px;
@@ -127,9 +127,6 @@ html, body {
   border-left: 1px solid var(--hair);
   padding: 10px 12px;
   overflow-y: auto;
-  max-height: calc(100vh - 42px);
-  position: sticky;
-  top: 42px;
 }
 
 /* ---- pills / banner / canvas ------------------------------------------- */
@@ -179,7 +176,13 @@ html, body {
   padding: 8px;
   display: flex;
   justify-content: center;
-  align-items: flex-start;
+  align-items: center;
+}
+/* plots scale down to fit the canvas box, never overflow it */
+.canvas img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
 }
 .placeholder {
  
