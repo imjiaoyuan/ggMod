@@ -70,7 +70,8 @@ otherwise               → "ambiguous"  (gray dots; --no-ambiguous drops them;
 | `--labels` | str_list | filename | Sample labels |
 | `--colors` | str_list | auto | Sample colours |
 | `--smooth-func` | str | hanning | `hanning`/`hamming`/`bartlett`/`blackman`/`flat` |
-| `--smooth-window-size` | int | auto | Smoothing window (2–1000) |
+| `--smooth-window-size` | int | 100 | Smoothing window (mod-space positions; 2–10000) |
+| `--smooth-window-step` | int | 1 | Window-centre spacing (`size/2` = 50% overlap) |
 | `--raw-stat` / `--no-raw-stat` | flag | off | Per-read probability panel |
 | `--no-canonical` | neg_flag | — | Hide canonical marks |
 | `--amb-color` | str | `#999999` | Ambiguous mark colour |
@@ -83,16 +84,20 @@ otherwise               → "ambiguous"  (gray dots; --no-ambiguous drops them;
 | `--no-gene` | flag | — | Hide gene panel |
 | `--read-newstyle` | flag | off | Accessible-chromatin mark colours |
 | `--sample-box` | flag | off | Per-sample background box |
-| `--shape` | str | circle | Read mark shape (`circle`/`triangle`/`square`) |
+| `--shape` | str | circle | Mark shape family (`circle`/`triangle`/`square`/`diamond`): modified = filled variant, canonical = hollow |
+| `--meth-shape` / `--unmeth-shape` | str | — | Exact pch override (name or 0–25) |
+| `--meth-fill` / `--meth-color` / `--unmeth-fill` | str | — / `#000000` / NA | Mark fill/colour overrides |
+| `--marker-alpha` / `--unmeth-alpha` | num | 1 / 0.45 | Modified / canonical mark transparency |
+| `--ylim` | num_list | — | Frequency panel y range `min,max` (negatives buy headroom) |
 | `--x-limits` | num_list | — | Zoom x-axis to `start,end` |
 
 ### Highlight, phasing, output
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `--highlight` | str | — | Highlight `chr:start-end` |
-| `--highlight-bed` | str | — | BED of highlight regions |
-| `--highlight-palette` | str | Blues | Highlight colour palette |
+| `--highlight-region` | str | — | Highlight regions: `chr:start-end,...` or a BED path |
+| `--highlight-color` | str | `#FFE066` | Highlight fill colour (recycled across regions) |
+| `--highlight-alpha` | num | 0.25 | Highlight transparency |
 | `--phased` | flag | off | Split reads by haplotype (HP tag) |
 | `--color-by-hp` | flag | off | Colour reads by HP |
 | `--theme` | str | classic | `classic`/`bw`/`minimal`/`dark`/`light`/`void`/`nanopre`/`track`/`chrom` |

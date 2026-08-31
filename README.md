@@ -836,14 +836,13 @@ plots). `region = "chr:start-end"` (1-based, inclusive).
 | `show_canonical` | `TRUE` | Draw canonical (hollow) marks |
 | `show_ambiguous` | `TRUE` | Draw between-threshold calls as small gray dots; display-only, never enters statistics |
 | `amb_color`, `amb_size`, `amb_alpha` | `"#999999"`, `NULL`, `0.5` | Ambiguous mark style (`NULL` size = canonical size) |
-| `shape` | `"circle"` | Global mark shape (`"triangle"`, `"square"`) |
-| `meth_shape`, `unmeth_shape` | `NULL` | Per-class shape override (`NULL` = follow `shape`) |
+| `shape` | `"circle"` | Global mark shape family (`"triangle"`, `"square"`, `"diamond"`): modified marks take the filled variant, canonical the hollow one (19/1, 17/2, 15/0, 18/5) |
+| `meth_shape`, `unmeth_shape` | `NULL` | Exact pch override (integer 0-25 or name); `NULL` = follow the `shape` family |
 | `read_marker_size` | `NULL` | Mark size (auto-scales with rows when `NULL`) |
 | `max_reads` | `NULL` | Cap reads drawn per sample, leftmost first; the smoothed/coverage panels always use the full read set |
 | `marker_alpha` | `1` | Mark transparency |
-| `meth_fill`, `meth_color` | `NULL` | Modified mark fill/outline; `NULL` = registry mod colours |
-| `unmeth_fill`, `unmeth_size`, `unmeth_alpha` | `"#000000"`, `NULL`, `0.45` | Canonical mark style |
-| `can_marker_color` | `"#000000"` | Canonical mark outline |
+| `meth_fill`, `meth_color` | `NULL`, `"#000000"` | Modified mark fill/colour; fill `NULL` follows `meth_color` |
+| `unmeth_fill`, `unmeth_size`, `unmeth_alpha` | `NA`, `NULL`, `0.45` | Canonical mark style (`NA` fill = hollow, sample-coloured edge) |
 | `reads_mask` | `NULL` | Comma intervals `"start-end,..."` to grey out |
 | `read_newstyle` | `FALSE` | Accessible two-colour mode (magenta/blue, colour-blind safe) |
 | `newstyle_*` | see signature | Colours/shapes/size for newstyle mode |
@@ -856,16 +855,15 @@ plots). `region = "chr:start-end"` (1-based, inclusive).
 |---|---|---|
 | `show_smoothed` | `TRUE` | Draw the smoothed fraction panel |
 | `show_heatmap` | `FALSE` | Tile heatmap instead of lines |
-| `smooth_window_size` | `NULL` | Window in mod-space positions; `NULL` = `auto_smooth_window_size()` |
-| `smooth_window_step` | `1` | Sliding step |
-| `smooth_func` | `"hanning"` | `hamming`/`bartlett`/`blackman`/`flat` (see `generate_window()`) |
+| `smooth_window_size` | `100` | Window in mod-space positions (bp bin width on the bedMethyl path); smoothing skips when the window reaches the data length |
+| `smooth_window_step` | `1` | Spacing of window centres; `size/2` = 50% overlap, `size` = non-overlapping |
+| `smooth_func` | `"hanning"` | Kernel convolved over the per-window `mod/(mod+can)` fractions: `hamming`/`bartlett`/`blackman`/`flat` (moving average) |
 | `smooth_alpha`, `smooth_linewidth` | `1`, `1` | Line style |
 | `mask_cutoff` | `1` | Min reads per position before the fraction is drawn (`mask_meth_frac`) |
 | `nomask` | `FALSE` | Disable low-coverage masking |
 | `min_calls` | `0` | Min calls per mod-space position |
 | `max_masked_frac` | `NULL` | Reject a sample window whose masked fraction exceeds this |
-| `window` | `100` | Bin width (bp) for the raw frequency track |
-| `ymin`, `ymax` | `0`, `NA` | Frequency/scaled panel y-bounds |
+| `ylim` | `NULL` | Frequency panel y-range `c(min, max)` like `plot_bigwig`; `NULL` = 0 to data max, negatives buy headroom |
 | `output_csv` | `NULL` | Export the smoothed data as CSV |
 
 **Panels**
@@ -913,9 +911,8 @@ CDS, thin UTR — UTR = exon \ CDS via `IRanges::setdiff`)
 |---|---|---|
 | `bed_file` | `NULL` | BED3+ annotation track (`layer_bed_annotations`) |
 | `hide_bed_label` | `FALSE` | Hide BED labels |
-| `highlight` | `NULL` | `"chr:start-end"` shaded region |
-| `highlight_regions` | `NULL` | Multiple: a BED path, `"start-end"` strings, or `list(c(s,e),...)` |
-| `highlight_palette`, `highlight_alpha` | `"highlight"`, `0.25` | Highlight style |
+| `highlight_regions` | `NULL` | Regions to shade: a character vector of `"chr:start-end"`/`"start-end"` (or comma-separated in one string), a BED path, or `list(c(s,e),...)` |
+| `highlight_color`, `highlight_alpha` | `"#FFE066"`, `0.25` | Highlight style (colour vector recycled across regions) |
 
 **Variants and phasing**
 

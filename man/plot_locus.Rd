@@ -14,19 +14,16 @@ plot_locus(
   mods = NULL,
   meth_thresh = 0.8,
   can_thresh = 0.8,
-  window = 100,
   panel_ratios = NULL,
   read_linewidth = 0.7,
   read_alpha = 0.55,
-  shape = c("circle", "triangle", "square"),
+  shape = c("circle", "triangle", "square", "diamond"),
   colors = NULL,
   labels = NULL,
-  ymin = 0,
-  ymax = NA_real_,
-  highlight = NULL,
+  ylim = NULL,
   show_gene = TRUE,
   gtf_file = NULL,
-  smooth_window_size = NULL,
+  smooth_window_size = 100,
   smooth_window_step = 1,
   smooth_func = c("hanning", "hamming", "bartlett", "blackman", "flat"),
   show_canonical = TRUE,
@@ -47,7 +44,7 @@ plot_locus(
   bed_file = NULL,
   hide_bed_label = FALSE,
   highlight_regions = NULL,
-  highlight_palette = "highlight",
+  highlight_color = "#FFE066",
   highlight_alpha = 0.25,
   genes = NULL,
   hide_gene_labels = FALSE,
@@ -74,12 +71,11 @@ plot_locus(
   gene_color = NULL,
   read_marker_size = NULL,
   marker_alpha = 1,
-  can_marker_color = "#000000",
   meth_shape = NULL,
   unmeth_shape = NULL,
   meth_fill = NULL,
-  unmeth_fill = "#000000",
-  meth_color = NULL,
+  unmeth_fill = NA,
+  meth_color = "#000000",
   unmeth_alpha = 0.45,
   unmeth_size = NULL,
   show_read_lines = TRUE,
@@ -200,8 +196,6 @@ Calls between `1 - can_thresh` and `meth_thresh` are classed as
 ambiguous: drawn as small gray reads-panel marks when
 `show_ambiguous = TRUE` (default) and always excluded from statistics.}
 
-\item{window}{Frequency window size in bp.}
-
 \item{panel_ratios}{Relative panel heights (6-element numeric). `NULL` for
 defaults.}
 
@@ -209,28 +203,40 @@ defaults.}
 
 \item{read_alpha}{Read backbone transparency.}
 
-\item{shape}{Global marker shape: `"circle"`, `"triangle"`, or `"square"`.}
+\item{shape}{Global marker shape family: `"circle"` (default), `"triangle"`,
+`"square"` or `"diamond"`. Modified marks render as the filled variant,
+canonical marks as the hollow one (circle = 19/1, triangle = 17/2,
+square = 15/0, diamond = 18/5). `meth_shape`/`unmeth_shape` override with
+exact pch values.}
 
 \item{colors}{Sample color vector (hex). Recycled if shorter than n_samples.}
 
 \item{labels}{Sample display labels. Defaults to BAM filenames.}
 
-\item{ymin}{Frequency panel y-axis lower bound.}
-
-\item{ymax}{Frequency panel y-axis upper bound. `NA` for auto.}
-
-\item{highlight}{Highlight region in `"chr:start-end"` format.}
+\item{ylim}{Frequency panel y-axis range as `c(min, max)` (like
+`plot_bigwig`). `NULL` (default) spans 0 to the data maximum; a negative
+lower bound such as `c(-0.05, 0.6)` buys headroom below the 0 line.
+Values outside the range are clamped flat.}
 
 \item{show_gene}{Show gene annotation panel.}
 
 \item{gtf_file}{Path to GTF/GFF annotation file (auto-indexed with tabix).}
 
-\item{smooth_window_size}{Smoothing window size. Auto if `NULL`.}
+\item{smooth_window_size}{Smoothing window size (default 100). On the
+BAM/extract paths the unit is mod-space positions (called sites), on the
+bedMethyl path it is a bp bin width. Smoothing is skipped when the window
+reaches the data length.}
 
-\item{smooth_window_step}{Sliding window step.}
+\item{smooth_window_step}{Sliding window step: spacing of window centres.
+1 (default) evaluates every position; `size/2` gives 50% overlap and half
+the points; `size` makes windows non-overlapping (cheapest on wide regions).}
 
-\item{smooth_func}{Window function: `"hanning"`, `"hamming"`,
-`"bartlett"`, `"blackman"`, or `"flat"`.}
+\item{smooth_func}{Window kernel (default `"hanning"`): a two-stage
+smoother — each window's raw frequency is `modified / (modified +
+canonical)` calls, then the frequency series is convolved with the kernel.
+`"hanning"` weights neighbours by a raised-cosine bell (centre-heavy),
+`"flat"` is a plain moving average; also `"hamming"`, `"bartlett"`,
+`"blackman"`.}
 
 \item{show_canonical}{Show canonical (unmodified) marks.}
 
@@ -281,10 +287,13 @@ coverage is redundant). Set `TRUE` to show it. No effect on BAM-path plots
 
 \item{hide_bed_label}{Hide BED annotation labels.}
 
-\item{highlight_regions}{Multiple highlight regions (file path, character
-vector, or comma-separated string of `"start-end"` pairs).}
+\item{highlight_regions}{Highlight regions: a character vector of
+`"chr:start-end"` / `"start-end"` strings (or comma-separated within one
+string), a BED file path, or a list of `c(start, end)` pairs. A `chr`
+prefix on a different chromosome is skipped with a warning.}
 
-\item{highlight_palette}{Highlight colour palette name.}
+\item{highlight_color}{Highlight fill colour (default `"#FFE066"`, matching
+`plot_bigwig`); a vector is recycled across regions.}
 
 \item{highlight_alpha}{Highlight fill transparency.}
 
@@ -362,17 +371,23 @@ always use the full read set.}
 
 \item{marker_alpha}{Marker transparency.}
 
-\item{can_marker_color}{Canonical marker colour.}
+\item{meth_shape}{Shape for modified marks: a pch integer (0-25) or a name
+(`"circle"`, `"triangle"`, `"square"`, `"diamond"`). `NULL` uses the
+filled variant of the global `shape` family; with several mod types
+shown together, `NULL` keeps the per-type registry shapes (with legend)
+and an explicit value collapses them to one uniform mark.}
 
-\item{meth_shape}{Shape for modified marks. `NULL` uses the global `shape`.}
+\item{unmeth_shape}{Shape for canonical (unmodified) marks: a pch integer
+(e.g. 1 hollow circle, 2 hollow triangle) or a name. `NULL` uses the
+hollow variant of the global `shape` family.}
 
-\item{unmeth_shape}{Shape for unmodified marks. `NULL` uses the global `shape`.}
+\item{meth_fill}{Fill colour for modified marks (visible on fillable pch
+21-25). `NULL` follows `meth_color`.}
 
-\item{meth_fill}{Fill colour for modified marks. `NULL` uses auto mod colours.}
+\item{unmeth_fill}{Fill colour for canonical marks; `NA` (default) keeps
+them hollow with the sample edge colour.}
 
-\item{unmeth_fill}{Fill colour for unmodified marks.}
-
-\item{meth_color}{Outline colour for modified marks. `NULL` uses auto.}
+\item{meth_color}{Colour for modified marks (default black).}
 
 \item{unmeth_alpha}{Transparency for unmodified marks.}
 

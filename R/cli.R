@@ -320,10 +320,6 @@ locus_specs <- function() {
       "Sample labels",
       category = "Basic"
     ),
-    flag_spec("--window", "window", "int", 100L,
-      "Frequency window bp",
-      validate = c(1, 1e7), category = "Basic"
-    ),
     flag_spec("--panel-ratios", "panel_ratios", "num_list", NULL,
       "Panel height ratios",
       category = "Basic"
@@ -337,20 +333,12 @@ locus_specs <- function() {
       validate = c(0, 1), category = "Basic"
     ),
     flag_spec("--shape", "shape", "str", "circle",
-      "Mod mark shape",
-      validate = c("circle", "triangle", "square"),
+      "Mod mark shape family (filled=modified, hollow=canonical)",
+      validate = c("circle", "triangle", "square", "diamond"),
       category = "Basic"
     ),
-    flag_spec("--ymin", "ymin", "num", 0,
-      "Freq track y-min",
-      category = "Basic"
-    ),
-    flag_spec("--ymax", "ymax", "num", NA_real_,
-      "Freq track y-max",
-      category = "Basic"
-    ),
-    flag_spec("--highlight", "highlight", "str", NULL,
-      "Highlight region (chr:start-end)",
+    flag_spec("--ylim", "ylim", "num_list", NULL,
+      "Freq track y range c(min,max), e.g. -0.05,0.6",
       category = "Basic"
     ),
     flag_spec("--no-gene", "no_gene", "flag", FALSE,
@@ -366,7 +354,7 @@ locus_specs <- function() {
       category = "Basic"
     ),
 
-    flag_spec("--smooth-window-size", "smooth_window_size", "int", NULL,
+    flag_spec("--smooth-window-size", "smooth_window_size", "int", 100L,
       "Smoothing window size",
       validate = c(2, 10000), category = "Smoothing"
     ),
@@ -499,12 +487,12 @@ locus_specs <- function() {
       "Hide BED labels",
       category = "Annotations"
     ),
-    flag_spec("--highlight-bed", "highlight_regions", "str", NULL,
-      "Multiple highlights from BED",
+    flag_spec("--highlight-region", "highlight_regions", "str", NULL,
+      "Highlight regions: chr:start-end,... or a BED file",
       category = "Annotations"
     ),
-    flag_spec("--highlight-palette", "highlight_palette", "str", "Blues",
-      "Highlight color palette",
+    flag_spec("--highlight-color", "highlight_color", "str", "#FFE066",
+      "Highlight fill color (recycled across regions)",
       category = "Annotations"
     ),
     flag_spec("--highlight-alpha", "highlight_alpha", "num", 0.25,
@@ -612,10 +600,6 @@ locus_specs <- function() {
       "Marker transparency",
       validate = c(0, 1), category = "Display"
     ),
-    flag_spec("--can-marker-color", "can_marker_color", "str", "#000000",
-      "Canonical marker color",
-      category = "Display"
-    ),
     flag_spec("--amb-color", "amb_color", "str", "#999999",
       "Ambiguous marker color",
       category = "Display"
@@ -629,23 +613,29 @@ locus_specs <- function() {
       validate = c(0, 1), category = "Display"
     ),
     flag_spec("--meth-shape", "meth_shape", "str", NULL,
-      "Modified mark shape",
-      validate = c("circle", "triangle", "square"), category = "Display"
+      "Modified mark shape (name or pch 0-25)",
+      validate = function(v)
+        v %in% c("circle", "triangle", "square", "diamond") ||
+        (grepl("^[0-9]+$", v) && as.integer(v) %in% 0:25),
+      category = "Display"
     ),
     flag_spec("--unmeth-shape", "unmeth_shape", "str", NULL,
-      "Unmodified mark shape",
-      validate = c("circle", "triangle", "square"), category = "Display"
+      "Unmodified mark shape (name or pch 0-25)",
+      validate = function(v)
+        v %in% c("circle", "triangle", "square", "diamond") ||
+        (grepl("^[0-9]+$", v) && as.integer(v) %in% 0:25),
+      category = "Display"
     ),
     flag_spec("--meth-fill", "meth_fill", "str", NULL,
       "Modified mark fill color",
       category = "Display"
     ),
-    flag_spec("--unmeth-fill", "unmeth_fill", "str", "#000000",
+    flag_spec("--unmeth-fill", "unmeth_fill", "str", NA_character_,
       "Unmodified mark fill color",
       category = "Display"
     ),
-    flag_spec("--meth-color", "meth_color", "str", NULL,
-      "Modified mark border color",
+    flag_spec("--meth-color", "meth_color", "str", "#000000",
+      "Modified mark color",
       category = "Display"
     ),
     flag_spec("--unmeth-alpha", "unmeth_alpha", "num", 0.45,
@@ -956,7 +946,7 @@ parse_locus_args <- function(args) {
   }
 
   # Scan only the positional prefix for chr:start-end — scanning flag VALUES
-  # too let e.g. --highlight chr1:100-200 hijack the main region
+  # too let e.g. --highlight-region chr1:100-200 hijack the main region
   if (opt_idx > 1L) {
     for (i in seq_len(opt_idx - 1L)) {
       if (grepl(":", args[i]) && grepl("-", args[i])) {
@@ -1074,7 +1064,7 @@ parse_locus_args <- function(args) {
   opt$output <- NULL
   opt$svg_output <- NULL
 
-  # Read --highlight-bed BED file into structured highlight regions
+  # Read a BED file given to --highlight-region into structured regions
   if (!is.null(opt$highlight_regions) && is.character(opt$highlight_regions) &&
       length(opt$highlight_regions) == 1 && file.exists(opt$highlight_regions)) {
     bed_df <- read_bed_annotations(opt$highlight_regions, chrom, r_start, r_end)
@@ -1096,7 +1086,7 @@ parse_locus_args <- function(args) {
   params$show_gene <- !opt$no_gene
   # Remove CLI-only keys not in plot_locus() signature
   cli_only <- c("no_gene", "min_prob",
-    "bw_files", "intervals_bed", "highlight_bed", "mark_region_str",
+    "bw_files", "intervals_bed", "mark_region_str",
     "output", "svg_output", "gene_name")
   for (k in cli_only) params[[k]] <- NULL
   params$output <- output

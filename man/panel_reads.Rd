@@ -36,15 +36,14 @@ panel_reads(
   newstyle_alpha = 0.8,
   read_marker_size = NULL,
   marker_alpha = 1,
-  SHAPE = 16L,
+  shape_family = "circle",
   meth_shape = NULL,
   unmeth_shape = NULL,
-  meth_color = NULL,
+  meth_color = "#000000",
   meth_fill = NULL,
-  unmeth_fill = "#000000",
+  unmeth_fill = NA,
   unmeth_alpha = 0.45,
   unmeth_size = NULL,
-  can_marker_color = "#000000",
   show_canonical = TRUE,
   show_ambiguous = TRUE,
   amb_color = "#999999",
@@ -83,15 +82,14 @@ panel_reads(
 
 \item{read_marker_size, marker_alpha}{Mod marker size and alpha.}
 
-\item{SHAPE}{Mapped shape integer for modified marks.}
+\item{shape_family}{Global marker shape family (see `plot_locus(shape)`).}
 
-\item{meth_shape, unmeth_shape}{Shape names ("circle","triangle","square").}
+\item{meth_shape, unmeth_shape}{Exact pch override for modified / canonical
+marks: pch integer or name; `NULL` uses the shape family variant.}
 
-\item{meth_color, meth_fill}{Uniform color overrides for modified marks.}
+\item{meth_color, meth_fill}{Uniform color/fill overrides for modified marks.}
 
 \item{unmeth_fill, unmeth_alpha, unmeth_size}{Canonical mark styling.}
-
-\item{can_marker_color}{Canonical mark color.}
 
 \item{show_canonical}{If FALSE, hide canonical marks.}
 

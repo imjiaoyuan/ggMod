@@ -69,7 +69,11 @@
 #' @param show_read_lines Draw read backbone lines.
 #' @param reads_mask Comma-separated intervals to mask reads (e.g.
 #'   `"1000-2000,3000-4000"`).
-#' @param shape Global marker shape: `"circle"`, `"triangle"`, or `"square"`.
+#' @param shape Global marker shape family: `"circle"` (default), `"triangle"`,
+#'   `"square"` or `"diamond"`. Modified marks render as the filled variant,
+#'   canonical marks as the hollow one (circle = 19/1, triangle = 17/2,
+#'   square = 15/0, diamond = 18/5). `meth_shape`/`unmeth_shape` override with
+#'   exact pch values.
 #' @param read_marker_size Modification marker size. Auto if `NULL`.
 #' @param marker_alpha Marker transparency.
 #' @param sample_box Logical; draw translucent per-sample background rectangles
@@ -87,14 +91,21 @@
 #' @param newstyle_size Mark size in `read_newstyle` mode. `NULL` scales from
 #'   `read_marker_size`.
 #' @param newstyle_alpha Mark transparency in `read_newstyle` mode.
-#' @param meth_shape Shape for modified marks. `NULL` uses the global `shape`.
-#' @param unmeth_shape Shape for unmodified marks. `NULL` uses the global `shape`.
-#' @param meth_fill Fill colour for modified marks. `NULL` uses auto mod colours.
-#' @param unmeth_fill Fill colour for unmodified marks.
-#' @param meth_color Outline colour for modified marks. `NULL` uses auto.
+#' @param meth_shape Shape for modified marks: a pch integer (0-25) or a name
+#'   (`"circle"`, `"triangle"`, `"square"`, `"diamond"`). `NULL` uses the
+#'   filled variant of the global `shape` family; with several mod types
+#'   shown together, `NULL` keeps the per-type registry shapes (with legend)
+#'   and an explicit value collapses them to one uniform mark.
+#' @param unmeth_shape Shape for canonical (unmodified) marks: a pch integer
+#'   (e.g. 1 hollow circle, 2 hollow triangle) or a name. `NULL` uses the
+#'   hollow variant of the global `shape` family.
+#' @param meth_fill Fill colour for modified marks (visible on fillable pch
+#'   21-25). `NULL` follows `meth_color`.
+#' @param unmeth_fill Fill colour for canonical marks; `NA` (default) keeps
+#'   them hollow with the sample edge colour.
+#' @param meth_color Colour for modified marks (default black).
 #' @param unmeth_alpha Transparency for unmodified marks.
 #' @param unmeth_size Size for unmodified marks. `NULL` uses `read_marker_size`.
-#' @param can_marker_color Canonical marker colour.
 #' @param sample_label_size Sample label font size.
 #' @param sample_label_family Sample label font family.
 #' @param sample_label_face Sample label font face (`"plain"`, `"bold"`,
@@ -111,15 +122,25 @@
 #'   meaningless and DNA-only).
 #' @param show_heatmap When \code{TRUE}, render smoothed panel as heatmap
 #'   (geom_tile) instead of line plot. Each sample gets a horizontal strip.
-#' @param smooth_window_size Smoothing window size. Auto if `NULL`.
-#' @param smooth_window_step Sliding window step.
-#' @param smooth_func Window function: `"hanning"`, `"hamming"`,
-#'   `"bartlett"`, `"blackman"`, or `"flat"`.
+#' @param smooth_window_size Smoothing window size (default 100). On the
+#'   BAM/extract paths the unit is mod-space positions (called sites), on the
+#'   bedMethyl path it is a bp bin width. Smoothing is skipped when the window
+#'   reaches the data length.
+#' @param smooth_window_step Sliding window step: spacing of window centres.
+#'   1 (default) evaluates every position; `size/2` gives 50% overlap and half
+#'   the points; `size` makes windows non-overlapping (cheapest on wide regions).
+#' @param smooth_func Window kernel (default `"hanning"`): a two-stage
+#'   smoother — each window's raw frequency is `modified / (modified +
+#'   canonical)` calls, then the frequency series is convolved with the kernel.
+#'   `"hanning"` weights neighbours by a raised-cosine bell (centre-heavy),
+#'   `"flat"` is a plain moving average; also `"hamming"`, `"bartlett"`,
+#'   `"blackman"`.
 #' @param smooth_alpha Smoothed line transparency.
 #' @param smooth_linewidth Smoothed line width.
-#' @param window Frequency window size in bp.
-#' @param ymin Frequency panel y-axis lower bound.
-#' @param ymax Frequency panel y-axis upper bound. `NA` for auto.
+#' @param ylim Frequency panel y-axis range as `c(min, max)` (like
+#'   `plot_bigwig`). `NULL` (default) spans 0 to the data maximum; a negative
+#'   lower bound such as `c(-0.05, 0.6)` buys headroom below the 0 line.
+#'   Values outside the range are clamped flat.
 #' @param mask_cutoff Minimum reads per position for the smoothed panel.
 #' @param nomask Skip low-coverage masking entirely.
 #' @param max_masked_frac Maximum allowable masked fraction per window
@@ -206,10 +227,12 @@
 #' @section Annotations:
 #' @param bed_file Path to BED annotation track.
 #' @param hide_bed_label Hide BED annotation labels.
-#' @param highlight Highlight region in `"chr:start-end"` format.
-#' @param highlight_regions Multiple highlight regions (file path, character
-#'   vector, or comma-separated string of `"start-end"` pairs).
-#' @param highlight_palette Highlight colour palette name.
+#' @param highlight_regions Highlight regions: a character vector of
+#'   `"chr:start-end"` / `"start-end"` strings (or comma-separated within one
+#'   string), a BED file path, or a list of `c(start, end)` pairs. A `chr`
+#'   prefix on a different chromosome is skipped with a warning.
+#' @param highlight_color Highlight fill colour (default `"#FFE066"`, matching
+#'   `plot_bigwig`); a vector is recycled across regions.
 #' @param highlight_alpha Highlight fill transparency.
 #'
 #' @section Motif filtering:
@@ -319,19 +342,16 @@ plot_locus <- function(
   mods = NULL,
   meth_thresh = 0.8,
   can_thresh = 0.8,
-  window = 100,
   panel_ratios = NULL,
   read_linewidth = 0.7,
   read_alpha = 0.55,
-  shape = c("circle", "triangle", "square"),
+  shape = c("circle", "triangle", "square", "diamond"),
   colors = NULL,
   labels = NULL,
-  ymin = 0,
-  ymax = NA_real_,
-  highlight = NULL,
+  ylim = NULL,
   show_gene = TRUE,
   gtf_file = NULL,
-  smooth_window_size = NULL,
+  smooth_window_size = 100,
   smooth_window_step = 1,
   smooth_func = c("hanning", "hamming", "bartlett", "blackman", "flat"),
   show_canonical = TRUE,
@@ -352,7 +372,7 @@ plot_locus <- function(
   bed_file = NULL,
   hide_bed_label = FALSE,
   highlight_regions = NULL,
-  highlight_palette = "highlight",
+  highlight_color = "#FFE066",
   highlight_alpha = 0.25,
   genes = NULL,
   hide_gene_labels = FALSE,
@@ -379,12 +399,11 @@ plot_locus <- function(
   gene_color = NULL,
   read_marker_size = NULL,
   marker_alpha = 1.0,
-  can_marker_color = "#000000",
   meth_shape = NULL,
   unmeth_shape = NULL,
   meth_fill = NULL,
-  unmeth_fill = "#000000",
-  meth_color = NULL,
+  unmeth_fill = NA,
+  meth_color = "#000000",
   unmeth_alpha = 0.45,
   unmeth_size = NULL,
   show_read_lines = TRUE,
@@ -457,7 +476,6 @@ plot_locus <- function(
   exon_filter = TRUE
 ) {
   shape <- match.arg(shape)
-  SHAPE <- c(circle = 16L, triangle = 17L, square = 15L)[shape]
   smooth_func <- match.arg(smooth_func)
   theme <- match.arg(theme)
   x_axis_pos <- match.arg(x_axis_position)
@@ -553,11 +571,13 @@ plot_locus <- function(
   if (is.null(parsed)) {
     stop("Invalid region format: '", region %||% "NULL", "'. Expected chr:start-end (e.g. chr8:105535000-105650000)")
   }
+  if (!is.null(ylim) &&
+      (length(ylim) != 2 || !all(is.finite(ylim)) || ylim[1] >= ylim[2])) {
+    stop("ylim must be c(min, max) with min < max, e.g. c(0, 0.6) or c(-0.05, 0.6)")
+  }
   # Declared-but-unimplemented placeholders: surface only when the user
   # actually sets a non-default value, not on every call (the working
   # phasing entry point is `phased`)
-  if (!identical(window, 100))
-    warning("`window` is not yet implemented; ignoring (see smooth_window_size).")
   if (!identical(color_by_hp, FALSE) || !identical(phasediff, FALSE) ||
       !is.null(color_by_phase))
     warning("color_by_hp/phasediff/color_by_phase are not yet implemented; ",
@@ -803,7 +823,7 @@ plot_locus <- function(
       # Methylation fraction is definitionally 0-1; default to a fixed 0-1 axis
       # (matches ). Auto-scaling to max(meth_frac) amplifies noise
       # and makes low-methylation regions look highly methylated.
-      if (is.na(ymax)) ymax <- 1
+      if (is.null(ylim)) ylim <- c(0, 1)
     }
     if (length(cov_list) > 0L) {
       coverage_data <- do.call(rbind, cov_list)
@@ -1405,9 +1425,8 @@ plot_locus <- function(
   }
 
   hilites <- parse_locus_highlights(
-    highlight = highlight, highlight_regions = highlight_regions,
-    highlight_palette = highlight_palette, chrom = chrom,
-    r_start = r_start, r_end = r_end
+    highlight_regions = highlight_regions, highlight_color = highlight_color,
+    chrom = chrom, r_start = r_start, r_end = r_end
   )
 
   # Coverage panel: one line per sample,  --plot_coverage style.
@@ -1580,18 +1599,22 @@ plot_locus <- function(
 
   y_smooth_base <- y_offsets[5]
 
-  # smax fallback: guard against divide-by-zero when smooth_data is empty
-  smax <- if (is.na(ymax)) 1 else ymax
+  # Frequency-axis bounds: ylim = c(min, max) is authoritative (like
+  # plot_bigwig); NULL means 0 to the data maximum. A negative lower bound
+  # just buys headroom below the 0 line. Data outside the range is clamped
+  # flat (the coord keeps clip = "off" for in-margin labels, same as bigwig).
+  y_lo <- if (is.null(ylim)) 0 else ylim[1]
+  smax <- if (is.null(ylim)) 1 else ylim[2]
   if (!is.null(smooth_data) && nrow(smooth_data) > 0) {
-    smax <- if (is.na(ymax)) max(smooth_data$meth_frac, na.rm = TRUE) else ymax
-    if (is.na(smax) || smax <= ymin) smax <- ymin + 1
-    smooth_data$meth_frac <- pmax(ymin, pmin(smax, smooth_data$meth_frac))
+    smax <- if (is.null(ylim)) max(smooth_data$meth_frac, na.rm = TRUE) else ylim[2]
+    if (is.na(smax) || smax <= y_lo) smax <- y_lo + 1
+    smooth_data$meth_frac <- pmax(y_lo, pmin(smax, smooth_data$meth_frac))
     if (!show_heatmap) {
       smooth_data$yplot <- y_smooth_base +
-        (smooth_data$meth_frac - ymin) / (smax - ymin) * smoothed_h
+        (smooth_data$meth_frac - y_lo) / (smax - y_lo) * smoothed_h
     }
   }
-  if (is.na(smax) || smax <= ymin) smax <- ymin + 1
+  if (is.na(smax) || smax <= y_lo) smax <- y_lo + 1
 
   y_rawstat_base <- y_offsets[4]
   if (show_raw_stat && nrow(combined_meth) > 0 && "probability" %in% names(combined_meth)) {
@@ -1663,7 +1686,7 @@ plot_locus <- function(
   if (show_smoothed) {
     sl <- panel_smooth(smooth_data, sample_order, labels, colors,
       r_start, r_end, y_smooth_base, y_smooth_base + smoothed_h,
-      ymin, smax, smoothed_h,
+      y_lo, smax, smoothed_h,
       frame_xlim = eff_xlim,
       hilites = smooth_hilites, highlight_alpha = highlight_alpha,
       show_heatmap = show_heatmap,
@@ -1713,10 +1736,10 @@ plot_locus <- function(
         base <- if (n_samples == 1) 2.0 else 1.5
         min(base, max(0.5, base * sqrt(120 / max(total_rows, 120))))
       }, marker_alpha = marker_alpha,
-      SHAPE = SHAPE, meth_shape = meth_shape, unmeth_shape = unmeth_shape,
+      shape_family = shape, meth_shape = meth_shape, unmeth_shape = unmeth_shape,
       meth_color = meth_color, meth_fill = meth_fill,
       unmeth_fill = unmeth_fill, unmeth_alpha = unmeth_alpha,
-      unmeth_size = unmeth_size, can_marker_color = can_marker_color,
+      unmeth_size = unmeth_size,
       show_canonical = show_canonical,
       show_ambiguous = show_ambiguous, amb_color = amb_color,
       amb_size = amb_size, amb_alpha = amb_alpha,
@@ -2223,6 +2246,14 @@ panel_raw_prob <- function(meth_data, r_start, r_end, yb, yt,
       fill = h$color, alpha = highlight_alpha)
   }
 
+  # Faint probability reference lines: y_rawstat maps probability 0-1 onto
+  # the yb-yt band, so the line at p sits at yb + p * (yt - yb).
+  for (p in pretty(c(0, 1), n = 4)) {
+    L[[length(L) + 1]] <- ggplot2::geom_hline(
+      yintercept = yb + p * (yt - yb),
+      color = if (p == 0) "#BBBBBB" else "#EEEEEE", linewidth = 0.15)
+  }
+
   raw_data <- meth_data[!is.na(meth_data$y_rawstat), , drop = FALSE]
   if (nrow(raw_data) > 0) {
     L[[length(L) + 1]] <- ggplot2::geom_point(
@@ -2507,11 +2538,11 @@ panel_genes <- function(gene_model, bed_data = NULL,
 #' @param read_linewidth,read_alpha,read_line_color,read_line_type Read backbone styling.
 #' @param show_read_lines If FALSE, hide read backbones.
 #' @param read_marker_size,marker_alpha Mod marker size and alpha.
-#' @param SHAPE Mapped shape integer for modified marks.
-#' @param meth_shape,unmeth_shape Shape names ("circle","triangle","square").
-#' @param meth_color,meth_fill Uniform color overrides for modified marks.
+#' @param shape_family Global marker shape family (see `plot_locus(shape)`).
+#' @param meth_shape,unmeth_shape Exact pch override for modified / canonical
+#'   marks: pch integer or name; `NULL` uses the shape family variant.
+#' @param meth_color,meth_fill Uniform color/fill overrides for modified marks.
 #' @param unmeth_fill,unmeth_alpha,unmeth_size Canonical mark styling.
-#' @param can_marker_color Canonical mark color.
 #' @param show_canonical If FALSE, hide canonical marks.
 #' @param sample_label_size,sample_label_family,sample_label_face,sample_label_angle Label styling.
 #' @param sample_label_position "left" or "none".
@@ -2542,11 +2573,10 @@ panel_reads <- function(all_data, sample_order, labels, colors,
     newstyle_size = NULL,
     newstyle_alpha = 0.8,
     read_marker_size = NULL, marker_alpha = 1,
-    SHAPE = 16L,
+    shape_family = "circle",
     meth_shape = NULL, unmeth_shape = NULL,
-    meth_color = NULL, meth_fill = NULL,
-    unmeth_fill = "#000000", unmeth_alpha = 0.45, unmeth_size = NULL,
-    can_marker_color = "#000000",
+    meth_color = "#000000", meth_fill = NULL,
+    unmeth_fill = NA, unmeth_alpha = 0.45, unmeth_size = NULL,
     show_canonical = TRUE,
     show_ambiguous = TRUE, amb_color = "#999999",
     amb_size = NULL, amb_alpha = 0.5,
@@ -2558,9 +2588,27 @@ panel_reads <- function(all_data, sample_order, labels, colors,
     no_text = FALSE) {
   L <- list()
 
-  SHAPE_MAP <- c(circle = 16L, triangle = 17L, square = 15L)
-  m_shape <- if (!is.null(meth_shape)) SHAPE_MAP[meth_shape] else SHAPE
-  u_shape <- if (!is.null(unmeth_shape)) SHAPE_MAP[unmeth_shape] else 1L
+  # Marker shape resolution: `shape_family` picks a filled/hollow pch pair
+  # (modified = filled, canonical = hollow); meth_shape/unmeth_shape override
+  # with an exact pch — either an integer (0-25) or a name resolved to its
+  # standard filled variant.
+  SHAPE_FAMILY <- list(circle = c(19L, 1L), triangle = c(17L, 2L),
+                       square = c(15L, 0L), diamond = c(18L, 5L))
+  NAME_TO_PCH <- c(circle = 16L, triangle = 17L, square = 15L, diamond = 18L)
+  resolve_shape <- function(val, fallback) {
+    if (is.null(val)) return(fallback)
+    if (is.numeric(val)) return(as.integer(val))
+    key <- tolower(val[1])
+    # the CLI passes numeric flags as strings ("17")
+    if (grepl("^[0-9]+$", key)) return(as.integer(key))
+    hit <- unname(NAME_TO_PCH[match(key, names(NAME_TO_PCH))])
+    if (is.na(hit))
+      stop("unknown shape name: ", val, " (use circle/triangle/square/diamond or a pch integer)")
+    hit
+  }
+  fam <- SHAPE_FAMILY[[shape_family]]
+  m_shape <- resolve_shape(meth_shape, fam[1])
+  u_shape <- resolve_shape(unmeth_shape, fam[2])
   marker_size <- read_marker_size %||% 2
   u_size <- if (!is.null(unmeth_size)) unmeth_size else marker_size * 0.65
 
@@ -2708,7 +2756,7 @@ panel_reads <- function(all_data, sample_order, labels, colors,
       }
     } else {
       # Default rendering: -style
-      # Step 1 — canonical (unmodified) marks: hollow circles with sample edge colour
+      # Step 1 — canonical (unmodified) marks: hollow, sample edge colour
       meth_can <- combined_marks[combined_marks$call == "canonical", , drop = FALSE]
       if (show_canonical && nrow(meth_can) > 0) {
         meth_can$edge_color <- colors[match(meth_can$sample, labels)]
@@ -2717,7 +2765,7 @@ panel_reads <- function(all_data, sample_order, labels, colors,
           ggplot2::aes(x = .data$pos, y = .data$yplot),
           color = meth_can$edge_color,
           size = u_size, alpha = unmeth_alpha,
-          shape = 1L, fill = NA, stroke = 0.5)
+          shape = u_shape, fill = unmeth_fill, stroke = 0.5)
       }
 
       # Between-threshold marks: small solid gray dots, never in statistics
@@ -2730,10 +2778,12 @@ panel_reads <- function(all_data, sample_order, labels, colors,
           shape = 19L, color = amb_color)
       }
 
-      # Step 2 — modified marks: black filled, shape-differentiated by mod type
+      # Step 2 — modified marks: filled, shape-differentiated by mod type when
+      # several mods are shown together (registry shapes + legend); an explicit
+      # meth_shape collapses all types to one uniform mark.
       meth_mod <- combined_marks[combined_marks$call == "modified", , drop = FALSE]
       if (nrow(meth_mod) > 0) {
-        if (multi_mod) {
+        if (multi_mod && is.null(meth_shape)) {
           meth_mod$mod_name <- factor(meth_mod$mod_name,
             levels = intersect(names(mod_colors), unique(meth_mod$mod_name)))
           shapes <- mod_shapes[levels(meth_mod$mod_name)]
@@ -2743,7 +2793,7 @@ panel_reads <- function(all_data, sample_order, labels, colors,
             data = meth_mod,
             ggplot2::aes(x = .data$pos, y = .data$yplot, shape = .data$mod_name),
             size = marker_size * 0.55, alpha = marker_alpha,
-            color = "#000000", fill = "#000000")
+            color = meth_color, fill = meth_fill %||% meth_color)
           L[[length(L) + 1]] <- ggplot2::scale_shape_manual(
             values = shapes, name = "Modification", drop = TRUE,
             )
@@ -2752,7 +2802,8 @@ panel_reads <- function(all_data, sample_order, labels, colors,
             data = meth_mod,
             ggplot2::aes(x = .data$pos, y = .data$yplot),
             size = marker_size * 0.55, alpha = marker_alpha,
-            shape = 19L, color = "#000000")
+            shape = m_shape, color = meth_color,
+            fill = meth_fill %||% meth_color)
         }
       }
     }
@@ -2829,68 +2880,52 @@ panel_reads <- function(all_data, sample_order, labels, colors,
 
 # ---- plot_locus private helpers (factored from the body) ----
 
-# Parse highlight specifiers (single string / file / CSV / list) into a uniform
-# list of data.frame(start, end, color).
-parse_locus_highlights <- function(highlight = NULL, highlight_regions = NULL,
-                                    highlight_palette = "Set1",
+# Parse highlight specifiers (character vector / CSV string / BED file / list
+# of c(start, end) pairs) into a uniform list of data.frame(start, end, color).
+parse_locus_highlights <- function(highlight_regions = NULL,
+                                    highlight_color = "#FFE066",
                                     chrom = NULL, r_start = NULL, r_end = NULL) {
-  hilites <- list()
-  if (!is.null(highlight)) {
-    # Backward compat: single highlight string "chr:start-end"
-    parts <- strsplit(highlight, ":")[[1]]
-    if (length(parts) == 2) {
-      coords <- as.integer(strsplit(parts[2], "-")[[1]])
-      if (!any(is.na(coords))) {
-        hilites[[length(hilites) + 1]] <- data.frame(
-          start = coords[1], end = coords[2],
-          color = palette_colors(highlight_palette, 1)[1],
-          stringsAsFactors = FALSE
-        )
+  if (is.null(highlight_regions)) return(list())
+
+  ranges <- list()
+  if (is.character(highlight_regions)) {
+    if (length(highlight_regions) == 1 && file.exists(highlight_regions)) {
+      bed_df <- read_bed_annotations(highlight_regions, chrom, r_start, r_end)
+      if (nrow(bed_df) > 0) {
+        ranges <- lapply(seq_len(nrow(bed_df)),
+          function(i) c(bed_df$start[i], bed_df$end[i]))
       }
-    }
-  }
-  if (!is.null(highlight_regions)) {
-    if (is.character(highlight_regions)) {
-      # If it's a single file path, read as BED
-      if (length(highlight_regions) == 1 && file.exists(highlight_regions)) {
-        bed_df <- read_bed_annotations(highlight_regions, chrom, r_start, r_end)
-        if (nrow(bed_df) > 0) {
-          hl_colors <- palette_colors(highlight_palette, nrow(bed_df))
-          for (i in seq_len(nrow(bed_df))) {
-            hilites[[length(hilites) + 1]] <- data.frame(
-              start = bed_df$start[i], end = bed_df$end[i],
-              color = hl_colors[i], stringsAsFactors = FALSE
-            )
-          }
+    } else {
+      # Any number of "chr:start-end" / "start-end" tokens, given either as a
+      # character vector or comma-separated within each element.
+      tokens <- trimws(unlist(strsplit(highlight_regions, ",")))
+      for (tk in tokens) {
+        if (!nzchar(tk)) next
+        parts <- strsplit(tk, ":")[[1]]
+        if (length(parts) == 2 && !identical(parts[1], chrom)) {
+          warning("highlight region '", tk, "' is on chromosome '", parts[1],
+            "' but the plotted region is on '", chrom, "'; skipping")
+          next
         }
-      } else {
-        # Comma-separated list of "start-end" or "chr:start-end"
-        regions <- strsplit(highlight_regions, ",")[[1]]
-        hl_colors <- palette_colors(highlight_palette, length(regions))
-        for (i in seq_along(regions)) {
-          r <- regions[i]
-          if (grepl(":", r)) r <- strsplit(r, ":")[[1]][2]
-          coords <- as.integer(strsplit(r, "-")[[1]])
-          if (!any(is.na(coords)) && coords[1] < coords[2]) {
-            hilites[[length(hilites) + 1]] <- data.frame(
-              start = coords[1], end = coords[2], color = hl_colors[i],
-              stringsAsFactors = FALSE
-            )
-          }
+        if (length(parts) > 1) tk <- parts[2]
+        coords <- suppressWarnings(as.integer(strsplit(tk, "-")[[1]]))
+        if (length(coords) == 2 && !anyNA(coords) && coords[1] < coords[2]) {
+          ranges[[length(ranges) + 1]] <- coords
+        } else {
+          warning("invalid highlight region '", tk,
+            "' (expected start-end with start < end); skipping")
         }
       }
-    } else if (is.list(highlight_regions)) {
-      hl_colors <- palette_colors(highlight_palette, length(highlight_regions))
-      for (i in seq_along(highlight_regions)) {
-        h <- highlight_regions[[i]]
-        hilites[[length(hilites) + 1]] <- data.frame(
-          start = h[1], end = h[2], color = hl_colors[i],
-          stringsAsFactors = FALSE
-        )
-      }
     }
+  } else if (is.list(highlight_regions)) {
+    ranges <- highlight_regions
   }
-  hilites
+
+  cols <- rep_len(highlight_color, length(ranges))
+  Map(function(rng, col)
+    data.frame(start = rng[1], end = rng[2], color = col,
+               stringsAsFactors = FALSE),
+    ranges, cols)
 }
 
 

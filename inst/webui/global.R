@@ -879,7 +879,7 @@ default_state <- function() {
       bam_files = DEFAULT_BAM, gtf_file = DEFAULT_GTF,
       mods = "5mC", rna_mode = FALSE,
       meth_thresh = 0.8, can_thresh = 0.8, min_mapq = 0L,
-      motif = "", smooth_func = "hanning", smooth_window_size = 500,
+      motif = "", smooth_func = "hanning", smooth_window_size = 100,
       utr_height_ratio = 0.5,
       theme = "classic", color_preset = "default",
       show_gene = TRUE, show_smoothed = TRUE, show_read = TRUE,
