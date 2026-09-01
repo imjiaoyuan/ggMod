@@ -13,6 +13,7 @@ circos_gene_ring_layers(
   gene_colors = NULL,
   gene_label = TRUE,
   gene_label_size = 2.8,
+  base_size = 10,
   min_label_span = 0,
   scale_max = gy_top + 2,
   panel_width_in = 8

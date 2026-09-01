@@ -55,6 +55,7 @@ Collate:
     pl-haplotype.R
     pl-heatmap.R
     pl-link.R
+    pl-motif.R
     pl-qc.R
     pl-scatter.R
     pl-scoredist.R

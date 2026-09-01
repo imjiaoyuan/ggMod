@@ -60,8 +60,8 @@ test_that("plot_circos_bigwig renders rings, gene ring and labels", {
   fx <- chrm_fixtures()
   skip_if(is.null(fx), "chrM bigwig/GTF test data not available")
   p <- plot_circos_bigwig(fx$files, fx$region,
-    labels = c("NC fwd", "NC rev", "Treat1 fwd", "Treat1 rev"),
-    colors = c("#3B6FB6", "#D64550", "#3B6FB6", "#D64550"),
+    bw_labels = c("NC fwd", "NC rev", "Treat1 fwd", "Treat1 rev"),
+    bw_colors = c("#3B6FB6", "#D64550", "#3B6FB6", "#D64550"),
     gtf_file = fx$gtf)
   expect_s3_class(p, "ggplot")
   expect_equal(attr(p, "width"), 8)
@@ -79,11 +79,11 @@ test_that("plot_circos_bigwig supports variants without error", {
   for (args in list(
     list(label_position = "center"),
     list(label_position = "none"),
-    list(track_type = "line", shared_scale = TRUE),
+    list(circos_type = "line", y_scale = "fixed"),
     list(ring_gap = 0.9, ring_width = 2, inner_radius = 3),
-    list(colors = c("#3B6FB6", "#D64550")),   # recycled to 4 tracks
+    list(bw_colors = c("#3B6FB6", "#D64550")),   # recycled to 4 tracks
     list(gene_color = "#443983"),
-    list(ylim = 0.5, bin_size = 200)
+    list(ylim = 0.5, binSize = 200)
   )) {
     expect_s3_class(do.call(plot_circos_bigwig,
       c(list(bw_files = fx$files, region = fx$region,

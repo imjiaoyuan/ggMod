@@ -2,6 +2,7 @@
 export(plot_locus)
 export(plot_circos)
 export(plot_circos_bigwig)
+export(plot_motif)
 
 # Data input/output
 export(read_mod_bam)

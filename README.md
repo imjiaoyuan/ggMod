@@ -1196,17 +1196,27 @@ plot_circos(bam, region = "chr19:56160000-56200000", mods = "5mC", gtf_file = gt
 
 ![circos](docs/assets/circos.webp)
 
-When the data is aggregate signal rather than per-read calls, `plot_circos_bigwig()` stacks one ring per bigWig inside a per-gene-coloured annotation ring. The classic use case is strand-specific coverage over the mitochondrial genome: pass the four strand bigwigs with forward tracks in blue and reverse in red, and the first file becomes the outermost ring with bars growing toward the centre while later files stack inward.
+When the data is aggregate signal rather than per-read calls, `plot_circos_bigwig()` stacks one ring per bigWig inside a per-gene-coloured annotation ring. The classic use case is strand-specific coverage over the mitochondrial genome: pass the four strand bigwigs with forward tracks in blue and reverse in red, and the first file becomes the outermost ring with bars anchored at each ring's inner edge and growing outward (away from the centre) while later files stack inward.
 
 ```r
 plot_circos_bigwig(c(nc_fwd, nc_rev, treat_fwd, treat_rev),
   region = "chrM:1-16299",
-  labels = c("NC fwd", "NC rev", "Treat1 fwd", "Treat1 rev"),
-  colors = c("#3B6FB6", "#D64550", "#3B6FB6", "#D64550"),
+  bw_labels = c("NC fwd", "NC rev", "Treat1 fwd", "Treat1 rev"),
+  bw_colors = c("#3B6FB6", "#D64550", "#3B6FB6", "#D64550"),
   gtf_file = mm10_gtf)
 ```
 
-Track labels stack down the centre of the circle in the track colours by default (`label_position = "center"`); `label_position = "radial"` moves them to the ring's start angle instead, `"none"` drops them, and `label_colors` decouples label colour from track colour. Gene names stay horizontal and upright outside the ring, each docked at the smallest radius where its whole text box clears the figure: horizontal text near the 3 and 9 o'clock spokes is pushed outward by half its width (a leader tick ties it back to the gene block), while labels near the top and bottom sit close to the ring. Rings normalise to their own maximum so each fills its width, which makes shape comparisons easy but hides absolute differences; `shared_scale = TRUE` rescales every ring by the global maximum instead, and `ylim` caps scores before either. For smoother rings switch `track_type` to `"line"`, and when a track is finer than the plot needs, `bin_size` re-aggregates it in bases. The geometry is fully exposed: `inner_radius` anchors the innermost ring, `ring_width` is how far bars may grow inward, and `ring_gap` separates consecutive rings, so a dense stack can be spread with `ring_gap = 0.8` without touching the data. Gene fills come from `gene_palette` per gene (or a single `gene_color`), genes narrower than 1.5 percent of the region skip their labels to keep a 37-gene mito genome readable, and UCSC `chrM` coordinates pick up Ensembl `MT` records automatically. Region strings should use the true chromosome span, because bigWig headers can over-declare mito lengths and a query running past the data silently drops to coarser zoom bins.
+Track labels stack down the centre of the circle in the track colours by default (`label_position = "center"`); `label_position = "radial"` moves them to the ring's start angle instead, `"none"` drops them, and `label_colors` decouples label colour from track colour. Gene names stay horizontal and upright outside the ring, each docked at the smallest radius where its whole text box clears the figure: horizontal text near the 3 and 9 o'clock spokes is pushed outward by half its width (a leader tick ties it back to the gene block), while labels near the top and bottom sit close to the ring. Rings normalise to their own maximum so each fills its width, which makes shape comparisons easy but hides absolute differences; `y_scale = "fixed"` rescales every ring by the global maximum instead, and `ylim` caps scores before either. For smoother rings switch `circos_type` to `"line"`, and when a track is finer than the plot needs, `binSize` re-aggregates it in bases. The geometry is fully exposed: `inner_radius` anchors the innermost ring, `ring_width` is how far bars may grow outward from each ring's inner edge, and `ring_gap` separates consecutive rings, so a dense stack can be spread with `ring_gap = 0.8` without touching the data. `bw_order` lists ring labels in display order (first = outermost), `show_ylim` (default TRUE) prints each ring's maximum at the top spoke, `back_color`/`back_alpha` shade the figure background (off by default), and `base_size` scales all text (the former `gene_label_size`/`label_size` are removed). Gene fills come from `gene_palette` per gene (or a single `gene_color`), genes narrower than 1.5 percent of the region skip their labels to keep a 37-gene mito genome readable, and UCSC `chrM` coordinates pick up Ensembl `MT` records automatically. Region strings should use the true chromosome span, because bigWig headers can over-declare mito lengths and a query running past the data silently drops to coarser zoom bins.
+
+Directional motif sites on a linear axis (e.g. CTCF) are drawn by
+`plot_motif()` — `+` points right, `-` points left, and by default the two
+strands split into separate rows:
+
+```r
+plot_motif("ctcf_motifs.bed6", region = "chr19:56170000-56200000",
+           motif_labels = "CTCF", motif_strand = "both",
+           motif_colors = c("+" = "#E41A1C", "-" = "#377EB8"))
+```
 
 ## QC plots
 
@@ -1341,8 +1351,8 @@ attached width/height attributes.
   Defaults 0.8/0.8. `auto_threshold()` estimates both from the score
   distribution.
 - **Circular signal rings.** `plot_circos_bigwig()` stacks one ring per
-  bigWig, bars growing inward from each ring's outer edge, and scales each
-  ring to its own maximum unless `shared_scale = TRUE` imposes the global
+  bigWig, bars growing outward from each ring's inner edge, and scales each
+  ring to its own maximum unless `y_scale = "fixed"` imposes the global
   one; `ylim` clamps beforehand. UCSC `chrM` queries resolve Ensembl `MT`
   GTF records automatically.
 - **Mod-space.** Genomic coordinates compress to the dense rank of called

@@ -1,6 +1,6 @@
 # Module Reference
 
-ggMod's R source is organised into **40 files** across **6 prefix groups** plus three standalone files (`const.R`, `RcppExports.R`, `cli.R`). Each prefix is one responsibility. The C sources live under `src/` (18 files, pure R C API, no Rcpp).
+ggMod's R source is organised into **41 files** across **6 prefix groups** plus three standalone files (`const.R`, `RcppExports.R`, `cli.R`). Each prefix is one responsibility. The C sources live under `src/` (18 files, pure R C API, no Rcpp).
 
 | Prefix | Role | Files |
 |--------|------|-------|
@@ -9,7 +9,7 @@ ggMod's R source is organised into **40 files** across **6 prefix groups** plus 
 | `proc-*` | Extraction, pipeline orchestration, haplotype phasing | 2 |
 | `calc-*` | Computation: segmeth aggregation, wgmeth genome-wide output | 2 |
 | `xfm-*` | Mod-space transforms, sliding-window smoothing | 2 |
-| `pl-*` | Plotting, themes, QC, composable layers, panels | 17 |
+| `pl-*` | Plotting, themes, QC, composable layers, panels | 18 |
 
 Functions marked `@keywords internal` are not exported — call them via `ggMod:::name()` only for debugging.
 
@@ -191,6 +191,7 @@ plot_bigwig(bw_files, chrom, start, end, ...)                     # multi-track 
 plot_bigwig_grid(regions, genes, bw_files, gtf_file, ...)         # multi-region/gene grid
 plot_bed(bed_files, bed_height, bed_labels, bed_space, ...)       # BED track
 plot_link(link_files, link_labels, link_colors, link_color_col, ...) # chromatin loop arcs
+plot_motif(motif_files, motif_style, motif_strand, ...)            # directional motif track
 plot_composite(bam_files, intervals, ...)                         # composite TE profile
 plot_segplot(segmeth_data, type, ...)                             # strip/violin/ridge
 plot_scoredist(bam_files, mods, ...)                              # probability density

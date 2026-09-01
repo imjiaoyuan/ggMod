@@ -7,8 +7,8 @@
 plot_circos(
   bam_files,
   region = NULL,
-  labels = NULL,
-  colors = NULL,
+  bw_labels = NULL,
+  bw_colors = NULL,
   mods = NULL,
   meth_thresh = 0.8,
   can_thresh = 0.8,
@@ -31,9 +31,11 @@ plot_circos(
 
 \item{region}{Genomic region in \code{"chr:start-end"} format.}
 
-\item{labels}{Sample display labels (default: file basenames).}
+\item{bw_labels}{Sample display labels (default: file basenames). Formerly
+\code{labels}.}
 
-\item{colors}{Sample colour vector (default: Set1 palette).}
+\item{bw_colors}{Sample colour vector (default: Set1 palette). Formerly
+\code{colors}.}
 
 \item{mods}{Modification types to display (e.g. \code{"5mC"}).}
 

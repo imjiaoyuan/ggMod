@@ -7,14 +7,16 @@
 plot_circos_bigwig(
   bw_files,
   region,
-  labels = NULL,
-  colors = NULL,
-  bin_size = NULL,
-  track_type = c("histogram", "line"),
-  track_alpha = 0.9,
-  track_linewidth = 0.5,
-  shared_scale = FALSE,
+  bw_labels = NULL,
+  bw_colors = NULL,
+  binSize = NULL,
+  circos_type = c("histogram", "line"),
+  circos_alpha = 0.9,
+  circos_linewidth = 0.5,
+  y_scale = c("free", "fixed"),
   ylim = NULL,
+  bw_order = NULL,
+  show_ylim = TRUE,
   inner_radius = 1.5,
   ring_width = 1.2,
   ring_gap = 0.4,
@@ -23,16 +25,18 @@ plot_circos_bigwig(
   genes = NULL,
   gene_palette = "tab10",
   gene_color = NULL,
-  gene_height = 1.2,
-  gene_gap = 0.5,
+  gene_ring_width = 1.2,
+  gene_ring_gap = 0.5,
   gene_label = TRUE,
-  gene_label_size = 2.4,
   label_position = c("center", "radial", "none"),
   label_colors = NULL,
-  label_size = 2.6,
+  back_color = NULL,
+  back_alpha = 0.15,
+  base_size = 10,
   theme = c("void", "bw", "minimal"),
   plot_width = 8,
-  plot_height = 8
+  plot_height = 8,
+  ...
 )
 }
 \arguments{
@@ -42,24 +46,34 @@ plot_circos_bigwig(
 chromosome span — bigWig headers may over-declare mito lengths, and a
 query running past the data silently falls back to coarser zoom bins.}
 
-\item{labels}{Track labels (default: file basenames without extension).}
+\item{bw_labels}{Track labels (default: file basenames without extension).
+Formerly \code{labels}.}
 
-\item{colors}{Track colours (default: Set1 palette, recycled).}
+\item{bw_colors}{Track colours (default: Set1 palette, recycled). Formerly
+\code{colors}.}
 
-\item{bin_size}{Aggregate to bins of this many bases before drawing
+\item{binSize}{Aggregate to bins of this many bases before drawing
 (default: reader's 100 bp binning).}
 
-\item{track_type}{\code{"histogram"} (filled bars) or \code{"line"}.}
+\item{circos_type}{\code{"histogram"} (filled bars) or \code{"line"}.
+Formerly \code{track_type}.}
 
-\item{track_alpha}{Bar/line transparency.}
+\item{circos_alpha}{Bar/line transparency. Formerly \code{track_alpha}.}
 
-\item{track_linewidth}{Line width in \code{"line"} mode.}
+\item{circos_linewidth}{Line width in \code{"line"} mode. Formerly
+\code{track_linewidth}.}
 
-\item{shared_scale}{\code{FALSE} (default) normalises each ring to its own
-maximum; \code{TRUE} scales all rings by the global maximum so heights
-compare across tracks.}
+\item{y_scale}{\code{"free"} (default) normalises each ring to its own
+maximum; \code{"fixed"} scales all rings by the global maximum so heights
+compare across tracks. Formerly \code{shared_scale} (logical).}
 
 \item{ylim}{Cap scores at this value before scaling.}
+
+\item{bw_order}{Character vector of \code{bw_labels} in desired ring display
+order (first = outermost ring).}
+
+\item{show_ylim}{Show each ring's maximum value at the ring start angle
+(default TRUE), mirroring \code{\link{plot_bigwig}}.}
 
 \item{inner_radius}{Radius of the innermost ring's inner edge.}
 
@@ -78,19 +92,25 @@ automatically (\code{chrM} matches \code{MT} records).}
 
 \item{gene_color}{Single fill override for every gene.}
 
-\item{gene_height}{Ring height; \code{gene_gap} separates it from the
-signal stack.}
+\item{gene_ring_width}{Ring height; \code{gene_ring_gap} separates it from
+the signal stack. Formerly \code{gene_height} / \code{gene_gap}.}
+
+\item{gene_ring_gap}{Radial gap between the gene ring and the signal stack.}
 
 \item{gene_label}{Label gene names outside the ring; genes narrower than
-1.5 percent of the region skip their label. \code{gene_label_size}
-scales the text.}
+1.5 percent of the region skip their label.}
 
 \item{label_position}{\code{"center"} (stacked down the circle's centre,
 default), \code{"radial"} (at the ring start angle), or \code{"none"}.}
 
 \item{label_colors}{Label colours (default: the track colours).}
 
-\item{label_size}{Label text size.}
+\item{back_color}{Background shading colour (\code{NULL} = no background,
+white). \code{back_alpha} is its transparency.}
+
+\item{back_alpha}{Background shading transparency.}
+
+\item{base_size}{Base font size for all text.}
 
 \item{theme}{ggplot2 theme name (\code{"void"}, \code{"bw"},
 \code{"minimal"}).}

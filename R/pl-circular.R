@@ -9,8 +9,10 @@
 #' @section Data input:
 #' @param bam_files Character vector of BAM file paths with MM/ML tags.
 #' @param region Genomic region in \code{"chr:start-end"} format.
-#' @param labels Sample display labels (default: file basenames).
-#' @param colors Sample colour vector (default: Set1 palette).
+#' @param bw_labels Sample display labels (default: file basenames). Formerly
+#'   \code{labels}.
+#' @param bw_colors Sample colour vector (default: Set1 palette). Formerly
+#'   \code{colors}.
 #' @param mods Modification types to display (e.g. \code{"5mC"}).
 #' @param meth_thresh Modified base probability threshold (0-1).
 #' @param can_thresh Canonical base probability threshold (0-1).
@@ -39,7 +41,7 @@
 #' @export
 plot_circos <- function(
     bam_files, region = NULL,
-    labels = NULL, colors = NULL,
+    bw_labels = NULL, bw_colors = NULL,
     mods = NULL,
     meth_thresh = 0.8, can_thresh = 0.8,
     show_genes = TRUE,
@@ -54,6 +56,15 @@ plot_circos <- function(
     plot_width = 8, plot_height = 8,
     ...
 ) {
+  dots <- list(...)
+  if (length(dots) > 0L) {
+    if (!is.null(dots$labels) && is.null(bw_labels)) {
+      warning("`labels` is deprecated; use `bw_labels`."); bw_labels <- dots$labels
+    }
+    if (!is.null(dots$colors) && is.null(bw_colors)) {
+      warning("`colors` is deprecated; use `bw_colors`."); bw_colors <- dots$colors
+    }
+  }
   # === 1. PARSE REGION ===
   if (is.null(region)) stop("Region is required (chr:start-end).")
   parsed <- parse_interval(region)
@@ -65,15 +76,15 @@ plot_circos <- function(
 
   # === 2. LOAD BAM DATA ===
   n_samples <- length(bam_files)
-  if (is.null(labels)) labels <- sub("\\.[Bb][Aa][Mm]$", "", basename(bam_files))
-  if (length(labels) != n_samples) {
-    labels <- rep(labels, length.out = n_samples)
+  if (is.null(bw_labels)) bw_labels <- sub("\\.[Bb][Aa][Mm]$", "", basename(bam_files))
+  if (length(bw_labels) != n_samples) {
+    bw_labels <- rep(bw_labels, length.out = n_samples)
   }
-  if (is.null(colors)) {
-    colors <- palette_colors("Set1", n_samples)
+  if (is.null(bw_colors)) {
+    bw_colors <- palette_colors("Set1", n_samples)
   }
-  if (length(colors) != n_samples) {
-    colors <- rep(colors, length.out = n_samples)
+  if (length(bw_colors) != n_samples) {
+    bw_colors <- rep(bw_colors, length.out = n_samples)
   }
 
   what_fields <- c("qname", "flag", "pos", "cigar", "seq")
@@ -127,8 +138,8 @@ plot_circos <- function(
     }
 
     all_data[[s]] <- list(
-      label   = labels[s],
-      color   = colors[s],
+      label   = bw_labels[s],
+      color   = bw_colors[s],
       reads   = packed,
       meth    = meth_df,
       n_reads = nrow(reads),
@@ -326,6 +337,7 @@ circos_gene_ring_layers <- function(gene_model, r_start, r_end,
                                     gene_colors = NULL,
                                     gene_label = TRUE,
                                     gene_label_size = 2.8,
+                                    base_size = 10,
                                     min_label_span = 0,
                                     scale_max = gy_top + 2,
                                     panel_width_in = 8) {
@@ -392,12 +404,12 @@ circos_gene_ring_layers <- function(gene_model, r_start, r_end,
       L[[length(L) + 1]] <- ggplot2::annotate("segment",
         x = gene_mid, xend = gene_mid,
         y = gy_top, yend = label_r - 0.12,
-        color = "#999999", linewidth = 0.25)
+        color = "#7A7A7A", linewidth = max(0.4, 0.05 * base_size))
       L[[length(L) + 1]] <- ggplot2::annotate("text",
         x     = gene_mid,
         y     = label_r,
         label = txt,
-        size  = gene_label_size,
+        size  = 0.28 * base_size,
         color = "#333333",
         hjust = 0.5,
         vjust = 0.5)
@@ -430,19 +442,27 @@ circos_gene_ring_layers <- function(gene_model, r_start, r_end,
 #' @param region Region in \code{"chr:start-end"} format. Use the true
 #'   chromosome span — bigWig headers may over-declare mito lengths, and a
 #'   query running past the data silently falls back to coarser zoom bins.
-#' @param labels Track labels (default: file basenames without extension).
-#' @param colors Track colours (default: Set1 palette, recycled).
-#' @param bin_size Aggregate to bins of this many bases before drawing
+#' @param bw_labels Track labels (default: file basenames without extension).
+#'   Formerly \code{labels}.
+#' @param bw_colors Track colours (default: Set1 palette, recycled). Formerly
+#'   \code{colors}.
+#' @param binSize Aggregate to bins of this many bases before drawing
 #'   (default: reader's 100 bp binning).
 #'
 #' @section Signal rings:
-#' @param track_type \code{"histogram"} (filled bars) or \code{"line"}.
-#' @param track_alpha Bar/line transparency.
-#' @param track_linewidth Line width in \code{"line"} mode.
-#' @param shared_scale \code{FALSE} (default) normalises each ring to its own
-#'   maximum; \code{TRUE} scales all rings by the global maximum so heights
-#'   compare across tracks.
+#' @param circos_type \code{"histogram"} (filled bars) or \code{"line"}.
+#'   Formerly \code{track_type}.
+#' @param circos_alpha Bar/line transparency. Formerly \code{track_alpha}.
+#' @param circos_linewidth Line width in \code{"line"} mode. Formerly
+#'   \code{track_linewidth}.
+#' @param y_scale \code{"free"} (default) normalises each ring to its own
+#'   maximum; \code{"fixed"} scales all rings by the global maximum so heights
+#'   compare across tracks. Formerly \code{shared_scale} (logical).
 #' @param ylim Cap scores at this value before scaling.
+#' @param bw_order Character vector of \code{bw_labels} in desired ring display
+#'   order (first = outermost ring).
+#' @param show_ylim Show each ring's maximum value at the ring start angle
+#'   (default TRUE), mirroring \code{\link{plot_bigwig}}.
 #'
 #' @section Ring geometry:
 #' @param inner_radius Radius of the innermost ring's inner edge.
@@ -456,17 +476,20 @@ circos_gene_ring_layers <- function(gene_model, r_start, r_end,
 #' @param genes Gene names to keep (default: all in region).
 #' @param gene_palette Qualitative palette for per-gene fills.
 #' @param gene_color Single fill override for every gene.
-#' @param gene_height Ring height; \code{gene_gap} separates it from the
-#'   signal stack.
+#' @param gene_ring_width Ring height; \code{gene_ring_gap} separates it from
+#'   the signal stack. Formerly \code{gene_height} / \code{gene_gap}.
+#' @param gene_ring_gap Radial gap between the gene ring and the signal stack.
 #' @param gene_label Label gene names outside the ring; genes narrower than
-#'   1.5 percent of the region skip their label. \code{gene_label_size}
-#'   scales the text.
+#'   1.5 percent of the region skip their label.
 #'
 #' @section Track labels:
 #' @param label_position \code{"center"} (stacked down the circle's centre,
 #'   default), \code{"radial"} (at the ring start angle), or \code{"none"}.
 #' @param label_colors Label colours (default: the track colours).
-#' @param label_size Label text size.
+#' @param back_color Background shading colour (\code{NULL} = no background,
+#'   white). \code{back_alpha} is its transparency.
+#' @param back_alpha Background shading transparency.
+#' @param base_size Base font size for all text.
 #'
 #' @section Layout:
 #' @param theme ggplot2 theme name (\code{"void"}, \code{"bw"},
@@ -479,23 +502,59 @@ circos_gene_ring_layers <- function(gene_model, r_start, r_end,
 #' @export
 plot_circos_bigwig <- function(
     bw_files, region,
-    labels = NULL, colors = NULL,
-    bin_size = NULL,
-    track_type = c("histogram", "line"),
-    track_alpha = 0.9, track_linewidth = 0.5,
-    shared_scale = FALSE, ylim = NULL,
+    bw_labels = NULL, bw_colors = NULL,
+    binSize = NULL,
+    circos_type = c("histogram", "line"),
+    circos_alpha = 0.9, circos_linewidth = 0.5,
+    y_scale = c("free", "fixed"), ylim = NULL,
+    bw_order = NULL, show_ylim = TRUE,
     inner_radius = 1.5, ring_width = 1.2, ring_gap = 0.4,
     show_genes = TRUE, gtf_file = NULL, genes = NULL,
     gene_palette = "tab10", gene_color = NULL,
-    gene_height = 1.2, gene_gap = 0.5,
-    gene_label = TRUE, gene_label_size = 2.4,
+    gene_ring_width = 1.2, gene_ring_gap = 0.5,
+    gene_label = TRUE,
     label_position = c("center", "radial", "none"),
-    label_colors = NULL, label_size = 2.6,
+    label_colors = NULL,
+    back_color = NULL, back_alpha = 0.15,
+    base_size = 10,
     theme = c("void", "bw", "minimal"),
-    plot_width = 8, plot_height = 8
+    plot_width = 8, plot_height = 8,
+    ...
 ) {
-  track_type <- match.arg(track_type)
+  dots <- list(...)
+  if (length(dots) > 0L) {
+    if (!is.null(dots$labels) && is.null(bw_labels)) {
+      warning("`labels` is deprecated; use `bw_labels`."); bw_labels <- dots$labels
+    }
+    if (!is.null(dots$colors) && is.null(bw_colors)) {
+      warning("`colors` is deprecated; use `bw_colors`."); bw_colors <- dots$colors
+    }
+    if (!is.null(dots$bin_size) && is.null(binSize)) {
+      warning("`bin_size` is deprecated; use `binSize`."); binSize <- dots$bin_size
+    }
+    if (!is.null(dots$shared_scale) && missing(y_scale)) {
+      warning("`shared_scale` is deprecated; use `y_scale`.")
+      y_scale <- if (isTRUE(dots$shared_scale)) "fixed" else "free"
+    }
+    if (!is.null(dots$track_type) && missing(circos_type)) {
+      warning("`track_type` is deprecated; use `circos_type`."); circos_type <- dots$track_type
+    }
+    if (!is.null(dots$track_alpha) && missing(circos_alpha)) {
+      warning("`track_alpha` is deprecated; use `circos_alpha`."); circos_alpha <- dots$track_alpha
+    }
+    if (!is.null(dots$track_linewidth) && missing(circos_linewidth)) {
+      warning("`track_linewidth` is deprecated; use `circos_linewidth`."); circos_linewidth <- dots$track_linewidth
+    }
+    if (!is.null(dots$gene_height) && missing(gene_ring_width)) {
+      warning("`gene_height` is deprecated; use `gene_ring_width`."); gene_ring_width <- dots$gene_height
+    }
+    if (!is.null(dots$gene_gap) && missing(gene_ring_gap)) {
+      warning("`gene_gap` is deprecated; use `gene_ring_gap`."); gene_ring_gap <- dots$gene_gap
+    }
+  }
+  circos_type <- match.arg(circos_type)
   label_position <- match.arg(label_position)
+  y_scale <- match.arg(y_scale)
   theme <- match.arg(theme)
 
   # === 1. REGION AND TRACKS ===
@@ -510,16 +569,29 @@ plot_circos_bigwig <- function(
 
   n <- length(bw_files)
   if (n == 0L) stop("bw_files is empty.")
-  if (is.null(labels))
-    labels <- sub("\\.(bw|bigwig)$", "", basename(bw_files), ignore.case = TRUE)
-  labels <- rep(labels, length.out = n)
-  if (is.null(colors)) colors <- palette_colors("Set1", n)
-  colors <- rep(colors, length.out = n)
-  if (is.null(label_colors)) label_colors <- colors
+  if (is.null(bw_labels))
+    bw_labels <- sub("\\.(bw|bigwig)$", "", basename(bw_files), ignore.case = TRUE)
+  bw_labels <- rep(bw_labels, length.out = n)
+  if (is.null(bw_colors)) bw_colors <- palette_colors("Set1", n)
+  bw_colors <- rep(bw_colors, length.out = n)
+  if (is.null(label_colors)) label_colors <- bw_colors
   label_colors <- rep(label_colors, length.out = n)
 
-  bins_n <- if (is.null(bin_size) || bin_size <= 0) NULL
-    else min(max(ceiling(width / bin_size), 1L), 10000L)
+  # bw_order lists ring labels (first = outermost). Reorder files/labels so
+  # ring index i holds bw_order[i] on the outer→inner radius.
+  if (!is.null(bw_order)) {
+    idx <- match(bw_order, bw_labels)
+    if (anyNA(idx)) {
+      stop("bw_order names not present in bw_labels: ",
+           paste(bw_order[is.na(idx)], collapse = ", "))
+    }
+    bw_files  <- bw_files[idx]
+    bw_labels <- bw_labels[idx]
+    bw_colors <- bw_colors[idx]
+  }
+
+  bins_n <- if (is.null(binSize) || binSize <= 0) NULL
+    else min(max(ceiling(width / binSize), 1L), 10000L)
 
   tracks <- vector("list", n)
   for (i in seq_len(n)) {
@@ -540,16 +612,17 @@ plot_circos_bigwig <- function(
 
   # === 2. SCALES ===
   max_per_track <- vapply(tracks, function(d) max(d$score, na.rm = TRUE), 0)
-  scale_max <- rep(if (isTRUE(shared_scale)) max(max_per_track)
+  scale_max <- rep(if (isTRUE(y_scale == "fixed")) max(max_per_track)
                    else max_per_track, length.out = n)
 
   # === 3. RADIAL LAYOUT ===
-  # Ring i (first file = i = 1) is the OUTERMOST signal ring; bars grow
-  # inward from each ring's outer edge R_i toward the center.
+  # Ring i (first file = i = 1) is the OUTERMOST signal ring; bars are
+  # anchored at each ring's inner edge and grow OUTWARD (away from the
+  # center), matching the reference "opening outward" convention.
   ring_outer <- vapply(seq_len(n), function(i)
     inner_radius + (n - i) * (ring_width + ring_gap) + ring_width, 0)
-  gene_inner <- inner_radius + n * ring_width + (n - 1) * ring_gap + gene_gap
-  gene_outer <- gene_inner + gene_height
+  gene_inner <- inner_radius + n * ring_width + (n - 1) * ring_gap + gene_ring_gap
+  gene_outer <- gene_inner + gene_ring_width
   max_radius <- if (show_genes && !is.null(gtf_file)) gene_outer else
     inner_radius + n * ring_width + (n - 1) * ring_gap
   max_radius <- max_radius + 1.5  # outward room for staggered gene labels
@@ -562,6 +635,15 @@ plot_circos_bigwig <- function(
   # === 5. LAYERS ===
   L <- list()
 
+  # Background shading (drawn first so rings sit on top). A full disc rect in
+  # polar space fills the plot; NULL (default) leaves a plain white figure.
+  if (!is.null(back_color)) {
+    L[[length(L) + 1]] <- ggplot2::annotate("rect",
+      xmin = r_start, xmax = r_end,
+      ymin = 0, ymax = max_radius,
+      fill = back_color, alpha = back_alpha, color = NA)
+  }
+
   for (i in seq_len(n)) {
     d <- tracks[[i]]
     R_i <- ring_outer[i]
@@ -570,37 +652,51 @@ plot_circos_bigwig <- function(
     L[[length(L) + 1]] <- ggplot2::annotate("rect",
       xmin = r_start, xmax = r_end,
       ymin = R_i - ring_width, ymax = R_i,
-      fill = colors[i], alpha = 0.07, color = NA)
+      fill = bw_colors[i], alpha = 0.07, color = NA)
     frac <- if (scale_max[i] > 0) d$score / scale_max[i] else rep(0, nrow(d))
 
-    if (track_type == "histogram") {
-      d$ymin <- R_i - frac * ring_width
-      d$ymax <- R_i
+    if (circos_type == "histogram") {
+      # Anchor the bar at the ring's inner edge; grow outward with score.
+      d$ymin <- R_i - ring_width
+      d$ymax <- R_i - ring_width + frac * ring_width
       L[[length(L) + 1]] <- ggplot2::geom_rect(
         data    = d,
         mapping = ggplot2::aes(
           xmin = .data$start, xmax = .data$end,
           ymin = .data$ymin,  ymax = .data$ymax
         ),
-        fill  = colors[i],
-        alpha = track_alpha,
+        fill  = bw_colors[i],
+        alpha = circos_alpha,
         color = NA
       )
     } else {
-      d$yline <- R_i - frac * ring_width
+      d$yline <- R_i - ring_width + frac * ring_width
       L[[length(L) + 1]] <- ggplot2::geom_path(
         data    = d[order(d$mid), , drop = FALSE],
         mapping = ggplot2::aes(x = .data$mid, y = .data$yline),
-        color     = colors[i],
-        linewidth = track_linewidth,
-        alpha     = track_alpha
+        color     = bw_colors[i],
+        linewidth = circos_linewidth,
+        alpha     = circos_alpha
       )
     }
 
-    # Baseline circle at each ring's outer edge
+    # Baseline circle at each ring's inner edge (where bars are anchored).
+    inner_ri <- R_i - ring_width
     L[[length(L) + 1]] <- ggplot2::annotate("segment",
-      x = r_start, xend = r_end, y = R_i, yend = R_i,
+      x = r_start, xend = r_end, y = inner_ri, yend = inner_ri,
       color = "#CCCCCC", linewidth = 0.3)
+
+    # Show each ring's maximum value at the top spoke (show_ylim).
+    if (isTRUE(show_ylim)) {
+      val <- if (!is.null(ylim)) min(ylim, max_per_track[i])
+             else max_per_track[i]
+      L[[length(L) + 1]] <- ggplot2::annotate("text",
+        x = r_start, y = inner_ri,
+        label = formatC(val, format = "g", digits = 3),
+        size = 0.22 * base_size,
+        color = bw_colors[i],
+        hjust = 1.1, vjust = 0.5)
+    }
   }
 
   if (!is.null(gene_model)) {
@@ -610,7 +706,7 @@ plot_circos_bigwig <- function(
       gene_inner, gene_outer,
       gene_colors = gcols,
       gene_label = gene_label,
-      gene_label_size = gene_label_size,
+      base_size = base_size,
       min_label_span = 0.015 * width,
       scale_max = max_radius, panel_width_in = plot_width)
     L <- c(L, gr$layers)
@@ -624,8 +720,8 @@ plot_circos_bigwig <- function(
         L[[length(L) + 1]] <- ggplot2::annotate("text",
           x     = r_start,
           y     = ring_outer[i] - ring_width / 2,
-          label = labels[i],
-          size  = label_size,
+          label = bw_labels[i],
+          size  = 0.28 * base_size,
           color = label_colors[i],
           hjust = 1.2,
           vjust = 0.5)
@@ -639,8 +735,8 @@ plot_circos_bigwig <- function(
         L[[length(L) + 1]] <- ggplot2::annotate("text",
           x     = r_start,
           y     = 0.2 + (i - 1) * spacing,
-          label = labels[i],
-          size  = label_size,
+          label = bw_labels[i],
+          size  = 0.30 * base_size,
           color = label_colors[i],
           hjust = 0.5,
           vjust = 0.5)
@@ -682,5 +778,3 @@ plot_circos_bigwig <- function(
   attr(p, "height") <- plot_height
   p
 }
-
-
