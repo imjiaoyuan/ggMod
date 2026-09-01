@@ -397,14 +397,14 @@ circos_gene_ring_layers <- function(gene_model, r_start, r_end,
       # 0 at top/bottom) so the whole box clears gy_top. Chirality-free.
       hw <- 0.55 * nchar(txt) * gene_label_size * units_per_mm  # full width
       push <- (hw / 2) * abs(sin(2 * pi * frac))
-      lvl <- (k - 1L) %% 2L
-      label_r <- gy_top + 0.3 + lvl * 0.7 + push
+      lvl <- (k - 1L) %% 3L
+      label_r <- gy_top + 0.3 + lvl * 0.8 + push
       label_max <- max(label_max, label_r + 0.35 * gene_label_size *
                          units_per_mm)
       L[[length(L) + 1]] <- ggplot2::annotate("segment",
         x = gene_mid, xend = gene_mid,
         y = gy_top, yend = label_r - 0.12,
-        color = "#7A7A7A", linewidth = max(0.4, 0.05 * base_size))
+        color = "#7A7A7A", linewidth = max(0.5, 0.06 * base_size))
       L[[length(L) + 1]] <- ggplot2::annotate("text",
         x     = gene_mid,
         y     = label_r,
@@ -640,7 +640,7 @@ plot_circos_bigwig <- function(
   if (!is.null(back_color)) {
     L[[length(L) + 1]] <- ggplot2::annotate("rect",
       xmin = r_start, xmax = r_end,
-      ymin = 0, ymax = max_radius,
+      ymin = inner_radius, ymax = max_radius,
       fill = back_color, alpha = back_alpha, color = NA)
   }
 
@@ -728,15 +728,16 @@ plot_circos_bigwig <- function(
       }
     } else {
       # Center stack along the top spoke (theta = 0): increasing radius
-      # descends from the pole, giving a centered vertical list. Spacing
-      # shrinks when there are more tracks than the inner radius fits.
-      spacing <- min(0.35, (inner_radius - 0.4) / max(n - 1L, 1L))
+      # descends from the pole, giving a centered vertical list. Spacing and
+      # font scale with base_size so the whole list stays inside the inner
+      # disc (below the innermost ring) without overlapping the rings.
+      spacing <- min(0.30, (inner_radius - 0.55) / max(n - 1L, 1L))
       for (i in seq_len(n)) {
         L[[length(L) + 1]] <- ggplot2::annotate("text",
           x     = r_start,
-          y     = 0.2 + (i - 1) * spacing,
+          y     = 0.15 + (i - 1) * spacing,
           label = bw_labels[i],
-          size  = 0.30 * base_size,
+          size  = 0.24 * base_size,
           color = label_colors[i],
           hjust = 0.5,
           vjust = 0.5)

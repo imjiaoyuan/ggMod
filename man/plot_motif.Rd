@@ -11,7 +11,6 @@ plot_motif(
   motif_style = c("arrow", "rect"),
   motif_strand = c("both", "+", "-"),
   motif_arrow_size = 3,
-  motif_height = 0.5,
   motif_space = 0.2,
   region = NULL,
   base_size = 10,
@@ -37,10 +36,8 @@ or \code{"rect"} (filled rectangles).}
 \item{motif_strand}{Which strands to draw: \code{"both"} (default, \code{+}
 and \code{-} on separate rows), \code{"+"}, or \code{"-"}.}
 
-\item{motif_arrow_size}{Arrow glyph size in \code{"arrow"} mode.}
-
-\item{motif_height}{Rectangle height as a fraction of a track row
-(default 0.5) in \code{"rect"} mode.}
+\item{motif_arrow_size}{Marker size (triangle glyphs in \code{"arrow"} mode,
+square blocks in \code{"rect"} mode).}
 
 \item{motif_space}{Vertical gap between track rows (default 0.2).}
 

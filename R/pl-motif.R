@@ -18,9 +18,8 @@
 #'   or \code{"rect"} (filled rectangles).
 #' @param motif_strand Which strands to draw: \code{"both"} (default, \code{+}
 #'   and \code{-} on separate rows), \code{"+"}, or \code{"-"}.
-#' @param motif_arrow_size Arrow glyph size in \code{"arrow"} mode.
-#' @param motif_height Rectangle height as a fraction of a track row
-#'   (default 0.5) in \code{"rect"} mode.
+#' @param motif_arrow_size Marker size (triangle glyphs in \code{"arrow"} mode,
+#'   square blocks in \code{"rect"} mode).
 #' @param motif_space Vertical gap between track rows (default 0.2).
 #' @param region Optional \code{"chr:start-end"} window; overlapping sites are
 #'   kept, everything else is dropped.
@@ -36,7 +35,6 @@ plot_motif <- function(motif_files,
                        motif_style = c("arrow", "rect"),
                        motif_strand = c("both", "+", "-"),
                        motif_arrow_size = 3,
-                       motif_height = 0.5,
                        motif_space = 0.2,
                        region = NULL,
                        base_size = 10,
@@ -62,7 +60,11 @@ plot_motif <- function(motif_files,
   if (length(motif_labels) != n_files) {
     stop("Length of motif_labels must match the number of motif tracks.")
   }
-
+  all_st <- unlist(lapply(items, function(d) d$start), use.names = FALSE)
+  all_en <- unlist(lapply(items, function(d) d$end), use.names = FALSE)
+  span <- if (!is.null(r_start) && !is.null(r_end)) r_end - r_start
+          else max(all_en, na.rm = TRUE) - min(all_st, na.rm = TRUE)
+  span <- max(span, 1)
   # Named "+"/"-" colours colour by strand; otherwise one colour per file.
   strand_colors <- if (!is.null(names(motif_colors)) &&
                        any(names(motif_colors) %in% c("+", "-"))) {
@@ -73,7 +75,7 @@ plot_motif <- function(motif_files,
   per_strand <- motif_strand == "both"
   strands <- if (per_strand) c("+", "-") else motif_strand
 
-  rows <- list(); labels <- list(); li <- 1L
+  rows <- list(); labels <- list(); li <- 1L; next_id <- 1L
   for (f in seq_len(n_files)) {
     df <- items[[f]]
     if (is.null(df) || nrow(df) == 0) next
@@ -85,16 +87,26 @@ plot_motif <- function(motif_files,
       col <- if (!is.null(strand_colors))
                (strand_colors[[st]] %||% "#4D4D4D") else motif_colors[f]
       if (motif_style == "rect") {
-        hh <- max(min(motif_height, 0.95), 0.05) / 2
         rows[[length(rows) + 1L]] <- data.frame(
-          xmin = sub$start, xmax = sub$end,
-          ymin = cy - hh, ymax = cy + hh, fill = col, stringsAsFactors = FALSE
+          x = (sub$start + sub$end) / 2, y = cy, color = col,
+          stringsAsFactors = FALSE
         )
       } else {
+        x0 <- (sub$start + sub$end) / 2
+        fwd <- st == "+"
+        k <- motif_arrow_size / 3
+        w <- 0.009 * span * k
+        h <- 0.22 * k
+        # Solid triangle: "+" points right (tip at x0+w), "-" points left.
+        if (st == "+") { xs <- x0 - w; xs2 <- x0 + w }
+        else           { xs <- x0 + w; xs2 <- x0 - w }
+        gid <- next_id + seq_along(x0) - 1L
+        next_id <- next_id + length(x0)
+        xx <- c(rbind(xs, xs, xs2)); yy <- rep(c(cy - h, cy + h, cy), length(x0))
         rows[[length(rows) + 1L]] <- data.frame(
-          x = (sub$start + sub$end) / 2, y = cy,
-          glyph = ifelse(st == "-", "\u25C0", "\u25B6"),
-          color = col, stringsAsFactors = FALSE
+          x = xx, y = yy,
+          id = rep(gid, each = 3), color = col,
+          stringsAsFactors = FALSE
         )
       }
       labels[[length(labels) + 1L]] <- data.frame(
@@ -107,26 +119,28 @@ plot_motif <- function(motif_files,
   dd <- do.call(rbind, rows)
   lbl <- do.call(rbind, labels)
   n_rows <- li - 1L
-  lab_x <- if (motif_style == "rect") {
-    min(dd$xmin) - 0.02 * max(diff(range(dd$xmin, dd$xmax)), 1)
+  if (motif_style == "arrow") {
+    dd <- dd[order(dd$id), , drop = FALSE]
+    lab_x <- min(dd$x) - 0.02 * max(diff(range(dd$x)), 1)
   } else {
-    min(dd$x) - 0.02 * max(diff(range(dd$x)), 1)
+    lab_x <- min(dd$x) - 0.02 * max(diff(range(dd$x)), 1)
   }
   lbl$x <- lab_x
   lbl$color <- "#333333"
 
-  p <- ggplot2::ggplot(dd) +
-    (if (motif_style == "rect") {
-      ggplot2::geom_rect(
-        ggplot2::aes(xmin = .data$xmin, xmax = .data$xmax,
-                     ymin = .data$ymin, ymax = .data$ymax),
-        fill = dd$fill, color = NA)
-    } else {
-      ggplot2::geom_text(
-        ggplot2::aes(x = .data$x, y = .data$y, label = .data$glyph,
-                     color = .data$color),
-        size = motif_arrow_size, fontface = "bold")
-    }) +
+  p <- ggplot2::ggplot(dd)
+  if (motif_style == "rect") {
+    p <- p + ggplot2::geom_point(
+      ggplot2::aes(x = .data$x, y = .data$y),
+      shape = 15, size = motif_arrow_size * 0.9, color = dd$color, na.rm = TRUE)
+  } else {
+    p <- p + ggplot2::geom_polygon(
+      ggplot2::aes(x = .data$x, y = .data$y, group = .data$id,
+                   fill = .data$color),
+      color = NA) +
+      ggplot2::scale_fill_identity()
+  }
+  p <- p +
     ggplot2::geom_text(
       data = lbl,
       ggplot2::aes(x = .data$x, y = .data$y, label = .data$label,

@@ -121,8 +121,8 @@
 #'   without extension, like \code{bw_labels}).
 #' @param motif_strand_col Column name holding the strand (default:
 #'   \code{"strand"}); sites without this column are treated as \code{"+"}.
-#' @param motif_height Scales the directional marker size (default: 0.5;
-#'   larger = bigger glyphs).
+#' @param motif_height Directional marker height as a fraction of a track row
+#'   (default: 0.5).
 #' @param motif_space Vertical gap between motif track rows (default: 0.2),
 #'   analogous to \code{track_space}.
 #' @param motif_colors Fill colour(s) for the motif chevrons, one per track
@@ -1200,15 +1200,17 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
       }
       motif_tracks <- build_motif_track_data(
         motif_items, motif_labels, motif_strand_col,
-        motif_height, motif_space, motif_colors = motif_colors)
+        motif_height, motif_space,
+        region_start = start, region_end = end,
+        motif_colors = motif_colors)
       if (!is.null(motif_tracks) && nrow(motif_tracks$data) > 0) {
         mdf <- motif_tracks$data
         p_motif <- ggplot2::ggplot(mdf) +
-          ggplot2::geom_text(
+          ggplot2::geom_polygon(
             ggplot2::aes(x = .data$x, y = .data$y,
-                         label = .data$glyph, color = .data$.track),
-            size = mdf$size, fontface = "bold") +
-          ggplot2::scale_color_manual(values = motif_colors, guide = "none") +
+                         group = .data$.id, fill = .data$.track),
+            color = NA) +
+          ggplot2::scale_fill_manual(values = motif_colors, guide = "none") +
           ggplot2::geom_text(
             data = motif_tracks$labels,
             ggplot2::aes(x = start + 0.01 * (end - start),
@@ -1962,6 +1964,7 @@ normalize_motif_input <- function(motif_files, chrom = NULL,
 # readable at any genomic scale; a bp-sized polygon would collapse to a sliver.
 build_motif_track_data <- function(motif_items, motif_labels, strand_col,
                                    motif_height, motif_space,
+                                   region_start = NULL, region_end = NULL,
                                    motif_colors = NULL) {
   n <- length(motif_items)
   if (is.null(motif_labels)) motif_labels <- paste0("motif", seq_len(n))
@@ -1970,21 +1973,32 @@ build_motif_track_data <- function(motif_items, motif_labels, strand_col,
   }
   if (is.null(motif_colors)) motif_colors <- rep("#4D4D4D", n)
   motif_colors <- rep(motif_colors, length.out = n)
-  txt_size <- max(2.2, 1.6 + 3.2 * min(motif_height, 0.95))
+  if (is.null(region_start) || is.null(region_end)) {
+    all_st <- unlist(lapply(motif_items, function(d) d$start), use.names = FALSE)
+    all_en <- unlist(lapply(motif_items, function(d) d$end), use.names = FALSE)
+    region_start <- min(all_st, na.rm = TRUE); region_end <- max(all_en, na.rm = TRUE)
+  }
+  span <- max(region_end - region_start, 1)
+  w <- 0.009 * span
+  h <- max(min(motif_height, 0.95), 0.05) / 2
   pts <- list()
+  next_id <- 1L
   for (i in seq_len(n)) {
     df <- motif_items[[i]]
     if (is.null(df) || nrow(df) == 0) next
     x0 <- (df$start + df$end) / 2
     cy <- (i - 1) * (1 + motif_space) + 0.5
-    gly <- ifelse(df[[strand_col]] == "-", "\u25C0", "\u25B6")
+    fwd <- df[[strand_col]] == "+"
+    xs1 <- ifelse(fwd, x0 - w, x0 + w)
+    xs2 <- ifelse(fwd, x0 + w, x0 - w)
+    gid <- next_id + seq_along(x0) - 1L
+    next_id <- next_id + length(x0)
     pts[[length(pts) + 1L]] <- data.frame(
-      x      = x0,
-      y      = cy,
-      .id    = seq_len(length(x0)) + (i - 1L) * 100000L,
+      x      = c(rbind(xs1, xs1, xs2)),
+      y      = rep(c(cy - h, cy + h, cy), length(x0)),
+      .id    = rep(gid, each = 3),
       .track = factor(motif_labels[i], levels = motif_labels),
-      glyph  = gly,
-      size   = txt_size,
+      fill   = motif_colors[i],
       stringsAsFactors = FALSE
     )
   }

@@ -322,8 +322,8 @@ without extension, like \code{bw_labels}).}
 \item{motif_strand_col}{Column name holding the strand (default:
 \code{"strand"}); sites without this column are treated as \code{"+"}.}
 
-\item{motif_height}{Scales the directional marker size (default: 0.5;
-larger = bigger glyphs).}
+\item{motif_height}{Directional marker height as a fraction of a track row
+(default: 0.5).}
 
 \item{motif_space}{Vertical gap between motif track rows (default: 0.2),
 analogous to \code{track_space}.}
