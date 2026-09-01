@@ -22,8 +22,8 @@
 #'   \code{"fixed"} \code{y_scale}); data outside the range is clipped.
 #'   Supports negative values.
 #' @param y_scale \code{"free"} (per-track) or \code{"fixed"} (shared scale).
-#' @param sample_order Character vector of label names in desired display
-#'   order (top to bottom).
+#' @param bw_order Character vector of signal-track labels in desired display
+#'   order (top to bottom). Formerly \code{sample_order}.
 #' @param baseline_width Line width for the y=0 baseline (default: 0.3).
 #' @param gtf_file Path to GTF/GFF annotation file (bgzip+tabix indexed).
 #' @param gene Query region by gene name (requires \code{gtf_file}).
@@ -75,7 +75,8 @@
 #'   \code{"browser"}, a blue browser-style family, matching \code{plot_locus}). One
 #'   colour per gene.
 #' @param panel_ratio Numeric vector of relative panel heights (signal, and any
-#'   of bed/link/gene in display order). \code{NULL} (default) uses auto ratios.
+#'   of bed/link/motif/gene in display order). \code{NULL} (default) uses auto
+#'   ratios.
 #' @param bed_files BED file path(s) for peak/annotation tracks below the
 #'   signal. Each file becomes its own track row.
 #' @param bed_height Rectangle height of each BED track as a fraction of a
@@ -84,8 +85,10 @@
 #'   without extension, like \code{bw_labels}).
 #' @param bed_space Vertical gap between BED track rows (default: 0.2),
 #'   analogous to \code{track_space}.
-#' @param bed_color Fill colour(s) for the BED track rectangles, one per BED
-#'   file (default red).
+#' @param bed_colors Fill colour(s) for the BED track rectangles, one per BED
+#'   file (default red). Formerly \code{bed_color}.
+#' @param bed_order Character vector of \code{bed_labels} in desired
+#'   top-to-bottom display order. \code{NULL} (default) keeps the input order.
 #' @param link_files Chromatin loops/links: file path(s), a data.frame with
 #'   \code{start}/\code{end} columns, or a list of such data.frames. Each
 #'   input becomes its own link track row. Plain BED5 files are supported —
@@ -106,6 +109,24 @@
 #'   (default: 0.5). Clamped to stay visible.
 #' @param link_space Vertical gap between link track rows (default: 0.2),
 #'   analogous to \code{track_space}.
+#' @param link_order Character vector of \code{link_labels} in desired
+#'   top-to-bottom display order. \code{NULL} (default) keeps the input order.
+#' @param link_arc_orient Arc opening direction: \code{"down"} (default,
+#'   arch/bead shape) or \code{"up"} (valley). See \code{\link{make_link_arcs}}.
+#' @param motif_files Motif site track(s): file path(s), a data.frame with
+#'   \code{start}/\code{end} (and optionally a strand column), or a list of
+#'   such data.frames. Each input becomes one motif row drawn as directional
+#'   chevrons (\code{+} points right, \code{-} points left).
+#' @param motif_labels Track labels for the motif inputs (default: basenames
+#'   without extension, like \code{bw_labels}).
+#' @param motif_strand_col Column name holding the strand (default:
+#'   \code{"strand"}); sites without this column are treated as \code{"+"}.
+#' @param motif_height Scales the directional marker size (default: 0.5;
+#'   larger = bigger glyphs).
+#' @param motif_space Vertical gap between motif track rows (default: 0.2),
+#'   analogous to \code{track_space}.
+#' @param motif_colors Fill colour(s) for the motif chevrons, one per track
+#'   (default: grey40).
 #' @param heatmap Render bigwig signal as heatmap tiles instead of filled bars.
 #' @param heatmap_low Low colour for heatmap gradient.
 #' @param heatmap_high High colour for heatmap gradient.
@@ -172,9 +193,10 @@
 #'   \code{"light"}, \code{"void"}, \code{"nanopre"}, \code{"track"}.
 #' @param .return_panels Internal. When \code{TRUE}, return the un-assembled
 #'   component panels (a list with \code{signal}, \code{gene}, \code{bed},
-#'   \code{link} ggplots plus \code{region_label} and \code{heights_by_type})
-#'   instead of an assembled plot. Used by \code{\link{plot_bigwig_grid}} to
-#'   recompose regions into a flat design matrix for cross-region alignment.
+#'   \code{link}, \code{motif} ggplots plus \code{region_label} and
+#'   \code{heights_by_type}) instead of an assembled plot. Used by
+#'   \code{\link{plot_bigwig_grid}} to recompose regions into a flat design
+#'   matrix for cross-region alignment.
 #' @param regions Character vector of region strings (\code{"chr:start-end"}) or
 #'   a data.frame with \code{chrom}/\code{start}/\code{end} columns. When given
 #'   (or when \code{genes} is given), enters multi-region grid mode and delegates
@@ -192,6 +214,8 @@
 #'   (default 0.08; only when \code{ncol > 1}). Grid mode only.
 #' @param region_colors Optional per-region colours (mutually exclusive with
 #'   \code{bw_colors}). Grid mode only.
+#' @param ... Deprecated aliases \code{sample_order} (now \code{bw_order}) and
+#'   \code{bed_color} (now \code{bed_colors}) for backward compatibility.
 #'
 #' @return A ggplot2 object assembled by \code{patchwork}, with attributes
 #'   \code{width} and \code{height}.
@@ -213,7 +237,7 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
                           highlight_region = NULL,
                           highlight_color = "#FFE066",
                           highlight_alpha = 0.25,
-                          sample_order = NULL,
+                          bw_order = NULL,
                           gtf_file = NULL,
                           gene = NULL,
                           upstream = 1000,
@@ -244,7 +268,8 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
                           bed_height = 0.1,
                           bed_labels = NULL,
                           bed_space = 0.2,
-                          bed_color = NULL,
+                          bed_colors = NULL,
+                          bed_order = NULL,
                           link_files = NULL,
                           link_labels = NULL,
                           link_colors = NULL,
@@ -254,6 +279,14 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
                           link_linetype = "solid",
                           link_arc_height = 0.5,
                           link_space = 0.2,
+                          link_order = NULL,
+                          link_arc_orient = "down",
+                          motif_files = NULL,
+                          motif_labels = NULL,
+                          motif_strand_col = "strand",
+                          motif_height = 0.5,
+                          motif_space = 0.2,
+                          motif_colors = NULL,
                           heatmap = FALSE,
                           heatmap_low = "#FFF7EC",
                           heatmap_high = "#1A1A6B",
@@ -281,10 +314,32 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
                           row_space = 0.5,
                           col_space = 0.08,
                           region_colors = NULL,
-                          .return_panels = FALSE) {
+                          .return_panels = FALSE,
+                          ...) {
   if (length(bw_files) == 0) stop("No bigwig files provided.")
 
+  # Backward-compatible aliases for renamed parameters. `sample_order` was
+  # renamed to `bw_order` and `bed_color` to `bed_colors` to sit alongside
+  # the plural `*_colors` / per-track `*_order` family.
+  dots <- list(...)
+  if (length(dots) > 0L) {
+    if (!is.null(dots$sample_order) && is.null(bw_order)) {
+      warning("`sample_order` is deprecated; use `bw_order`.")
+      bw_order <- dots$sample_order
+    }
+    if (!is.null(dots$bed_color) && is.null(bed_colors)) {
+      warning("`bed_color` is deprecated; use `bed_colors`.")
+      bed_colors <- dots$bed_color
+    }
+    unknown <- setdiff(names(dots), c("sample_order", "bed_color"))
+    if (length(unknown) > 0L) {
+      warning("Ignoring unknown plot_bigwig argument(s): ",
+              paste(unknown, collapse = ", "))
+    }
+  }
+
   y_scale <- match.arg(y_scale)
+  link_arc_orient <- match.arg(link_arc_orient, c("down", "up"))
   label_pos <- match.arg(label_pos)
   gene_track_pos <- match.arg(gene_track_pos)
   x_axis_pos <- match.arg(x_axis_pos)
@@ -318,7 +373,7 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
       x_label = x_label, label_color = label_color, base_size = base_size,
       theme = theme, ylim = ylim,
       highlight_region = highlight_region, highlight_color = highlight_color,
-      highlight_alpha = highlight_alpha, sample_order = sample_order,
+      highlight_alpha = highlight_alpha, bw_order = bw_order,
       show_genes = show_genes, show_gene_track = show_gene_track,
       gene_track_pos = gene_track_pos,
       gene_biotype = gene_biotype,
@@ -335,12 +390,16 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
       arrow_type = arrow_type, arrow_height_ratio = arrow_height_ratio,
       panel_ratio = panel_ratio, bed_files = bed_files,
       bed_height = bed_height, bed_labels = bed_labels,
-      bed_space = bed_space, bed_color = bed_color,
+      bed_space = bed_space, bed_colors = bed_colors, bed_order = bed_order,
       link_files = link_files, link_labels = link_labels,
       link_colors = link_colors, link_color_col = link_color_col,
       link_palette = link_palette, link_linewidth = link_linewidth,
       link_linetype = link_linetype, link_arc_height = link_arc_height,
-      link_space = link_space,
+      link_space = link_space, link_order = link_order,
+      link_arc_orient = link_arc_orient,
+      motif_files = motif_files, motif_labels = motif_labels,
+      motif_strand_col = motif_strand_col, motif_height = motif_height,
+      motif_space = motif_space, motif_colors = motif_colors,
       heatmap = heatmap,
       heatmap_low = heatmap_low, heatmap_high = heatmap_high,
       back_color = back_color, back_alpha = back_alpha,
@@ -399,8 +458,8 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
     bins <- min(max(ceiling(region_width / binSize), 1L), 10000L)
   }
 
-  if (!is.null(sample_order)) {
-    file_levels <- intersect(sample_order, bw_labels)
+  if (!is.null(bw_order)) {
+    file_levels <- intersect(bw_order, bw_labels)
     file_levels <- c(file_levels, setdiff(bw_labels, file_levels))
   } else {
     file_levels <- bw_labels
@@ -929,6 +988,7 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
   # ============================================================
   n_bed <- if (!is.null(bed_files)) length(bed_files) else 0L
   n_link <- if (!is.null(link_files)) length(link_files) else 0L
+  n_motif <- if (!is.null(motif_files)) length(motif_files) else 0L
 
   # -- Gene panel --
   # Panel ratios are computed once here, before the gene panel build (the
@@ -1003,13 +1063,28 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
     if (length(bed_labels) != n_bed) {
       stop("Length of bed_labels must match length of bed_files.")
     }
+    # Top-to-bottom display order override (bed_order lists bed_labels).
+    if (!is.null(bed_order)) {
+      b_idx <- match(bed_order, bed_labels)
+      if (anyNA(b_idx)) {
+        stop("bed_order names not present in bed_labels: ",
+             paste(bed_order[is.na(b_idx)], collapse = ", "))
+      }
+      new_bed <- character(n_bed); new_lbl <- character(n_bed)
+      for (p in seq_along(bed_order)) {
+        r <- n_bed - p + 1L
+        new_bed[r] <- bed_files[b_idx[p]]
+        new_lbl[r] <- bed_labels[b_idx[p]]
+      }
+      bed_files <- new_bed; bed_labels <- new_lbl
+    }
     bed_tracks <- build_bed_track_data(bed_files, bed_labels, bed_height,
                                        bed_space, chrom = bw_chrom,
                                        region_start = start, region_end = end)
     if (!is.null(bed_tracks) && nrow(bed_tracks$data) > 0) {
       bed_df <- bed_tracks$data
-      bcols <- if (!is.null(bed_color)) {
-        rep(bed_color, length.out = n_bed)
+      bcols <- if (!is.null(bed_colors)) {
+        rep(bed_colors, length.out = n_bed)
       } else {
         rep("#E41A1C", n_bed)
       }
@@ -1057,7 +1132,8 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
       link_tracks <- build_link_track_data(
         link_items, link_labels, link_color_col,
         link_arc_height, link_space,
-        chrom = bw_chrom, region_start = start, region_end = end
+        chrom = bw_chrom, region_start = start, region_end = end,
+        link_order = link_order, link_arc_orient = link_arc_orient
       )
       if (!is.null(link_tracks) && nrow(link_tracks$arcs) > 0) {
         arcs <- link_tracks$arcs
@@ -1106,6 +1182,50 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
     }
   }
 
+  # -- Motif panel: one slim row per motif file, directional chevrons --
+  p_motif <- NULL
+  if (n_motif > 0) {
+    motif_items <- normalize_motif_input(
+      motif_files, chrom = bw_chrom, region_start = start, region_end = end,
+      strand_col = motif_strand_col)
+    if (length(motif_items) > 0) {
+      if (is.null(motif_labels)) {
+        motif_labels <- sub("\\.(bed|txt|tsv|csv|motif)$", "",
+                            basename(motif_files))
+        if (length(motif_labels) == 0L)
+          motif_labels <- paste0("motif", seq_along(motif_items))
+      }
+      if (length(motif_labels) != length(motif_items)) {
+        stop("Length of motif_labels must match the number of motif tracks.")
+      }
+      motif_tracks <- build_motif_track_data(
+        motif_items, motif_labels, motif_strand_col,
+        motif_height, motif_space, motif_colors = motif_colors)
+      if (!is.null(motif_tracks) && nrow(motif_tracks$data) > 0) {
+        mdf <- motif_tracks$data
+        p_motif <- ggplot2::ggplot(mdf) +
+          ggplot2::geom_text(
+            ggplot2::aes(x = .data$x, y = .data$y,
+                         label = .data$glyph, color = .data$.track),
+            size = mdf$size, fontface = "bold") +
+          ggplot2::scale_color_manual(values = motif_colors, guide = "none") +
+          ggplot2::geom_text(
+            data = motif_tracks$labels,
+            ggplot2::aes(x = start + 0.01 * (end - start),
+                         y = .data$y, label = .data$label),
+            hjust = 0, vjust = 0.5,
+            size = max(base_size / ggplot2::.pt * 0.8, 1.8)) +
+          ggplot2::coord_cartesian(
+            xlim = c(start, end), ylim = c(0, motif_tracks$y_max),
+            expand = FALSE, clip = "off") +
+          ggplot2::scale_x_continuous(expand = c(0, 0)) +
+          ggplot2::theme_void() +
+          ggplot2::theme(
+            plot.margin = ggplot2::margin(t = 2, r = 8, b = 0, l = 4))
+      }
+    }
+  }
+
   # -- Expression heatmap panel (beside the track stack) --
   p_ht <- NULL
   if (!is.null(ht_matrix)) {
@@ -1117,13 +1237,14 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
   }
 
   # ============================================================
-  # Assemble panels (order: signal → BED → link → gene)
+  # Assemble panels (order: signal → BED → link → motif → gene)
   # ============================================================
   # sig_ratio / gene_ratio were computed before the gene panel build above.
   auto_ratio <- c(
     signal = sig_ratio,
     bed    = 0.2 * max(1, n_bed),
     link   = 0.5 * max(1, n_link),
+    motif  = 0.5 * max(1, n_motif),
     gene   = gene_ratio
   )
 
@@ -1136,13 +1257,14 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
       gene           = p_gene,
       bed            = p_bed,
       link           = p_link,
+      motif          = p_motif,
       ht             = p_ht,
       region_label   = region_label,
       heights_by_type = auto_ratio
     ))
   }
 
-  # Build panel list: signal → BED → link → gene (gene at bottom by default)
+  # Build panel list: signal → BED → link → motif → gene (gene at bottom)
   panels <- list(signal = p_signal)
   panel_heights <- c(signal = if (!is.null(panel_ratio))
     panel_ratio[1] else auto_ratio["signal"])
@@ -1169,6 +1291,13 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
     lh <- if (!is.null(panel_ratio) && length(panel_ratio) >= ri)
       panel_ratio[ri] else auto_ratio["link"]
     panel_heights <- c(panel_heights, link = lh)
+    ri <- ri + 1L
+  }
+  if (!is.null(p_motif)) {
+    panels <- c(panels, list(motif = p_motif))
+    mh <- if (!is.null(panel_ratio) && length(panel_ratio) >= ri)
+      panel_ratio[ri] else auto_ratio["motif"]
+    panel_heights <- c(panel_heights, motif = mh)
     ri <- ri + 1L
   }
   # Gene at bottom (default)
@@ -1519,9 +1648,11 @@ plot_bigwig_grid <- function(regions = NULL, genes = NULL,
   has_gene <- any(vapply(panels_list, function(x) !is.null(x$gene),  logical(1)))
   has_bed  <- any(vapply(panels_list, function(x) !is.null(x$bed),   logical(1)))
   has_link <- any(vapply(panels_list, function(x) !is.null(x$link),  logical(1)))
+  has_motif <- any(vapply(panels_list, function(x) !is.null(x$motif), logical(1)))
   type_order <- c("signal")
   if (has_bed)  type_order <- c(type_order, "bed")
   if (has_link) type_order <- c(type_order, "link")
+  if (has_motif) type_order <- c(type_order, "motif")
   if (has_gene) type_order <- c(type_order, "gene")
   n_types <- length(type_order)
   # Size each panel-type row by the MAXIMUM across regions, so a gene row is tall
@@ -1738,4 +1869,131 @@ build_bigwig_ht_panel <- function(ht_matrix, bw_labels, ht_color,
       plot.margin = ggplot2::margin(t = 2, r = 4, b = 4, l = 4)
     )
   p
+}
+
+
+# Motif helpers: read/normalise site files and emit directional chevrons.
+read_motif_annotations <- function(path, chrom = NULL,
+                                   region_start = NULL, region_end = NULL,
+                                   strand_col = "strand") {
+  if (!file.exists(path)) {
+    warning("Motif file not found, skipping track: ", path)
+    return(NULL)
+  }
+  con <- gzfile(path, "r")
+  on.exit(close(con), add = TRUE)
+  first <- readLines(con, n = 1L, warn = FALSE)
+  if (length(first) == 0L) return(NULL)
+  fields <- strsplit(first, "[ \t]+")[[1]]
+  fields <- fields[nzchar(fields)]
+  is_header <- any(tolower(fields) %in%
+    c("chrom", "chr", "start", "end", "strand", "value", "score", "name"))
+  df <- utils::read.table(path, header = is_header, sep = "\t",
+                          quote = "", comment.char = "#",
+                          stringsAsFactors = FALSE, fill = TRUE)
+  if (nrow(df) == 0) return(NULL)
+  if (!is_header) {
+    nms <- c("chrom", "start", "end", "label", "score", "strand")
+    names(df) <- nms[seq_len(ncol(df))]
+  }
+  if (!"start" %in% names(df)) return(NULL)
+  df$start <- suppressWarnings(as.numeric(df$start))
+  df$end   <- suppressWarnings(as.numeric(df$end))
+  df <- df[is.finite(df$start) & is.finite(df$end), , drop = FALSE]
+  if (nrow(df) == 0) return(NULL)
+  if (!strand_col %in% names(df)) df[[strand_col]] <- "+"
+  st <- toupper(as.character(df[[strand_col]]))
+  st[!st %in% c("+", "-")] <- "+"
+  df[[strand_col]] <- st
+  if (!is.null(chrom) && "chrom" %in% names(df)) {
+    df <- df[as.character(df$chrom) == chrom, , drop = FALSE]
+  }
+  if (!is.null(region_start) && !is.null(region_end)) {
+    df <- df[df$end >= region_start & df$start <= region_end, , drop = FALSE]
+  }
+  if (nrow(df) == 0) return(NULL)
+  df
+}
+
+
+normalize_motif_input <- function(motif_files, chrom = NULL,
+                                  region_start = NULL, region_end = NULL,
+                                  strand_col = "strand") {
+  items <- if (is.character(motif_files)) {
+    lapply(motif_files, read_motif_annotations, chrom = chrom,
+           region_start = region_start, region_end = region_end,
+           strand_col = strand_col)
+  } else if (is.data.frame(motif_files)) {
+    list(motif_files)
+  } else if (is.list(motif_files)) {
+    motif_files
+  } else {
+    stop("motif_files must be file path(s), a data.frame, or a list of ",
+         "data.frames.")
+  }
+  # Mirror the file reader's region clipping for in-memory frames.
+  items <- lapply(items, function(df) {
+    if (is.null(df) || nrow(df) == 0) return(df)
+    if (!all(c("start", "end") %in% names(df))) return(df)
+    df$start <- suppressWarnings(as.numeric(df$start))
+    df$end   <- suppressWarnings(as.numeric(df$end))
+    df <- df[is.finite(df$start) & is.finite(df$end), , drop = FALSE]
+    if (nrow(df) == 0) return(df)
+    if (!strand_col %in% names(df)) df[[strand_col]] <- "+"
+    st <- toupper(as.character(df[[strand_col]]))
+    st[!st %in% c("+", "-")] <- "+"
+    df[[strand_col]] <- st
+    if (!is.null(chrom) && "chrom" %in% names(df)) {
+      df <- df[as.character(df$chrom) == chrom, , drop = FALSE]
+    }
+    if (!is.null(region_start) && !is.null(region_end)) {
+      df <- df[df$end >= region_start & df$start <= region_end, , drop = FALSE]
+    }
+    df
+  })
+  items <- items[!vapply(items, function(x) is.null(x) || nrow(x) == 0,
+                         logical(1))]
+  if (length(items) == 0) stop("No motif data provided.")
+  items
+}
+
+
+# Motif markers use the triangle glyphs (▶ right, ◀ left) so orientation stays
+# readable at any genomic scale; a bp-sized polygon would collapse to a sliver.
+build_motif_track_data <- function(motif_items, motif_labels, strand_col,
+                                   motif_height, motif_space,
+                                   motif_colors = NULL) {
+  n <- length(motif_items)
+  if (is.null(motif_labels)) motif_labels <- paste0("motif", seq_len(n))
+  if (length(motif_labels) != n) {
+    stop("Length of motif_labels must match the number of motif tracks.")
+  }
+  if (is.null(motif_colors)) motif_colors <- rep("#4D4D4D", n)
+  motif_colors <- rep(motif_colors, length.out = n)
+  txt_size <- max(2.2, 1.6 + 3.2 * min(motif_height, 0.95))
+  pts <- list()
+  for (i in seq_len(n)) {
+    df <- motif_items[[i]]
+    if (is.null(df) || nrow(df) == 0) next
+    x0 <- (df$start + df$end) / 2
+    cy <- (i - 1) * (1 + motif_space) + 0.5
+    gly <- ifelse(df[[strand_col]] == "-", "\u25C0", "\u25B6")
+    pts[[length(pts) + 1L]] <- data.frame(
+      x      = x0,
+      y      = cy,
+      .id    = seq_len(length(x0)) + (i - 1L) * 100000L,
+      .track = factor(motif_labels[i], levels = motif_labels),
+      glyph  = gly,
+      size   = txt_size,
+      stringsAsFactors = FALSE
+    )
+  }
+  if (length(pts) == 0) return(NULL)
+  data <- do.call(rbind, pts)
+  labels <- data.frame(
+    y = (seq_len(n) - 1) * (1 + motif_space) + 0.5,
+    label = motif_labels,
+    stringsAsFactors = FALSE
+  )
+  list(data = data, labels = labels, y_max = n * (1 + motif_space))
 }

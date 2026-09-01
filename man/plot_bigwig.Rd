@@ -28,7 +28,7 @@ plot_bigwig(
   highlight_region = NULL,
   highlight_color = "#FFE066",
   highlight_alpha = 0.25,
-  sample_order = NULL,
+  bw_order = NULL,
   gtf_file = NULL,
   gene = NULL,
   upstream = 1000,
@@ -59,7 +59,8 @@ plot_bigwig(
   bed_height = 0.1,
   bed_labels = NULL,
   bed_space = 0.2,
-  bed_color = NULL,
+  bed_colors = NULL,
+  bed_order = NULL,
   link_files = NULL,
   link_labels = NULL,
   link_colors = NULL,
@@ -69,6 +70,14 @@ plot_bigwig(
   link_linetype = "solid",
   link_arc_height = 0.5,
   link_space = 0.2,
+  link_order = NULL,
+  link_arc_orient = "down",
+  motif_files = NULL,
+  motif_labels = NULL,
+  motif_strand_col = "strand",
+  motif_height = 0.5,
+  motif_space = 0.2,
+  motif_colors = NULL,
   heatmap = FALSE,
   heatmap_low = "#FFF7EC",
   heatmap_high = "#1A1A6B",
@@ -96,7 +105,8 @@ plot_bigwig(
   row_space = 0.5,
   col_space = 0.08,
   region_colors = NULL,
-  .return_panels = FALSE
+  .return_panels = FALSE,
+  ...
 )
 }
 \arguments{
@@ -167,8 +177,8 @@ or a data.frame with \code{xmin}, \code{xmax} columns (and optional
 \item{highlight_alpha}{Alpha transparency for highlight regions
 (default: 0.25).}
 
-\item{sample_order}{Character vector of label names in desired display
-order (top to bottom).}
+\item{bw_order}{Character vector of signal-track labels in desired display
+order (top to bottom). Formerly \code{sample_order}.}
 
 \item{gtf_file}{Path to GTF/GFF annotation file (bgzip+tabix indexed).}
 
@@ -245,7 +255,8 @@ height (default 0.1, small the genome browser-like marks).}
 colour per gene.}
 
 \item{panel_ratio}{Numeric vector of relative panel heights (signal, and any
-of bed/link/gene in display order). \code{NULL} (default) uses auto ratios.}
+of bed/link/motif/gene in display order). \code{NULL} (default) uses auto
+ratios.}
 
 \item{bed_files}{BED file path(s) for peak/annotation tracks below the
 signal. Each file becomes its own track row.}
@@ -259,8 +270,11 @@ without extension, like \code{bw_labels}).}
 \item{bed_space}{Vertical gap between BED track rows (default: 0.2),
 analogous to \code{track_space}.}
 
-\item{bed_color}{Fill colour(s) for the BED track rectangles, one per BED
-file (default red).}
+\item{bed_colors}{Fill colour(s) for the BED track rectangles, one per BED
+file (default red). Formerly \code{bed_color}.}
+
+\item{bed_order}{Character vector of \code{bed_labels} in desired
+top-to-bottom display order. \code{NULL} (default) keeps the input order.}
 
 \item{link_files}{Chromatin loops/links: file path(s), a data.frame with
 \code{start}/\code{end} columns, or a list of such data.frames. Each
@@ -290,6 +304,32 @@ vector.}
 
 \item{link_space}{Vertical gap between link track rows (default: 0.2),
 analogous to \code{track_space}.}
+
+\item{link_order}{Character vector of \code{link_labels} in desired
+top-to-bottom display order. \code{NULL} (default) keeps the input order.}
+
+\item{link_arc_orient}{Arc opening direction: \code{"down"} (default,
+arch/bead shape) or \code{"up"} (valley). See \code{\link{make_link_arcs}}.}
+
+\item{motif_files}{Motif site track(s): file path(s), a data.frame with
+\code{start}/\code{end} (and optionally a strand column), or a list of
+such data.frames. Each input becomes one motif row drawn as directional
+chevrons (\code{+} points right, \code{-} points left).}
+
+\item{motif_labels}{Track labels for the motif inputs (default: basenames
+without extension, like \code{bw_labels}).}
+
+\item{motif_strand_col}{Column name holding the strand (default:
+\code{"strand"}); sites without this column are treated as \code{"+"}.}
+
+\item{motif_height}{Scales the directional marker size (default: 0.5;
+larger = bigger glyphs).}
+
+\item{motif_space}{Vertical gap between motif track rows (default: 0.2),
+analogous to \code{track_space}.}
+
+\item{motif_colors}{Fill colour(s) for the motif chevrons, one per track
+(default: grey40).}
 
 \item{heatmap}{Render bigwig signal as heatmap tiles instead of filled bars.}
 
@@ -374,9 +414,13 @@ Grid mode only.}
 
 \item{.return_panels}{Internal. When \code{TRUE}, return the un-assembled
 component panels (a list with \code{signal}, \code{gene}, \code{bed},
-\code{link} ggplots plus \code{region_label} and \code{heights_by_type})
-instead of an assembled plot. Used by \code{\link{plot_bigwig_grid}} to
-recompose regions into a flat design matrix for cross-region alignment.}
+\code{link}, \code{motif} ggplots plus \code{region_label} and
+\code{heights_by_type}) instead of an assembled plot. Used by
+\code{\link{plot_bigwig_grid}} to recompose regions into a flat design
+matrix for cross-region alignment.}
+
+\item{...}{Deprecated aliases \code{sample_order} (now \code{bw_order}) and
+\code{bed_color} (now \code{bed_colors}) for backward compatibility.}
 }
 \value{
 A ggplot2 object assembled by \code{patchwork}, with attributes

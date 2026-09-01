@@ -232,7 +232,17 @@ Rscript ggMod.R bigwig --bw bw1.bw --gene NAME --gtf annot.gtf [options]
 | `--gtf` | str | — | GTF (bgzip+tabix) |
 | `--upstream` / `--downstream` | int | 1000 | Extend beyond gene bounds |
 | `--bed` | str_list | — | BED peak track(s) |
-| `--bed-color` | str_list | — | BED fill colours |
+| `--bed-colors` | str_list | — | BED fill colours |
+| `--bed-order` | str_list | — | BED labels in top-to-bottom display order |
+| `--links` | str_list | — | Chromatin link/loop tracks (BED5 score → colour) |
+| `--link-order` | str_list | — | Link labels in top-to-bottom display order |
+| `--link-arc-orient` | str | down | Arc opening: `down` (arch) or `up` (valley) |
+| `--motif` | str_list | — | Directional motif track(s) (BED-like with a strand column) |
+| `--motif-label` | str_list | — | Motif track labels |
+| `--motif-strand-col` | str | strand | Column holding motif strand (`+`/`-`) |
+| `--motif-height` | num | 0.5 | Motif marker size |
+| `--motif-space` | num | 0.2 | Gap between motif rows |
+| `--motif-color` | str_list | grey40 | Motif marker colour(s) |
 
 ### Display
 
@@ -244,7 +254,7 @@ Rscript ggMod.R bigwig --bw bw1.bw --gene NAME --gtf annot.gtf [options]
 | `--bin-size` | int | auto | Bin size (0 = full resolution) |
 | `--ylim` | num_list | auto | Y-axis range (supports negatives) |
 | `--y-scale` | str | free | `free` (per-track) or `fixed` |
-| `--sample-order` | str_list | — | Track order |
+| `--bw-order` | str_list | — | Signal-track display order |
 | `--x-label` | str | auto | X-axis label |
 | `--label-pos` | str | strip | `strip`/`inside`/`none` |
 | `--label-color` | str | auto | Track label colour |

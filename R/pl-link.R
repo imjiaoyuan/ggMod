@@ -109,7 +109,12 @@ normalize_link_input <- function(link_files, chrom = NULL,
 #' `extra` rows are carried per-link (e.g. group/color columns) so callers can
 #' facet/colour the resulting paths. Returns a data.frame with columns
 #' x, y, .id plus any `extra` columns.
-make_link_arcs <- function(start, end, apex = 0.5, n = 60L, extra = NULL) {
+#' @param orient Arc opening direction: \code{"down"} (default) draws the arc
+#'   as an arch that opens downward (apex above the baseline, the current
+#'   behaviour); \code{"up"} draws a valley that opens upward (apex below the
+#'   anchor line).
+make_link_arcs <- function(start, end, apex = 0.5, n = 60L, extra = NULL,
+                           orient = "down") {
   if (length(start) == 0L || length(end) == 0L) {
     empty <- data.frame(x = numeric(0), y = numeric(0),
                         .id = integer(0), check.names = FALSE)
@@ -117,6 +122,7 @@ make_link_arcs <- function(start, end, apex = 0.5, n = 60L, extra = NULL) {
     return(empty)
   }
   stopifnot(length(start) == length(end))
+  orient <- match.arg(orient, c("down", "up"))
   apex <- rep_len(apex, length(start))
   t <- seq(0, pi, length.out = n)
   n_l <- length(start)
@@ -124,9 +130,14 @@ make_link_arcs <- function(start, end, apex = 0.5, n = 60L, extra = NULL) {
   mid  <- (start + end) / 2
   half <- (end - start) / 2
   rep_t <- rep(t, n_l)
+  ys <- rep(apex, each = n) * sin(rep_t)
+  # "up" opens the arc upward: the ends sit on the anchor line, the apex
+  # dips below it (ends at 0, middle at -apex), so the caller lifts by
+  # +apex to keep the valley inside its row.
+  if (orient == "up") ys <- -rep(apex, each = n) * sin(rep_t)
   out <- data.frame(
     x   = rep(mid, each = n) + rep(half, each = n) * cos(rep_t),
-    y   = rep(apex, each = n) * sin(rep_t),
+    y   = ys,
     .id = rep(seq_len(n_l), each = n),
     check.names = FALSE
   )
@@ -140,17 +151,43 @@ make_link_arcs <- function(start, end, apex = 0.5, n = 60L, extra = NULL) {
 #' Each link file/data.frame becomes one track row, laid out exactly like BED
 #' tracks: track \code{i} is centred at \code{(i - 1) * (1 + link_space) + 0.5}
 #' and arcs rise within that row to \code{link_arc_height} (as a fraction of
-#' the row height). @keywords internal
+#' the row height).
+#' @param link_order Character vector of \code{link_labels} in desired
+#'   top-to-bottom display order. \code{NULL} (default) keeps the input order.
+#' @param link_arc_orient Arc opening direction: \code{"down"} (default,
+#'   arch/bead shape) or \code{"up"} (valley). See \code{\link{make_link_arcs}}.
+#' @keywords internal
 build_link_track_data <- function(link_items, link_labels, link_color_col,
                                   link_arc_height, link_space,
                                   chrom = NULL, region_start = NULL,
-                                  region_end = NULL) {
+                                  region_end = NULL,
+                                  link_order = NULL, link_arc_orient = "down") {
   n <- length(link_items)
   if (is.null(link_labels)) {
     link_labels <- paste0("link", seq_len(n))
   }
   if (length(link_labels) != n) {
     stop("Length of link_labels must match the number of link tracks.")
+  }
+  link_arc_orient <- match.arg(link_arc_orient, c("down", "up"))
+
+  # Top-to-bottom order override: tracks stack bottom-up (row i = 1 is the
+  # lowest line), so place link_order[1] on the highest row (row n).
+  if (!is.null(link_order)) {
+    idx <- match(link_order, link_labels)
+    if (anyNA(idx)) {
+      stop("link_order names not present in link_labels: ",
+           paste(link_order[is.na(idx)], collapse = ", "))
+    }
+    new_items <- vector("list", n)
+    new_labels <- character(n)
+    for (p in seq_along(link_order)) {
+      r <- n - p + 1L
+      new_items[[r]] <- link_items[[idx[p]]]
+      new_labels[r]  <- link_labels[idx[p]]
+    }
+    link_items <- new_items
+    link_labels <- new_labels
   }
 
   apex <- max(0.05, min(link_arc_height, 0.95))
@@ -176,14 +213,22 @@ build_link_track_data <- function(link_items, link_labels, link_color_col,
     if (use_value) has_value <- TRUE
     extra <- if (use_value) df[, link_color_col, drop = FALSE] else NULL
     center <- (i - 1) * (1 + link_space) + 0.5
-    arc_i <- make_link_arcs(df$start, df$end, apex = apex, extra = extra)
+    arc_i <- make_link_arcs(df$start, df$end, apex = apex, extra = extra,
+                            orient = link_arc_orient)
     # lift the normalized arc into this track's row: arc spans
-    # [center - 0.5, center - 0.5 + apex] within a unit-height row
-    arc_i$y <- arc_i$y + center - 0.5
+    # [center - 0.5, center - 0.5 + apex] within a unit-height row. For an
+    # upward valley the ends sit on the top of the band, so lift by +apex.
+    arc_i$y <- arc_i$y + center - 0.5 +
+      if (link_arc_orient == "up") apex else 0
     if (use_value) {
       names(arc_i)[names(arc_i) == link_color_col] <- "value"
     }
     arc_i$.track <- factor(link_labels[i], levels = link_labels)
+    # .id must be globally unique across tracks: geom_path(group=.id) merges
+    # same-id links from different rows into one path, which draws diagonal
+    # connectors and (with a non-solid linetype) aborts because colour/width
+    # then varies along the merged line. Offset each track's ids.
+    arc_i$.id <- arc_i$.id + (i - 1L) * 100000L
     arcs[[length(arcs) + 1L]] <- arc_i
   }
   if (length(arcs) == 0) return(NULL)
@@ -231,6 +276,10 @@ build_link_track_data <- function(link_items, link_labels, link_color_col,
 #'   (default: 0.5). Larger = taller arcs. Clamped to stay visible.
 #' @param link_space Vertical gap between link track rows (default: 0.2),
 #'   analogous to \code{track_space} in \code{plot_bigwig()}.
+#' @param link_order Character vector of \code{link_labels} in desired
+#'   top-to-bottom display order. \code{NULL} (default) keeps the input order.
+#' @param link_arc_orient Arc opening direction: \code{"down"} (default,
+#'   arch/bead shape) or \code{"up"} (valley). See \code{\link{make_link_arcs}}.
 #' @param region Optional \code{"chr:start-end"} window; links overlapping it
 #'   are kept (anchors clipped to the edges), everything else is dropped.
 #'   \code{NULL} (default) draws the full span of every file — in
@@ -247,6 +296,8 @@ plot_link <- function(link_files = NULL,
                       link_linetype = "solid",
                       link_arc_height = 0.5,
                       link_space = 0.2,
+                      link_order = NULL,
+                      link_arc_orient = "down",
                       region = NULL) {
   if (is.null(link_files) || length(link_files) == 0) {
     stop("No link data provided.")
@@ -272,7 +323,9 @@ plot_link <- function(link_files = NULL,
   tracks <- build_link_track_data(items, link_labels, link_color_col,
                                   link_arc_height, link_space,
                                   chrom = chrom,
-                                  region_start = r_start, region_end = r_end)
+                                  region_start = r_start, region_end = r_end,
+                                  link_order = link_order,
+                                  link_arc_orient = link_arc_orient)
   if (is.null(tracks)) stop("No link intervals in the data.")
   arcs <- tracks$arcs
 

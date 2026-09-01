@@ -1015,6 +1015,17 @@ p <- plot_bigwig(mouse_bw, region = "chr8:105535000-105650000",
                  link_palette = c("#2166AC", "#B2182B"))
 ```
 
+Directional motif sites (e.g. CTCF) render as one chevron row per file, with
+bound motifs pointing right (`+`) and reverse-strand motifs pointing left
+(`-`):
+
+```r
+p <- plot_bigwig(mouse_bw, region = "chr8:105535000-105650000",
+                 bw_labels = c("H3K4me3 L", "H3K4me3 mP"),
+                 motif_files = "ctcf_motifs.bed6",
+                 motif_labels = "CTCF", motif_height = 0.5)
+```
+
 An RNA-seq expression matrix can ride along beside the tracks
 (`ht_matrix`): rows line up with the signal tracks — one row per
 `bw_labels` entry, orientation detected from whichever dimension matches —
@@ -1042,7 +1053,7 @@ p <- plot_bigwig(mouse_bw, region = "chr8:105535000-105650000",
 | `chrom/start/end` or `region` | `NULL` | Region as parts or `"chr:start-end"`; positional string wins |
 | `gene` + `gtf_file` | `NULL` | Resolve region by gene name (`gtf_tag`); `upstream`/`downstream` extend it (ignored when a region is given) |
 | `bw_labels`, `bw_colors` | basenames, Set1 | Track labels/fills |
-| `sample_order` | `NULL` | Display order by label |
+| `bw_order` | `NULL` | Signal-track display order by label (top to bottom); formerly `sample_order` |
 | `binSize` | `NULL` | Aggregate to this bin width; `NULL` = finest zoom level |
 | `bw_alpha` | `0.7` | Ribbon transparency |
 | `ylim`, `y_scale` | `NULL`, `"free"` | Y-window clamp; `"fixed"` shares scale |
@@ -1056,8 +1067,9 @@ p <- plot_bigwig(mouse_bw, region = "chr8:105535000-105650000",
 | `show_gene_track`, `gene_track_pos` | `TRUE`, `"bottom"` | Panel on/off and position |
 | `transcript_style`, `transcript_show`, `gene_biotype`, `exclude_genes`, `gene_label_size` | as `plot_locus` | Same gene-model engine |
 | `exon_height`, `exon_color`, `exon_color_by`, `exon_color_palette`, `intron_width`, `intron_color`, `intron_linetype`, `arrow_size`, `arrow_color`, `arrow_type`, `arrow_height_ratio`, `utr_height_ratio`, `gene_palette` | as `plot_locus` | Full gene-model styling; `exon_color = NULL` falls back to the `gene_palette` colours |
-| `bed_files`, `bed_labels`, `bed_color`, `bed_height`, `bed_space` | `NULL`, basenames, Set1, `0.1`, `0.2` | BED peak tracks below the signals, one slim row per file |
-| `link_files`, `link_labels`, `link_colors`, `link_color_col`, `link_palette`, `link_linewidth`, `link_linetype`, `link_arc_height`, `link_space` | `NULL`, `link1...`, Set1, `"value"`, green-orange, `0.5`, `"solid"`, `0.5`, `0.2` | Chromatin links: file path(s) / data.frame(s), one arc row per input; arcs are normalized half-ellipses with a fixed apex; a numeric `link_color_col` (BED5 score aliases to `value`) maps arcs onto the `link_palette` gradient |
+| `bed_files`, `bed_labels`, `bed_colors`, `bed_order`, `bed_height`, `bed_space` | `NULL`, basenames, Set1, `NULL`, `0.1`, `0.2` | BED peak tracks below the signals, one slim row per file; `bed_order` lists labels top-to-bottom (formerly `bed_color`) |
+| `link_files`, `link_labels`, `link_colors`, `link_color_col`, `link_palette`, `link_linewidth`, `link_linetype`, `link_arc_height`, `link_space`, `link_order`, `link_arc_orient` | `NULL`, `link1...`, Set1, `"value"`, green-orange, `0.5`, `"solid"`, `0.5`, `0.2`, `NULL`, `"down"` | Chromatin links: file path(s) / data.frame(s), one arc row per input; arcs are normalized half-ellipses with a fixed apex; `link_order` lists labels top-to-bottom and `link_arc_orient` = `"down"` (arch) or `"up"` (valley); a numeric `link_color_col` (BED5 score aliases to `value`) maps arcs onto the `link_palette` gradient |
+| `motif_files`, `motif_labels`, `motif_strand_col`, `motif_height`, `motif_space`, `motif_colors` | `NULL`, basenames, `"strand"`, `0.5`, `0.2`, grey40 | Directional motif tracks: one chevron row per file, `+` points right and `-` points left |
 | `ht_matrix`, `ht_color`, `ht_color_range`, `ht_scale`, `ht_pos` | `NULL`, blue-red, `c(-2,0,2)`, `"row"`, `"right"` | RNA-seq expression heatmap beside the tracks; rows align with `bw_labels`; `read_expr_matrix()` loads tsv/csv |
 | `highlight_region`, `highlight_color`, `highlight_alpha` | `NULL`, `"#FFE066"`, `0.25` | Shaded intervals |
 

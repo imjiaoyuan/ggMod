@@ -1215,8 +1215,12 @@ bigwig_specs <- function() {
       "BED annotation files (comma-separated)",
       category = "Annotations"
     ),
-    flag_spec("--bed-color", "bed_color", "str_list", NULL,
-      "BED track fill colour(s)",
+    flag_spec("--bed-colors", "bed_colors", "str_list", NULL,
+      "BED track fill colour(s) (comma-separated)",
+      category = "Annotations"
+    ),
+    flag_spec("--bed-order", "bed_order", "str_list", NULL,
+      "BED track labels in top-to-bottom display order (comma-separated)",
       category = "Annotations"
     ),
     flag_spec("--bed-height", "bed_height", "num", 0.1,
@@ -1254,6 +1258,14 @@ bigwig_specs <- function() {
     flag_spec("--link-linetype", "link_linetype", "str", "solid",
       "Link arc line type",
       validate = c("solid", "dashed", "dotted", "dotdash", "longdash", "twodash"), category = "Annotations"
+    ),
+    flag_spec("--link-order", "link_order", "str_list", NULL,
+      "Link track labels in top-to-bottom display order (comma-separated)",
+      category = "Annotations"
+    ),
+    flag_spec("--link-arc-orient", "link_arc_orient", "str", "down",
+      "Link arc opening direction (down = arch, up = valley)",
+      validate = c("down", "up"), category = "Annotations"
     ),
     flag_spec("--link-arc-height", "link_arc_height", "num", 0.5,
       "Link arc apex height as a fraction of a track row (default 0.5)",
@@ -1349,8 +1361,32 @@ bigwig_specs <- function() {
       "Highlight region transparency (0-1)",
       validate = c(0, 1), category = "Annotations"
     ),
-    flag_spec("--sample-order", "sample_order", "str_list", NULL,
-      "Track display order (comma-separated labels)",
+    flag_spec("--motif", "motif_files", "str_list", NULL,
+      "Directional motif track files (comma-separated; BED-like with a strand column)",
+      category = "Annotations"
+    ),
+    flag_spec("--motif-label", "motif_labels", "str_list", NULL,
+      "Motif track labels (comma-separated; default basenames)",
+      category = "Annotations"
+    ),
+    flag_spec("--motif-strand-col", "motif_strand_col", "str", "strand",
+      "Column holding motif strand (+/-)",
+      category = "Annotations"
+    ),
+    flag_spec("--motif-height", "motif_height", "num", 0.5,
+      "Motif chevron height as a fraction of a track row (default 0.5)",
+      validate = c(0.05, 0.95), category = "Annotations"
+    ),
+    flag_spec("--motif-space", "motif_space", "num", 0.2,
+      "Vertical gap between motif track rows (default 0.2)",
+      validate = c(0, 5), category = "Annotations"
+    ),
+    flag_spec("--motif-color", "motif_colors", "str_list", NULL,
+      "Motif chevron colour(s)",
+      category = "Annotations"
+    ),
+    flag_spec("--bw-order", "bw_order", "str_list", NULL,
+      "Signal-track display order (comma-separated labels)",
       category = "Display"
     ),
     flag_spec("--baseline-width", "baseline_width", "num", 0.3,
@@ -1523,7 +1559,7 @@ parse_bigwig_args <- function(args) {
     highlight_region  = hr,
     highlight_color   = hc,
     highlight_alpha   = opt$highlight_alpha %||% 0.25,
-    sample_order      = opt$sample_order,
+    bw_order          = opt$bw_order,
     gtf_file          = opt$gtf_file,
     gene              = opt$gene,
     upstream          = opt$upstream %||% 1000,
@@ -1534,7 +1570,8 @@ parse_bigwig_args <- function(args) {
     bed_files         = opt$bed_files,
     bed_height        = opt$bed_height %||% 0.1,
     bed_space         = opt$bed_space %||% 0.2,
-    bed_color         = opt$bed_color,
+    bed_colors        = opt$bed_colors,
+    bed_order         = opt$bed_order,
     link_files        = opt$link_files,
     link_labels       = opt$link_labels,
     link_colors       = opt$link_colors,
@@ -1544,6 +1581,14 @@ parse_bigwig_args <- function(args) {
     link_linetype     = opt$link_linetype %||% "solid",
     link_arc_height   = opt$link_arc_height %||% 0.5,
     link_space        = opt$link_space %||% 0.2,
+    link_order        = opt$link_order,
+    link_arc_orient   = opt$link_arc_orient %||% "down",
+    motif_files       = opt$motif_files,
+    motif_labels      = opt$motif_labels,
+    motif_strand_col  = opt$motif_strand_col %||% "strand",
+    motif_height      = opt$motif_height %||% 0.5,
+    motif_space       = opt$motif_space %||% 0.2,
+    motif_colors      = opt$motif_colors,
     ht_matrix         = if (!is.null(opt$ht_matrix))
       read_expr_matrix(opt$ht_matrix) else NULL,
     ht_color          = opt$ht_color %||% c("#2166AC", "#B2182B"),

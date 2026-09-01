@@ -14,6 +14,8 @@ plot_link(
   link_linetype = "solid",
   link_arc_height = 0.5,
   link_space = 0.2,
+  link_order = NULL,
+  link_arc_orient = "down",
   region = NULL
 )
 }
@@ -46,6 +48,12 @@ as gradientn stops (default: green-to-orange).}
 
 \item{link_space}{Vertical gap between link track rows (default: 0.2),
 analogous to \code{track_space} in \code{plot_bigwig()}.}
+
+\item{link_order}{Character vector of \code{link_labels} in desired
+top-to-bottom display order. \code{NULL} (default) keeps the input order.}
+
+\item{link_arc_orient}{Arc opening direction: \code{"down"} (default,
+arch/bead shape) or \code{"up"} (valley). See \code{\link{make_link_arcs}}.}
 
 \item{region}{Optional \code{"chr:start-end"} window; links overlapping it
 are kept (anchors clipped to the edges), everything else is dropped.

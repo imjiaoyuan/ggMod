@@ -4,7 +4,13 @@
 \alias{make_link_arcs}
 \title{Build normalized arc points for genomic links.}
 \usage{
-make_link_arcs(start, end, apex = 0.5, n = 60L, extra = NULL)
+make_link_arcs(start, end, apex = 0.5, n = 60L, extra = NULL, orient = "down")
+}
+\arguments{
+\item{orient}{Arc opening direction: \code{"down"} (default) draws the arc
+as an arch that opens downward (apex above the baseline, the current
+behaviour); \code{"up"} draws a valley that opens upward (apex below the
+anchor line).}
 }
 \description{
 geom_curve's apex height scales with x-span, so a fixed panel ylim clips

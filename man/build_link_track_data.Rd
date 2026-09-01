@@ -12,12 +12,22 @@ build_link_track_data(
   link_space,
   chrom = NULL,
   region_start = NULL,
-  region_end = NULL
+  region_end = NULL,
+  link_order = NULL,
+  link_arc_orient = "down"
 )
+}
+\arguments{
+\item{link_order}{Character vector of \code{link_labels} in desired
+top-to-bottom display order. \code{NULL} (default) keeps the input order.}
+
+\item{link_arc_orient}{Arc opening direction: \code{"down"} (default,
+arch/bead shape) or \code{"up"} (valley). See \code{\link{make_link_arcs}}.}
 }
 \description{
 Each link file/data.frame becomes one track row, laid out exactly like BED
 tracks: track \code{i} is centred at \code{(i - 1) * (1 + link_space) + 0.5}
 and arcs rise within that row to \code{link_arc_height} (as a fraction of
-the row height). @keywords internal
+the row height).
 }
+\keyword{internal}
