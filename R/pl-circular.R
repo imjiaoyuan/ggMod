@@ -508,7 +508,7 @@ plot_circos_bigwig <- function(
     circos_alpha = 0.9, circos_linewidth = 0.5,
     y_scale = c("free", "fixed"), ylim = NULL,
     bw_order = NULL, show_ylim = TRUE,
-    inner_radius = 1.5, ring_width = 1.2, ring_gap = 0.4,
+    inner_radius = 2.0, ring_width = 1.2, ring_gap = 0.4,
     show_genes = TRUE, gtf_file = NULL, genes = NULL,
     gene_palette = "tab10", gene_color = NULL,
     gene_ring_width = 1.2, gene_ring_gap = 0.5,
@@ -691,7 +691,7 @@ plot_circos_bigwig <- function(
       val <- if (!is.null(ylim)) min(ylim, max_per_track[i])
              else max_per_track[i]
       L[[length(L) + 1]] <- ggplot2::annotate("text",
-        x = r_start, y = inner_ri,
+        x = r_start, y = R_i,
         label = formatC(val, format = "g", digits = 3),
         size = 0.22 * base_size,
         color = bw_colors[i],
@@ -731,13 +731,13 @@ plot_circos_bigwig <- function(
       # descends from the pole, giving a centered vertical list. Spacing and
       # font scale with base_size so the whole list stays inside the inner
       # disc (below the innermost ring) without overlapping the rings.
-      spacing <- min(0.30, (inner_radius - 0.55) / max(n - 1L, 1L))
+      spacing <- min(0.6, (inner_radius - 0.7) / max(n - 1L, 1L))
       for (i in seq_len(n)) {
         L[[length(L) + 1]] <- ggplot2::annotate("text",
           x     = r_start,
           y     = 0.15 + (i - 1) * spacing,
           label = bw_labels[i],
-          size  = 0.24 * base_size,
+          size  = 0.20 * base_size,
           color = label_colors[i],
           hjust = 0.5,
           vjust = 0.5)
