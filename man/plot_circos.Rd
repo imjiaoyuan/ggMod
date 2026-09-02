@@ -20,6 +20,8 @@ plot_circos(
   read_alpha = 0.4,
   read_linewidth = 0.6,
   show_read_lines = TRUE,
+  back_color = NULL,
+  back_alpha = 0.15,
   theme = c("bw", "minimal", "void"),
   plot_width = 8,
   plot_height = 8,
@@ -58,6 +60,12 @@ plot_circos(
 \item{read_linewidth}{Read backbone line width.}
 
 \item{show_read_lines}{Draw read backbone arcs.}
+
+\item{back_color}{Background shading colour (\code{NULL} = no background,
+white), drawn behind every read arc. \code{back_alpha} is its
+transparency.}
+
+\item{back_alpha}{Background shading transparency.}
 
 \item{theme}{ggplot2 theme name (\code{"bw"}, \code{"minimal"},
 \code{"void"}).}

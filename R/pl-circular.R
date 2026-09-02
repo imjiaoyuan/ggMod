@@ -30,6 +30,10 @@
 #' @param genes Character vector of gene names to filter the gene ring.
 #'
 #' @section Layout:
+#' @param back_color Background shading colour (\code{NULL} = no background,
+#'   white), drawn behind every read arc. \code{back_alpha} is its
+#'   transparency.
+#' @param back_alpha Background shading transparency.
 #' @param theme ggplot2 theme name (\code{"bw"}, \code{"minimal"},
 #'   \code{"void"}).
 #' @param plot_width Plot width in inches.
@@ -52,6 +56,7 @@ plot_circos <- function(
     read_alpha = 0.4,
     read_linewidth = 0.6,
     show_read_lines = TRUE,
+    back_color = NULL, back_alpha = 0.15,
     theme = c("bw", "minimal", "void"),
     plot_width = 8, plot_height = 8,
     ...
@@ -257,6 +262,15 @@ plot_circos <- function(
       hjust = 1.2,
       vjust = 0.5
     )
+  }
+
+  # Background shading, prepended so it draws beneath every arc; NULL
+  # (default) leaves a plain white figure like plot_bigwig().
+  if (!is.null(back_color)) {
+    L <- c(list(ggplot2::annotate("rect",
+      xmin = r_start, xmax = r_end,
+      ymin = CENTER_GAP, ymax = MAX_RADIUS,
+      fill = back_color, alpha = back_alpha, color = NA)), L)
   }
 
   # === 6. BUILD PLOT ===
@@ -635,24 +649,9 @@ plot_circos_bigwig <- function(
   # === 5. LAYERS ===
   L <- list()
 
-  # Background shading (drawn first so rings sit on top). A full disc rect in
-  # polar space fills the plot; NULL (default) leaves a plain white figure.
-  if (!is.null(back_color)) {
-    L[[length(L) + 1]] <- ggplot2::annotate("rect",
-      xmin = r_start, xmax = r_end,
-      ymin = inner_radius, ymax = max_radius,
-      fill = back_color, alpha = back_alpha, color = NA)
-  }
-
   for (i in seq_len(n)) {
     d <- tracks[[i]]
     R_i <- ring_outer[i]
-    # Faint full-circle band: sparse/zero bins leave a bare baseline that
-    # reads as speckle; the band shows each ring's extent instead.
-    L[[length(L) + 1]] <- ggplot2::annotate("rect",
-      xmin = r_start, xmax = r_end,
-      ymin = R_i - ring_width, ymax = R_i,
-      fill = bw_colors[i], alpha = 0.07, color = NA)
     frac <- if (scale_max[i] > 0) d$score / scale_max[i] else rep(0, nrow(d))
 
     if (circos_type == "histogram") {
@@ -711,6 +710,16 @@ plot_circos_bigwig <- function(
       scale_max = max_radius, panel_width_in = plot_width)
     L <- c(L, gr$layers)
     max_radius <- max(max_radius, gr$label_max + 0.1)
+  }
+
+  # Background shading, prepended so it draws beneath every ring and gene
+  # label. A full annulus rect in polar space shades the plot; NULL
+  # (default) leaves a plain white figure, matching plot_bigwig().
+  if (!is.null(back_color)) {
+    L <- c(list(ggplot2::annotate("rect",
+      xmin = r_start, xmax = r_end,
+      ymin = inner_radius, ymax = max_radius,
+      fill = back_color, alpha = back_alpha, color = NA)), L)
   }
 
   # === 6. TRACK LABELS ===

@@ -17,7 +17,7 @@ plot_circos_bigwig(
   ylim = NULL,
   bw_order = NULL,
   show_ylim = TRUE,
-  inner_radius = 1.5,
+  inner_radius = 2,
   ring_width = 1.2,
   ring_gap = 0.4,
   show_genes = TRUE,
