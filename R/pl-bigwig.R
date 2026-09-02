@@ -33,12 +33,19 @@ cytoband_colors <- function(stains) {
 #'
 #' Draws a chromosome-level axis strip for the top of the track stack,
 #' independent of the signal panels' x-range. \code{"ideogram"} shades the
-#' cytobands from \code{\link{read_cytoband}}; \code{"arrow"} is a plain
-#' tapered chromosome shape needing no data. When the chromosome extent is
-#' known (cytoband data present) the axis spans the WHOLE chromosome and the
-#' viewed window is marked with a translucent highlight; without cytoband
-#' data the axis spans the requested region itself. Mb ticks with labels
-#' render below or above the bar per \code{ticklabels_pos}.
+#' cytobands from \code{\link{read_cytoband}} and, when the assembly carries
+#' centromere (\code{acen}) bands, renders the p and q arms as two
+#' flat-ended blocks whose inner edges taper into inward-pointing
+#' centromere-red tips meeting at the centromere, with italic p/q letters
+#' on the side opposite the ticks so the viewed window's arm is readable at
+#' a glance (acrocentric assemblies like mm10 have no acen rows and render
+#' as one q-arm block). \code{"arrow"} is a plain tapered chromosome shape
+#' needing no data. When the chromosome extent is known (cytoband data
+#' present) the axis spans the WHOLE chromosome and the viewed window is
+#' marked with a red frame (kept at a minimum visible width so narrow
+#' windows stay a box, not a hairline); without cytoband data the axis spans
+#' the requested region itself. Mb ticks with labels render below or above
+#' the bar per \code{ticklabels_pos}.
 #'
 #' @param style \code{"ideogram"} or \code{"arrow"}.
 #' @param start,end Viewed window (1-based inclusive).
@@ -46,15 +53,13 @@ cytoband_colors <- function(stains) {
 #'   \code{"arrow"} or as an ideogram fallback).
 #' @param ticklabels_pos \code{"below"} or \code{"above"}.
 #' @param base_size Base font size.
-#' @param highlight_color Colour of the viewed-window highlight.
 #' @return A ggplot (theme_void strip) or NULL when nothing can be drawn.
 #' @keywords internal
 build_chr_axis_panel <- function(style = c("ideogram", "arrow"),
                                  start, end,
                                  cytoband = NULL,
                                  ticklabels_pos = c("below", "above"),
-                                 base_size = 10,
-                                 highlight_color = "#FFE066") {
+                                 base_size = 10) {
   style <- match.arg(style)
   ticklabels_pos <- match.arg(ticklabels_pos)
 
@@ -68,25 +73,107 @@ build_chr_axis_panel <- function(style = c("ideogram", "arrow"),
   # Panel y-units: slim bar in the middle, ticks + labels on one side
   bar_b <- 0.38
   bar_t <- 0.62
+  bar_mid <- (bar_b + bar_t) / 2
   p <- ggplot2::ggplot()
 
+  # Centromere (acen bands) marks the p/q boundary
+  cen <- if (!is.null(cytoband))
+    cytoband[cytoband$gieStain == "acen" &
+             cytoband$end > axis_start & cytoband$start <= axis_end, ,
+             drop = FALSE]
+  has_cen <- style == "ideogram" && !is.null(cytoband) && nrow(cen) > 0L
+
   if (style == "ideogram" && !is.null(cytoband)) {
-    bands <- cytoband[cytoband$end > axis_start & cytoband$start <= axis_end, ,
+    bands <- cytoband[cytoband$gieStain != "acen" &
+                      cytoband$end > axis_start & cytoband$start <= axis_end, ,
                       drop = FALSE]
-    if (nrow(bands) == 0L) return(NULL)
-    bands$xmin <- pmax(bands$start, axis_start)
-    bands$xmax <- pmin(bands$end, axis_end)
-    bands$fill <- cytoband_colors(bands$gieStain)
-    p <- p +
-      ggplot2::geom_rect(
-        data = bands,
-        ggplot2::aes(xmin = .data$xmin, xmax = .data$xmax,
-                     ymin = bar_b, ymax = bar_t),
-        fill = bands$fill, color = NA) +
-      ggplot2::annotate("rect",
-        xmin = axis_start, xmax = axis_end,
-        ymin = bar_b, ymax = bar_t,
-        fill = NA, color = "#555555", linewidth = 0.4)
+    if (nrow(bands) == 0L && !has_cen) return(NULL)
+    if (has_cen) {
+      cs <- min(cen$start); ce <- max(cen$end)
+      cen_x <- (cs + ce) / 2
+      # Two-block chromosome: flat telomere ends, inner edges tapering into
+      # inward-pointing tips that meet at the centromere (the acen extent
+      # caps the tip so a wide centromere can't swallow an arm).
+      tip_l <- min(cen_x - cs, 0.25 * (cen_x - axis_start))
+      tip_r <- min(ce - cen_x, 0.25 * (axis_end - ce))
+      body_l_end <- cen_x - tip_l
+      body_r_start <- cen_x + tip_r
+      # Band rects stay in the flat body of each arm, clear of the tips.
+      if (nrow(bands) > 0L) {
+        p_side <- bands$start < cen_x
+        bands$xmin <- ifelse(p_side, pmax(bands$start, axis_start),
+                             pmax(bands$start, body_r_start))
+        bands$xmax <- ifelse(p_side, pmin(bands$end, body_l_end),
+                             pmin(bands$end, axis_end))
+        bands <- bands[bands$xmax > bands$xmin, , drop = FALSE]
+      }
+      p_hex <- data.frame(
+        x = c(axis_start, axis_start, body_l_end, cen_x, body_l_end),
+        y = c(bar_b, bar_t, bar_t, bar_mid, bar_b))
+      q_hex <- data.frame(
+        x = c(body_r_start, axis_end, axis_end, body_r_start, cen_x),
+        y = c(bar_t, bar_t, bar_b, bar_b, bar_mid))
+      # Centromere tips in the acen colour
+      p_tip <- data.frame(
+        x = c(body_l_end, cen_x, body_l_end),
+        y = c(bar_b, bar_mid, bar_t))
+      q_tip <- data.frame(
+        x = c(body_r_start, cen_x, body_r_start),
+        y = c(bar_b, bar_mid, bar_t))
+      if (nrow(bands) > 0L) {
+        bands$fill <- cytoband_colors(bands$gieStain)
+        p <- p +
+          ggplot2::geom_rect(
+            data = bands,
+            ggplot2::aes(xmin = .data$xmin, xmax = .data$xmax,
+                         ymin = bar_b, ymax = bar_t),
+            fill = bands$fill, color = NA)
+      }
+      acen_col <- cytoband_colors("acen")
+      p <- p +
+        ggplot2::geom_polygon(data = p_tip,
+          ggplot2::aes(x = .data$x, y = .data$y),
+          fill = acen_col, color = NA) +
+        ggplot2::geom_polygon(data = q_tip,
+          ggplot2::aes(x = .data$x, y = .data$y),
+          fill = acen_col, color = NA) +
+        ggplot2::geom_polygon(data = p_hex,
+          ggplot2::aes(x = .data$x, y = .data$y),
+          fill = NA, color = "#555555", linewidth = 0.4) +
+        ggplot2::geom_polygon(data = q_hex,
+          ggplot2::aes(x = .data$x, y = .data$y),
+          fill = NA, color = "#555555", linewidth = 0.4)
+      # Arm letters opposite the tick labels
+      lab_y <- if (ticklabels_pos == "below") bar_t + 0.16 else bar_b - 0.16
+      lab_sz <- base_size / ggplot2::.pt * 0.9
+      if (cs - axis_start > 0.06 * axis_span)
+        p <- p + ggplot2::annotate("text", x = (axis_start + cs) / 2,
+          y = lab_y, label = "p", size = lab_sz, color = "#666666",
+          fontface = "italic")
+      if (axis_end - ce > 0.06 * axis_span)
+        p <- p + ggplot2::annotate("text", x = (ce + axis_end) / 2,
+          y = lab_y, label = "q", size = lab_sz, color = "#666666",
+          fontface = "italic")
+    } else {
+      # No acen bands (acrocentric assemblies): a single flat block
+      if (nrow(bands) > 0L) {
+        bands$xmin <- pmax(bands$start, axis_start)
+        bands$xmax <- pmin(bands$end, axis_end)
+        bands <- bands[bands$xmax > bands$xmin, , drop = FALSE]
+        bands$fill <- cytoband_colors(bands$gieStain)
+        p <- p +
+          ggplot2::geom_rect(
+            data = bands,
+            ggplot2::aes(xmin = .data$xmin, xmax = .data$xmax,
+                         ymin = bar_b, ymax = bar_t),
+            fill = bands$fill, color = NA)
+      }
+      p <- p +
+        ggplot2::annotate("rect",
+          xmin = axis_start, xmax = axis_end,
+          ymin = bar_b, ymax = bar_t,
+          fill = NA, color = "#555555", linewidth = 0.4)
+    }
   } else {
     # Arrow: hexagonal chromosome bar, telomere points at both ends.
     cap <- 0.02 * axis_span
@@ -94,8 +181,7 @@ build_chr_axis_panel <- function(style = c("ideogram", "arrow"),
     body_r <- axis_end - cap
     hex <- data.frame(
       x = c(axis_start, body_l, body_r, axis_end, body_r, body_l),
-      y = c((bar_b + bar_t) / 2, bar_b, bar_b,
-            (bar_b + bar_t) / 2, bar_t, bar_t)
+      y = c(bar_mid, bar_b, bar_b, bar_mid, bar_t, bar_t)
     )
     p <- p +
       ggplot2::geom_polygon(
@@ -104,16 +190,18 @@ build_chr_axis_panel <- function(style = c("ideogram", "arrow"),
         fill = "#B0B0B0", color = "#555555", linewidth = 0.4)
   }
 
-  # Viewed-window highlight: only when the window is narrower than the axis
-  # span (a full-chromosome view is already the whole bar). tolerance avoids
-  # a hairline highlight from rounding.
+  # Viewed window: red frame on the chromosome, only when the window is
+  # narrower than the axis span (a full-chromosome view is already the whole
+  # bar). A minimum box width keeps narrow windows visible.
   if (start - axis_start + (axis_end - end) > 0.005 * axis_span) {
+    win_c <- (start + end) / 2
+    win_w <- max(end - start, 0.008 * axis_span)
     p <- p +
       ggplot2::annotate("rect",
-        xmin = max(start, axis_start), xmax = min(end, axis_end),
-        ymin = 0.10, ymax = 0.90,
-        fill = highlight_color, alpha = 0.30, color = highlight_color,
-        linewidth = 0.4)
+        xmin = max(win_c - win_w / 2, axis_start),
+        xmax = min(win_c + win_w / 2, axis_end),
+        ymin = 0.06, ymax = 0.94,
+        fill = "#E11F26", alpha = 0.12, color = "#E11F26", linewidth = 0.7)
   }
 
   # Mb ticks + labels below or above the bar
@@ -1426,8 +1514,7 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
       start = start, end = end,
       cytoband = cytoband,
       ticklabels_pos = ticklabels_pos,
-      base_size = base_size,
-      highlight_color = highlight_color[1])
+      base_size = base_size)
   }
 
   # -- Expression heatmap panel (beside the track stack) --

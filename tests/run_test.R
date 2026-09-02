@@ -15,7 +15,8 @@ H <- list(
   vcf     = "inst/extdata/variants.vcf.gz",
   rna_bam = "test/human/rna_bam/HG002_barcode01_reads.bam",
   rna_bm  = "test/human/bedmethyl/HG002_barcode01.mods.bedmethyl.gz",
-  rna_bw  = "test/human/bigwig/HG002_barcode01.mods.m6A.bw"
+  rna_bw  = "test/human/bigwig/HG002_barcode01.mods.m6A.bw",
+  cytoband = "test/human/cytoband/hg38.cytoBand.txt.gz"
 )
 M <- list(
   nc   = "test/mouse/dna_bam/Mouse_PTFE_NC_dorado_1.0.2_5mC_5hmC_6mA_model_align_mm10_sort_Agrp_gene.bam",
@@ -337,6 +338,9 @@ save_plot(plot_locus(H$rna_bam, RNA_REGION, rna_mode = TRUE, mods = "pseU", gtf_
 save_plot(plot_locus(bedmethyl_files = H$rna_bm, region = RNA_REGION, mods = "m6A", rna_mode = TRUE, gtf_file = H$gtf, labels = "HG002"), "output/human/rna_bedmethyl_m6A.pdf")
 save_plot(plot_locus(bedmethyl_files = H$rna_bm, region = RNA_REGION, mods = "Inosine", rna_mode = TRUE, gtf_file = H$gtf, labels = "HG002"), "output/human/rna_bedmethyl_inosine.pdf")
 save_plot(plot_bigwig(H$rna_bw, region = RNA_REGION, bw_labels = "HG002 m6A", gtf_file = H$gtf, gene = RNA_GENE), "output/human/rna_bigwig_m6A.pdf")
+# chr_axis ideogram: p/q arm split with centromere tips, red window frame
+save_plot(plot_bigwig(H$rna_bw, region = RNA_REGION, bw_labels = "HG002 m6A",
+  chr_axis = "ideogram", cytoband_file = H$cytoband), "output/human/rna_bigwig_chr_axis.pdf")
 write.table(run_segmeth(H$rna_bam, H$bed, rna_mode = TRUE, mods = "m5C", gtf_file = H$gtf, verbose = FALSE), "output/human/rna_segmeth.tsv", sep = "\t", row.names = FALSE, quote = FALSE)
 write_wgmeth(H$rna_bam, chroms = "chr19", rna_mode = TRUE, mods = "m5C", output_path = "output/human/rna_wgmeth.tsv")
 
@@ -464,9 +468,9 @@ save_plot(plot_bigwig(M$bw1, region = BW_REGION, bw_labels = "RS2", theme = "bw"
 # grid (multi-region / multi-gene)
 save_plot(plot_bigwig_grid(regions = c("chr8:84200000-84400000", BW_REGION), bw_files = c(M$bw1, M$bw2), bw_labels = c("RS2", "RS4"), ncol = 2, facet_yscale = "free", region_colors = c("#E41A1C", "#377EB8")), "output/mouse/bigwig_grid_region.pdf")
 save_plot(plot_bigwig_grid(genes = c("Itfg1", "Phkb", "Trir"), gtf_file = M$gtf, bw_files = c(M$bw1, M$bw2, M$bw3), bw_labels = c("RS2", "RS4", "RS8"), ncol = 3, upstream = 5000, downstream = 5000), "output/mouse/bigwig_grid_gene.pdf")
-# chr_axis: ideogram (whole-chromosome cytoband strip + viewed-window highlight) and arrow
+# chr_axis: ideogram (whole-chromosome cytoband strip, red window frame) and arrow
 save_plot(plot_bigwig(c(M$bw1, M$bw2), region = BW_REGION, bw_labels = c("RS2", "RS4"),
-  gtf_file = M$gtf, bed_files = M$bed1, bed_labels = "RS2 peaks",
+  gtf_file = M$gtf,
   chr_axis = "ideogram", cytoband_file = M$cytoband), "output/mouse/bigwig_chr_axis_ideogram.pdf")
 save_plot(plot_bigwig(M$bw1, region = BW_REGION, bw_labels = "RS2",
   chr_axis = "arrow", ticklabels_pos = "above"), "output/mouse/bigwig_chr_axis_arrow.pdf")

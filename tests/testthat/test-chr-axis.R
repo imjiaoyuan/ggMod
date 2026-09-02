@@ -53,14 +53,14 @@ test_that("cytoband_colors maps stains to the UCSC convention", {
   expect_true(grepl("^#[0-9A-F]{6}$", cols[7]))
 })
 
-test_that("build_chr_axis_panel draws bands, highlight and ticks", {
+test_that("build_chr_axis_panel draws bands, window frame and ticks", {
   path <- synth_cytoband()
   cb <- read_cytoband(path, "chr1")
-  # sub-window: whole chromosome + window highlight (rect layer present)
+  # sub-window: whole chromosome + red window frame layer
   p <- build_chr_axis_panel("ideogram", start = 2e6, end = 4e6, cytoband = cb)
   expect_s3_class(p, "ggplot")
-  expect_gte(length(p$layers), 5)  # 5 band rects + outline + highlight + ticks
-  # full-chromosome window: no highlight layer
+  expect_gte(length(p$layers), 5)  # band rects + arm outlines + frame + ticks
+  # full-chromosome window: no window frame layer
   p_full <- build_chr_axis_panel("ideogram", start = 1L, end = 1e7,
                                  cytoband = cb)
   expect_lt(length(p_full$layers), length(p$layers))
@@ -69,6 +69,24 @@ test_that("build_chr_axis_panel draws bands, highlight and ticks", {
   expect_s3_class(p_arrow, "ggplot")
   # degenerate span draws nothing
   expect_null(build_chr_axis_panel("arrow", start = 1L, end = 1L))
+})
+
+test_that("ideogram splits p/q arms at the centromere with a red frame", {
+  cb <- read_cytoband(synth_cytoband(), "chr1")  # acen band at 3-6 Mb
+  p <- build_chr_axis_panel("ideogram", start = 6500000, end = 8000000,
+                            cytoband = cb)
+  labels <- unlist(lapply(ggplot2::ggplot_build(p)$data,
+                          function(d) if ("label" %in% names(d)) d$label else NULL))
+  expect_true(all(c("p", "q") %in% labels))
+  # window frame in the marker red (annotate() stores fill in aes_params)
+  expect_true(any(vapply(p$layers, function(l)
+    identical(l$aes_params$fill, "#E11F26") ||
+    identical(l$geom_params$fill, "#E11F26"), logical(1))))
+  # acen bands are excluded from the band rects (drawn as the pinch instead)
+  band_layers <- Filter(function(l) inherits(l$geom, "GeomRect"), p$layers)
+  acen_drawn <- any(vapply(band_layers, function(l)
+    any(!is.na(l$data$gieStain) & l$data$gieStain == "acen"), logical(1)))
+  expect_false(acen_drawn)
 })
 
 test_that("plot_bigwig wires the chr panel with fallback and grid guard", {

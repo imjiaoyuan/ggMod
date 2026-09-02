@@ -10,8 +10,7 @@ build_chr_axis_panel(
   end,
   cytoband = NULL,
   ticklabels_pos = c("below", "above"),
-  base_size = 10,
-  highlight_color = "#FFE066"
+  base_size = 10
 )
 }
 \arguments{
@@ -25,8 +24,6 @@ build_chr_axis_panel(
 \item{ticklabels_pos}{\code{"below"} or \code{"above"}.}
 
 \item{base_size}{Base font size.}
-
-\item{highlight_color}{Colour of the viewed-window highlight.}
 }
 \value{
 A ggplot (theme_void strip) or NULL when nothing can be drawn.
@@ -34,11 +31,18 @@ A ggplot (theme_void strip) or NULL when nothing can be drawn.
 \description{
 Draws a chromosome-level axis strip for the top of the track stack,
 independent of the signal panels' x-range. \code{"ideogram"} shades the
-cytobands from \code{\link{read_cytoband}}; \code{"arrow"} is a plain
-tapered chromosome shape needing no data. When the chromosome extent is
-known (cytoband data present) the axis spans the WHOLE chromosome and the
-viewed window is marked with a translucent highlight; without cytoband
-data the axis spans the requested region itself. Mb ticks with labels
-render below or above the bar per \code{ticklabels_pos}.
+cytobands from \code{\link{read_cytoband}} and, when the assembly carries
+centromere (\code{acen}) bands, renders the p and q arms as two
+flat-ended blocks whose inner edges taper into inward-pointing
+centromere-red tips meeting at the centromere, with italic p/q letters
+on the side opposite the ticks so the viewed window's arm is readable at
+a glance (acrocentric assemblies like mm10 have no acen rows and render
+as one q-arm block). \code{"arrow"} is a plain tapered chromosome shape
+needing no data. When the chromosome extent is known (cytoband data
+present) the axis spans the WHOLE chromosome and the viewed window is
+marked with a red frame (kept at a minimum visible width so narrow
+windows stay a box, not a hairline); without cytoband data the axis spans
+the requested region itself. Mb ticks with labels render below or above
+the bar per \code{ticklabels_pos}.
 }
 \keyword{internal}
