@@ -49,6 +49,50 @@ read_bed_annotations <- function(path, chrom = NULL, region_start = NULL,
 }
 
 
+#' Read UCSC cytoband annotations
+#'
+#' Reads a UCSC \code{cytoBand.txt} file (5 tab-separated columns: chrom,
+#' chromStart, chromEnd, band name, gieStain) and returns the bands of one
+#' chromosome as 1-based inclusive coordinates. Plain and gzip/bgzip
+#' compressed files are read transparently. Naming styles are bridged
+#' automatically (a \code{"chr1"} query matches \code{"1"} rows and vice
+#' versa). Download per assembly from UCSC, e.g.
+#' \code{https://hgdownload.soe.ucsc.edu/goldenPath/mm10/database/cytoBand.txt.gz}.
+#' Mitochondrial chromosomes carry no cytobands and return NULL.
+#'
+#' @param path Path to cytoBand.txt or cytoBand.txt.gz.
+#' @param chrom Chromosome to keep (NULL = all chromosomes).
+#' @return data.frame with columns chrom, start (1-based), end (1-based,
+#'   inclusive), name, gieStain; NULL when the chromosome has no bands.
+#' @export
+read_cytoband <- function(path, chrom = NULL) {
+  if (!file.exists(path)) stop("Cytoband file not found: ", path)
+  con <- gzfile(path, "rt")  # text mode: read.table() pushBack needs it
+  on.exit(close(con), add = TRUE)
+  df <- utils::read.table(
+    con, sep = "\t", quote = "", comment.char = "#",
+    colClasses = "character", fill = TRUE, header = FALSE
+  )
+  if (ncol(df) < 5L) stop("Cytoband file must have 5 columns: ", path)
+  df <- df[seq_len(5L)]
+  names(df) <- c("chrom", "start0", "end0", "name", "gieStain")
+  vals <- suppressWarnings(as.integer(df$start0))
+  df <- df[!is.na(vals), , drop = FALSE]  # drop any header row
+  df$start <- as.integer(df$start0) + 1L  # 0-based half-open -> 1-based inclusive
+  df$end   <- as.integer(df$end0)
+  df <- df[, c("chrom", "start", "end", "name", "gieStain")]
+  if (is.null(chrom)) return(df)
+  hits <- df[df$chrom == chrom, , drop = FALSE]
+  if (nrow(hits) == 0L) {
+    alt <- if (startsWith(chrom, "chr")) sub("^chr", "", chrom)
+           else paste0("chr", chrom)
+    hits <- df[df$chrom == alt, , drop = FALSE]
+  }
+  if (nrow(hits) == 0L) return(NULL)
+  hits
+}
+
+
 #' Pack BED annotations to avoid overlapping labels
 #'
 #' @param bed_data data.frame from read_bed_annotations()

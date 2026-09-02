@@ -1417,6 +1417,18 @@ bigwig_specs <- function() {
       "Background shading transparency (0-1)",
       validate = c(0, 1), category = "Display"
     ),
+    flag_spec("--chr-axis", "chr_axis", "str", "default",
+      "Chromosome axis strip on top: default (none), arrow, or ideogram (needs --cytoband)",
+      validate = c("default", "arrow", "ideogram"), category = "Display"
+    ),
+    flag_spec("--cytoband", "cytoband_file", "str", NULL,
+      "UCSC cytoBand.txt(.gz) for the ideogram chromosome axis",
+      category = "Annotations"
+    ),
+    flag_spec("--ticklabels-pos", "ticklabels_pos", "str", "below",
+      "Chromosome-axis tick label position: below or above",
+      validate = c("below", "above"), category = "Display"
+    ),
     flag_spec("--show-ylim", "show_ylim", "flag", TRUE,
       "Show y-axis range text inside each track",
       category = "Display"
@@ -1600,6 +1612,9 @@ parse_bigwig_args <- function(args) {
     heatmap_high      = opt$heatmap_high %||% "#1A1A6B",
     back_color        = opt$back_color %||% FALSE,
     back_alpha        = opt$back_alpha %||% 0.15,
+    chr_axis          = opt$chr_axis %||% "default",
+    cytoband_file     = opt$cytoband_file,
+    ticklabels_pos    = opt$ticklabels_pos %||% "below",
     show_ylim         = opt$show_ylim,
     label_pos         = opt$label_pos %||% "strip",
     x_axis_pos        = opt$x_axis_pos %||% "bottom",

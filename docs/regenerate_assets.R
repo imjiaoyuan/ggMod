@@ -148,6 +148,13 @@ render("bigwig-grid",
 render("bigwig-rna",
   plot_bigwig(unname(uhrr_bw), region = "chr7:5553000-5560000",
               bw_labels = names(uhrr_bw)))
+render("bigwig-chr-axis",
+  plot_bigwig(mouse_bw, region = mouse_region, gtf_file = mouse_gtf8,
+              bw_labels = c("H3K4me3 L", "H3K4me3 mP"),
+              bed_files = "test/mouse/bed/GSE242515_H3K4me3_RS2_peaks.bed",
+              bed_labels = "RS2 peaks",
+              chr_axis = "ideogram",
+              cytoband_file = "test/mouse/cytoband/mm10.cytoBand.txt.gz"))
 
 # ---- Segmeth-backed analysis plots -----------------------------------------
 segs1 <- run_segmeth(human_bam, human_bed, mods = "5mC", verbose = FALSE)

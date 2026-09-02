@@ -105,6 +105,7 @@ export(save_plot)
 export(read_bed_annotations)
 export(pack_bed_annotations)
 export(layer_bed_annotations)
+export(read_cytoband)
 
 # Bigwig utilities
 export(read_bigwig)

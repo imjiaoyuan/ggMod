@@ -88,6 +88,9 @@ plot_bigwig(
   ht_pos = c("right", "left"),
   back_color = FALSE,
   back_alpha = 0.15,
+  chr_axis = c("default", "arrow", "ideogram"),
+  cytoband_file = NULL,
+  ticklabels_pos = c("below", "above"),
   show_ylim = TRUE,
   ylim_pos_ratio = c(0.01, 0.8),
   label_pos = c("strip", "inside", "none"),
@@ -357,6 +360,18 @@ gradient (default: blue-to-red).}
 (default: FALSE).}
 
 \item{back_alpha}{Background shading transparency (default: 0.15).}
+
+\item{chr_axis}{Chromosome axis strip on top of the stack:
+\code{"default"} (none), \code{"arrow"} (tapered chromosome shape over
+the viewed span, no extra data), or \code{"ideogram"} (cytoband-shaded
+whole chromosome with the viewed window highlighted; requires
+\code{cytoband_file}). Not supported in grid mode.}
+
+\item{cytoband_file}{UCSC \code{cytoBand.txt(.gz)} path for
+\code{chr_axis = "ideogram"} (see \code{\link{read_cytoband}}).}
+
+\item{ticklabels_pos}{Chromosome-axis tick label position: \code{"below"}
+(default) or \code{"above"} the bar.}
 
 \item{show_ylim}{Show y-axis range text inside each track
 (e.g. \code{"[0-123]"}). Default: \code{TRUE}.}

@@ -133,9 +133,11 @@ Streamed in C (`C_scan_extract_file`), never `readLines()`.
 
 GTF/GFF (gene models, tabix-indexed), BED3+ (interval tracks, highlights),
 bigWig (signal tracks, decoded natively by `bigwig.c` — no rtracklayer), VCF
-(variant highlighting, per-sample or shared). Chromosome-name mismatches such
-as `8` vs `chr8` are reconciled automatically against the file's own sequence
-list.
+(variant highlighting, per-sample or shared), and UCSC `cytoBand.txt.gz`
+(ideogram chromosome axis, a few KB per assembly from
+`hgdownload.soe.ucsc.edu/goldenPath/<assembly>/database/`). Chromosome-name
+mismatches such as `8` vs `chr8` are reconciled automatically against the
+file's own sequence list.
 
 ## Reading modification data
 
@@ -1026,6 +1028,29 @@ p <- plot_bigwig(mouse_bw, region = "chr8:105535000-105650000",
                  motif_labels = "CTCF", motif_height = 0.5)
 ```
 
+When the view widens to a whole chromosome, a chromosome-level axis strip can
+top the stack so motif and signal tracks keep their cytogenetic context:
+`chr_axis = "arrow"` draws a tapered chromosome shape over the viewed span
+and needs no extra data, while `chr_axis = "ideogram"` shades the cytobands
+of the whole chromosome from a UCSC `cytoBand.txt.gz` passed as
+`cytoband_file` (`read_cytoband()` reads it; the file for your assembly is a
+few KB from `hgdownload.soe.ucsc.edu/goldenPath/<assembly>/database/`), and
+marks the viewed window with a translucent `highlight_color` block. Mb tick
+labels sit below the bar by default, or above it with
+`ticklabels_pos = "above"`. An ideogram without a cytoband file, or for a
+chromosome that has no bands (chrM), falls back to the arrow shape with a
+warning; grid mode ignores the axis entirely:
+
+```r
+p <- plot_bigwig(mouse_bw, region = "chr8:105535000-105650000",
+                 bw_labels = c("H3K4me3 L", "H3K4me3 mP"),
+                 motif_files = "ctcf_motifs.bed6", motif_labels = "CTCF",
+                 chr_axis = "ideogram",
+                 cytoband_file = "mm10.cytoBand.txt.gz")
+```
+
+![bigwig-chr-axis](docs/assets/bigwig-chr-axis.webp)
+
 An RNA-seq expression matrix can ride along beside the tracks
 (`ht_matrix`): rows line up with the signal tracks — one row per
 `bw_labels` entry, orientation detected from whichever dimension matches —
@@ -1078,6 +1103,7 @@ p <- plot_bigwig(mouse_bw, region = "chr8:105535000-105650000",
 | Argument | Default | Meaning / implementation |
 |---|---|---|
 | `heatmap`, `heatmap_low`, `heatmap_high` | `FALSE`, `"#FFF7EC"`, `"#1A1A6B"` | Tile mode (diverges entirely from ribbon mode) |
+| `chr_axis`, `cytoband_file`, `ticklabels_pos` | `"default"`, `NULL`, `"below"` | Chromosome axis strip on top: `"arrow"` (tapered shape over the view, no data) or `"ideogram"` (whole-chromosome cytoband shading with the viewed window highlighted, needs UCSC cytoBand via `cytoband_file`; falls back to arrow with a warning). Ignored in grid mode |
 | `back_color`, `back_alpha` | `FALSE`, `0.15` | Alternating per-track shading |
 | `label_pos` | `"strip"` | `"inside"` (in-track) or `"none"`; `label_pos_ratio` positions it |
 | `show_ylim`, `ylim_pos_ratio` | `TRUE` | Y-range text inside tracks |

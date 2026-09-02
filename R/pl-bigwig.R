@@ -1,3 +1,159 @@
+#' Map cytoband gieStain values to UCSC ideogram colours
+#'
+#' \code{gneg} is white, \code{gposNN} greys interpolate the NN percent
+#' (gpos25 light ... gpos100 near-black; mouse assemblies use gpos33/66,
+#' human gpos25/50/75), \code{acen} is the centromere red, \code{stalk} and
+#' \code{gvar} are light structural greys. Unknown stains fall back to a
+#' neutral grey.
+#' @param stains Character vector of gieStain values.
+#' @return Character vector of hex colours.
+#' @keywords internal
+cytoband_colors <- function(stains) {
+  vapply(unname(stains), function(s) {
+    if (s == "gneg") {
+      "#FFFFFF"
+    } else if (s == "acen") {
+      "#B4014A"
+    } else if (s == "stalk") {
+      "#A0A0A0"
+    } else if (s == "gvar") {
+      "#AFAFAF"
+    } else if (grepl("^gpos[0-9]+$", s)) {
+      v <- as.integer(sub("gpos", "", s))
+      lvl <- round(255 * (1 - 0.0075 * min(max(v, 0L), 100L)))
+      grDevices::rgb(lvl, lvl, lvl, maxColorValue = 255)
+    } else {
+      "#D9D9D9"
+    }
+  }, character(1), USE.NAMES = FALSE)
+}
+
+
+#' Build the chromosome axis panel (chr_axis styles)
+#'
+#' Draws a chromosome-level axis strip for the top of the track stack,
+#' independent of the signal panels' x-range. \code{"ideogram"} shades the
+#' cytobands from \code{\link{read_cytoband}}; \code{"arrow"} is a plain
+#' tapered chromosome shape needing no data. When the chromosome extent is
+#' known (cytoband data present) the axis spans the WHOLE chromosome and the
+#' viewed window is marked with a translucent highlight; without cytoband
+#' data the axis spans the requested region itself. Mb ticks with labels
+#' render below or above the bar per \code{ticklabels_pos}.
+#'
+#' @param style \code{"ideogram"} or \code{"arrow"}.
+#' @param start,end Viewed window (1-based inclusive).
+#' @param cytoband data.frame from \code{read_cytoband()} (NULL for
+#'   \code{"arrow"} or as an ideogram fallback).
+#' @param ticklabels_pos \code{"below"} or \code{"above"}.
+#' @param base_size Base font size.
+#' @param highlight_color Colour of the viewed-window highlight.
+#' @return A ggplot (theme_void strip) or NULL when nothing can be drawn.
+#' @keywords internal
+build_chr_axis_panel <- function(style = c("ideogram", "arrow"),
+                                 start, end,
+                                 cytoband = NULL,
+                                 ticklabels_pos = c("below", "above"),
+                                 base_size = 10,
+                                 highlight_color = "#FFE066") {
+  style <- match.arg(style)
+  ticklabels_pos <- match.arg(ticklabels_pos)
+
+  # Axis x-range: the whole chromosome when the cytoband extent is known,
+  # otherwise the viewed window itself (arrow style without data).
+  axis_start <- 1L
+  axis_end <- if (!is.null(cytoband)) max(cytoband$end) else end
+  if (!is.finite(axis_end) || axis_end <= axis_start) return(NULL)
+  axis_span <- axis_end - axis_start
+
+  # Panel y-units: slim bar in the middle, ticks + labels on one side
+  bar_b <- 0.38
+  bar_t <- 0.62
+  p <- ggplot2::ggplot()
+
+  if (style == "ideogram" && !is.null(cytoband)) {
+    bands <- cytoband[cytoband$end > axis_start & cytoband$start <= axis_end, ,
+                      drop = FALSE]
+    if (nrow(bands) == 0L) return(NULL)
+    bands$xmin <- pmax(bands$start, axis_start)
+    bands$xmax <- pmin(bands$end, axis_end)
+    bands$fill <- cytoband_colors(bands$gieStain)
+    p <- p +
+      ggplot2::geom_rect(
+        data = bands,
+        ggplot2::aes(xmin = .data$xmin, xmax = .data$xmax,
+                     ymin = bar_b, ymax = bar_t),
+        fill = bands$fill, color = NA) +
+      ggplot2::annotate("rect",
+        xmin = axis_start, xmax = axis_end,
+        ymin = bar_b, ymax = bar_t,
+        fill = NA, color = "#555555", linewidth = 0.4)
+  } else {
+    # Arrow: hexagonal chromosome bar, telomere points at both ends.
+    cap <- 0.02 * axis_span
+    body_l <- axis_start + cap
+    body_r <- axis_end - cap
+    hex <- data.frame(
+      x = c(axis_start, body_l, body_r, axis_end, body_r, body_l),
+      y = c((bar_b + bar_t) / 2, bar_b, bar_b,
+            (bar_b + bar_t) / 2, bar_t, bar_t)
+    )
+    p <- p +
+      ggplot2::geom_polygon(
+        data = hex,
+        ggplot2::aes(x = .data$x, y = .data$y),
+        fill = "#B0B0B0", color = "#555555", linewidth = 0.4)
+  }
+
+  # Viewed-window highlight: only when the window is narrower than the axis
+  # span (a full-chromosome view is already the whole bar). tolerance avoids
+  # a hairline highlight from rounding.
+  if (start - axis_start + (axis_end - end) > 0.005 * axis_span) {
+    p <- p +
+      ggplot2::annotate("rect",
+        xmin = max(start, axis_start), xmax = min(end, axis_end),
+        ymin = 0.10, ymax = 0.90,
+        fill = highlight_color, alpha = 0.30, color = highlight_color,
+        linewidth = 0.4)
+  }
+
+  # Mb ticks + labels below or above the bar
+  ticks <- pretty(c(axis_start, axis_end), n = 5)
+  ticks <- ticks[ticks >= axis_start & ticks <= axis_end]
+  tick_lab <- if (axis_span >= 1e6) {
+    scales::label_number(scale = 1e-6, accuracy = 0.1, suffix = " Mb")(ticks)
+  } else {
+    scales::label_number(scale = 1e-3, accuracy = 1, suffix = " kb")(ticks)
+  }
+  if (ticklabels_pos == "below") {
+    y_in <- bar_b - 0.03
+    y_out <- bar_b - 0.10
+    y_lab <- bar_b - 0.17
+  } else {
+    y_in <- bar_t + 0.03
+    y_out <- bar_t + 0.10
+    y_lab <- bar_t + 0.17
+  }
+  for (i in seq_along(ticks)) {
+    p <- p +
+      ggplot2::annotate("segment",
+        x = ticks[i], xend = ticks[i], y = y_in, yend = y_out,
+        linewidth = 0.3, color = "#555555") +
+      ggplot2::annotate("text",
+        x = ticks[i], y = y_lab, label = tick_lab[i],
+        size = base_size / ggplot2::.pt * 0.85, color = "#333333",
+        vjust = 0.5)
+  }
+
+  p +
+    ggplot2::coord_cartesian(
+      xlim = c(axis_start, axis_end), ylim = c(0, 1),
+      expand = FALSE, clip = "off") +
+    ggplot2::scale_x_continuous(expand = c(0, 0)) +
+    ggplot2::theme_void() +
+    ggplot2::theme(plot.margin = ggplot2::margin(t = 2, r = 8, b = 2, l = 4))
+}
+
+
 #' Multi-track bigwig signal browser plot
 #'
 #' Reads one or more bigWig files and renders a stacked track view with
@@ -182,6 +338,15 @@
 #' @param back_color Add alternating per-track background shading
 #'   (default: FALSE).
 #' @param back_alpha Background shading transparency (default: 0.15).
+#' @param chr_axis Chromosome axis strip on top of the stack:
+#'   \code{"default"} (none), \code{"arrow"} (tapered chromosome shape over
+#'   the viewed span, no extra data), or \code{"ideogram"} (cytoband-shaded
+#'   whole chromosome with the viewed window highlighted; requires
+#'   \code{cytoband_file}). Not supported in grid mode.
+#' @param cytoband_file UCSC \code{cytoBand.txt(.gz)} path for
+#'   \code{chr_axis = "ideogram"} (see \code{\link{read_cytoband}}).
+#' @param ticklabels_pos Chromosome-axis tick label position: \code{"below"}
+#'   (default) or \code{"above"} the bar.
 #' @param track_space Vertical spacing between tracks in cm (default: 0.5).
 #' @param base_size Base font size (default: 10). The single font-size knob:
 #'   all in-track text (track labels, y-range text, gene labels) and axis
@@ -297,6 +462,9 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
                           ht_pos = c("right", "left"),
                           back_color = FALSE,
                           back_alpha = 0.15,
+                          chr_axis = c("default", "arrow", "ideogram"),
+                          cytoband_file = NULL,
+                          ticklabels_pos = c("below", "above"),
                           show_ylim = TRUE,
                           ylim_pos_ratio = c(0.01, 0.8),
                           label_pos = c("strip", "inside", "none"),
@@ -347,6 +515,15 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
   theme <- match.arg(theme)
   ht_scale <- match.arg(ht_scale)
   ht_pos <- match.arg(ht_pos)
+  chr_axis <- match.arg(chr_axis)
+  ticklabels_pos <- match.arg(ticklabels_pos)
+
+  # The grid assembler recomposes a fixed panel set; the chromosome axis is a
+  # single-region strip and is ignored in grid mode.
+  if (chr_axis != "default" && (!is.null(regions) || !is.null(genes))) {
+    warning("plot_bigwig: chr_axis is not supported in grid mode; ignoring.")
+    chr_axis <- "default"
+  }
 
   # The grid assembler recomposes only the vertical panel stack; a side
   # expression heatmap cannot be placed there yet.
@@ -1228,6 +1405,31 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
     }
   }
 
+  # -- Chromosome axis panel (top strip) --
+  p_chr <- NULL
+  if (chr_axis != "default") {
+    cytoband <- NULL
+    if (chr_axis == "ideogram") {
+      if (is.null(cytoband_file)) {
+        warning("chr_axis = 'ideogram' needs cytoband_file; ",
+                "falling back to 'arrow'.")
+      } else {
+        cytoband <- read_cytoband(cytoband_file, chrom)
+        if (is.null(cytoband)) {
+          warning("No cytobands for '", chrom, "' in ", cytoband_file,
+                  "; falling back to 'arrow'.")
+        }
+      }
+    }
+    p_chr <- build_chr_axis_panel(
+      style = if (!is.null(cytoband)) "ideogram" else "arrow",
+      start = start, end = end,
+      cytoband = cytoband,
+      ticklabels_pos = ticklabels_pos,
+      base_size = base_size,
+      highlight_color = highlight_color[1])
+  }
+
   # -- Expression heatmap panel (beside the track stack) --
   p_ht <- NULL
   if (!is.null(ht_matrix)) {
@@ -1256,6 +1458,7 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
   if (.return_panels) {
     return(list(
       signal         = p_signal,
+      chr            = p_chr,
       gene           = p_gene,
       bed            = p_bed,
       link           = p_link,
@@ -1271,6 +1474,13 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
   panel_heights <- c(signal = if (!is.null(panel_ratio))
     panel_ratio[1] else auto_ratio["signal"])
   ri <- if (!is.null(panel_ratio)) 2L else 1L
+
+  # Chromosome axis strip on the very top. Fixed slim ratio: it must not
+  # consume user panel_ratio slots (those stay keyed to signal/bed/...).
+  if (!is.null(p_chr)) {
+    panels <- c(list(chr = p_chr), panels)
+    panel_heights <- c(chr = 0.9, panel_heights)
+  }
 
   # Gene at top (rare) — insert before signal
   if (!is.null(p_gene) && gene_track_pos == "top") {

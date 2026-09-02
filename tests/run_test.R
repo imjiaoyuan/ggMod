@@ -26,6 +26,7 @@ M <- list(
   gtf  = "test/mouse/gtf/mm10_ensembl_chr8.gtf.gz",
   gtf1 = "test/mouse/gtf/mm10_ensembl_chr1.gtf.gz",
   gtf_full = "test/mouse/gtf/mm10_ensembl_full.gtf.gz",
+  cytoband = "test/mouse/cytoband/mm10.cytoBand.txt.gz",
   ig_bed = "test/mouse/bed/interest_genes.bed",
   fa   = "test/mouse/ref/mm10_chr8.fa",
   bw1  = "test/mouse/bigwig/GSE242515_H3K4me3.RS2.merged.ext150.bigWig",
@@ -463,6 +464,12 @@ save_plot(plot_bigwig(M$bw1, region = BW_REGION, bw_labels = "RS2", theme = "bw"
 # grid (multi-region / multi-gene)
 save_plot(plot_bigwig_grid(regions = c("chr8:84200000-84400000", BW_REGION), bw_files = c(M$bw1, M$bw2), bw_labels = c("RS2", "RS4"), ncol = 2, facet_yscale = "free", region_colors = c("#E41A1C", "#377EB8")), "output/mouse/bigwig_grid_region.pdf")
 save_plot(plot_bigwig_grid(genes = c("Itfg1", "Phkb", "Trir"), gtf_file = M$gtf, bw_files = c(M$bw1, M$bw2, M$bw3), bw_labels = c("RS2", "RS4", "RS8"), ncol = 3, upstream = 5000, downstream = 5000), "output/mouse/bigwig_grid_gene.pdf")
+# chr_axis: ideogram (whole-chromosome cytoband strip + viewed-window highlight) and arrow
+save_plot(plot_bigwig(c(M$bw1, M$bw2), region = BW_REGION, bw_labels = c("RS2", "RS4"),
+  gtf_file = M$gtf, bed_files = M$bed1, bed_labels = "RS2 peaks",
+  chr_axis = "ideogram", cytoband_file = M$cytoband), "output/mouse/bigwig_chr_axis_ideogram.pdf")
+save_plot(plot_bigwig(M$bw1, region = BW_REGION, bw_labels = "RS2",
+  chr_axis = "arrow", ticklabels_pos = "above"), "output/mouse/bigwig_chr_axis_arrow.pdf")
 
 ## ---- MOUSE / circos bigwig (chrM rings; UCSC chrM vs Ensembl MT bridged) ----
 # strand-specific coverage: forward blue, reverse red; per-ring scale
