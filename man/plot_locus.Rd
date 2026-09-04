@@ -46,6 +46,7 @@ plot_locus(
   highlight_regions = NULL,
   highlight_color = "#FFE066",
   highlight_alpha = 0.25,
+  highlight = NULL,
   genes = NULL,
   hide_gene_labels = FALSE,
   exon_height = 0.3,
@@ -196,8 +197,14 @@ Calls between `1 - can_thresh` and `meth_thresh` are classed as
 ambiguous: drawn as small gray reads-panel marks when
 `show_ambiguous = TRUE` (default) and always excluded from statistics.}
 
-\item{panel_ratios}{Relative panel heights (6-element numeric). `NULL` for
-defaults.}
+\item{panel_ratios}{Relative panel heights in canonical panel order:
+gene model, reads, mod-link, raw probability, smoothed frequency,
+coverage — counting only the panels actually shown (a gene + reads +
+link + smooth figure takes 4 values, e.g. `c(1, 4, 1, 2)`; each unit is
+0.25 in of physical height, inter-panel gaps stay fixed). `NULL` for
+data-driven defaults. Fewer values than shown panels is an error-free
+no-op (defaults are kept), so check the count when a change seems
+ignored.}
 
 \item{read_linewidth}{Read backbone line width.}
 
@@ -222,12 +229,16 @@ Values outside the range are clamped flat.}
 
 \item{gtf_file}{Path to GTF/GFF annotation file (auto-indexed with tabix).}
 
-\item{smooth_window_size}{Smoothing window size (default 100). On the
-BAM/extract paths the unit is mod-space positions (called sites), on the
-bedMethyl path it is a bp bin width. Smoothing is skipped when the window
-reaches the data length.}
+\item{smooth_window_size}{Smoothing window size (default 100): the main
+smoothing-strength knob. On the BAM/extract paths the unit is mod-space
+positions (called sites), on the bedMethyl path it is a bp bin width.
+Smoothing is skipped when the window reaches the data length. If the
+curve looks jittery, double this before touching anything else; sparse
+mods (e.g. 6mA) typically want 200-500. `NULL` switches to
+[auto_smooth_window_size()] (scales with the number of called sites).}
 
 \item{smooth_window_step}{Sliding window step: spacing of window centres.
+Only affects point density (and cost), never smoothing strength.
 1 (default) evaluates every position; `size/2` gives 50% overlap and half
 the points; `size` makes windows non-overlapping (cheapest on wide regions).}
 
@@ -236,7 +247,9 @@ smoother — each window's raw frequency is `modified / (modified +
 canonical)` calls, then the frequency series is convolved with the kernel.
 `"hanning"` weights neighbours by a raised-cosine bell (centre-heavy),
 `"flat"` is a plain moving average; also `"hamming"`, `"bartlett"`,
-`"blackman"`.}
+`"blackman"`. Note  instead averages the per-call 0/1 series
+with equal weights in a single stage, so curves differ slightly;
+`smooth_func = "flat"` comes closest to its output.}
 
 \item{show_canonical}{Show canonical (unmodified) marks.}
 
@@ -252,7 +265,10 @@ smoothed statistics, mod-space layout, or masking.}
 
 \item{show_mod_link}{Show mod-space link panel.}
 
-\item{show_raw_stat}{Show raw probability panel.}
+\item{show_raw_stat}{Show the raw probability panel: one small red dot per
+mod call (dot height = the call's ML probability, dot alpha tracks it)
+over faint reference lines at 0/0.25/0.5/0.75/1 — a per-call view of the
+same data the dual thresholds classify.}
 
 \item{show_smoothed}{Show smoothed frequency panel. Defaults to
 \code{TRUE} for DNA and \code{FALSE} in `rna_mode` (RNA modifications are
@@ -296,6 +312,12 @@ prefix on a different chromosome is skipped with a warning.}
 `plot_bigwig`); a vector is recycled across regions.}
 
 \item{highlight_alpha}{Highlight fill transparency.}
+
+\item{highlight}{Deprecated alias for `highlight_regions`, kept only so
+old scripts get a clear warning: without this formal argument R would
+partial-match `highlight` against `highlight_regions`/`highlight_color`/
+`highlight_alpha` and fail with "argument matches multiple formal
+arguments". Values are appended to `highlight_regions`.}
 
 \item{genes}{Character vector of gene names to filter the gene track.
 `NULL` shows all genes overlapping the region.}

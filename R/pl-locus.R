@@ -122,11 +122,15 @@
 #'   meaningless and DNA-only).
 #' @param show_heatmap When \code{TRUE}, render smoothed panel as heatmap
 #'   (geom_tile) instead of line plot. Each sample gets a horizontal strip.
-#' @param smooth_window_size Smoothing window size (default 100). On the
-#'   BAM/extract paths the unit is mod-space positions (called sites), on the
-#'   bedMethyl path it is a bp bin width. Smoothing is skipped when the window
-#'   reaches the data length.
+#' @param smooth_window_size Smoothing window size (default 100): the main
+#'   smoothing-strength knob. On the BAM/extract paths the unit is mod-space
+#'   positions (called sites), on the bedMethyl path it is a bp bin width.
+#'   Smoothing is skipped when the window reaches the data length. If the
+#'   curve looks jittery, double this before touching anything else; sparse
+#'   mods (e.g. 6mA) typically want 200-500. `NULL` switches to
+#'   [auto_smooth_window_size()] (scales with the number of called sites).
 #' @param smooth_window_step Sliding window step: spacing of window centres.
+#'   Only affects point density (and cost), never smoothing strength.
 #'   1 (default) evaluates every position; `size/2` gives 50% overlap and half
 #'   the points; `size` makes windows non-overlapping (cheapest on wide regions).
 #' @param smooth_func Window kernel (default `"hanning"`): a two-stage
@@ -134,7 +138,9 @@
 #'   canonical)` calls, then the frequency series is convolved with the kernel.
 #'   `"hanning"` weights neighbours by a raised-cosine bell (centre-heavy),
 #'   `"flat"` is a plain moving average; also `"hamming"`, `"bartlett"`,
-#'   `"blackman"`.
+#'   `"blackman"`. Note  instead averages the per-call 0/1 series
+#'   with equal weights in a single stage, so curves differ slightly;
+#'   `smooth_func = "flat"` comes closest to its output.
 #' @param smooth_alpha Smoothed line transparency.
 #' @param smooth_linewidth Smoothed line width.
 #' @param ylim Frequency panel y-axis range as `c(min, max)` (like
@@ -151,7 +157,10 @@
 #' @param min_calls Minimum modification calls per mod-space position.
 #'
 #' @section Raw probability panel (`panel_raw_prob`):
-#' @param show_raw_stat Show raw probability panel.
+#' @param show_raw_stat Show the raw probability panel: one small red dot per
+#'   mod call (dot height = the call's ML probability, dot alpha tracks it)
+#'   over faint reference lines at 0/0.25/0.5/0.75/1 — a per-call view of the
+#'   same data the dual thresholds classify.
 #' @param stat_name Label for the raw probability panel. `NULL` uses sample name.
 #'
 #' @section Coverage panel (`panel_coverage`):
@@ -234,6 +243,11 @@
 #' @param highlight_color Highlight fill colour (default `"#FFE066"`, matching
 #'   `plot_bigwig`); a vector is recycled across regions.
 #' @param highlight_alpha Highlight fill transparency.
+#' @param highlight Deprecated alias for `highlight_regions`, kept only so
+#'   old scripts get a clear warning: without this formal argument R would
+#'   partial-match `highlight` against `highlight_regions`/`highlight_color`/
+#'   `highlight_alpha` and fail with "argument matches multiple formal
+#'   arguments". Values are appended to `highlight_regions`.
 #'
 #' @section Motif filtering:
 #' @param ref_fasta Path to reference genome FASTA (indexed) for motif
@@ -260,8 +274,14 @@
 #' @param variant_size Variant marker size.
 #'
 #' @section Layout & display:
-#' @param panel_ratios Relative panel heights (6-element numeric). `NULL` for
-#'   defaults.
+#' @param panel_ratios Relative panel heights in canonical panel order:
+#'   gene model, reads, mod-link, raw probability, smoothed frequency,
+#'   coverage — counting only the panels actually shown (a gene + reads +
+#'   link + smooth figure takes 4 values, e.g. `c(1, 4, 1, 2)`; each unit is
+#'   0.25 in of physical height, inter-panel gaps stay fixed). `NULL` for
+#'   data-driven defaults. Fewer values than shown panels is an error-free
+#'   no-op (defaults are kept), so check the count when a change seems
+#'   ignored.
 #' @param panel_label_size Panel label text size (default 3.5).
 #' @param rna_mode Read BAMs as RNA modifications via [read_rna_bam()]:
 #'   renames mod codes to m6A/m5C/..., enables exon-only GTF filtering, and
