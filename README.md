@@ -87,6 +87,10 @@ modifications are discrete sites, so per-read marks draw directly and a
 smoothed frequency curve would be misleading (DNA plots keep it; pass
 `show_smoothed = TRUE` to force it back on).
 
+The full registry table (MM token, ChEBI id, reference base), the
+dual-threshold call classification and what the locus "marks" counter
+includes are documented in [docs/modifications.md](docs/modifications.md).
+
 ### DNA modification BAMs (MM/ML tags)
 
 Dorado/guppy basecalls with `MM`/`ML` tags: `MM` lists per-strand modification
@@ -857,9 +861,9 @@ plots). `region = "chr:start-end"` (1-based, inclusive).
 |---|---|---|
 | `show_smoothed` | `TRUE` | Draw the smoothed fraction panel |
 | `show_heatmap` | `FALSE` | Tile heatmap instead of lines |
-| `smooth_window_size` | `100` | Window in mod-space positions (bp bin width on the bedMethyl path); smoothing skips when the window reaches the data length |
-| `smooth_window_step` | `1` | Spacing of window centres; `size/2` = 50% overlap, `size` = non-overlapping |
-| `smooth_func` | `"hanning"` | Kernel convolved over the per-window `mod/(mod+can)` fractions: `hamming`/`bartlett`/`blackman`/`flat` (moving average) |
+| `smooth_window_size` | `100` | Main smoothing-strength knob: window in mod-space positions (bp bin width on the bedMethyl path); smoothing skips when the window reaches the data length. Jittery curve: double this first; sparse mods (6mA) want 200-500; `NULL` = `auto_smooth_window_size()` |
+| `smooth_window_step` | `1` | Spacing of window centres (point density only, never smoothing strength); `size/2` = 50% overlap, `size` = non-overlapping |
+| `smooth_func` | `"hanning"` | Kernel convolved over the per-window `mod/(mod+can)` fractions: `hamming`/`bartlett`/`blackman`/`flat` (moving average, closest to its single-stage equal-weight average) |
 | `smooth_alpha`, `smooth_linewidth` | `1`, `1` | Line style |
 | `mask_cutoff` | `1` | Min reads per position before the fraction is drawn (`mask_meth_frac`) |
 | `nomask` | `FALSE` | Disable low-coverage masking |
@@ -873,7 +877,7 @@ plots). `region = "chr:start-end"` (1-based, inclusive).
 | Argument | Default | Meaning / implementation |
 |---|---|---|
 | `show_mod_link` | `TRUE` | Mod-space link panel (diagonals from reads to smooth) |
-| `show_raw_stat` | `FALSE` | Raw probability panel |
+| `show_raw_stat` | `FALSE` | Raw probability panel: one red dot per call (height = ML probability, alpha tracks it) over faint reference lines at 0/0.25/0.5/0.75/1 |
 | `stat_name` | `NULL` | Raw panel y-label (`NULL` = sample name) |
 | `plot_coverage` | `NULL` | Coverage BAM(s); `NULL` = sample BAMs |
 | `show_coverage` | `FALSE` | Opt in to the coverage panel |
@@ -881,7 +885,7 @@ plots). `region = "chr:start-end"` (1-based, inclusive).
 | `coverage_binsize` | `500` | Coverage bins (`calculate_bam_coverage`) |
 | `cover_palette`, `coverage_color` | `"mako"`, `NULL` | Coverage fill |
 | `coverage_ymin`, `coverage_ymax` | `NULL` | Coverage y-bounds |
-| `panel_ratios` | `NULL` | Relative panel heights (patchwork) |
+| `panel_ratios` | `NULL` | Relative panel heights in canonical order (gene, reads, mod-link, raw-stat, smooth, coverage) counting only the panels shown; 0.25 in per unit, gaps fixed. Fewer values than shown panels silently keeps the defaults |
 | `panel_label_size` | `3.5` | In-panel text size |
 
 **Gene model** (browser-style: continuous backbone, directional arrows, thick
@@ -915,6 +919,7 @@ CDS, thin UTR — UTR = exon \ CDS via `IRanges::setdiff`)
 | `hide_bed_label` | `FALSE` | Hide BED labels |
 | `highlight_regions` | `NULL` | Regions to shade: a character vector of `"chr:start-end"`/`"start-end"` (or comma-separated in one string), a BED path, or `list(c(s,e),...)` |
 | `highlight_color`, `highlight_alpha` | `"#FFE066"`, `0.25` | Highlight style (colour vector recycled across regions) |
+| `highlight` | `NULL` | Deprecated alias for `highlight_regions` (appended with a warning); named formal only so old scripts do not die on R prefix-matching |
 
 **Variants and phasing**
 
