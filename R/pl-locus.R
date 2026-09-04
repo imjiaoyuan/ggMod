@@ -374,6 +374,7 @@ plot_locus <- function(
   highlight_regions = NULL,
   highlight_color = "#FFE066",
   highlight_alpha = 0.25,
+  highlight = NULL,
   genes = NULL,
   hide_gene_labels = FALSE,
   exon_height = 0.3,
@@ -480,6 +481,16 @@ plot_locus <- function(
   theme <- match.arg(theme)
   x_axis_pos <- match.arg(x_axis_position)
   duplex <- match.arg(duplex)
+
+  # Deprecated `highlight` must stay a named formal argument: without it, R
+  # partial-matches the name against highlight_regions/highlight_color/
+  # highlight_alpha and dies with "argument matches multiple formal arguments"
+  # before any of our code can explain the rename.
+  if (!is.null(highlight)) {
+    warning("`highlight` is deprecated; use `highlight_regions` instead",
+            " (values are being merged into it)")
+    highlight_regions <- c(highlight_regions, highlight)
+  }
 
   if (rna_mode) {
     .env_mod_colors <- RNA_MOD_COLORS
