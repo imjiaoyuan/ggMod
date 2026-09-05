@@ -308,6 +308,31 @@ RNA_MOD_COLORS <- c(
 # Default sample labels from BAM path basenames (basename is vectorised)
 default_labels <- function(bam_paths) basename(bam_paths)
 
+# Species → Bioconductor org.*.eg.db package for optional GO/KEGG enrichment.
+# Pure lookup table: nothing here is a ggMod dependency; enrich_go()/enrich_kegg()
+# probe availability at runtime and stop with a manual install hint when absent.
+SPECIES_ORG_DB <- c(
+  mouse     = "org.Mm.eg.db",
+  human     = "org.Hs.eg.db",
+  rat       = "org.Rn.eg.db",
+  zebrafish = "org.Dr.eg.db",
+  fly       = "org.Dm.eg.db",
+  worm      = "org.Ce.eg.db",
+  chicken   = "org.Gg.eg.db",
+  pig       = "org.Ss.eg.db",
+  cow       = "org.Bt.eg.db",
+  dog       = "org.Cf.eg.db",
+  rice      = "org.Os.eg.db",
+  arabidopsis = "org.At.tair.db"
+)
+
+# Species -> KEGG organism code for enrich_kegg()
+SPECIES_KEGG_CODE <- c(
+  mouse = "mmu", human = "hsa", rat = "rno", zebrafish = "dre",
+  fly = "dme", worm = "cel", chicken = "gga", pig = "ssc",
+  cow = "bta", dog = "cfa", rice = "osa", arabidopsis = "ath"
+)
+
 # Package load hook: initialise C-layer mod_code → mod_name mapping
 .onLoad <- function(libname, pkgname) {
   dna_codes <- names(MOD_CONSTANTS$MOD_NAMES)
