@@ -33,11 +33,12 @@ BAM (MM/ML)  RNA BAM  C/T BAM  bedMethyl  modkit extract      bigWig  GTF  BED  
 - [Call classification, thresholds and motifs](#call-classification-thresholds-and-motifs)
 - [Mod-space and smoothing transforms](#mod-space-and-smoothing-transforms)
 - [Aggregation and statistics](#aggregation-and-statistics)
+- [Region annotation and DMR enrichment](#region-annotation-and-dmr-enrichment)
 - [Per-read locus plots — `plot_locus()`](#per-read-locus-plots--plot_locus)
 - [bigWig browser — `plot_bigwig()`](#bigwig-browser--plot_bigwig)
 - [Interval-based analysis plots](#interval-based-analysis-plots)
 - [QC plots](#qc-plots)
-- [Gene-body metagene — `plot_metagene_genes()`](#gene-body-metagene--plot_metagene_genes)
+- [Gene-body metagene — `plot_metagene_genes()` / `plot_metagene_heatmap()`](#gene-body-metagene--plot_metagene_genes--plot_metagene_heatmap)
 - [Composable layer API](#composable-layer-api)
 - [Output file formats](#output-file-formats)
 - [Plot semantics](#plot-semantics)
@@ -667,6 +668,132 @@ cols: pos, n_reads, entropy, entropy_norm
 ```
 
 `by_strand = TRUE` splits +/− strands into separate blocks.
+
+## Region annotation and DMR enrichment
+
+Once you have a set of differential regions, the native post-processing chain
+answers "where do they sit and what are they near": region-annotation
+annotation, hypergeometric feature enrichment, GREAT-style gene assignment
+and an optional AI interpretation. Everything in this section runs on the
+same GTF you already use for gene tracks, plus an optional UCSC CpG-island
+BED; no annotation database is required.
+
+```r
+# annotate a dmr_test() result (or any BED): nearest gene, signed TSS
+# distance, feature class and CpG context per region
+annot <- annotate_regions(dmr_res, gtf_file = gtf,
+                          cpg_file = "cpgIslandExt.bed")
+summarize_region_features(annot)          # feature/CpG distribution
+
+# feature enrichment: DMRs vs the assayed background (annotate the
+# background with identical parameters — the universe is your call)
+bg <- annotate_regions(all_intervals, gtf_file = gtf,
+                       cpg_file = "cpgIslandExt.bed")
+enr <- enrich_features(annot, bg)
+
+# gene assignment: every gene whose [TSS−5kb, TES+1kb] window (transcript
+# orientation) contains a region; targets + background universe
+ga <- assign_region_genes(dmr_res, gtf_file = gtf, background = all_intervals)
+```
+
+Long-format inputs like `dmr_test()` output (one row per interval and
+modification) are deduplicated to unique regions automatically; pass
+`dedupe = FALSE` for per-row annotation. `feature` follows the region annotator
+precedence (Promoter > 5'UTR > 3'UTR > Exon > Intron > Downstream > Distal
+Intergenic) with strand-aware promoter windows (`tss_up`/`tss_down`, default
+−2000/+200), and `cpg_context` classifies Island / N_Shore / S_Shore /
+N_Shelf / S_Shelf / Open Sea with `cpg_dist` to the nearest island.
+
+GO, KEGG and GREAT enrichment are optional extensions: they activate only
+when clusterProfiler (plus the species' org.*.eg.db) or rGREAT happen to be
+installed, and otherwise stop with the exact manual install command — none
+of them is a ggMod dependency and nothing is ever auto-installed.
+
+```r
+ego  <- enrich_go(ga$targets, universe = ga$universe, species = "mouse")
+ekegg <- enrich_kegg(ga$targets, universe = ga$universe, species = "mouse")
+gr   <- enrich_great(dmr_res, species = "mm10")   # online GREAT, needs rGREAT
+```
+
+`interpret_enrichment()` bundles the tables above into one capped prompt and
+returns a markdown interpretation from a single non-streaming LLM call. It
+speaks the Anthropic Messages API or any OpenAI-compatible endpoint, and uses
+whichever HTTP client is already on the system (httr2, httr, or curl +
+jsonlite). Only summary statistics leave the machine, and a privacy notice
+prints before every call.
+
+### Configuring the AI endpoint
+
+The API key is deliberately read from environment variables only — never from
+a CLI flag or a webui field — so it cannot leak into shell history or logs.
+Resolution order: explicit function argument > environment variable > default.
+
+| Variable | Purpose | Default |
+|----------|---------|---------|
+| `GG_MOD_AI_API_KEY` | API key; the generic key, honoured for both providers | none, required |
+| `GG_MOD_AI_PROVIDER` | `anthropic` or `openai` | `anthropic` |
+| `GG_MOD_AI_BASE_URL` | API endpoint (proxies / OpenAI-compatible services) | the provider's official URL |
+| `GG_MOD_AI_MODEL` | Model name | `claude-opus-5` / `gpt-4o` |
+
+When `GG_MOD_AI_API_KEY` is unset, the provider-native `ANTHROPIC_API_KEY`
+or `OPENAI_API_KEY` is used as fallback, so an existing official key works
+without extra setup.
+
+The persistent place for these is `~/.Renviron` (one `NAME=value` per line;
+`usethis::edit_r_environ()` opens it); restart the R session afterwards, or
+call `readRenviron("~/.Renviron")`. For a single session,
+`Sys.setenv(GG_MOD_AI_API_KEY = "sk-...")` also works, and
+`interpret_enrichment(..., api_key = "sk-...")` passes one ad hoc without
+touching the environment.
+
+```bash
+# Anthropic official (defaults need nothing but the key)
+GG_MOD_AI_API_KEY=sk-ant-xxxxxx
+
+# OpenAI official
+GG_MOD_AI_PROVIDER=openai
+GG_MOD_AI_API_KEY=sk-xxxxxx
+
+# Any OpenAI-compatible service: provider + base URL + its model name
+# (example: DeepSeek)
+GG_MOD_AI_PROVIDER=openai
+GG_MOD_AI_BASE_URL=https://api.deepseek.com
+GG_MOD_AI_MODEL=deepseek-chat
+GG_MOD_AI_API_KEY=sk-xxxxxx
+```
+
+Verify the endpoint with a one-line call before feeding it a real analysis:
+
+```r
+ai_complete("Reply with exactly the word: ok", max_tokens = 64)
+# $content == "ok" means the key and endpoint work; a missing key errors
+# with the exact variable names to set
+```
+
+In the web interface the Provider and Model fields mirror
+`--ai-provider` / `--ai-model`; the key still comes from the environment
+only.
+
+```r
+md <- interpret_enrichment(annotated = annot, feature_enrichment = enr,
+                           gene_assignment = ga,
+                           extra_context = "hypothalamus, 2 reps")
+writeLines(md, "interpretation.md")
+```
+
+The CLI wraps the whole chain: `annotate` writes one TSV, `enrich` fans out
+into `<stem>_feature_enrichment.tsv`, `_gene_targets.tsv`, `_go.tsv`,
+`_kegg.tsv`, `_great.tsv` and `_interpretation.md` (only the pieces you ask
+for), and accepts the previous annotate TSV as input so the annotation step
+runs once.
+
+```bash
+Rscript ggMod.R annotate dmr.bed --gtf mm10.gtf.gz --cpg cpgIslandExt.bed \
+  --output annotated.tsv
+Rscript ggMod.R enrich annotated.tsv --gtf mm10.gtf.gz \
+  --background bg_intervals.bed --go --species mouse --ai \
+  --output enrich_run
+```
 
 ## Per-read locus plots — `plot_locus()`
 
@@ -1301,7 +1428,7 @@ plot_summary_composite(md, type = "genomic",    output_dir = "qc")
 
 ![qc-summary-genomic](docs/assets/qc-summary-genomic.webp)
 
-## Gene-body metagene — `plot_metagene_genes()`
+## Gene-body metagene — `plot_metagene_genes()` / `plot_metagene_heatmap()`
 
 Aggregates calls over gene bodies scaled to [0,1] with fixed-bp flanks;
 bin assignment runs in C (`C_metagene_bins`), minus-strand genes are flipped
@@ -1321,6 +1448,32 @@ p <- plot_metagene_genes(rna_md, genes, chrom = "chr20", mod = "m6A")
 `genes` is the `load_gtf_genes()` list or a data.frame with
 `chrom/start/end/strand`; `upstream`/`downstream` (2000 bp each), `n_bins`
 (40), `flank_bins` (20), `min_reads`, ribbon `alpha`/`linewidth`.
+
+The per-gene heatmap companion keeps one tile row per gene instead
+of averaging them all away: `plot_metagene_heatmap()` bins every gene
+separately in C (`C_metagene_bins_matrix`, the per-gene sibling of the
+aggregating counter), draws the pooled mean profile on top, and orders
+rows by hierarchical clustering of the pooled fractions (NA rows follow in
+genomic order). Samples arrive as a named list or a named vector of
+`.modcalls` directories and render as side-by-side facets sharing one row
+order.
+
+```r
+p <- plot_metagene_heatmap(md, genes = genes, chrom = "chr20", mod = "m6A")
+p <- plot_metagene_heatmap(c(NC = nc_dir, PTFE = ptfe_dir),   # .modcalls dirs
+                           gtf_file = gtf, chrom = "chr8", mod = "5mC",
+                           cluster_rows = TRUE, max_rows = 2000L)
+```
+
+Rows cap at `max_rows` (2000) before clustering because `dist()` is
+O(n²); for more than ~1000 genes prefer a PNG output over PDF. Gene names
+label the rows up to `gene_label_max` (60). The CLI mode wraps it over
+`.modcalls` directories:
+
+```bash
+Rscript ggMod.R metagene nc_dir,ptfe_dir --gtf mm10.gtf.gz --chrom chr8 \
+  --mods 5mC --output metagene.pdf
+```
 
 ## Composable layer API
 
