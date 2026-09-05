@@ -3,7 +3,7 @@
 #
 # State model
 # -----------
-#   state$mode   : "locus" | "bigwig" | "segmeth" | "qc"
+#   state$mode   : "locus" | "bigwig" | "segmeth" | "qc" | "enrich"
 #   state$s      : per-mode config fallback (survives input element
 #                  re-renders on mode switch; track toggles live here)
 #   state$cfg    : fully merged config for the CURRENT execution
@@ -272,6 +272,74 @@ build_inspector <- function(mode, s, session) {
                             min = 1000, step = 10000, width = "150px")
       )
     )
+  } else if (mode == "enrich") {
+    shiny::tagList(
+      fieldset("DATA SOURCES",
+        inp_label("Regions (BED / dmr TSV / annotate TSV)"),
+        upload_field("up_enr_regions", "Upload regions", multiple = FALSE),
+        shiny::textInput("enr_regions", NULL, value = s$enr_regions %||% "", width = "100%"),
+        inp_label("GTF"),
+        upload_field("up_enr_gtf", "Upload GTF", multiple = FALSE),
+        shiny::textInput("enr_gtf", NULL, value = s$enr_gtf %||% d$enr_gtf, width = "100%"),
+        inp_label("Background regions (assayed space; enables feature enrichment)"),
+        upload_field("up_enr_bg", "Upload background", multiple = FALSE),
+        shiny::textInput("enr_bg", NULL, value = s$enr_bg %||% "", width = "100%"),
+        inp_label("CpG island BED (optional)"),
+        upload_field("up_enr_cpg", "Upload CpG BED", multiple = FALSE),
+        shiny::textInput("enr_cpg", NULL, value = s$enr_cpg %||% "", width = "100%")
+      ),
+      fieldset("GENE WINDOWS",
+        shiny::div(class = "dual",
+          shiny::tagList(
+            inp_label("Upstream [kb]"),
+            shiny::numericInput("enr_upkb", NULL,
+              value = s$enr_upkb %||% d$enr_upkb, min = 0, step = 1, width = "90px")),
+          shiny::tagList(
+            inp_label("Downstream [kb]"),
+            shiny::numericInput("enr_downkb", NULL,
+              value = s$enr_downkb %||% d$enr_downkb, min = 0, step = 1, width = "90px"))
+        ),
+        inp_label("Top rows per table (also caps the AI prompt)"),
+        shiny::numericInput("enr_topn", NULL,
+          value = s$enr_topn %||% d$enr_topn, min = 1, max = 500, width = "90px")
+      ),
+      fieldset("OPTIONAL EXTENSIONS (packages must be installed)",
+        shiny::checkboxInput("enr_go", "GO enrichment (clusterProfiler + org db)",
+          isTRUE(s$enr_go %||% d$enr_go)),
+        shiny::checkboxInput("enr_kegg", "KEGG enrichment (clusterProfiler + org db)",
+          isTRUE(s$enr_kegg %||% d$enr_kegg)),
+        inp_label("Species (GO/KEGG)"),
+        shiny::selectInput("enr_species", NULL,
+          choices = c("(none)" = "", mouse = "mouse", human = "human",
+                      rat = "rat", zebrafish = "zebrafish", fly = "fly",
+                      worm = "worm", chicken = "chicken"),
+          selected = s$enr_species %||% d$enr_species, width = "100%"),
+        shiny::checkboxInput("enr_great", "GREAT online (rGREAT + internet)",
+          isTRUE(s$enr_great %||% d$enr_great)),
+        inp_label("GREAT assembly"),
+        shiny::textInput("enr_genome", NULL, value = s$enr_genome %||% d$enr_genome,
+                         width = "100%")
+      ),
+      fieldset("AI INTERPRETATION",
+        shiny::checkboxInput("enr_ai", "AI report (needs an HTTP client + API key)",
+          isTRUE(s$enr_ai %||% d$enr_ai)),
+        inp_label("Provider"),
+        shiny::selectInput("enr_ai_provider", NULL,
+          choices = c(anthropic = "anthropic", openai = "openai"),
+          selected = s$enr_ai_provider %||% d$enr_ai_provider, width = "100%"),
+        inp_label("Model (empty = provider default / GG_MOD_AI_MODEL)"),
+        shiny::textInput("enr_ai_model", NULL, value = s$enr_ai_model %||% "",
+                         width = "100%")
+      ),
+      fieldset("DISPLAY",
+        inp_label("Result view"),
+        shiny::radioButtons("enr_display", NULL,
+          choices = c("Feature enrichment" = "features", "Gene targets" = "genes",
+                      "GO" = "go", "KEGG" = "kegg", "GREAT" = "great",
+                      "AI report" = "ai"),
+          selected = s$enr_display %||% d$enr_display, width = "100%")
+      )
+    )
   }
 }
 
@@ -312,6 +380,7 @@ server <- function(input, output, session) {
   shiny::observeEvent(input$btn_mode_bigwig,  set_mode("bigwig"),  ignoreNULL = TRUE)
   shiny::observeEvent(input$btn_mode_segmeth, set_mode("segmeth"), ignoreNULL = TRUE)
   shiny::observeEvent(input$btn_mode_qc,      set_mode("qc"),      ignoreNULL = TRUE)
+  shiny::observeEvent(input$btn_mode_enrich, set_mode("enrich"), ignoreNULL = TRUE)
 
   # ---- browser file uploads: copy to a session dir, auto-fill the path ----
   for (.up in names(UPLOAD_FIELDS)) {
@@ -415,6 +484,24 @@ server <- function(input, output, session) {
         qc_chrom = pick("qc_chrom", s$qc_chrom %||% ""),
         bin_width = num("qc_binwidth", s$bin_width %||% d$bin_width),
         rna_mode = isTRUE(pick("qc_rna", isTRUE(s$rna_mode))))
+    } else if (mode == "enrich") {
+      list(region = reg,
+        enr_regions = pick("enr_regions", s$enr_regions %||% ""),
+        enr_gtf = pick("enr_gtf", s$enr_gtf %||% d$enr_gtf),
+        enr_bg = pick("enr_bg", s$enr_bg %||% ""),
+        enr_cpg = pick("enr_cpg", s$enr_cpg %||% ""),
+        enr_upkb = num("enr_upkb", s$enr_upkb %||% d$enr_upkb),
+        enr_downkb = num("enr_downkb", s$enr_downkb %||% d$enr_downkb),
+        enr_topn = num("enr_topn", s$enr_topn %||% d$enr_topn),
+        enr_go = isTRUE(pick("enr_go", isTRUE(s$enr_go))),
+        enr_kegg = isTRUE(pick("enr_kegg", isTRUE(s$enr_kegg))),
+        enr_species = pick("enr_species", s$enr_species %||% d$enr_species),
+        enr_great = isTRUE(pick("enr_great", isTRUE(s$enr_great))),
+        enr_genome = pick("enr_genome", s$enr_genome %||% d$enr_genome),
+        enr_ai = isTRUE(pick("enr_ai", isTRUE(s$enr_ai))),
+        enr_ai_provider = pick("enr_ai_provider", s$enr_ai_provider %||% d$enr_ai_provider),
+        enr_ai_model = pick("enr_ai_model", s$enr_ai_model %||% ""),
+        enr_display = pick("enr_display", s$enr_display %||% d$enr_display))
     }
   }
 
@@ -584,6 +671,23 @@ server <- function(input, output, session) {
         shiny::updateTextInput(session, "qc_chrom", value = "")
         shiny::updateNumericInput(session, "qc_binwidth", value = d$bin_width)
         shiny::updateCheckboxInput(session, "qc_rna", value = FALSE)
+      } else if (prev_mode == "enrich") {
+        shiny::updateTextInput(session, "enr_regions", value = "")
+        shiny::updateTextInput(session, "enr_gtf", value = d$enr_gtf)
+        shiny::updateTextInput(session, "enr_bg", value = "")
+        shiny::updateTextInput(session, "enr_cpg", value = "")
+        shiny::updateNumericInput(session, "enr_upkb", value = d$enr_upkb)
+        shiny::updateNumericInput(session, "enr_downkb", value = d$enr_downkb)
+        shiny::updateNumericInput(session, "enr_topn", value = d$enr_topn)
+        shiny::updateCheckboxInput(session, "enr_go", value = FALSE)
+        shiny::updateCheckboxInput(session, "enr_kegg", value = FALSE)
+        shiny::updateSelectInput(session, "enr_species", selected = "")
+        shiny::updateCheckboxInput(session, "enr_great", value = FALSE)
+        shiny::updateTextInput(session, "enr_genome", value = d$enr_genome)
+        shiny::updateCheckboxInput(session, "enr_ai", value = FALSE)
+        shiny::updateSelectInput(session, "enr_ai_provider", selected = d$enr_ai_provider)
+        shiny::updateTextInput(session, "enr_ai_model", value = "")
+        shiny::updateRadioButtons(session, "enr_display", selected = d$enr_display)
       }
     }
     reset_inputs()
@@ -655,6 +759,9 @@ server <- function(input, output, session) {
         "No figure yet — configure inputs and press EXECUTE (Ctrl+Enter).")
     } else if (identical(res$result$kind, "table")) {
       DT::DTOutput("seg_table")
+    } else if (identical(res$result$kind, "md")) {
+      # plain-text markdown view (v1): no markdown-to-HTML dependency
+      shiny::verbatimTextOutput("md_out", placeholder = TRUE)
     } else {
       shiny::plotOutput("plot_canvas")
     }
@@ -690,6 +797,16 @@ server <- function(input, output, session) {
       rownames = FALSE, class = "compact")
   })
 
+  output$md_out <- shiny::renderText({
+    res <- state$plot
+    if (!is.null(res) && !is.null(res$result) &&
+        identical(res$result$kind, "md")) {
+      as.character(res$result$object)
+    } else {
+      "no AI report yet - run EXECUTE with the AI report view selected"
+    }
+  })
+
   output$code_block <- shiny::renderUI({
     code <- state$code
     if (is.null(code) || !nzchar(code)) {
@@ -712,6 +829,10 @@ server <- function(input, output, session) {
         stop("Nothing to export — run EXECUTE first.")
       }
       fmt <- input$export_format %||% "png"
+      if (identical(res$result$kind, "md")) {
+        writeLines(as.character(res$result$object), file)
+        return(invisible(file))
+      }
       if (identical(res$result$kind, "table")) {
         if (identical(fmt, "csv")) utils::write.csv(res$result$object, file, row.names = FALSE)
         else utils::write.table(res$result$object, file, sep = "\t",

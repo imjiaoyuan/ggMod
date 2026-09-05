@@ -36,7 +36,11 @@ UPLOAD_FIELDS <- list(
   up_bw_htmat  = list(text = "bw_ht_matrix", state = "ht_matrix", multiple = FALSE),
   up_seg_bams  = list(text = "seg_bams",  state = "bam_files",    multiple = TRUE),
   up_seg_bed   = list(text = "seg_bed",   state = "intervals_bed", multiple = FALSE),
-  up_qc_bam    = list(text = "qc_bam",    state = "qc_bam",       multiple = FALSE)
+  up_qc_bam    = list(text = "qc_bam",    state = "qc_bam",       multiple = FALSE),
+  up_enr_regions = list(text = "enr_regions", state = "enr_regions", multiple = FALSE),
+  up_enr_gtf     = list(text = "enr_gtf",     state = "enr_gtf",     multiple = FALSE),
+  up_enr_cpg     = list(text = "enr_cpg",     state = "enr_cpg",     multiple = FALSE),
+  up_enr_bg      = list(text = "enr_bg",      state = "enr_bg",      multiple = FALSE)
 )
 
 upload_field <- function(id, label, multiple = TRUE) {
@@ -191,8 +195,9 @@ parse_region <- function(s) {
 #' status is one of: OK / FILE_NOT_FOUND / MISSING_BAI / MISSING_TBI /
 #' INVALID_REGION / NO_INPUT / CONFLICT
 validate_mode_inputs <- function(mode, s) {
-  # QC is genome-wide; region is only required for locus/bigwig/segmeth
-  if (identical(mode, "qc")) {
+  # QC is genome-wide and enrich takes files, not a region;
+  # region is only required for locus/bigwig/segmeth
+  if (identical(mode, "qc") || identical(mode, "enrich")) {
     parsed <- list(ok = TRUE, chrom = NA_character_, start = NA_integer_, end = NA_integer_)
   } else {
     parsed <- parse_region(s$region)
@@ -214,6 +219,11 @@ validate_mode_inputs <- function(mode, s) {
     paths <- c(paths, s$bam_files, s$intervals_bed)
   } else if (mode == "qc") {
     paths <- c(paths, s$qc_bam)
+  } else if (mode == "enrich") {
+    paths <- c(paths, s$enr_regions)
+    if (nzchar(s$enr_gtf %||% ""))  paths <- c(paths, s$enr_gtf)
+    if (nzchar(s$enr_cpg %||% ""))  paths <- c(paths, s$enr_cpg)
+    if (nzchar(s$enr_bg %||% ""))   paths <- c(paths, s$enr_bg)
   }
 
   paths <- unique(paths[nzchar(paths)])
@@ -375,6 +385,7 @@ run_mode <- function(mode, s, cache) {
   if (mode == "bigwig")   return(run_bigwig(s))
   if (mode == "segmeth")  return(run_segmeth_mode(s))
   if (mode == "qc")       return(run_qc(s))
+  if (mode == "enrich")   return(run_enrich(s))
   stop("Unknown mode: ", mode)
 }
 
@@ -665,6 +676,108 @@ run_segmeth_mode <- function(s) {
     elapsed_ms = now_ms() - t0))
 }
 
+# --- Enrich ----------------------------------------------------------------
+
+# Runs the whole post-processing chain (annotate -> feature enrichment ->
+# gene assignment -> optional GO/KEGG/GREAT/AI) and returns the table (or the
+# markdown report) selected by enr_display. The AI call runs in its own
+# capture so a missing key/client degrades to a warning instead of losing the
+# tables.
+run_enrich <- function(s) {
+  t0 <- now_ms()
+  v <- validate_mode_inputs("enrich", s)
+  if (v$status != "OK") {
+    return(list(status = v$status, msg = v$msg, result = NULL,
+                elapsed_ms = now_ms() - t0))
+  }
+  display <- s$enr_display %||% "features"
+  cpg <- if (nzchar(s$enr_cpg %||% "")) s$enr_cpg else NULL
+  bg <- if (nzchar(s$enr_bg %||% "")) s$enr_bg else NULL
+
+  chunk <- capture_msgs({
+    annotated <- ggMod::annotate_regions(s$enr_regions, gtf_file = s$enr_gtf,
+                                         cpg_file = cpg, verbose = FALSE)
+    feat <- NULL
+    if (!is.null(bg)) {
+      bg_annotated <- ggMod::annotate_regions(bg, gtf_file = s$enr_gtf,
+                                              cpg_file = cpg, verbose = FALSE)
+      feat <- ggMod::enrich_features(annotated, bg_annotated)
+    }
+    ga <- ggMod::assign_region_genes(s$enr_regions, gtf_file = s$enr_gtf,
+                                     upstream_kb = s$enr_upkb,
+                                     downstream_kb = s$enr_downkb,
+                                     background = bg, verbose = FALSE)
+    go <- kegg <- great <- NULL
+    species <- s$enr_species
+    if (isTRUE(s$enr_go) || isTRUE(s$enr_kegg)) {
+      uni <- ga$universe$gene_id
+      if (isTRUE(s$enr_go))
+        go <- ggMod::enrich_go(ga$targets, universe = uni, species = species)
+      if (isTRUE(s$enr_kegg))
+        kegg <- ggMod::enrich_kegg(ga$targets, universe = uni, species = species)
+    }
+    if (isTRUE(s$enr_great))
+      great <- ggMod::enrich_great(s$enr_regions, species = s$enr_genome)
+    list(annotated = annotated, feat = feat, ga = ga,
+         go = go, kegg = kegg, great = great)
+  })
+  if (!chunk$ok) {
+    return(list(status = "ERROR", msg = map_error(chunk$error, "enrich", s),
+                msgs = chunk$msgs, result = NULL, elapsed_ms = now_ms() - t0))
+  }
+  parts <- chunk$value
+
+  # AI in its own capture: a missing key/client must not kill the tables
+  md <- NULL
+  ai_warns <- character(0)
+  if (isTRUE(s$enr_ai)) {
+    ai_chunk <- capture_msgs({
+      ggMod::interpret_enrichment(
+        annotated = parts$annotated, feature_enrichment = parts$feat,
+        gene_assignment = parts$ga, go_results = parts$go,
+        kegg_results = parts$kegg, great_results = parts$great,
+        top_n = s$enr_topn,
+        provider = if (nzchar(s$enr_ai_provider %||% "")) s$enr_ai_provider else NULL,
+        model = if (nzchar(s$enr_ai_model %||% "")) s$enr_ai_model else NULL)
+    })
+    if (ai_chunk$ok) {
+      md <- ai_chunk$value
+    } else {
+      ai_warns <- paste0("AI interpretation failed: ",
+                         conditionMessage(ai_chunk$error))
+      if (identical(display, "ai")) {
+        return(list(status = "ERROR",
+                    msg = map_error(ai_chunk$error, "enrich", s),
+                    msgs = c(chunk$msgs, ai_chunk$msgs), result = NULL,
+                    elapsed_ms = now_ms() - t0))
+      }
+    }
+  }
+
+  result <- switch(display,
+    features = list(kind = "table",
+      object = if (is.null(parts$feat)) data.frame(
+        note = "no background supplied - feature enrichment skipped") else parts$feat),
+    genes   = list(kind = "table", object = parts$ga$targets),
+    go      = list(kind = "table", object = as.data.frame(parts$go %||% data.frame(
+                 note = "GO enrichment not requested or no terms"))),
+    kegg    = list(kind = "table", object = as.data.frame(parts$kegg %||% data.frame(
+                 note = "KEGG enrichment not requested or no terms"))),
+    great   = list(kind = "table", object = as.data.frame(parts$great %||% data.frame(
+                 note = "GREAT not requested or returned no terms"))),
+    ai      = list(kind = "md", object = md %||% "AI interpretation not requested"),
+    stop("unknown enr_display: ", display))
+  if (identical(display, "ai") && is.null(md)) {
+    result$object <- "AI interpretation not requested (tick 'AI interpret' and re-run)"
+  }
+
+  list(status = "OK", result = result,
+       msgs = chunk$msgs, warns = c(chunk$warns, ai_warns),
+       msg = sprintf("[OK] %d region(s) annotated, %d target gene(s)",
+                     nrow(parts$annotated), nrow(parts$ga$targets)),
+       elapsed_ms = now_ms() - t0)
+}
+
 # --- QC ------------------------------------------------------------------
 
 run_qc <- function(s) {
@@ -859,12 +972,45 @@ build_qc_code <- function(s) {
   )
 }
 
+build_enrich_code <- function(s) {
+  paste0(
+    "annot <- ggMod::annotate_regions(", qq(s$enr_regions),
+    ", gtf_file = ", qq(s$enr_gtf),
+    if (nzchar(s$enr_cpg %||% "")) paste0(", cpg_file = ", qq(s$enr_cpg)) else "",
+    ")\n",
+    if (nzchar(s$enr_bg %||% ""))
+      paste0("bg <- ggMod::annotate_regions(", qq(s$enr_bg),
+             ", gtf_file = ", qq(s$enr_gtf), ")\n",
+             "enr <- ggMod::enrich_features(annot, bg)\n") else "",
+    "ga <- ggMod::assign_region_genes(", qq(s$enr_regions),
+    ", gtf_file = ", qq(s$enr_gtf),
+    ", upstream_kb = ", s$enr_upkb,
+    ", downstream_kb = ", s$enr_downkb,
+    if (nzchar(s$enr_bg %||% "")) paste0(", background = ", qq(s$enr_bg)) else "",
+    ")\n",
+    if (isTRUE(s$enr_go))
+      paste0("go <- ggMod::enrich_go(ga$targets, universe = ga$universe$gene_id,",
+             " species = ", qq(s$enr_species), ")\n") else "",
+    if (isTRUE(s$enr_kegg))
+      paste0("kegg <- ggMod::enrich_kegg(ga$targets, universe = ga$universe$gene_id,",
+             " species = ", qq(s$enr_species), ")\n") else "",
+    if (isTRUE(s$enr_great))
+      paste0("great <- ggMod::enrich_great(", qq(s$enr_regions),
+             ", species = ", qq(s$enr_genome), ")\n") else "",
+    if (isTRUE(s$enr_ai))
+      paste0("md <- ggMod::interpret_enrichment(annotated = annot,",
+             " feature_enrichment = ", if (nzchar(s$enr_bg %||% "")) "enr" else "NULL",
+             ", gene_assignment = ga)\n") else ""
+  )
+}
+
 build_code <- function(mode, s) {
   switch(mode,
     "locus"   = build_locus_code(s),
     "bigwig"  = build_bigwig_code(s),
     "segmeth" = build_segmeth_code(s),
     "qc"      = paste(build_qc_code(s), collapse = "\n"),
+    "enrich"  = build_enrich_code(s),
     "# select a mode"
   )
 }
@@ -906,6 +1052,13 @@ default_state <- function() {
       meth_thresh = 0.8, can_thresh = 0.8,
       predict_dmr = FALSE, dmr_minreads = 8L, dmr_minratio = 0.05,
       dmr_maxoverlap = 0.15, dmr_mindiff = 0.3
+    ),
+    enrich = list(
+      enr_regions = "", enr_gtf = DEFAULT_GTF, enr_cpg = "", enr_bg = "",
+      enr_display = "features", enr_upkb = 5, enr_downkb = 1, enr_topn = 15,
+      enr_species = "", enr_genome = "mm10",
+      enr_go = FALSE, enr_kegg = FALSE, enr_great = FALSE, enr_ai = FALSE,
+      enr_ai_provider = "anthropic", enr_ai_model = ""
     ),
     qc = list(
       qc_bam = DEFAULT_BAM, max_reads = 20000L, qc_plot = "composition",
