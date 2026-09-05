@@ -1,6 +1,6 @@
 # CLI Reference
 
-ggMod has **4 modes**, run via `Rscript ggMod.R [subcommand] [options]`:
+ggMod has **7 modes**, run via `Rscript ggMod.R [subcommand] [options]`:
 
 | Mode | Command | Core function |
 |------|---------|---------------|
@@ -8,6 +8,9 @@ ggMod has **4 modes**, run via `Rscript ggMod.R [subcommand] [options]`:
 | Segmeth | `Rscript ggMod.R segmeth <bams> --intervals BED` | `run_segmeth()` |
 | Wgmeth | `Rscript ggMod.R wgmeth <bam>` | `write_wgmeth()` |
 | Bigwig | `Rscript ggMod.R bigwig <bws> <region>` | `plot_bigwig()` |
+| Annotate | `Rscript ggMod.R annotate <regions> --gtf GTF` | `annotate_regions()` |
+| Enrich | `Rscript ggMod.R enrich <regions|annotated> [options]` | `enrich_features()` + friends |
+| Metagene | `Rscript ggMod.R metagene <modcalls_dirs>` | `plot_metagene_heatmap()` |
 
 Run `Rscript ggMod.R --help` or `Rscript ggMod.R <subcommand> --help` for the exhaustive flag list (locus alone has ~100 flags; the tables below cover the commonly used ones). Unrecognised flags and out-of-range values raise an error, not a silent skip.
 
@@ -314,3 +317,90 @@ Rscript ggMod.R bigwig foldchange.bw chr1:1000000-2000000 \
 Rscript ggMod.R bigwig H3K4me3.bw chr17:50277393-50295620 --gtf genes.gtf.gz
 Rscript ggMod.R bigwig H3K4me3.bw chr1:1000000-2000000 --heatmap --heatmap-high '#E41A1C'
 ```
+
+---
+
+## 5. Annotate mode
+
+region-annotation region annotation: nearest gene, signed TSS distance, genomic feature and CpG-island context per region. Native implementation over the GTF (and optional UCSC CpG BED) — no annotation database.
+
+```bash
+Rscript ggMod.R annotate <regions.bed|dmr.tsv> --gtf GTF [options]
+```
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `<regions>` | str | — | BED file, `dmr_test()`/segmeth TSV, or chrom/start/end table (positional) |
+| `--gtf` | str | — | GTF file (required) |
+| `--cpg` | str | — | UCSC CpG island BED (adds `cpg_context`/`cpg_dist` columns) |
+| `--tss-up` / `--tss-down` | int | 2000 / 200 | Promoter window around the TSS [bp] |
+| `--shore` / `--shelf` | int | 2000 / 2000 | CpG shore/shelf widths [bp] |
+| `--downstream` | int | 2000 | Downstream window past the TES [bp] |
+| `--biotype` | str_list | — | Gene biotype keep-list |
+| `--exclude-genes` | str_list | — | Drop genes by name/id regex |
+| `--no-dedup` | flag | FALSE | Keep per-mod rows (long `dmr_test()` tables annotate per row) |
+| `--output` | str | `annotate_<stem>.tsv` | Output TSV |
+
+Long-format inputs deduplicate to unique regions first. The feature column follows the region annotator precedence (Promoter > 5'UTR > 3'UTR > Exon > Intron > Downstream > Distal Intergenic); the feature summary also prints to the console.
+
+---
+
+## 6. Enrich mode
+
+DMR enrichment chain over an annotate TSV or a raw regions file: feature-distribution enrichment, GREAT-style gene assignment, and optional GO/KEGG/GREAT/AI steps.
+
+```bash
+Rscript ggMod.R enrich <annotated.tsv|regions.bed> --gtf GTF \
+    [--background bg] [--go --species mouse] [--kegg] [--great --genome mm10] [--ai]
+```
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `<input>` | str | — | annotate TSV (with `feature` column) or regions BED/TSV (positional) |
+| `--gtf` | str | — | GTF file; required for raw regions, gene assignment and background annotation |
+| `--cpg` | str | — | CpG island BED, reused when the background needs annotating |
+| `--background` | str | — | Background regions (annotate TSV reused as-is; otherwise annotated with the same params) |
+| `--no-features` | flag | FALSE | Skip feature-distribution enrichment |
+| `--upkb` / `--downkb` | num | 5 / 1 | Gene window beyond TSS/TES [kb] (GREAT basalPlusExt defaults) |
+| `--go` / `--kegg` | flag | FALSE | GO / KEGG enrichment (needs clusterProfiler + org db installed) |
+| `--ont` | str | BP | GO ontology (`BP`/`MF`/`CC`) |
+| `--species` | str | — | Species for GO/KEGG (`mouse`, `human`, ...) |
+| `--orgdb` | str | — | `org.Xx.eg.db` package name (overrides `--species`) |
+| `--keytype` | str | auto | Gene id type (`auto`/`ENSEMBL`/`SYMBOL`/`ENTREZID`) |
+| `--great` | flag | FALSE | Online GREAT enrichment (needs rGREAT + internet) |
+| `--genome` | str | mm10 | GREAT assembly name |
+| `--topn` | int | 15 | Top rows per table (also caps the AI prompt) |
+| `--ai` | flag | FALSE | AI interpretation of the results |
+| `--ai-provider` | str | anthropic | `anthropic` or `openai`; env `GG_MOD_AI_PROVIDER` |
+| `--ai-model` | str | claude-opus-5 | Model name; env `GG_MOD_AI_MODEL` |
+| `--ai-base-url` | str | — | API endpoint; env `GG_MOD_AI_BASE_URL` (OpenAI-compatible services) |
+| `--output` | str | `enrich_<stem>` | Output stem for the written files |
+
+Outputs, only the requested ones: `<stem>_feature_enrichment.tsv`, `_gene_targets.tsv`, `_go.tsv`, `_kegg.tsv`, `_great.tsv`, `_interpretation.md`. Feature enrichment needs `--background` (the assayed space, annotated identically); without it the step is skipped with a message. GO/KEGG/GREAT and the AI call are optional extensions: the needed packages must already be installed.
+
+**AI key configuration** — the key is read from environment variables only (never a flag, so it cannot leak into shell history): `GG_MOD_AI_API_KEY` (generic, both providers; falls back to `ANTHROPIC_API_KEY` / `OPENAI_API_KEY`), `GG_MOD_AI_PROVIDER` (`anthropic` default / `openai`), `GG_MOD_AI_BASE_URL` (for proxies and OpenAI-compatible services such as DeepSeek: `https://api.deepseek.com` + `GG_MOD_AI_MODEL=deepseek-chat`), `GG_MOD_AI_MODEL` (default `claude-opus-5` / `gpt-4o`). Persist them in `~/.Renviron` and restart R; verify with `ggMod::ai_complete("Reply with exactly the word: ok", max_tokens = 64)`.
+
+---
+
+## 7. Metagene mode
+
+per-gene per-gene gene-body metagene heatmap from `.modcalls` directories.
+
+```bash
+Rscript ggMod.R metagene <dir1,dir2,...> --gtf GTF --chrom chr [options]
+```
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `<dirs>` | str_list | — | `.modcalls` directories, comma-separated (positional) |
+| `--labels` | str_list | dir basenames | Sample labels (one per directory) |
+| `--gtf` | str | — | GTF file; genes collected over the data span |
+| `--chrom` | str | data's unique chr | Chromosome |
+| `--mods` | str | first found | Single mod type |
+| `--upstream` / `--downstream` | int | 2000 / 2000 | Flank sizes [bp] |
+| `--n-bins` / `--flank-bins` | int | 40 / 20 | Gene-body bins / bins per flank |
+| `--min-reads` | int | 1 | Min calls per gene × bin for a tile |
+| `--no-cluster` | flag | FALSE | Keep genomic row order (skip `hclust`) |
+| `--max-rows` | int | 2000 | Row cap (`dist()` is O(n²)); above it genes truncate in genomic order |
+| `--palette` | str | Blues | Fill palette |
+| `--output` | str | `metagene_<chrom>.pdf` | Output file; the extension picks the device, PNG advised above ~1000 genes |

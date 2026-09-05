@@ -211,3 +211,99 @@ test_that("parse_flag_args handles the ambiguous flag pair", {
   expect_false(parse_flag_args(c("--no-ambiguous"), specs)$show_ambiguous)
   expect_true(parse_flag_args(c("--ambiguous"), specs)$show_ambiguous)
 })
+
+# --- annotate / enrich / metagene subcommands ---------------------------------
+
+mk_cli_annot_fixture <- function() {
+  gtf <- file.path(tempdir(), "cli_annot.gtf")
+  g <- function(feat, s, e, strand, gid, gname) {
+    paste0("chr1\tsrc\t", feat, "\t", s, "\t", e, "\t.\t", strand, "\t.\t",
+           'gene_id "', gid, '"; transcript_id "T1"; gene_name "', gname,
+           '"; gene_biotype "protein_coding";')
+  }
+  writeLines(c(
+    g("gene", 1000, 5000, "+", "G1", "GeneA"),
+    g("transcript", 1000, 5000, "+", "G1", "GeneA"),
+    g("exon", 1000, 5000, "+", "G1", "GeneA"),
+    g("CDS", 1500, 4500, "+", "G1", "GeneA")
+  ), gtf)
+  bed <- file.path(tempdir(), "cli_dmr.bed")
+  writeLines(c("chr1\t499\t600\tdmr1", "chr1\t3599\t3700\tdmr2"), bed)
+  list(gtf = gtf, bed = bed)
+}
+
+test_that("annotate/enrich/metagene specs map flags to function parameters", {
+  a_dests <- vapply(annotate_specs(), function(s) s$dest, character(1))
+  expect_true(all(c("gtf_file", "cpg_file", "tss_up", "shore", "output") %in% a_dests))
+
+  e_dests <- vapply(enrich_specs(), function(s) s$dest, character(1))
+  expect_true(all(c("gtf_file", "background", "go", "kegg", "great", "ai",
+                    "ai_provider", "topn") %in% e_dests))
+
+  m_dests <- vapply(metagene_specs(), function(s) s$dest, character(1))
+  expect_true(all(c("labels", "chrom", "n_bins", "flank_bins", "max_rows") %in% m_dests))
+})
+
+test_that("parse_annotate_args validates required flags and defaults", {
+  fx <- mk_cli_annot_fixture()
+  expect_error(parse_annotate_args(fx$bed), "--gtf")
+  parsed <- parse_annotate_args(c(fx$bed, "--gtf", fx$gtf))
+  expect_identical(parsed$regions_file, fx$bed)
+  expect_identical(parsed$dedupe, TRUE)   # --no-dedup absent
+  expect_true(grepl("annotate_cli_dmr\\.tsv$", parsed$output))
+  parsed2 <- parse_annotate_args(c(fx$bed, "--gtf", fx$gtf, "--no-dedup",
+                                   "--tss-up", "500"))
+  expect_identical(parsed2$dedupe, FALSE)
+  expect_identical(parsed2$tss_up, 500L)
+})
+
+test_that("parse_metagene_args labels and dir validation", {
+  d <- tempdir()
+  expect_error(parse_metagene_args(c("/nonexistent/dir", "--gtf", "x.gtf")),
+               "modcalls")
+  parsed <- parse_metagene_args(c(d, "--chrom", "chr8", "--no-cluster"))
+  expect_identical(names(parsed$modcalls_dirs), basename(d))
+  expect_identical(parsed$cluster_rows, FALSE)
+  expect_error(parse_metagene_args(c(d, "--labels", "a,b")), "one label per")
+})
+
+test_that("ggMod_cli annotate runs end-to-end on synthetic files", {
+  fx <- mk_cli_annot_fixture()
+  out <- file.path(tempdir(), "cli_annot_out.tsv")
+  ggMod_cli(c("annotate", fx$bed, "--gtf", fx$gtf, "--output", out))
+  res <- utils::read.delim(out, stringsAsFactors = FALSE)
+  expect_identical(nrow(res), 2L)
+  expect_true("GeneA" %in% res$gene_name)
+  expect_identical(res$feature[1], "Promoter")
+})
+
+test_that("ggMod_cli enrich annotates and enriches from a regions BED", {
+  fx <- mk_cli_annot_fixture()
+  # background = the same windows split so the universe is a superset
+  bg <- file.path(tempdir(), "cli_bg.bed")
+  writeLines(c("chr1\t499\t600\tdmr1", "chr1\t3599\t3700\tdmr2",
+               "chr1\t5999\t6100\tbg3"), bg)
+  stem <- file.path(tempdir(), "cli_enrich_out")
+  ggMod_cli(c("enrich", fx$bed, "--gtf", fx$gtf, "--background", bg,
+              "--output", stem))
+  expect_true(file.exists(paste0(stem, "_feature_enrichment.tsv")))
+  expect_true(file.exists(paste0(stem, "_gene_targets.tsv")))
+  te <- utils::read.delim(paste0(stem, "_feature_enrichment.tsv"),
+                          stringsAsFactors = FALSE)
+  expect_true(all(c("pvalue", "padj", "fold_enrichment") %in% names(te)))
+})
+
+test_that("ggMod_cli enrich --ai without a key fails cleanly after the tables", {
+  fx <- mk_cli_annot_fixture()
+  key <- Sys.getenv("GG_MOD_AI_API_KEY")
+  Sys.setenv(GG_MOD_AI_API_KEY = "")
+  on.exit({
+    if (nzchar(key)) Sys.setenv(GG_MOD_AI_API_KEY = key)
+  }, add = TRUE)
+  stem <- file.path(tempdir(), "cli_enrich_ai")
+  expect_error(
+    ggMod_cli(c("enrich", fx$bed, "--gtf", fx$gtf, "--ai", "--output", stem)),
+    "GG_MOD_AI_API_KEY")
+  # tables written before the AI step still exist
+  expect_true(file.exists(paste0(stem, "_gene_targets.tsv")))
+})

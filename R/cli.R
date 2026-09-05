@@ -1904,18 +1904,478 @@ parse_wgmeth_args <- function(args) {
   params
 }
 
+#' annotate mode CLI flag specifications
+#' @keywords internal
+annotate_specs <- function() {
+  list(
+    flag_spec("--gtf", "gtf_file", "str", NULL,
+      "GTF file (required)",
+      category = "Required"
+    ),
+    flag_spec("--cpg", "cpg_file", "str", NULL,
+      "UCSC CpG island BED (cpgIslandExt)",
+      category = "Input"
+    ),
+    flag_spec("--tss-up", "tss_up", "int", 2000L,
+      "Promoter upstream of TSS [bp]",
+      validate = c(1, 1e6), category = "Annotation"
+    ),
+    flag_spec("--tss-down", "tss_down", "int", 200L,
+      "Promoter downstream of TSS [bp]",
+      validate = c(1, 1e6), category = "Annotation"
+    ),
+    flag_spec("--shore", "shore", "int", 2000L,
+      "CpG shore width [bp]",
+      validate = c(1, 1e6), category = "Annotation"
+    ),
+    flag_spec("--shelf", "shelf", "int", 2000L,
+      "CpG shelf width [bp]",
+      validate = c(1, 1e6), category = "Annotation"
+    ),
+    flag_spec("--downstream", "downstream", "int", 2000L,
+      "Downstream window past TES [bp]",
+      validate = c(1, 1e6), category = "Annotation"
+    ),
+    flag_spec("--biotype", "gene_biotype", "str_list", NULL,
+      "Gene biotype keep-list (comma-separated)",
+      category = "Annotation"
+    ),
+    flag_spec("--exclude-genes", "exclude_genes", "str_list", NULL,
+      "Drop genes by name/id regex (comma-separated)",
+      category = "Annotation"
+    ),
+    flag_spec("--no-dedup", "no_dedup", "flag", FALSE,
+      "Keep per-mod rows (dmr_test long tables annotate per row)",
+      category = "Annotation"
+    ),
+    flag_spec("--output", "output", "str", NULL,
+      "Output TSV file",
+      category = "Output"
+    )
+  )
+}
+
+#' Print annotate mode help text
+#' @keywords internal
+print_annotate_help <- function() {
+  format_help_from_specs(
+    title = "ggMod annotate -- region-annotation region annotation",
+    usage = "Rscript ggMod.R annotate <regions.bed|dmr.tsv> --gtf GTF [options]",
+    specs = annotate_specs(),
+    footer = paste("Regions: BED file, dmr_test()/segmeth TSV (auto-deduplicated",
+                   "to unique regions unless --no-dedup).")
+  )
+}
+
+#' Parse CLI arguments for annotate mode
+#' @keywords internal
+parse_annotate_args <- function(args) {
+  if (length(args) < 1L || grepl("^--", args[1])) {
+    stop("Usage: Rscript ggMod.R annotate <regions.bed|dmr.tsv> --gtf GTF")
+  }
+  regions_file <- args[1]
+  opt <- parse_flag_args(args, annotate_specs(), start_idx = 2L)
+  if (is.null(opt$gtf_file)) stop("Error: --gtf GTF required")
+
+  if (is.null(opt$output)) {
+    opt$output <- file.path(
+      getwd(),
+      paste0("annotate_", gsub("\\..*", "", basename(regions_file)), ".tsv"))
+  }
+
+  output <- opt$output
+  params <- list(
+    regions_file = regions_file,
+    gtf_file     = opt$gtf_file,
+    cpg_file     = opt$cpg_file,
+    tss_up       = opt$tss_up,
+    tss_down     = opt$tss_down,
+    shore        = opt$shore,
+    shelf        = opt$shelf,
+    downstream   = opt$downstream,
+    gene_biotype = opt$gene_biotype,
+    exclude_genes = opt$exclude_genes,
+    dedupe       = !opt$no_dedup,
+    output       = output
+  )
+  params
+}
+
+#' enrich mode CLI flag specifications
+#' @keywords internal
+enrich_specs <- function() {
+  list(
+    flag_spec("--gtf", "gtf_file", "str", NULL,
+      "GTF file (required unless input is an annotate TSV)",
+      category = "Input"
+    ),
+    flag_spec("--cpg", "cpg_file", "str", NULL,
+      "UCSC CpG island BED (reused for background annotation)",
+      category = "Input"
+    ),
+    flag_spec("--background", "background", "str", NULL,
+      "Background regions (BED/TSV/annotate TSV) for the enrichment universe",
+      category = "Input"
+    ),
+    flag_spec("--no-features", "no_features", "flag", FALSE,
+      "Skip feature-distribution enrichment",
+      category = "Enrichment"
+    ),
+    flag_spec("--upkb", "upkb", "num", 5,
+      "Gene window upstream of TSS [kb]",
+      validate = c(0, 1000), category = "Enrichment"
+    ),
+    flag_spec("--downkb", "downkb", "num", 1,
+      "Gene window downstream of TES [kb]",
+      validate = c(0, 1000), category = "Enrichment"
+    ),
+    flag_spec("--go", "go", "flag", FALSE,
+      "GO enrichment (needs clusterProfiler + org db installed)",
+      category = "Enrichment"
+    ),
+    flag_spec("--kegg", "kegg", "flag", FALSE,
+      "KEGG enrichment (needs clusterProfiler + org db installed)",
+      category = "Enrichment"
+    ),
+    flag_spec("--ont", "ont", "str", "BP",
+      "GO ontology for --go",
+      validate = c("BP", "MF", "CC"), category = "Enrichment"
+    ),
+    flag_spec("--species", "species", "str", NULL,
+      "Species for GO/KEGG (mouse, human, ...)",
+      category = "Enrichment"
+    ),
+    flag_spec("--orgdb", "orgdb", "str", NULL,
+      "org.Xx.eg.db package name (overrides --species)",
+      category = "Enrichment"
+    ),
+    flag_spec("--keytype", "keytype", "str", "auto",
+      "Gene id type",
+      validate = c("auto", "ENSEMBL", "SYMBOL", "ENTREZID"),
+      category = "Enrichment"
+    ),
+    flag_spec("--great", "great", "flag", FALSE,
+      "GREAT online enrichment (needs rGREAT installed + internet)",
+      category = "Enrichment"
+    ),
+    flag_spec("--genome", "genome", "str", "mm10",
+      "GREAT assembly name",
+      category = "Enrichment"
+    ),
+    flag_spec("--topn", "topn", "int", 15L,
+      "Top rows per table (also feeds the AI prompt)",
+      validate = c(1, 500), category = "AI"
+    ),
+    flag_spec("--ai", "ai", "flag", FALSE,
+      "AI interpretation of the results (needs an HTTP client installed)",
+      category = "AI"
+    ),
+    flag_spec("--ai-provider", "ai_provider", "str", NULL,
+      "anthropic (default) or openai; env GG_MOD_AI_PROVIDER",
+      validate = c("anthropic", "openai"), category = "AI"
+    ),
+    flag_spec("--ai-model", "ai_model", "str", NULL,
+      "Model name; env GG_MOD_AI_MODEL (default claude-opus-5)",
+      category = "AI"
+    ),
+    flag_spec("--ai-base-url", "ai_base_url", "str", NULL,
+      "API endpoint; env GG_MOD_AI_BASE_URL (OpenAI-compatible services)",
+      category = "AI"
+    ),
+    flag_spec("--output", "output", "str", NULL,
+      "Output stem (files: <stem>_feature_enrichment.tsv, _gene_targets.tsv,",
+      category = "Output"
+    )
+  )
+}
+
+#' Print enrich mode help text
+#' @keywords internal
+print_enrich_help <- function() {
+  format_help_from_specs(
+    title = "ggMod enrich -- DMR enrichment analysis",
+    usage = paste("Rscript ggMod.R enrich <annotated.tsv|regions.bed>",
+                  "--gtf GTF [--background bg] [--go --species mouse] [--ai]"),
+    specs = enrich_specs(),
+    footer = paste("Outputs (only the requested ones): <stem>_feature_enrichment.tsv,",
+                   "_gene_targets.tsv, _go.tsv, _kegg.tsv, _great.tsv,",
+                   "_interpretation.md. GO/KEGG/GREAT/AI are optional extensions:",
+                   "the needed packages must already be installed.")
+  )
+}
+
+#' Parse CLI arguments for enrich mode
+#' @keywords internal
+parse_enrich_args <- function(args) {
+  if (length(args) < 1L || grepl("^--", args[1])) {
+    stop("Usage: Rscript ggMod.R enrich <annotated.tsv|regions.bed> --gtf GTF")
+  }
+  regions_file <- args[1]
+  opt <- parse_flag_args(args, enrich_specs(), start_idx = 2L)
+
+  if (is.null(opt$output)) {
+    opt$output <- file.path(
+      getwd(),
+      paste0("enrich_", gsub("\\..*", "", basename(regions_file))))
+  }
+
+  list(
+    regions_file = regions_file,
+    gtf_file     = opt$gtf_file,
+    cpg_file     = opt$cpg_file,
+    background   = opt$background,
+    no_features  = opt$no_features,
+    upkb         = opt$upkb,
+    downkb       = opt$downkb,
+    go           = opt$go,
+    kegg         = opt$kegg,
+    ont          = opt$ont,
+    species      = opt$species,
+    orgdb        = opt$orgdb,
+    keytype      = opt$keytype,
+    great        = opt$great,
+    genome       = opt$genome,
+    topn         = opt$topn,
+    ai           = opt$ai,
+    ai_provider  = opt$ai_provider,
+    ai_model     = opt$ai_model,
+    ai_base_url  = opt$ai_base_url,
+    output_stem  = opt$output
+  )
+}
+
+#' Execute the enrich CLI pipeline (writes the requested output files)
+#' @keywords internal
+.run_enrich_cli <- function(parsed) {
+  stem <- parsed$output_stem
+  write_tsv <- function(df, suffix) {
+    path <- paste0(stem, suffix)
+    dir.create(dirname(path), showWarnings = FALSE, recursive = TRUE)
+    utils::write.table(df, path, sep = "\t", quote = FALSE, row.names = FALSE)
+    message("Saved: ", path, " (", nrow(df), " rows)")
+    invisible(path)
+  }
+  is_annotated_tsv <- function(path) {
+    if (!grepl("\\.tsv(\\.gz)?$", path)) return(FALSE)
+    cols <- names(utils::read.delim(path, nrows = 1L, check.names = FALSE))
+    "feature" %in% cols
+  }
+
+  # Input: a previous annotate TSV re-read as-is, or regions annotated now
+  if (is_annotated_tsv(parsed$regions_file)) {
+    annotated <- utils::read.delim(parsed$regions_file,
+                                   stringsAsFactors = FALSE,
+                                   check.names = FALSE)
+    message("enrich: input is an annotated TSV (", nrow(annotated), " regions)")
+  } else {
+    if (is.null(parsed$gtf_file)) {
+      stop("Error: --gtf required unless the input is an annotate TSV")
+    }
+    annotated <- annotate_regions(
+      parsed$regions_file, gtf_file = parsed$gtf_file,
+      cpg_file = parsed$cpg_file)
+  }
+
+  # Background: annotated TSV reused, or annotated now with the same params
+  bg_annotated <- NULL
+  if (!is.null(parsed$background)) {
+    if (is_annotated_tsv(parsed$background)) {
+      bg_annotated <- utils::read.delim(parsed$background,
+                                        stringsAsFactors = FALSE,
+                                        check.names = FALSE)
+    } else {
+      bg_annotated <- annotate_regions(
+        parsed$background, gtf_file = parsed$gtf_file,
+        cpg_file = parsed$cpg_file)
+    }
+  }
+
+  if (!parsed$no_features) {
+    if (is.null(bg_annotated)) {
+      message("enrich: no --background supplied; skipping feature enrichment")
+    } else {
+      write_tsv(enrich_features(annotated, bg_annotated),
+                "_feature_enrichment.tsv")
+    }
+  }
+
+  ga <- NULL
+  if (!is.null(parsed$gtf_file)) {
+    ga <- assign_region_genes(
+      parsed$regions_file, gtf_file = parsed$gtf_file,
+      upstream_kb = parsed$upkb, downstream_kb = parsed$downkb,
+      background = parsed$background, verbose = FALSE)
+    write_tsv(ga$targets, "_gene_targets.tsv")
+  }
+
+  go_res <- kegg_res <- great_res <- NULL
+  if (parsed$go || parsed$kegg) {
+    if (is.null(ga)) stop("--go/--kegg need --gtf for gene assignment")
+    uni <- if (identical(nrow(ga$universe), nrow(ga$targets)) &&
+              identical(ga$universe$gene_id, ga$targets$gene_id)) NULL
+           else ga$universe$gene_id
+    if (parsed$go) {
+      go_res <- enrich_go(ga$targets$gene_id, universe = uni,
+                          species = parsed$species, org_db = parsed$orgdb,
+                          key_type = parsed$keytype, ont = parsed$ont)
+      write_tsv(as.data.frame(go_res), "_go.tsv")
+    }
+    if (parsed$kegg) {
+      kegg_res <- enrich_kegg(ga$targets$gene_id, universe = uni,
+                              species = parsed$species, org_db = parsed$orgdb,
+                              key_type = parsed$keytype)
+      write_tsv(as.data.frame(kegg_res), "_kegg.tsv")
+    }
+  }
+  if (parsed$great) {
+    great_res <- enrich_great(parsed$regions_file, species = parsed$genome)
+    write_tsv(as.data.frame(great_res), "_great.tsv")
+  }
+
+  if (parsed$ai) {
+    md <- interpret_enrichment(
+      annotated = annotated, gene_assignment = ga,
+      go_results = go_res, kegg_results = kegg_res,
+      great_results = great_res, top_n = parsed$topn,
+      provider = parsed$ai_provider, model = parsed$ai_model,
+      base_url = parsed$ai_base_url)
+    path <- paste0(stem, "_interpretation.md")
+    dir.create(dirname(path), showWarnings = FALSE, recursive = TRUE)
+    writeLines(md, path)
+    message("Saved: ", path)
+  }
+  invisible(NULL)
+}
+
+#' metagene mode CLI flag specifications
+#' @keywords internal
+metagene_specs <- function() {
+  list(
+    flag_spec("--labels", "labels", "str_list", NULL,
+      "Sample labels (comma-separated, matching the dirs)",
+      category = "Input"
+    ),
+    flag_spec("--gtf", "gtf_file", "str", NULL,
+      "GTF file (genes collected over the data span)",
+      category = "Input"
+    ),
+    flag_spec("--chrom", "chrom", "str", NULL,
+      "Chromosome (default: the unique chr in the data)",
+      category = "Input"
+    ),
+    flag_spec("--mods", "mods", "str", NULL,
+      "Single mod type (default: first found)",
+      category = "Input"
+    ),
+    flag_spec("--upstream", "upstream", "int", 2000L,
+      "Upstream flank [bp]",
+      validate = c(1, 1e6), category = "Binning"
+    ),
+    flag_spec("--downstream", "downstream", "int", 2000L,
+      "Downstream flank [bp]",
+      validate = c(1, 1e6), category = "Binning"
+    ),
+    flag_spec("--n-bins", "n_bins", "int", 40L,
+      "Gene-body bins",
+      validate = c(1, 1000), category = "Binning"
+    ),
+    flag_spec("--flank-bins", "flank_bins", "int", 20L,
+      "Bins per flank",
+      validate = c(1, 1000), category = "Binning"
+    ),
+    flag_spec("--min-reads", "min_reads", "int", 1L,
+      "Min calls per gene x bin",
+      validate = c(1, 1e6), category = "Binning"
+    ),
+    flag_spec("--no-cluster", "no_cluster", "flag", FALSE,
+      "Keep genomic row order (skip hclust)",
+      category = "Plot"
+    ),
+    flag_spec("--max-rows", "max_rows", "int", 2000L,
+      "Row cap (above it, genes truncate in genomic order)",
+      validate = c(1, 1e6), category = "Plot"
+    ),
+    flag_spec("--palette", "palette", "str", "Blues",
+      "Fill palette",
+      category = "Plot"
+    ),
+    flag_spec("--output", "output", "str", NULL,
+      "Output file (extension picks the device; PNG advised >1000 genes)",
+      category = "Output"
+    )
+  )
+}
+
+#' Print metagene mode help text
+#' @keywords internal
+print_metagene_help <- function() {
+  format_help_from_specs(
+    title = "ggMod metagene -- per-gene gene-body metagene heatmap",
+    usage = paste("Rscript ggMod.R metagene <modcalls_dir1,modcalls_dir2>",
+                  "--gtf GTF --chrom chr8 [options]"),
+    specs = metagene_specs(),
+    footer = paste("Input: .modcalls directories written by write_modcalls().",
+                   "All genes overlapping the data span are plotted;",
+                   "subset gene sets from R via plot_metagene_heatmap().")
+  )
+}
+
+#' Parse CLI arguments for metagene mode
+#' @keywords internal
+parse_metagene_args <- function(args) {
+  if (length(args) < 1L || grepl("^--", args[1])) {
+    stop("Usage: Rscript ggMod.R metagene <modcalls_dir1,dir2> --gtf GTF")
+  }
+  dirs <- strsplit(args[1], ",")[[1]]
+  opt <- parse_flag_args(args, metagene_specs(), start_idx = 2L)
+  if (!all(dir.exists(dirs))) {
+    stop("not a .modcalls directory: ",
+         paste(dirs[!dir.exists(dirs)], collapse = ", "))
+  }
+  if (!is.null(opt$labels) && length(opt$labels) != length(dirs)) {
+    stop("--labels needs one label per .modcalls dir (", length(dirs), ")")
+  }
+  labels <- opt$labels %||% basename(dirs)
+  names(dirs) <- labels
+
+  default_stem <- paste0("metagene_", opt$chrom %||% labels[1])
+  output <- resolve_output_path(opt$output, default_stem = default_stem,
+                                default_ext = ".pdf")
+
+  list(
+    modcalls_dirs = dirs,
+    genes         = NULL,
+    gtf_file      = opt$gtf_file,
+    chrom         = opt$chrom,
+    upstream      = opt$upstream,
+    downstream    = opt$downstream,
+    n_bins        = opt$n_bins,
+    flank_bins    = opt$flank_bins,
+    mod           = opt$mods,
+    min_reads     = opt$min_reads,
+    cluster_rows  = !opt$no_cluster,
+    max_rows      = opt$max_rows,
+    palette       = opt$palette,
+    output        = output
+  )
+}
+
 #' Run the ggMod CLI
 #'
 #' @param args Character vector of CLI arguments (default: commandArgs(TRUE))
 #' @return Invisibly returns NULL. Output is written to files.
 #' @export
 ggMod_cli <- function(args = commandArgs(trailingOnly = TRUE)) {
-  SUBCOMMANDS <- c("segmeth", "wgmeth", "bigwig")
+  SUBCOMMANDS <- c("segmeth", "wgmeth", "bigwig",
+                   "annotate", "enrich", "metagene")
 
   HELP_FUNS <- list(
-    segmeth = print_segmeth_help,
-    wgmeth  = print_wgmeth_help,
-    bigwig  = print_bigwig_help
+    segmeth  = print_segmeth_help,
+    wgmeth   = print_wgmeth_help,
+    bigwig   = print_bigwig_help,
+    annotate = print_annotate_help,
+    enrich   = print_enrich_help,
+    metagene = print_metagene_help
   )
 
   subcommand <- NULL
@@ -1962,6 +2422,33 @@ ggMod_cli <- function(args = commandArgs(trailingOnly = TRUE)) {
     output <- parsed$output
     parsed$output <- NULL
     p <- do.call(plot_bigwig, parsed)
+    save_plot(p, output)
+
+  } else if (subcommand == "annotate") {
+    parsed <- parse_annotate_args(args)
+    output <- parsed$output
+    parsed$output <- NULL
+    regions_file <- parsed$regions_file
+    parsed$regions_file <- NULL
+    annotated <- do.call(annotate_regions,
+                         c(list(regions = regions_file), parsed))
+    dir.create(dirname(output), showWarnings = FALSE, recursive = TRUE)
+    utils::write.table(annotated, output, sep = "\t", quote = FALSE,
+                       row.names = FALSE)
+    message("Saved: ", output, " (", nrow(annotated), " regions)")
+    print(summarize_region_features(annotated))
+
+  } else if (subcommand == "enrich") {
+    .run_enrich_cli(parse_enrich_args(args))
+
+  } else if (subcommand == "metagene") {
+    parsed <- parse_metagene_args(args)
+    output <- parsed$output
+    parsed$output <- NULL
+    dirs <- parsed$modcalls_dirs
+    parsed$modcalls_dirs <- NULL
+    p <- do.call(plot_metagene_heatmap,
+                 c(list(mod_data = dirs), parsed))
     save_plot(p, output)
   }
 
