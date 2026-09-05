@@ -44,10 +44,14 @@ Collate:
     calc-segmeth.R
     calc-stats.R
     calc-wgmeth.R
+    calc-annotate.R
+    calc-enrich.R
+    calc-interpret.R
     xfm-modspace.R
     xfm-smooth.R
     pl-locus.R
     pl-metagene.R
+    pl-metagene-heatmap.R
     pl-bigwig.R
     pl-bed.R
     pl-circular.R
