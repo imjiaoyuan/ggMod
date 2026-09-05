@@ -422,6 +422,16 @@ metagene_bins_cpp <- function(pos, call, gene_idx, starts, ends, strands,
         as.integer(up_bp), as.integer(down_bp), PACKAGE = "ggMod")
 }
 
+# Same binning, per gene: integer matrices n_mod/n_total [n_genes, total_bins]
+metagene_bins_matrix_cpp <- function(pos, call, gene_idx, starts, ends,
+                                     strands, n_bins, flank_bins, up_bp,
+                                     down_bp) {
+  .Call("C_metagene_bins_matrix", as.integer(pos), as.character(call),
+        as.integer(gene_idx), as.integer(starts), as.integer(ends),
+        as.character(strands), as.integer(n_bins), as.integer(flank_bins),
+        as.integer(up_bp), as.integer(down_bp), PACKAGE = "ggMod")
+}
+
 # Methylation entropy over sliding k-site windows
 meth_entropy_cpp <- function(pos, read_id, call, k) {
   .Call("C_meth_entropy", as.integer(pos), as.character(read_id),
