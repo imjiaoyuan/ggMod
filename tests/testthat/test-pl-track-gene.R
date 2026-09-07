@@ -212,3 +212,23 @@ test_that("gene_label = 'none' suppresses isoform labels in expand mode", {
   expect_gt(length(texts_of("gene_name")), 0L)
   expect_length(texts_of("none"), 0L)
 })
+
+test_that("hairline exons are widened to stay visible", {
+  # 21 bp exon in a 100 kb view would collapse to <1 px; the layer must
+  # enforce a minimum visible width (26-9-5 review: Dazl/Boll hairlines)
+  gm <- list(
+    id = "Tiny", gene_id = "ENSG1", gene_name = "Tiny",
+    start = 1L, end = 100000L, strand = "+",
+    exons = data.frame(start = c(1L, 50000L, 99000L),
+                       end   = c(100L, 50021L, 100000L)),
+    cds   = data.frame(start = c(1L, 50000L, 99000L),
+                       end   = c(100L, 50021L, 100000L)))
+  layers <- layer_gene_model(gm, y_position = 0, gene_height = 1,
+                             view_start = 1L, view_end = 100000L)
+  rect_layer <- Filter(function(l) inherits(l$geom, "GeomRect"), layers)[[1]]
+  widths <- rect_layer$data$end - rect_layer$data$start
+  # the 21 bp mid-gene exon is widened to 0.25% of the view (250 bp);
+  # edge exons clamp at the view boundary
+  expect_gte(widths[2], 249)  # 250 up to float dust
+  expect_lt(widths[2], 1000)   # but not absurdly wide
+})

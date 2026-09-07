@@ -178,26 +178,38 @@ layer_gene_model <- function(gene_data, y_position = 1, gene_height = 0.5,
       color = bb_col, linewidth = bb_lw, linetype = intron_linetype)
 
     # Exon rectangles: CDS tall, UTR short (exon \ CDS). Non-coding exons
-    # render at CDS height. No outline (the genome browser fills).
+    # render at CDS height. No outline (the genome browser fills). Sub-view-sized blocks
+    # (tiny internal exons, hairline UTR slivers) are widened to a minimum
+    # visible width so they don't collapse into hairlines nobody can read;
+    # clamped to the view so growth never bleeds past the panel edges.
+    widen_min <- function(df) {
+      if (is.null(df) || nrow(df) == 0 || is.na(vw)) return(df)
+      min_w <- 0.0025 * vw
+      w <- df$end - df$start
+      grow <- pmax(min_w - w, 0) / 2
+      df$start <- pmax(df$start - grow, view_start %||% -Inf)
+      df$end   <- pmin(df$end + grow, view_end %||% Inf)
+      df[df$end > df$start, , drop = FALSE]
+    }
     if (has_cds) {
       ex_ir <- IRanges::IRanges(ex$start, ex$end)
       cd_ir <- IRanges::IRanges(cd$start, cd$end)
       utr_ir <- IRanges::setdiff(ex_ir, cd_ir)
       if (length(utr_ir) > 0) {
         L[[length(L) + 1]] <- ggplot2::geom_rect(
-          data = as.data.frame(utr_ir),
+          data = widen_min(as.data.frame(utr_ir)),
           mapping = ggplot2::aes(xmin = .data$start, xmax = .data$end),
           ymin = gy - utr_half, ymax = gy + utr_half,
           fill = fill_color)
       }
       L[[length(L) + 1]] <- ggplot2::geom_rect(
-        data = cd,
+        data = widen_min(cd),
         mapping = ggplot2::aes(xmin = .data$start, xmax = .data$end),
         ymin = gy - cds_half, ymax = gy + cds_half,
         fill = fill_color)
     } else {
       L[[length(L) + 1]] <- ggplot2::geom_rect(
-        data = ex,
+        data = widen_min(ex),
         mapping = ggplot2::aes(xmin = .data$start, xmax = .data$end),
         ymin = gy - cds_half, ymax = gy + cds_half,
         fill = fill_color)
