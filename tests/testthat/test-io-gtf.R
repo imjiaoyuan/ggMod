@@ -173,3 +173,40 @@ test_that("load_gtf_genes exclude_genes matches gene_id too", {
   expect_null(load_gtf_genes(gtf, "chr12", 6534512L, 6538374L, "GAPDH",
                              exclude_genes = "^ENSG"))
 })
+
+test_that("expand mode handles UCSC GTFs (no transcript_name attribute)", {
+  # UCSC mm10.refGene.gtf carries only gene_id/transcript_id/exon_number/
+  # exon_id/gene_name; transcript_show and isoform labels must fall back to
+  # transcript_id (the 26-9-5 review: "matched no transcripts" warnings).
+  gtf <- c(
+    paste("chr17", "g", "exon", 50277703, 50278200, ".", "+", ".",
+          'gene_id "Dazl"; transcript_id "NM_001277863"; gene_name "Dazl";',
+          sep = "\t"),
+    paste("chr17", "g", "exon", 50295000, 50295700, ".", "+", ".",
+          'gene_id "Dazl"; transcript_id "NM_001277863"; gene_name "Dazl";',
+          sep = "\t"),
+    paste("chr17", "g", "exon", 50287000, 50287020, ".", "+", ".",
+          'gene_id "Dazl"; transcript_id "NM_001277863"; gene_name "Dazl";',
+          sep = "\t"),
+    paste("chr17", "g", "exon", 50277703, 50278200, ".", "+", ".",
+          'gene_id "Dazl"; transcript_id "NM_010021"; gene_name "Dazl";',
+          sep = "\t"))
+  tmp <- tempfile(fileext = ".gtf")
+  writeLines(gtf, tmp)
+  on.exit(unlink(c(tmp, paste0(tmp, ".tbi"), sub("\\.gtf$", ".gtf.gz", tmp),
+                  paste0(sub("\\.gtf$", ".gtf.gz", tmp), ".tbi"))), add = TRUE)
+
+  gm <- suppressMessages(load_gtf_genes(tmp, "chr17", 50277393, 50295620,
+                                        transcript_style = "expand"))
+  nms <- vapply(gm[[1]]$transcripts, function(t) t$transcript_name,
+                character(1))
+  expect_setequal(nms, c("NM_001277863", "NM_010021"))
+
+  # selecting a transcript by id must not warn (no fallback to all isoforms)
+  gm2 <- suppressMessages(load_gtf_genes(
+    tmp, "chr17", 50277393, 50295620, transcript_style = "expand",
+    transcript_show = "NM_010021"))
+  txs <- gm2[[1]]$transcripts
+  expect_length(txs, 1L)
+  expect_equal(txs[[1]]$transcript_name, "NM_010021")
+})

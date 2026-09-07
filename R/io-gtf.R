@@ -360,10 +360,19 @@ load_gtf_genes <- function(gtf_file, chrom, region_start, region_end,
   for (k in seq_along(gene_order)) {
     rows <- which(gene_ids == gene_order[k])
 
+    # UCSC RefSeq GTFs carry no transcript_name attribute (only
+    # transcript_id "NM_..."); fall back to the id so labels and
+    # transcript_show matching behave the same as with GENCODE.
     transcripts <- lapply(rows, function(i) {
+      nm <- grp$transcript_name[i]
+      # C_parse fills a missing transcript_name with the gene_id sentinel;
+      # in that case the UCSC-style transcript_id is the useful label.
+      if (is.na(nm) || !nzchar(nm) ||
+          identical(nm, as.character(grp$gene_id[i])))
+        nm <- grp$transcript_id[i]
       list(
         transcript_id   = grp$transcript_id[i],
-        transcript_name = grp$transcript_name[i],
+        transcript_name = nm,
         strand          = grp$strand[i],
         start           = grp$tx_start[i],
         end             = grp$tx_end[i],
