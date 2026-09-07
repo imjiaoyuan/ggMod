@@ -2,26 +2,24 @@
 % Please edit documentation in R/pl-bigwig.R
 \name{build_chr_axis_panel}
 \alias{build_chr_axis_panel}
-\title{Build the chromosome axis panel (chr_axis styles)}
+\title{Build the chromosome axis panel (ideogram strip)}
 \usage{
 build_chr_axis_panel(
-  style = c("ideogram", "arrow"),
   start,
   end,
   cytoband = NULL,
-  ticklabels_pos = c("below", "above"),
+  chr_ticklabels_pos = c("below", "above", "none"),
   base_size = 10
 )
 }
 \arguments{
-\item{style}{\code{"ideogram"} or \code{"arrow"}.}
-
 \item{start, end}{Viewed window (1-based inclusive).}
 
-\item{cytoband}{data.frame from \code{read_cytoband()} (NULL for
-\code{"arrow"} or as an ideogram fallback).}
+\item{cytoband}{data.frame from \code{read_cytoband()} (NULL renders
+nothing).}
 
-\item{ticklabels_pos}{\code{"below"} or \code{"above"}.}
+\item{chr_ticklabels_pos}{\code{"below"} (default), \code{"above"}, or
+\code{"none"}.}
 
 \item{base_size}{Base font size.}
 }
@@ -30,19 +28,17 @@ A ggplot (theme_void strip) or NULL when nothing can be drawn.
 }
 \description{
 Draws a chromosome-level axis strip for the top of the track stack,
-independent of the signal panels' x-range. \code{"ideogram"} shades the
-cytobands from \code{\link{read_cytoband}} and, when the assembly carries
-centromere (\code{acen}) bands, renders the p and q arms as two
-flat-ended blocks whose inner edges taper into inward-pointing
-centromere-red tips meeting at the centromere, with italic p/q letters
-on the side opposite the ticks so the viewed window's arm is readable at
-a glance (acrocentric assemblies like mm10 have no acen rows and render
-as one q-arm block). \code{"arrow"} is a plain tapered chromosome shape
-needing no data. When the chromosome extent is known (cytoband data
-present) the axis spans the WHOLE chromosome and the viewed window is
-marked with a red frame (kept at a minimum visible width so narrow
-windows stay a box, not a hairline); without cytoband data the axis spans
-the requested region itself. Mb ticks with labels render below or above
-the bar per \code{ticklabels_pos}.
+independent of the signal panels' x-range. Shades the cytobands from
+\code{\link{read_cytoband}} and, when the assembly carries centromere
+(\code{acen}) bands, renders the p and q arms as two flat-ended blocks
+whose inner edges taper into inward-pointing centromere-red tips meeting
+at the centromere, with italic p/q letters on the side opposite the ticks
+so the viewed window's arm is readable at a glance (assemblies without
+acen rows, e.g. mm10, render as one q-arm block — the cytoband data simply
+carries no centromere). The axis spans the WHOLE chromosome and the viewed
+window is marked with a red frame (kept at a minimum visible width so
+narrow windows stay a box, not a hairline). Mb ticks with labels render
+below or above the bar per \code{chr_ticklabels_pos}; \code{"none"} draws
+neither ticks nor letters.
 }
 \keyword{internal}

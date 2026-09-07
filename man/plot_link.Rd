@@ -47,7 +47,7 @@ as gradientn stops (default: green-to-orange).}
 (default: 0.5). Larger = taller arcs. Clamped to stay visible.}
 
 \item{link_space}{Vertical gap between link track rows (default: 0.2),
-analogous to \code{track_space} in \code{plot_bigwig()}.}
+analogous to \code{bw_space} in \code{plot_bigwig()}.}
 
 \item{link_order}{Character vector of \code{link_labels} in desired
 top-to-bottom display order. \code{NULL} (default) keeps the input order.}

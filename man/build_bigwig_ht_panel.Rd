@@ -14,10 +14,28 @@ build_bigwig_ht_panel(
   base_size
 )
 }
+\arguments{
+\item{ht_matrix}{numeric matrix/data.frame of expression values.}
+
+\item{bw_labels}{sample labels, one tile row each.}
+
+\item{ht_color}{gradient colours.}
+
+\item{ht_color_range}{gradient breaks (value window after scaling).}
+
+\item{ht_scale}{\code{"row"} (z-score) or \code{"none"}.}
+
+\item{ht_pos}{panel side, \code{"right"} or \code{"left"} (legend placement
+is beside the tiles either way).}
+
+\item{base_size}{base font size.}
+}
 \description{
 Renders \code{ht_matrix} as a tile heatmap with one row per bigwig sample
 (aligned with the signal track stack). Rows are preferred over columns as
 the sample axis; values are optionally z-scored per row
 (\code{ht_scale = "row"}), then clipped to \code{ht_color_range} on a
-diverging gradient from \code{ht_color}. @keywords internal
+gradient from \code{ht_color} (evenly spread unless colour and break
+counts match).
 }
+\keyword{internal}

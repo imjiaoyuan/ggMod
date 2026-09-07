@@ -6,108 +6,104 @@
 \usage{
 plot_bigwig(
   bw_files,
-  chrom = NULL,
-  start = NULL,
-  end = NULL,
-  region = NULL,
-  bw_labels = NULL,
-  bw_colors = NULL,
-  binSize = NULL,
-  baseline_width = 0.3,
-  bw_alpha = 0.7,
-  x_label = NULL,
-  label_color = "black",
-  base_size = 10,
-  theme = c("classic", "bw", "minimal", "gray", "dark", "light", "void", "nanopre",
-    "track"),
-  grid = FALSE,
-  width = 12,
-  height = NULL,
-  ylim = NULL,
-  y_scale = c("free", "fixed"),
-  highlight_region = NULL,
-  highlight_color = "#FFE066",
-  highlight_alpha = 0.25,
-  bw_order = NULL,
   gtf_file = NULL,
+  region = NULL,
   gene = NULL,
   upstream = 1000,
   downstream = 1000,
+  y_scale = c("free", "fixed"),
+  ylim = NULL,
+  ylim_pos_ratio = c(0.01, 0.8),
+  bw_labels = NULL,
+  bw_colors = NULL,
+  bw_order = NULL,
+  bw_space = 0.5,
+  bw_label_pos = c("strip", "inside", "none"),
+  bw_label_color = "black",
+  bw_label_pos_ratio = c(0.99, 0.8),
+  bw_alpha = 0.7,
+  back_color = FALSE,
+  back_alpha = 0.15,
+  highlight_region = NULL,
+  highlight_color = "#FFE066",
+  highlight_alpha = 0.25,
+  bw_ht = FALSE,
+  bw_ht_low = "#FFF7EC",
+  bw_ht_high = "#1A1A6B",
+  x_label = NULL,
+  x_label_pos = c("bottom", "top", "none"),
+  x_axis_pos = c("bottom", "top", "none"),
+  x_axis_breaks = NULL,
+  x_axis_angle = 0,
+  binSize = NULL,
+  show_ylim = TRUE,
+  baseline_width = 0.3,
+  regions = NULL,
+  genes = NULL,
+  gtf_tag = "gene_name",
+  ncol = 1L,
+  row_space = 0.5,
+  col_space = 0.08,
+  facet_yscale = c("free", "fixed"),
+  region_colors = NULL,
   show_genes = NULL,
+  gene_biotype = NULL,
+  exclude_genes = NULL,
   show_gene_track = TRUE,
   gene_track_pos = c("bottom", "top"),
   transcript_style = "collapse",
   transcript_show = NULL,
-  gene_biotype = NULL,
-  exclude_genes = NULL,
-  gene_label_size = NULL,
-  utr_height_ratio = 0.5,
-  exon_height = 0.3,
+  exon_height = 0.6,
   exon_color = NULL,
   exon_color_by = NULL,
   exon_color_palette = "Set2",
-  intron_width = 0.5,
+  intron_width = 0.8,
   intron_color = NULL,
   intron_linetype = "solid",
   arrow_size = 1,
   arrow_color = NULL,
   arrow_type = "open",
   arrow_height_ratio = 0.1,
+  utr_height_ratio = 0.5,
   gene_palette = "browser",
-  panel_ratio = NULL,
-  bed_files = NULL,
-  bed_height = 0.1,
-  bed_labels = NULL,
-  bed_space = 0.2,
-  bed_colors = NULL,
-  bed_order = NULL,
-  link_files = NULL,
-  link_labels = NULL,
-  link_colors = NULL,
-  link_color_col = "value",
-  link_palette = NULL,
-  link_linewidth = 0.5,
-  link_linetype = "solid",
-  link_arc_height = 0.5,
-  link_space = 0.2,
-  link_order = NULL,
-  link_arc_orient = "down",
-  motif_files = NULL,
-  motif_labels = NULL,
-  motif_strand_col = "strand",
-  motif_height = 0.5,
-  motif_space = 0.2,
-  motif_colors = NULL,
-  heatmap = FALSE,
-  heatmap_low = "#FFF7EC",
-  heatmap_high = "#1A1A6B",
+  chr_axis = c("default", "ideogram"),
+  cytoband_file = NULL,
+  chr_ticklabels_pos = c("below", "above", "none"),
   ht_matrix = NULL,
   ht_color = c("#2166AC", "#B2182B"),
   ht_color_range = c(-2, 0, 2),
   ht_scale = c("row", "none"),
   ht_pos = c("right", "left"),
-  back_color = FALSE,
-  back_alpha = 0.15,
-  chr_axis = c("default", "arrow", "ideogram"),
-  cytoband_file = NULL,
-  ticklabels_pos = c("below", "above"),
-  show_ylim = TRUE,
-  ylim_pos_ratio = c(0.01, 0.8),
-  label_pos = c("strip", "inside", "none"),
-  label_pos_ratio = c(0.99, 0.8),
-  x_axis_angle = 0,
-  x_axis_pos = c("bottom", "top", "none"),
-  x_label_pos = c("bottom", "top", "none"),
-  x_axis_breaks = NULL,
-  track_space = 0.5,
-  regions = NULL,
-  genes = NULL,
-  gtf_tag = "gene_name",
-  ncol = 1L,
-  facet_yscale = c("free", "fixed"),
-  row_space = 0.5,
-  col_space = 0.08,
-  region_colors = NULL,
+  bed_files = NULL,
+  bed_labels = NULL,
+  bed_colors = NULL,
+  bed_order = NULL,
+  bed_height = 0.1,
+  bed_space = 0.2,
+  link_files = NULL,
+  link_labels = NULL,
+  link_colors = NULL,
+  link_order = NULL,
+  link_space = 0.2,
+  link_color_col = "value",
+  link_palette = NULL,
+  link_linetype = "solid",
+  link_linewidth = 0.5,
+  link_arc_orient = "down",
+  link_arc_height = 0.5,
+  motif_files = NULL,
+  motif_labels = NULL,
+  motif_colors = NULL,
+  motif_height = 0.5,
+  motif_space = 0.2,
+  motif_strand_col = "strand",
+  grid = FALSE,
+  theme = c("classic", "bw", "minimal", "gray", "dark", "light", "void", "nanopre",
+    "track"),
+  width = 12,
+  height = NULL,
+  base_size = 10,
+  panel_ratio = NULL,
   .return_panels = FALSE,
   ...
 )
@@ -115,58 +111,59 @@ plot_bigwig(
 \arguments{
 \item{bw_files}{Character vector of paths to bigWig files (.bw / .bigwig).}
 
-\item{chrom}{Chromosome name (e.g. \code{"chr10"}).}
+\item{gtf_file}{Path to GTF/GFF annotation file (bgzip+tabix indexed).}
 
-\item{start}{Region start (1-based).}
+\item{region}{browser-style region string \code{"chr:start-end"} defining the
+viewed window (default: derived from \code{gene} when given).}
 
-\item{end}{Region end (1-based).}
+\item{gene}{Query region by gene name (requires \code{gtf_file}).}
 
-\item{region}{browser-style region string \code{"chr:start-end"} as an
-alternative to \code{chrom, start, end} separately.}
+\item{upstream}{Upstream extension (bp) applied only when \code{gene}
+is given (default: 1000). Ignored when a region is supplied via
+\code{region}.}
 
-\item{bw_labels}{Character vector of display labels (default: file basenames
-without extension).}
+\item{downstream}{Downstream extension (bp) applied only when \code{gene}
+is given (default: 1000). Ignored when a region is supplied via
+\code{region}.}
 
-\item{bw_colors}{Character vector of fill colours (default: Set1 palette).}
-
-\item{binSize}{Target bin size in bp for aggregation (default: NULL,
-uses finest bigwig zoom level).}
-
-\item{baseline_width}{Line width for the y=0 baseline (default: 0.3).}
-
-\item{bw_alpha}{Fill transparency (default: 0.7).}
-
-\item{x_label}{X-axis label (default: chromosome coordinates). When
-\code{x_label_pos = "top"}, promoted to a centred plot title and the
-auto region subtitle (\code{chr:start-end}) is dropped. A bottom
-\code{x_label} that restates the region string is not drawn, so the
-coordinates render only once (as the region subtitle).}
-
-\item{label_color}{Track label colour (default: \code{"black"}).}
-
-\item{base_size}{Base font size (default: 10). The single font-size knob:
-all in-track text (track labels, y-range text, gene labels) and axis
-text are derived from this.}
-
-\item{theme}{ggplot2 theme name. Built-in: \code{"classic"} (default),
-\code{"bw"}, \code{"minimal"}, \code{"gray"}, \code{"dark"},
-\code{"light"}, \code{"void"}, \code{"nanopre"}, \code{"track"}.}
-
-\item{grid}{Show panel grid lines? Default \code{FALSE}, so every theme
-(including \code{"bw"}, \code{"gray"}, \code{"light"}) renders a clean
-blank background like \code{"classic"}. Set \code{TRUE} to keep each
-theme's native grid.}
-
-\item{width}{Plot width in inches (default: 12).}
-
-\item{height}{Plot height in inches (default: auto).}
+\item{y_scale}{\code{"free"} (per-track) or \code{"fixed"} (shared scale).}
 
 \item{ylim}{Global Y-axis range as \code{c(min, max)}. When set, the view
 is clamped to exactly this window in every track (both \code{"free"} and
 \code{"fixed"} \code{y_scale}); data outside the range is clipped.
 Supports negative values.}
 
-\item{y_scale}{\code{"free"} (per-track) or \code{"fixed"} (shared scale).}
+\item{ylim_pos_ratio}{X,Y position of y-axis range text as fraction of
+panel (default: \code{c(0.01, 0.8)}).}
+
+\item{bw_labels}{Character vector of display labels (default: file basenames
+without extension).}
+
+\item{bw_colors}{Character vector of fill colours (default: Set1 palette).}
+
+\item{bw_order}{Character vector of signal-track labels in desired display
+order (top to bottom). Formerly \code{sample_order}.}
+
+\item{bw_space}{Vertical spacing between signal tracks in cm (default:
+0.5). Formerly \code{track_space}.}
+
+\item{bw_label_pos}{Track label display mode: \code{"strip"} (facet strip
+text, default), \code{"inside"} (in-track text), or \code{"none"}.
+Formerly \code{label_pos}.}
+
+\item{bw_label_color}{Track label colour (default: \code{"black"}).
+Formerly \code{label_color}.}
+
+\item{bw_label_pos_ratio}{X,Y position as fraction of panel for in-track
+labels (default: \code{c(0.99, 0.8)}). Only used when
+\code{bw_label_pos = "inside"}. Formerly \code{label_pos_ratio}.}
+
+\item{bw_alpha}{Fill transparency (default: 0.7).}
+
+\item{back_color}{Add alternating per-track background shading
+(default: FALSE).}
+
+\item{back_alpha}{Background shading transparency (default: 0.15).}
 
 \item{highlight_region}{Genomic interval(s) to highlight. Accepts:
 a single \code{"start-end"} string, a character vector of intervals,
@@ -180,33 +177,69 @@ or a data.frame with \code{xmin}, \code{xmax} columns (and optional
 \item{highlight_alpha}{Alpha transparency for highlight regions
 (default: 0.25).}
 
-\item{bw_order}{Character vector of signal-track labels in desired display
-order (top to bottom). Formerly \code{sample_order}.}
+\item{bw_ht}{Render bigwig signal as heatmap tiles instead of filled bars.
+Formerly \code{heatmap}.}
 
-\item{gtf_file}{Path to GTF/GFF annotation file (bgzip+tabix indexed).}
+\item{bw_ht_low}{Low colour for heatmap gradient (formerly
+\code{heatmap_low}).}
 
-\item{gene}{Query region by gene name (requires \code{gtf_file}).}
+\item{bw_ht_high}{High colour for heatmap gradient (formerly
+\code{heatmap_high}).}
 
-\item{upstream}{Upstream extension (bp) applied only when \code{gene}
-is given (default: 1000). Ignored when a region is supplied via
-\code{region} / \code{chrom}+\code{start}+\code{end}.}
+\item{x_label}{X-axis label (default: chromosome coordinates). When
+\code{x_label_pos = "top"}, promoted to a centred plot title and the
+auto region subtitle (\code{chr:start-end}) is dropped. A bottom
+\code{x_label} that restates the region string is not drawn, so the
+coordinates render only once (as the region subtitle).}
 
-\item{downstream}{Downstream extension (bp) applied only when \code{gene}
-is given (default: 1000). Ignored when a region is supplied via
-\code{region} / \code{chrom}+\code{start}+\code{end}.}
+\item{x_label_pos}{X-axis label position: \code{"bottom"} (default, axis
+title), \code{"top"} (centred plot title), or \code{"none"}. Mirrors
+\code{x_axis_pos}; \code{"top"} lets \code{x_label} (e.g. a coordinate
+string) headline the plot in place of the top-left region subtitle.}
+
+\item{x_axis_pos}{X-axis position: \code{"bottom"}, \code{"top"},
+or \code{"none"}.}
+
+\item{x_axis_breaks}{X-axis breaks: \code{NULL} (auto), an integer
+(exact number of evenly-spaced tick marks), or a numeric vector
+(exact positions).}
+
+\item{x_axis_angle}{X-axis text angle in degrees (default: 0).}
+
+\item{binSize}{Target bin size in bp for aggregation (default: NULL,
+uses finest bigwig zoom level).}
+
+\item{show_ylim}{Show y-axis range text inside each track
+(e.g. \code{"[0-123]"}). Default: \code{TRUE}.}
+
+\item{baseline_width}{Line width for the y=0 baseline (default: 0.3).}
+
+\item{regions}{Character vector of region strings (\code{"chr:start-end"}) or
+a data.frame with \code{chrom}/\code{start}/\code{end} columns. When given
+(or when \code{genes} is given), enters multi-region grid mode and delegates
+to \code{\link{plot_bigwig_grid}}; single-region params are then ignored.}
+
+\item{genes}{Character vector of gene names (requires \code{gtf_file}).
+Triggers multi-region grid mode, like \code{regions}.}
+
+\item{gtf_tag}{GTF attribute tag for gene lookup (default \code{"gene_name"}).
+Grid mode only.}
+
+\item{ncol}{Number of columns in the grid (default: 1). Grid mode only.}
+
+\item{row_space}{Vertical spacer between stacked region bands (default 0.5).
+Grid mode only.}
+
+\item{col_space}{Horizontal spacer between side-by-side region columns
+(default 0.08; only when \code{ncol > 1}). Grid mode only.}
+
+\item{facet_yscale}{Y-axis scale across regions: \code{"free"} or
+\code{"fixed"} (default \code{"free"}). Grid mode only.}
+
+\item{region_colors}{Optional per-region colours (mutually exclusive with
+\code{bw_colors}). Grid mode only.}
 
 \item{show_genes}{Character vector of gene names to display (NULL = all).}
-
-\item{show_gene_track}{Render the gene annotation panel (default: TRUE).}
-
-\item{gene_track_pos}{\code{"top"} (above signals) or \code{"bottom"}.}
-
-\item{transcript_style}{Gene transcript display: \code{"collapse"} (merged,
-default) or \code{"expand"} (one labelled row per isoform, the genome browser "RefSeq
-All").}
-
-\item{transcript_show}{Optional transcript names to keep in expand mode
-(\code{NULL} = all isoforms, longest first).}
 
 \item{gene_biotype}{Keep only genes with these GTF \code{gene_biotype}
 values (e.g. \code{c("protein_coding","lncRNA")}); NULL keeps all.
@@ -217,14 +250,21 @@ gene_id; matching genes are dropped entirely (e.g. \code{"^Gm[0-9]+$"}
 hides mouse predicted Gm genes, which biotype filtering can't remove —
 many Gm genes are themselves protein_coding).}
 
-\item{gene_label_size}{Gene name font size in mm; NULL (default) auto-fits
-to the gene panel's row height so dense panels don't stack label on label.}
+\item{show_gene_track}{Render the gene annotation panel (default: TRUE).}
 
-\item{utr_height_ratio}{UTR height relative to CDS height (default 0.5,
-the the genome browser/ value — UTR is half the CDS height).}
+\item{gene_track_pos}{\code{"top"} (above signals) or \code{"bottom"}.}
+
+\item{transcript_style}{Gene transcript display: \code{"collapse"} (merged,
+default) or \code{"expand"} (one labelled row per isoform, the genome browser "RefSeq
+All").}
+
+\item{transcript_show}{Optional transcript names to keep in expand mode
+(\code{NULL} = all isoforms, longest first). Matches both the GTF
+\code{transcript_name} and \code{transcript_id} attribute, so UCSC
+RefSeq GTFs (which only carry \code{transcript_id}) work like GENCODE.}
 
 \item{exon_height}{Exon/CDS rectangle height as a fraction of the row
-height (default 0.3).}
+height (default 0.6).}
 
 \item{exon_color}{Exon fill colour (\code{NULL} = the \code{gene_palette}
 colours). A single colour or one per gene; no outline is drawn.}
@@ -235,7 +275,7 @@ transcript-level only in expand mode).}
 
 \item{exon_color_palette}{Palette for the \code{exon_color_by} mapping.}
 
-\item{intron_width}{Intron backbone line width (default 0.5).}
+\item{intron_width}{Intron backbone line width (default 0.8).}
 
 \item{intron_color}{Intron backbone colour (\code{NULL} = inherit exon
 fill).}
@@ -253,31 +293,67 @@ coding blocks, gene colour on introns).}
 \item{arrow_height_ratio}{Chevron height as a fraction of the CDS block
 height (default 0.1, small the genome browser-like marks).}
 
-\item{gene_palette}{Palette name for per-gene fill colours (default
-\code{"browser"}, a blue browser-style family, matching \code{plot_locus}). One
-colour per gene.}
+\item{utr_height_ratio}{UTR height relative to CDS height (default 0.5,
+the the genome browser/ value — UTR is half the CDS height).}
 
-\item{panel_ratio}{Numeric vector of relative panel heights (signal, and any
-of bed/link/motif/gene in display order). \code{NULL} (default) uses auto
-ratios.}
+\item{gene_palette}{Named-gene fill palette (\code{"browser"} default) used
+only when \code{exon_color} is \code{NULL}: one colour per gene, in
+panel order. Set \code{exon_color} directly to override.}
+
+\item{chr_axis}{Chromosome axis strip on top of the stack:
+\code{"default"} (none) or \code{"ideogram"} (cytoband-shaded whole
+chromosome with the viewed window highlighted; requires
+\code{cytoband_file}). Not supported in grid mode.}
+
+\item{cytoband_file}{UCSC \code{cytoBand.txt(.gz)} path for
+\code{chr_axis = "ideogram"} (see \code{\link{read_cytoband}}).
+Note: the mouse mm10 cytoBand ships no \code{acen} rows, so its
+chromosomes render as one q-arm block without a centromere; human
+hg38/hg19 cytobands carry full centromere data.}
+
+\item{chr_ticklabels_pos}{Chromosome-axis tick label position:
+\code{"below"} (default), \code{"above"}, or \code{"none"}. Formerly
+\code{ticklabels_pos}.}
+
+\item{ht_matrix}{Gene expression matrix for a heatmap panel beside the
+signal tracks. Rows (or, failing that, columns) must match
+\code{bw_labels}; each row is one sample aligned with its bigwig track.}
+
+\item{ht_color}{Gradient colours for the expression heatmap (default:
+two-colour blue-to-red). Any number of colours is allowed; with more
+than two they are spread evenly across \code{ht_color_range}.}
+
+\item{ht_color_range}{Numeric gradient breaks for \code{ht_matrix}
+(default: \code{c(-2, 0, 2)}), i.e. the value window after scaling.
+When its length matches \code{ht_color}, colours anchor at these
+values; otherwise the colours spread evenly over the range.}
+
+\item{ht_scale}{Row standardisation for \code{ht_matrix}: \code{"row"}
+(default, z-score per sample row) or \code{"none"} (raw values). With
+a single feature column the z-score is taken across samples instead —
+scaling each one-value row is undefined.}
+
+\item{ht_pos}{Heatmap panel placement: \code{"right"} (default) or
+\code{"left"} of the track stack.}
 
 \item{bed_files}{BED file path(s) for peak/annotation tracks below the
 signal. Each file becomes its own track row.}
 
-\item{bed_height}{Rectangle height of each BED track as a fraction of a
-track row (default: 0.1). Shared with \code{\link{plot_bed}}.}
-
 \item{bed_labels}{Track labels for the BED files (default: basenames
 without extension, like \code{bw_labels}).}
-
-\item{bed_space}{Vertical gap between BED track rows (default: 0.2),
-analogous to \code{track_space}.}
 
 \item{bed_colors}{Fill colour(s) for the BED track rectangles, one per BED
 file (default red). Formerly \code{bed_color}.}
 
 \item{bed_order}{Character vector of \code{bed_labels} in desired
-top-to-bottom display order. \code{NULL} (default) keeps the input order.}
+top-to-bottom display order. \code{NULL} (default) keeps the input order.
+Colours/labels follow their track through the reordering.}
+
+\item{bed_height}{Rectangle height of each BED track as a fraction of a
+track row (default: 0.1). Shared with \code{\link{plot_bed}}.}
+
+\item{bed_space}{Vertical gap between BED track rows (default: 0.2),
+analogous to \code{bw_space}.}
 
 \item{link_files}{Chromatin loops/links: file path(s), a data.frame with
 \code{start}/\code{end} columns, or a list of such data.frames. Each
@@ -288,7 +364,14 @@ column 5 (score) becomes the \code{value} signal for colour mapping.}
 \code{"link1"}, \code{"link2"}, ...).}
 
 \item{link_colors}{Static colour per link track, recycled as needed. Only
-used when \code{link_color_col} has no numeric values to map.}
+used when \code{link_color_col} has no numeric values to map. Colours
+follow their track when \code{link_order} reorders rows.}
+
+\item{link_order}{Character vector of \code{link_labels} in desired
+top-to-bottom display order. \code{NULL} (default) keeps the input order.}
+
+\item{link_space}{Vertical gap between link track rows (default: 0.2),
+analogous to \code{bw_space}.}
 
 \item{link_color_col}{Column name for numeric signal/strength colour
 mapping (default: \code{"value"}; BED score is aliased automatically).
@@ -298,134 +381,64 @@ Set to \code{NULL} to use static track colours.}
 \code{link_color_col} is mapped: 2 values (low, high) or a gradientn
 vector.}
 
-\item{link_linewidth}{Link line width (default: 0.5).}
-
 \item{link_linetype}{Link line type (default: \code{"solid"}).}
 
-\item{link_arc_height}{Link arc apex height as a fraction of a track row
-(default: 0.5). Clamped to stay visible.}
-
-\item{link_space}{Vertical gap between link track rows (default: 0.2),
-analogous to \code{track_space}.}
-
-\item{link_order}{Character vector of \code{link_labels} in desired
-top-to-bottom display order. \code{NULL} (default) keeps the input order.}
+\item{link_linewidth}{Link line width (default: 0.5).}
 
 \item{link_arc_orient}{Arc opening direction: \code{"down"} (default,
 arch/bead shape) or \code{"up"} (valley). See \code{\link{make_link_arcs}}.}
 
+\item{link_arc_height}{Link arc apex height as a fraction of a track row
+(default: 0.5). Clamped to stay visible.}
+
 \item{motif_files}{Motif site track(s): file path(s), a data.frame with
 \code{start}/\code{end} (and optionally a strand column), or a list of
 such data.frames. Each input becomes one motif row drawn as directional
-chevrons (\code{+} points right, \code{-} points left).}
+chevrons (\code{+} points right, \code{-} points left). When
+\code{motif_strand_col} is set and both strands occur, each file
+occupies two rows: \code{+} on top, \code{-} below, coloured by strand.}
 
 \item{motif_labels}{Track labels for the motif inputs (default: basenames
 without extension, like \code{bw_labels}).}
 
-\item{motif_strand_col}{Column name holding the strand (default:
-\code{"strand"}); sites without this column are treated as \code{"+"}.}
+\item{motif_colors}{Fill colour(s) for the motif chevrons: one per track
+(default grey40), or a named vector \code{c("+"=…, "-"=…)} to colour by
+strand. With strand rows active and no named colours, defaults to
+\code{c("+"="#E41A1C", "-"="#377EB8")}.}
 
 \item{motif_height}{Directional marker height as a fraction of a track row
 (default: 0.5).}
 
 \item{motif_space}{Vertical gap between motif track rows (default: 0.2),
-analogous to \code{track_space}.}
+analogous to \code{bw_space}.}
 
-\item{motif_colors}{Fill colour(s) for the motif chevrons, one per track
-(default: grey40).}
+\item{motif_strand_col}{Column name holding the strand (default:
+\code{"strand"}); sites without this column are treated as \code{"+"}.
+Set to \code{NULL} to draw one single-colour row per file (no strand
+split).}
 
-\item{heatmap}{Render bigwig signal as heatmap tiles instead of filled bars.}
+\item{grid}{Show panel grid lines? Default \code{FALSE}, so every theme
+(including \code{"bw"}, \code{"gray"}, \code{"light"}) renders a clean
+blank background like \code{"classic"}. Set \code{TRUE} to keep each
+theme's native grid.}
 
-\item{heatmap_low}{Low colour for heatmap gradient.}
+\item{theme}{ggplot2 theme name. Built-in: \code{"classic"} (default),
+\code{"bw"}, \code{"minimal"}, \code{"gray"}, \code{"dark"},
+\code{"light"}, \code{"void"}, \code{"nanopre"}, \code{"track"}.}
 
-\item{heatmap_high}{High colour for heatmap gradient.}
+\item{width}{Plot width in inches (default: 12). Honoured by
+\code{\link{save_plot}} (see also \code{height}).}
 
-\item{ht_matrix}{Gene expression matrix for a heatmap panel beside the
-signal tracks. Rows (or, failing that, columns) must match
-\code{bw_labels}; each row is one sample aligned with its bigwig track.}
+\item{height}{Plot height in inches (default: auto). Honoured by
+\code{\link{save_plot}}; \code{ggsave()} ignores plot attributes.}
 
-\item{ht_color}{Two-element colour vector for the expression heatmap
-gradient (default: blue-to-red).}
+\item{base_size}{Base font size (default: 10). The single font-size knob:
+all in-track text (track labels, y-range text, gene labels) and axis
+text are derived from this.}
 
-\item{ht_color_range}{Numeric gradient breaks for \code{ht_matrix}
-(default: \code{c(-2, 0, 2)}), i.e. the value window after scaling.}
-
-\item{ht_scale}{Row standardisation for \code{ht_matrix}: \code{"row"}
-(default, z-score per sample row) or \code{"none"} (raw values).}
-
-\item{ht_pos}{Heatmap panel placement: \code{"right"} (default) or
-\code{"left"} of the track stack.}
-
-\item{back_color}{Add alternating per-track background shading
-(default: FALSE).}
-
-\item{back_alpha}{Background shading transparency (default: 0.15).}
-
-\item{chr_axis}{Chromosome axis strip on top of the stack:
-\code{"default"} (none), \code{"arrow"} (tapered chromosome shape over
-the viewed span, no extra data), or \code{"ideogram"} (cytoband-shaded
-whole chromosome with the viewed window highlighted; requires
-\code{cytoband_file}). Not supported in grid mode.}
-
-\item{cytoband_file}{UCSC \code{cytoBand.txt(.gz)} path for
-\code{chr_axis = "ideogram"} (see \code{\link{read_cytoband}}).}
-
-\item{ticklabels_pos}{Chromosome-axis tick label position: \code{"below"}
-(default) or \code{"above"} the bar.}
-
-\item{show_ylim}{Show y-axis range text inside each track
-(e.g. \code{"[0-123]"}). Default: \code{TRUE}.}
-
-\item{ylim_pos_ratio}{X,Y position of y-axis range text as fraction of
-panel (default: \code{c(0.01, 0.8)}).}
-
-\item{label_pos}{Label display mode: \code{"strip"} (facet strip text,
-default), \code{"inside"} (in-track text), or \code{"none"}.}
-
-\item{label_pos_ratio}{X,Y position as fraction of panel for in-track
-labels (default: \code{c(0.99, 0.8)}). Only used when
-\code{label_pos = "inside"}.}
-
-\item{x_axis_angle}{X-axis text angle in degrees (default: 0).}
-
-\item{x_axis_pos}{X-axis position: \code{"bottom"}, \code{"top"},
-or \code{"none"}.}
-
-\item{x_label_pos}{X-axis label position: \code{"bottom"} (default, axis
-title), \code{"top"} (centred plot title), or \code{"none"}. Mirrors
-\code{x_axis_pos}; \code{"top"} lets \code{x_label} (e.g. a coordinate
-string) headline the plot in place of the top-left region subtitle.}
-
-\item{x_axis_breaks}{X-axis breaks: \code{NULL} (auto), an integer
-(exact number of evenly-spaced tick marks), or a numeric vector
-(exact positions).}
-
-\item{track_space}{Vertical spacing between tracks in cm (default: 0.5).}
-
-\item{regions}{Character vector of region strings (\code{"chr:start-end"}) or
-a data.frame with \code{chrom}/\code{start}/\code{end} columns. When given
-(or when \code{genes} is given), enters multi-region grid mode and delegates
-to \code{\link{plot_bigwig_grid}}; single-region params are then ignored.}
-
-\item{genes}{Character vector of gene names (requires \code{gtf_file}).
-Triggers multi-region grid mode, like \code{regions}.}
-
-\item{gtf_tag}{GTF attribute tag for gene lookup (default \code{"gene_name"}).
-Grid mode only.}
-
-\item{ncol}{Number of columns in the grid (default: 1). Grid mode only.}
-
-\item{facet_yscale}{Y-axis scale across regions: \code{"free"} or
-\code{"fixed"} (default \code{"free"}). Grid mode only.}
-
-\item{row_space}{Vertical spacer between stacked region bands (default 0.5).
-Grid mode only.}
-
-\item{col_space}{Horizontal spacer between side-by-side region columns
-(default 0.08; only when \code{ncol > 1}). Grid mode only.}
-
-\item{region_colors}{Optional per-region colours (mutually exclusive with
-\code{bw_colors}). Grid mode only.}
+\item{panel_ratio}{Numeric vector of relative panel heights (signal, and any
+of bed/link/motif/gene in display order). \code{NULL} (default) uses auto
+ratios.}
 
 \item{.return_panels}{Internal. When \code{TRUE}, return the un-assembled
 component panels (a list with \code{signal}, \code{gene}, \code{bed},
@@ -434,8 +447,12 @@ component panels (a list with \code{signal}, \code{gene}, \code{bed},
 \code{\link{plot_bigwig_grid}} to recompose regions into a flat design
 matrix for cross-region alignment.}
 
-\item{...}{Deprecated aliases \code{sample_order} (now \code{bw_order}) and
-\code{bed_color} (now \code{bed_colors}) for backward compatibility.}
+\item{...}{Deprecated aliases (\code{sample_order}, \code{bed_color},
+\code{chrom}/{\code{start}}/{\code{end}}, the pre-rename
+\code{label_pos}/{\code{label_color}}/{\code{label_pos_ratio}},
+\code{track_space}, \code{heatmap}/{\code{heatmap_low}}/{\code{heatmap_high}},
+\code{ticklabels_pos}, \code{gene_label_size}) for backward
+compatibility.}
 }
 \value{
 A ggplot2 object assembled by \code{patchwork}, with attributes
@@ -446,6 +463,12 @@ Reads one or more bigWig files and renders a stacked track view with
 optional gene annotation track. Each bigwig file becomes a horizontal
 signal track with its own y-scale. Uses ggplot2 facet_wrap for clean
 per-track layout (inspired by  trackVis).
+}
+\details{
+Save with \code{\link{save_plot}} — \code{width}/\code{height} are
+attached to the returned plot as attributes, and \code{save_plot()}
+honours them; a bare \code{ggsave()} does not, which is the usual reason
+these two parameters appear to "have no effect".
 }
 \seealso{
 [plot_locus()], [plot_circos()]

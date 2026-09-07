@@ -23,7 +23,7 @@ plot_bed(
 without extension, like \code{bw_labels}).}
 
 \item{bed_space}{Vertical gap between track rows (default: 0.2), analogous
-to \code{track_space} in \code{\link{plot_bigwig}}.}
+to \code{bw_space} in \code{\link{plot_bigwig}}.}
 
 \item{bed_colors}{Fill colours, one per BED file (recycled), or a single
 palette name resolved through \code{palette_colors()} (\code{"Set1"},
