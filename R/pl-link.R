@@ -275,7 +275,7 @@ build_link_track_data <- function(link_items, link_labels, link_color_col,
 #' @param link_arc_height Arc apex height as a fraction of a track row
 #'   (default: 0.5). Larger = taller arcs. Clamped to stay visible.
 #' @param link_space Vertical gap between link track rows (default: 0.2),
-#'   analogous to \code{track_space} in \code{plot_bigwig()}.
+#'   analogous to \code{bw_space} in \code{plot_bigwig()}.
 #' @param link_order Character vector of \code{link_labels} in desired
 #'   top-to-bottom display order. \code{NULL} (default) keeps the input order.
 #' @param link_arc_orient Arc opening direction: \code{"down"} (default,
@@ -319,6 +319,9 @@ plot_link <- function(link_files = NULL,
     link_colors <- palette_colors("Set1", n)
   }
   link_colors <- rep(link_colors, length.out = n)
+  # Name colours by label so link_order can't scramble them (rows reorder
+  # inside the builder; scale_color_manual matches by name).
+  if (is.null(names(link_colors))) names(link_colors) <- link_labels
 
   tracks <- build_link_track_data(items, link_labels, link_color_col,
                                   link_arc_height, link_space,
