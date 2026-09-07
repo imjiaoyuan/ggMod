@@ -1093,14 +1093,14 @@ p <- plot_bigwig(c("H3K4me3.L.merge.sort.bigwig", "H3K4me3.mP.merge.sort.bigwig"
 
 ![bigwig-basic](docs/assets/bigwig-basic.webp)
 
-`heatmap = TRUE` switches every track to tile heatmaps; the two-colour
-gradient (`heatmap_low`, `heatmap_high`) is spaced at the signal quantiles
+`bw_ht = TRUE` switches every track to tile heatmaps; the two-colour
+gradient (`bw_ht_low`, `bw_ht_high`) is spaced at the signal quantiles
 (0/50%/90%/max), because ChIP/mod signal is so right-skewed that a linear
 ramp renders the whole background as the lowest colour:
 
 ```r
 p <- plot_bigwig(mouse_bw, region = "chr8:105535000-105650000",
-                 heatmap = TRUE, bw_labels = c("H3K4me3 L", "H3K4me3 mP"))
+                 bw_ht = TRUE, bw_labels = c("H3K4me3 L", "H3K4me3 mP"))
 ```
 
 ![bigwig-heatmap](docs/assets/bigwig-heatmap.webp)
@@ -1224,11 +1224,11 @@ p <- plot_bigwig(mouse_bw, region = "chr8:105535000-105650000",
 |---|---|---|
 | `gtf_file`, `show_genes` | `NULL` | Gene panel; gene-name filter |
 | `show_gene_track`, `gene_track_pos` | `TRUE`, `"bottom"` | Panel on/off and position |
-| `transcript_style`, `transcript_show`, `gene_biotype`, `exclude_genes`, `gene_label_size` | as `plot_locus` | Same gene-model engine |
+| `transcript_style`, `transcript_show`, `gene_biotype`, `exclude_genes` | as `plot_locus` | Same gene-model engine; `transcript_show` accepts `transcript_id` too (UCSC RefSeq GTFs carry no `transcript_name`); gene labels auto-fit the row height |
 | `exon_height`, `exon_color`, `exon_color_by`, `exon_color_palette`, `intron_width`, `intron_color`, `intron_linetype`, `arrow_size`, `arrow_color`, `arrow_type`, `arrow_height_ratio`, `utr_height_ratio`, `gene_palette` | as `plot_locus` | Full gene-model styling; `exon_color = NULL` falls back to the `gene_palette` colours |
-| `bed_files`, `bed_labels`, `bed_colors`, `bed_order`, `bed_height`, `bed_space` | `NULL`, basenames, Set1, `NULL`, `0.1`, `0.2` | BED peak tracks below the signals, one slim row per file; `bed_order` lists labels top-to-bottom (formerly `bed_color`) |
+| `bed_files`, `bed_labels`, `bed_colors`, `bed_order`, `bed_height`, `bed_space` | `NULL`, basenames, Set1, `NULL`, `0.1`, `0.2` | BED peak tracks below the signals, one slim row per file; `bed_order` lists labels top-to-bottom and colours follow their track; rows sit in a black-framed panel aligned to the signal tracks with labels in the shared left gutter (formerly `bed_color`) |
 | `link_files`, `link_labels`, `link_colors`, `link_color_col`, `link_palette`, `link_linewidth`, `link_linetype`, `link_arc_height`, `link_space`, `link_order`, `link_arc_orient` | `NULL`, `link1...`, Set1, `"value"`, green-orange, `0.5`, `"solid"`, `0.5`, `0.2`, `NULL`, `"down"` | Chromatin links: file path(s) / data.frame(s), one arc row per input; arcs are normalized half-ellipses with a fixed apex; `link_order` lists labels top-to-bottom and `link_arc_orient` = `"down"` (arch) or `"up"` (valley); a numeric `link_color_col` (BED5 score aliases to `value`) maps arcs onto the `link_palette` gradient |
-| `motif_files`, `motif_labels`, `motif_strand_col`, `motif_height`, `motif_space`, `motif_colors` | `NULL`, basenames, `"strand"`, `0.5`, `0.2`, grey40 | Directional motif tracks: one chevron row per file, `+` points right and `-` points left |
+| `motif_files`, `motif_labels`, `motif_strand_col`, `motif_height`, `motif_space`, `motif_colors` | `NULL`, basenames, `"strand"`, `0.5`, `0.2`, grey40 | Directional motif tracks: `+` points right and `-` points left; with `motif_strand_col` set and both strands present each file splits into two rows (`+` above `-`, coloured by strand; a named `motif_colors = c("+"=…, "-"=…)` overrides the red/blue default); `motif_strand_col = NULL` keeps one single-colour row per file |
 | `ht_matrix`, `ht_color`, `ht_color_range`, `ht_scale`, `ht_pos` | `NULL`, blue-red, `c(-2,0,2)`, `"row"`, `"right"` | RNA-seq expression heatmap beside the tracks; rows align with `bw_labels`; `read_expr_matrix()` loads tsv/csv |
 | `highlight_region`, `highlight_color`, `highlight_alpha` | `NULL`, `"#FFE066"`, `0.25` | Shaded intervals |
 
@@ -1236,14 +1236,14 @@ p <- plot_bigwig(mouse_bw, region = "chr8:105535000-105650000",
 
 | Argument | Default | Meaning / implementation |
 |---|---|---|
-| `heatmap`, `heatmap_low`, `heatmap_high` | `FALSE`, `"#FFF7EC"`, `"#1A1A6B"` | Tile mode (diverges entirely from ribbon mode) |
-| `chr_axis`, `cytoband_file`, `ticklabels_pos` | `"default"`, `NULL`, `"below"` | Chromosome axis strip on top: `"arrow"` (tapered shape over the view, no data) or `"ideogram"` (whole-chromosome cytoband shading, flat-ended p/q arm blocks with centromere tips meeting tip-to-tip, the viewed window in a red frame; needs UCSC cytoBand via `cytoband_file`, falls back to arrow with a warning). Ignored in grid mode |
+| `bw_ht`, `bw_ht_low`, `bw_ht_high` | `FALSE`, `"#FFF7EC"`, `"#1A1A6B"` | Tile mode (diverges entirely from ribbon mode; formerly `heatmap`/`heatmap_low`/`heatmap_high`) |
+| `chr_axis`, `cytoband_file`, `chr_ticklabels_pos` | `"default"`, `NULL`, `"below"` | Chromosome axis strip on top: `"ideogram"` (whole-chromosome cytoband shading, flat-ended p/q arm blocks with centromere tips meeting tip-to-tip, 4-6 Mb ticks, the viewed window in a red frame; needs UCSC cytoBand via `cytoband_file` — mm10's ships no `acen` rows so mouse chromosomes render as one q-arm block; `chr_ticklabels_pos` `"above"`/`"below"`/`"none"`). Ignored in grid mode |
 | `back_color`, `back_alpha` | `FALSE`, `0.15` | Alternating per-track shading |
-| `label_pos` | `"strip"` | `"inside"` (in-track) or `"none"`; `label_pos_ratio` positions it |
+| `bw_label_pos` | `"strip"` | `"inside"` (in-track, positioned by `bw_label_pos_ratio`) or `"none"`; `bw_label_color` colours labels (per-track vectors supported) |
 | `show_ylim`, `ylim_pos_ratio` | `TRUE` | Y-range text inside tracks |
 | `x_label`, `x_label_pos`, `x_axis_pos`, `x_axis_angle`, `x_axis_breaks` | see signature | Axis chrome; `x_label_pos = "top"` promotes the label to a centred title |
 | `grid` | `FALSE` | Panel grid lines |
-| `track_space`, `panel_ratio` | `0.5`, `NULL` | Track spacing (cm) and panel heights |
+| `bw_space`, `panel_ratio` | `0.5`, `NULL` | Track spacing (cm) and panel heights |
 | `width`, `height`, `base_size`, `theme` | `10`, auto, `10`, `"classic"` | Figure chrome |
 
 **Grid mode** (`plot_bigwig_grid()`): `regions` (strings or a data.frame with

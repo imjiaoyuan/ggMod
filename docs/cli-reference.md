@@ -219,7 +219,6 @@ Multi-track bigWig browser with optional gene track, BED peaks, chromatin links,
 
 ```bash
 Rscript ggMod.R bigwig <bw1,bw2,...> <chr:start-end> [options]
-Rscript ggMod.R bigwig --bw bw1.bw,bw2.bw --chrom chr1 --start N --end N [options]
 Rscript ggMod.R bigwig --bw bw1.bw --region chr:start-end [options]
 Rscript ggMod.R bigwig --bw bw1.bw --gene NAME --gtf annot.gtf [options]
 ```
@@ -229,7 +228,6 @@ Rscript ggMod.R bigwig --bw bw1.bw --gene NAME --gtf annot.gtf [options]
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `--bw` | str_list | (required) | bigWig file(s) |
-| `--chrom` / `--start` / `--end` | str/int | — | Region (1-based) |
 | `--region` | str | — | browser-style `chr:start-end` |
 | `--gene` | str | — | Gene name lookup (needs `--gtf`) |
 | `--gtf` | str | — | GTF (bgzip+tabix) |
@@ -259,13 +257,16 @@ Rscript ggMod.R bigwig --bw bw1.bw --gene NAME --gtf annot.gtf [options]
 | `--y-scale` | str | free | `free` (per-track) or `fixed` |
 | `--bw-order` | str_list | — | Signal-track display order |
 | `--x-label` | str | auto | X-axis label |
-| `--label-pos` | str | strip | `strip`/`inside`/`none` |
-| `--label-color` | str | auto | Track label colour |
+| `--bw-label-pos` | str | strip | `strip`/`inside`/`none` |
+| `--bw-label-color` | str_list | black | Track label colour(s) |
 | `--show-ylim` / `--no-show-ylim` | flag | on | Y-range text inside tracks |
 | `--back-color` / `--no-back-color` | flag | off | Per-track background shading |
 | `--back-alpha` | num | 0.15 | Background transparency |
 | `--baseline-width` | num | 0.3 | y=0 baseline width |
-| `--track-space` | num | 0.5 | Vertical spacing between tracks (cm) |
+| `--bw-space` | num | 0.5 | Vertical spacing between tracks (cm) |
+| `--chr-axis` | str | default | Chromosome axis strip: `default` or `ideogram` (needs `--cytoband`) |
+| `--cytoband` | str | — | UCSC cytoBand.txt(.gz) for the ideogram |
+| `--chr-ticklabels-pos` | str | below | Ideogram tick labels: `below`/`above`/`none` |
 | `--panel-ratio` | num_list | — | Panel height ratios |
 
 ### Highlight, gene, heatmap, output
@@ -289,8 +290,8 @@ Rscript ggMod.R bigwig --bw bw1.bw --gene NAME --gtf annot.gtf [options]
 | `--arrow-color` | str | the genome browser | Chevron colour (default: white on CDS, gene colour on introns) |
 | `--arrow-type` | str | open | `open` (hollow) or `closed` (filled) |
 | `--arrow-height-ratio` | num | 0.1 | Chevron height as a fraction of the CDS block |
-| `--heatmap` | flag | off | Render heatmap tiles instead of bars |
-| `--heatmap-low` / `--heatmap-high` | str | #FFF7EC / #1A1A6B | Heatmap colour range |
+| `--bw-ht` | flag | off | Render heatmap tiles instead of bars |
+| `--bw-ht-low` / `--bw-ht-high` | str | #FFF7EC / #1A1A6B | Heatmap colour range |
 | `--x-axis-size` / `--x-axis-angle` | num | — | X tick size / angle |
 | `--x-axis-breaks` | str | — | X break interval or comma-sep positions |
 | `--theme` | str | classic | Same set as locus mode |
@@ -311,11 +312,11 @@ Rscript ggMod.R bigwig ChIP.bw,Input.bw chr1:1000000-2000000 \
 
 # Negative fold-change, fixed y, inside labels
 Rscript ggMod.R bigwig foldchange.bw chr1:1000000-2000000 \
-    --ylim -3,3 --y-scale fixed --label-pos inside
+    --ylim -3,3 --y-scale fixed --bw-label-pos inside
 
 # Gene track + heatmap mode
 Rscript ggMod.R bigwig H3K4me3.bw chr17:50277393-50295620 --gtf genes.gtf.gz
-Rscript ggMod.R bigwig H3K4me3.bw chr1:1000000-2000000 --heatmap --heatmap-high '#E41A1C'
+Rscript ggMod.R bigwig H3K4me3.bw chr1:1000000-2000000 --bw-ht --bw-ht-high '#E41A1C'
 ```
 
 ---

@@ -139,7 +139,7 @@ render("bigwig-basic",
   plot_bigwig(mouse_bw, region = mouse_region, gtf_file = mouse_gtf8,
               bw_labels = c("H3K4me3 L", "H3K4me3 mP")))
 render("bigwig-heatmap",
-  plot_bigwig(mouse_bw, region = mouse_region, heatmap = TRUE,
+  plot_bigwig(mouse_bw, region = mouse_region, bw_ht = TRUE,
               bw_labels = c("H3K4me3 L", "H3K4me3 mP")))
 render("bigwig-grid",
   plot_bigwig_grid(genes = c("Agrp"), gtf_file = mouse_gtf8,
