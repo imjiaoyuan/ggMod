@@ -600,13 +600,13 @@ run_bigwig <- function(s) {
       show_gene_track = isTRUE(s$show_gene_track),
       utr_height_ratio = s$utr_height_ratio %||% 0.5,
       theme = s$theme,
-      heatmap = isTRUE(s$heatmap),
+      bw_ht = isTRUE(s$heatmap),
       y_scale = s$y_scale,
       show_ylim = isTRUE(s$show_ylim),
       binSize = if (!is.na(s$bin_size)) s$bin_size else NULL,
       bed_files = paths_or_null(s$bed_files),
       bed_labels = csv_or_null(s$bed_labels),
-      bed_color = csv_or_null(s$bed_colors),
+      bed_colors = csv_or_null(s$bed_colors),
       bed_height = s$bed_height %||% 0.1,
       bed_space = s$bed_space %||% 0.2,
       link_files = paths_or_null(s$link_files),
@@ -897,7 +897,7 @@ build_bigwig_code <- function(s) {
     if (nzchar(s$exclude_genes %||% ""))
       paste0("exclude_genes = ", qq(trimws(s$exclude_genes))),
     paste0("theme = ", qq(s$theme)),
-    if (isTRUE(s$heatmap)) "heatmap = TRUE",
+    if (isTRUE(s$heatmap)) "bw_ht = TRUE",
     paste0("y_scale = ", qq(s$y_scale)),
     if (!identical(s$utr_height_ratio %||% 0.5, 0.5))
       paste0("utr_height_ratio = ", s$utr_height_ratio),
@@ -907,7 +907,7 @@ build_bigwig_code <- function(s) {
     if (nzchar(s$bed_labels %||% ""))
       paste0("bed_labels = c(", paste(qq(strsplit(s$bed_labels, ",")[[1]]), collapse = ", "), ")"),
     if (nzchar(s$bed_colors %||% ""))
-      paste0("bed_color = c(", paste(qq(strsplit(s$bed_colors, ",")[[1]]), collapse = ", "), ")"),
+      paste0("bed_colors = c(", paste(qq(strsplit(s$bed_colors, ",")[[1]]), collapse = ", "), ")"),
     if (!identical(s$bed_height %||% 0.1, 0.1)) paste0("bed_height = ", s$bed_height),
     if (!identical(s$bed_space %||% 0.2, 0.2)) paste0("bed_space = ", s$bed_space),
     if (length(paths_of(s$link_files)))
