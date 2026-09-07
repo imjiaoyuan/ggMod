@@ -507,7 +507,7 @@ locus_specs <- function() {
       "Hide gene name labels",
       category = "Annotations"
     ),
-    flag_spec("--exon-height", "exon_height", "num", 0.3,
+    flag_spec("--exon-height", "exon_height", "num", 0.6,
       "Exon/CDS rectangle height (fraction of row height)",
       validate = c(0, 5), category = "Annotations"
     ),
@@ -523,7 +523,7 @@ locus_specs <- function() {
       "Color exons by gene/transcript",
       validate = c("gene_name", "gene_id", "transcript_name"), category = "Annotations"
     ),
-    flag_spec("--intron-width", "intron_width", "num", 0.5,
+    flag_spec("--intron-width", "intron_width", "num", 0.8,
       "Intron line width",
       validate = c(0, 10), category = "Annotations"
     ),
@@ -1099,18 +1099,6 @@ bigwig_specs <- function() {
       "Bigwig files (comma-separated)",
       category = "Input"
     ),
-    flag_spec("--chrom", "chrom", "str", NULL,
-      "Chromosome name",
-      category = "Region"
-    ),
-    flag_spec("--start", "start", "int", NULL,
-      "Region start (1-based)",
-      category = "Region"
-    ),
-    flag_spec("--end", "end", "int", NULL,
-      "Region end (1-based)",
-      category = "Region"
-    ),
     flag_spec("--region", "region", "str", NULL,
       "browser-style region string (chr:start-end)",
       category = "Region"
@@ -1143,7 +1131,7 @@ bigwig_specs <- function() {
       "Gene track position: top or bottom",
       validate = c("top", "bottom"), category = "Annotations"
     ),
-    flag_spec("--exon-height", "exon_height", "num", 0.3,
+    flag_spec("--exon-height", "exon_height", "num", 0.6,
       "Exon/CDS rectangle height (fraction of row height)",
       validate = c(0, 5), category = "Annotations"
     ),
@@ -1159,7 +1147,7 @@ bigwig_specs <- function() {
       "Palette for exon-color-by mapping",
       category = "Annotations"
     ),
-    flag_spec("--intron-width", "intron_width", "num", 0.5,
+    flag_spec("--intron-width", "intron_width", "num", 0.8,
       "Intron line width",
       validate = c(0, 10), category = "Annotations"
     ),
@@ -1201,10 +1189,6 @@ bigwig_specs <- function() {
     ),
     flag_spec("--exclude-genes", "exclude_genes", "str_list", NULL,
       "Drop genes whose name/id matches these regex patterns (comma-separated, e.g. ^Gm[0-9]+$)",
-      category = "Annotations"
-    ),
-    flag_spec("--gene-label-size", "gene_label_size", "num", NULL,
-      "Gene label font size in mm (default: auto-fit to the gene panel row height)",
       category = "Annotations"
     ),
     flag_spec("--utr-height-ratio", "utr_height_ratio", "num", 0.5,
@@ -1315,7 +1299,7 @@ bigwig_specs <- function() {
       "X-axis label",
       category = "Display"
     ),
-    flag_spec("--label-color", "label_color", "str_list", "black",
+    flag_spec("--bw-label-color", "bw_label_color", "str_list", "black",
       "Track label colour (one per track, comma-separated)",
       category = "Display"
     ),
@@ -1393,15 +1377,15 @@ bigwig_specs <- function() {
       "Line width for the y=0 baseline",
       category = "Display"
     ),
-    flag_spec("--heatmap", "heatmap", "flag", FALSE,
+    flag_spec("--bw-ht", "bw_ht", "flag", FALSE,
       "Render as heatmap tiles instead of bars",
       category = "Display"
     ),
-    flag_spec("--heatmap-low", "heatmap_low", "str", "#FFF7EC",
+    flag_spec("--bw-ht-low", "bw_ht_low", "str", "#FFF7EC",
       "Heatmap low colour",
       category = "Display"
     ),
-    flag_spec("--heatmap-high", "heatmap_high", "str", "#1A1A6B",
+    flag_spec("--bw-ht-high", "bw_ht_high", "str", "#1A1A6B",
       "Heatmap high colour",
       category = "Display"
     ),
@@ -1418,16 +1402,16 @@ bigwig_specs <- function() {
       validate = c(0, 1), category = "Display"
     ),
     flag_spec("--chr-axis", "chr_axis", "str", "default",
-      "Chromosome axis strip on top: default (none), arrow, or ideogram (needs --cytoband)",
-      validate = c("default", "arrow", "ideogram"), category = "Display"
+      "Chromosome axis strip on top: default (none) or ideogram (needs --cytoband)",
+      validate = c("default", "ideogram"), category = "Display"
     ),
     flag_spec("--cytoband", "cytoband_file", "str", NULL,
       "UCSC cytoBand.txt(.gz) for the ideogram chromosome axis",
       category = "Annotations"
     ),
-    flag_spec("--ticklabels-pos", "ticklabels_pos", "str", "below",
-      "Chromosome-axis tick label position: below or above",
-      validate = c("below", "above"), category = "Display"
+    flag_spec("--chr-ticklabels-pos", "chr_ticklabels_pos", "str", "below",
+      "Chromosome-axis tick label position: below, above, or none",
+      validate = c("below", "above", "none"), category = "Display"
     ),
     flag_spec("--show-ylim", "show_ylim", "flag", TRUE,
       "Show y-axis range text inside each track",
@@ -1437,7 +1421,7 @@ bigwig_specs <- function() {
       "No in-track y-axis text",
       category = "Display"
     ),
-    flag_spec("--label-pos", "label_pos", "str", "strip",
+    flag_spec("--bw-label-pos", "bw_label_pos", "str", "strip",
       "Label position: strip, inside, or none",
       validate = c("strip", "inside", "none"), category = "Display"
     ),
@@ -1461,7 +1445,7 @@ bigwig_specs <- function() {
       "X-axis breaks: integer N or comma-separated positions",
       category = "Display"
     ),
-    flag_spec("--track-space", "track_space", "num", 0.5,
+    flag_spec("--bw-space", "bw_space", "num", 0.5,
       "Vertical spacing between tracks (cm)",
       category = "Display"
     ),
@@ -1479,7 +1463,7 @@ print_bigwig_help <- function() {
     title = "ggMod bigwig -- UCSC-style bigwig track browser",
     usage = "Rscript ggMod.R bigwig <bw1,bw2,...> <chrom:start-end> [options]",
     specs = bigwig_specs(),
-    footer = "Examples:\n  Rscript ggMod.R bigwig bw1.bw,bw2.bw chr10:93692000-93776000\n  Rscript ggMod.R bigwig --bw bw1.bw --chrom chr10 --start 93692000 --end 93776000"
+    footer = "Examples:\n  Rscript ggMod.R bigwig bw1.bw,bw2.bw chr10:93692000-93776000\n  Rscript ggMod.R bigwig --bw bw1.bw --region chr10:93692000-93776000"
   )
 }
 
@@ -1552,9 +1536,6 @@ parse_bigwig_args <- function(args) {
 
   params <- list(
     bw_files          = bw_paths,
-    chrom             = opt$chrom,
-    start             = opt$start,
-    end               = opt$end,
     region            = opt$region,
     bw_labels         = opt$bw_labels,
     bw_colors         = opt$bw_colors,
@@ -1562,7 +1543,7 @@ parse_bigwig_args <- function(args) {
     baseline_width    = opt$baseline_width %||% 0.3,
     bw_alpha          = opt$bw_alpha %||% 0.7,
     x_label           = opt$x_label,
-    label_color       = opt$label_color %||% "black",
+    bw_label_color    = opt$bw_label_color %||% "black",
     theme             = opt$theme %||% "classic",
     width             = opt$width %||% 10,
     height            = opt$height,
@@ -1607,34 +1588,33 @@ parse_bigwig_args <- function(args) {
     ht_color_range    = opt$ht_color_range %||% c(-2, 0, 2),
     ht_scale          = opt$ht_scale %||% "row",
     ht_pos            = opt$ht_pos %||% "right",
-    heatmap           = opt$heatmap %||% FALSE,
-    heatmap_low       = opt$heatmap_low %||% "#FFF7EC",
-    heatmap_high      = opt$heatmap_high %||% "#1A1A6B",
+    bw_ht             = opt$bw_ht %||% FALSE,
+    bw_ht_low         = opt$bw_ht_low %||% "#FFF7EC",
+    bw_ht_high        = opt$bw_ht_high %||% "#1A1A6B",
     back_color        = opt$back_color %||% FALSE,
     back_alpha        = opt$back_alpha %||% 0.15,
     chr_axis          = opt$chr_axis %||% "default",
     cytoband_file     = opt$cytoband_file,
-    ticklabels_pos    = opt$ticklabels_pos %||% "below",
+    chr_ticklabels_pos = opt$chr_ticklabels_pos %||% "below",
     show_ylim         = opt$show_ylim,
-    label_pos         = opt$label_pos %||% "strip",
+    bw_label_pos      = opt$bw_label_pos %||% "strip",
     x_axis_pos        = opt$x_axis_pos %||% "bottom",
     x_label_pos       = opt$x_label_pos %||% "bottom",
     grid              = opt$grid %||% FALSE,
     x_axis_angle      = opt$x_axis_angle %||% 0,
     x_axis_breaks     = xab,
-    track_space       = opt$track_space %||% 0.5,
+    bw_space          = opt$bw_space %||% 0.5,
     panel_ratio       = opt$panel_ratio,
     transcript_style  = opt$transcript_style %||% "collapse",
     transcript_show   = opt$transcript_show,
     gene_biotype      = opt$gene_biotype,
     exclude_genes     = opt$exclude_genes,
-    gene_label_size   = opt$gene_label_size,
     utr_height_ratio  = opt$utr_height_ratio %||% 0.5,
-    exon_height       = opt$exon_height %||% 0.3,
+    exon_height       = opt$exon_height %||% 0.6,
     exon_color        = opt$exon_color,
     exon_color_by     = opt$exon_color_by,
     exon_color_palette = opt$exon_color_palette %||% "Set2",
-    intron_width      = opt$intron_width %||% 0.5,
+    intron_width      = opt$intron_width %||% 0.8,
     intron_color      = opt$intron_color,
     intron_linetype   = opt$intron_linetype %||% "solid",
     arrow_size        = opt$arrow_size %||% 1,
