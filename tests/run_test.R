@@ -421,10 +421,10 @@ save_plot(plot_correlation(run_segmeth(c(M$nc, M$ptfe), mk, mods = "5mC", labels
 ## ---- MOUSE / bigWig (all 6 are mm10; H3K4me3 over the Itfg1 locus) -----------
 save_plot(plot_bigwig(M$bw1, region = BW_REGION, bw_labels = "RS2"), "output/mouse/bigwig_single.pdf")
 save_plot(plot_bigwig(c(M$bw1, M$bw2), region = BW_REGION, bw_labels = c("RS2", "RS4"), bw_colors = c("#E41A1C", "#377EB8"), bw_alpha = 0.5, binSize = 200, baseline_width = 1.5), "output/mouse/bigwig_two_styled.pdf")
-save_plot(plot_bigwig(M$bw1, region = BW_REGION, bw_labels = "RS2", heatmap = TRUE, heatmap_low = "#FFFFFF", heatmap_high = "#E41A1C"), "output/mouse/bigwig_heatmap.pdf")
-save_plot(plot_bigwig(c(M$bw1, M$bw2, M$bw3), region = BW_REGION, bw_labels = c("RS2", "RS4", "RS8"), back_color = TRUE, back_alpha = 0.4, y_scale = "free", track_space = 0.3, base_size = 9), "output/mouse/bigwig_backcolor_free.pdf")
-save_plot(plot_bigwig(M$bw1, region = BW_REGION, bw_labels = "RS2", label_pos = "inside", label_color = "#E41A1C", show_ylim = TRUE, ylim_pos_ratio = 0.95), "output/mouse/bigwig_inside_label.pdf")
-save_plot(plot_bigwig(c(M$bw1, M$bw2, M$bw3), region = BW_REGION, bw_labels = c("RS2", "RS4", "RS8"), y_scale = "fixed", ylim = c(-2, 20), label_pos = "strip"), "output/mouse/bigwig_fixed_ylim.pdf")
+save_plot(plot_bigwig(M$bw1, region = BW_REGION, bw_labels = "RS2", bw_ht = TRUE, bw_ht_low = "#FFFFFF", bw_ht_high = "#E41A1C"), "output/mouse/bigwig_heatmap.pdf")
+save_plot(plot_bigwig(c(M$bw1, M$bw2, M$bw3), region = BW_REGION, bw_labels = c("RS2", "RS4", "RS8"), back_color = TRUE, back_alpha = 0.4, y_scale = "free", bw_space = 0.3, base_size = 9), "output/mouse/bigwig_backcolor_free.pdf")
+save_plot(plot_bigwig(M$bw1, region = BW_REGION, bw_labels = "RS2", bw_label_pos = "inside", bw_label_color = "#E41A1C", show_ylim = TRUE, ylim_pos_ratio = 0.95), "output/mouse/bigwig_inside_label.pdf")
+save_plot(plot_bigwig(c(M$bw1, M$bw2, M$bw3), region = BW_REGION, bw_labels = c("RS2", "RS4", "RS8"), y_scale = "fixed", ylim = c(-2, 20), bw_label_pos = "strip"), "output/mouse/bigwig_fixed_ylim.pdf")
 save_plot(plot_bigwig(M$bw1, region = BW_REGION, bw_labels = "RS2", highlight_region = "85030000-85040000", highlight_color = "#FFE066", highlight_alpha = 0.3), "output/mouse/bigwig_highlight.pdf")
 save_plot(plot_bigwig(M$bw1, region = BW_REGION, bw_labels = "RS2", gtf_file = M$gtf, gene = BW_GENE, upstream = 3000, downstream = 3000, gene_track_pos = "bottom", transcript_style = "expand"), "output/mouse/bigwig_gene.pdf")
 save_plot(plot_bigwig(M$bw1, region = BW_REGION, bw_labels = "RS2", x_axis_angle = 45, x_axis_pos = "bottom", x_axis_breaks = 5, x_label = "chr8"), "output/mouse/bigwig_xaxis.pdf")
@@ -459,11 +459,11 @@ save_plot(plot_bigwig(c(M$bw1, M$bw2, M$bw3), region = BW_PEAK_REGION, bw_labels
 # theme variants + grid control (grid defaults off -> clean blank background, like classic)
 save_plot(plot_bigwig(c(M$bw1, M$bw2, M$bw3), region = BW_REGION, bw_labels = c("RS2", "RS4", "RS8"), theme = "bw"), "output/mouse/bigwig_theme_bw.pdf")
 save_plot(plot_bigwig(c(M$bw1, M$bw2, M$bw3), region = BW_REGION, bw_labels = c("RS2", "RS4", "RS8"), theme = "bw", grid = TRUE), "output/mouse/bigwig_theme_bw_grid.pdf")
-# multi-colour track labels (per-track label_color; left margin auto-widens for strip)
-save_plot(plot_bigwig(c(M$bw1, M$bw2, M$bw3), region = BW_REGION, bw_labels = c("RS2", "RS4", "RS8"), label_pos = "strip", label_color = c("#E41A1C", "#377EB8", "#4DAF4A")), "output/mouse/bigwig_multicolor_strip.pdf")
-save_plot(plot_bigwig(c(M$bw1, M$bw2, M$bw3), region = BW_REGION, bw_labels = c("RS2", "RS4", "RS8"), label_pos = "inside", label_color = c("#E41A1C", "#377EB8", "#4DAF4A")), "output/mouse/bigwig_multicolor_inside.pdf")
+# multi-colour track labels (per-track bw_label_color; left margin auto-widens for strip)
+save_plot(plot_bigwig(c(M$bw1, M$bw2, M$bw3), region = BW_REGION, bw_labels = c("RS2", "RS4", "RS8"), bw_label_pos = "strip", bw_label_color = c("#E41A1C", "#377EB8", "#4DAF4A")), "output/mouse/bigwig_multicolor_strip.pdf")
+save_plot(plot_bigwig(c(M$bw1, M$bw2, M$bw3), region = BW_REGION, bw_labels = c("RS2", "RS4", "RS8"), bw_label_pos = "inside", bw_label_color = c("#E41A1C", "#377EB8", "#4DAF4A")), "output/mouse/bigwig_multicolor_inside.pdf")
 # x_label_pos: "top" promotes x_label to a centred title and drops the region subtitle; "none" hides it
-save_plot(plot_bigwig(c(M$bw1, M$bw2, M$bw3), region = BW_REGION, bw_labels = c("RS2", "RS4", "RS8"), theme = "bw", x_label = paste0(BW_REGION, "  H3K4me3"), x_label_pos = "top", label_color = c("#E41A1C", "#377EB8", "#4DAF4A")), "output/mouse/bigwig_xlabel_top.pdf")
+save_plot(plot_bigwig(c(M$bw1, M$bw2, M$bw3), region = BW_REGION, bw_labels = c("RS2", "RS4", "RS8"), theme = "bw", x_label = paste0(BW_REGION, "  H3K4me3"), x_label_pos = "top", bw_label_color = c("#E41A1C", "#377EB8", "#4DAF4A")), "output/mouse/bigwig_xlabel_top.pdf")
 save_plot(plot_bigwig(M$bw1, region = BW_REGION, bw_labels = "RS2", theme = "bw", x_label_pos = "none"), "output/mouse/bigwig_xlabel_none.pdf")
 # grid (multi-region / multi-gene)
 save_plot(plot_bigwig_grid(regions = c("chr8:84200000-84400000", BW_REGION), bw_files = c(M$bw1, M$bw2), bw_labels = c("RS2", "RS4"), ncol = 2, facet_yscale = "free", region_colors = c("#E41A1C", "#377EB8")), "output/mouse/bigwig_grid_region.pdf")
@@ -473,7 +473,7 @@ save_plot(plot_bigwig(c(M$bw1, M$bw2), region = BW_REGION, bw_labels = c("RS2", 
   gtf_file = M$gtf,
   chr_axis = "ideogram", cytoband_file = M$cytoband), "output/mouse/bigwig_chr_axis_ideogram.pdf")
 save_plot(plot_bigwig(M$bw1, region = BW_REGION, bw_labels = "RS2",
-  chr_axis = "arrow", ticklabels_pos = "above"), "output/mouse/bigwig_chr_axis_arrow.pdf")
+  chr_axis = "ideogram", chr_ticklabels_pos = "above"), "output/mouse/bigwig_chr_axis_arrow.pdf")
 
 ## ---- MOUSE / circos bigwig (chrM rings; UCSC chrM vs Ensembl MT bridged) ----
 # strand-specific coverage: forward blue, reverse red; per-ring scale

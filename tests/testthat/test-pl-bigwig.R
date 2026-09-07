@@ -201,3 +201,126 @@ test_that("plot_bigwig warns and ignores ht_matrix in grid mode", {
     "not supported in grid mode"
   )
 })
+
+# ---- 26-9-5 review regressions ------------------------------------------
+
+rgb0 <- function(cols) t(grDevices::col2rgb(cols, alpha = FALSE))
+
+test_that("link colours follow their track through link_order", {
+  fx <- bigwig_bedlink_fixtures()
+  skip_if(is.null(fx), "bigwig/bed test data not available")
+  items <- list(
+    data.frame(start = 4410000, end = 4490000, stringsAsFactors = FALSE),
+    data.frame(start = 4450000, end = 4520000, stringsAsFactors = FALSE),
+    data.frame(start = 4560000, end = 4620000, stringsAsFactors = FALSE))
+  panels <- plot_bigwig(
+    fx$bw[1], region = fx$region, show_gene_track = FALSE,
+    .return_panels = TRUE,
+    link_files = items, link_labels = c("A", "B", "C"),
+    link_colors = c("red", "green", "blue"), link_color_col = NULL,
+    link_order = c("C", "A", "B"))
+  # link_order[1] sits on the TOP row; colours must be keyed by LABEL name,
+  # not by row position (the 26-9-5 scramble bug mapped them positionally).
+  # group ranks the tracks bottom-up after reordering: rows 1/2/3 = B/A/C,
+  # so the colours must be green/red/blue (positional mapping would give
+  # red/green/blue scrambled across the reordered rows).
+  d <- ggplot2::ggplot_build(panels$link)$data[[1]]
+  first_colour <- vapply(c("1", "2", "3"), function(g) {
+    tolower(d$colour[as.character(d$group) == g][1])
+  }, character(1))
+  expect_equal(unname(first_colour), c("green", "red", "blue"))
+})
+
+test_that("bed colours follow their track through bed_order", {
+  fx <- bigwig_bedlink_fixtures()
+  skip_if(is.null(fx), "bigwig/bed test data not available")
+  panels <- plot_bigwig(
+    fx$bw, region = fx$region, bw_labels = c("RS2", "RS4", "RS8"),
+    show_gene_track = FALSE, .return_panels = TRUE,
+    bed_files = fx$bed, bed_labels = c("RS2", "RS4", "RS8"),
+    bed_colors = c("red", "green", "blue"),
+    bed_order = c("RS8", "RS2", "RS4"))
+  rects <- ggplot2::ggplot_build(panels$bed)$data[[1]]
+  # rows stack bottom-up: the topmost BED row must be RS8 (blue)
+  top_y <- max(rects$ymin)
+  expect_equal(rgb0(unique(rects$fill[rects$ymin == top_y])), rgb0("blue"))
+})
+
+test_that("build_bigwig_ht_panel z-scores a single-feature matrix", {
+  m <- matrix(c(2, 4, 8), nrow = 1,
+              dimnames = list("g", c("S1", "S2", "S3")))
+  p <- build_bigwig_ht_panel(m, c("S1", "S2", "S3"),
+                             ht_color = c("blue", "pink", "yellow"),
+                             ht_color_range = c(-2, 2), ht_scale = "row",
+                             ht_pos = "right", base_size = 10)
+  d <- ggplot2::ggplot_build(p)$data[[1]]
+  # three distinct colours: the raw 2/4/8 used to clip to the +2 bound and
+  # render every tile the same top-of-ramp yellow
+  expect_length(unique(d$fill), 3L)
+})
+
+test_that("ht colours with fewer breaks than the range spread evenly", {
+  m <- matrix(c(-2, 0, 2), nrow = 3,
+              dimnames = list(c("S1", "S2", "S3"), "g"))
+  p <- build_bigwig_ht_panel(m, c("S1", "S2", "S3"),
+                             ht_color = c("blue", "pink", "yellow"),
+                             ht_color_range = c(-2, 2), ht_scale = "none",
+                             ht_pos = "right", base_size = 10)
+  sc <- p$scales$scales[[1]]
+  mapped <- sc$map(c(-2, 0, 2))
+  # the range ends must hit the FIRST and LAST supplied colours, and the
+  # midpoint the MIDDLE colour (the old code dropped it entirely)
+  expect_equal(rgb0(mapped[1]), rgb0("blue"))
+  expect_equal(rgb0(mapped[3]), rgb0("yellow"))
+  expect_equal(rgb0(mapped[2]), rgb0("pink"))
+})
+
+test_that("motif strand split yields two rows and two colours", {
+  items <- list(data.frame(
+    start = c(10, 20, 30), end = c(12, 22, 32),
+    strand = c("+", "-", "+"), stringsAsFactors = FALSE))
+  td <- build_motif_track_data(items, "M", "strand", 0.5, 0.2,
+                               region_start = 0, region_end = 100)
+  expect_equal(nrow(td$labels), 1L)  # one label centred on the two-row block
+  fills <- unique(td$data$fill)
+  expect_length(fills, 2L)
+  expect_equal(sort(fills), sort(c("#E41A1C", "#377EB8")))
+  # the "-" row sits BELOW the "+" row
+  cy <- tapply(td$data$y, td$data$fill, mean)
+  expect_lt(unname(cy[["#377EB8"]]), unname(cy[["#E41A1C"]]))
+  # tip direction: "+" points right (apex x > base x), "-" points left
+  plus <- td$data[td$data$fill == "#E41A1C", ]
+  apex <- tapply(plus$x, plus$.id, function(v) v[3])
+  base <- tapply(plus$x, plus$.id, function(v) v[1])
+  expect_true(all(apex > base))
+  minus <- td$data[td$data$fill == "#377EB8", ]
+  apex_m <- tapply(minus$x, minus$.id, function(v) v[3])
+  base_m <- tapply(minus$x, minus$.id, function(v) v[1])
+  expect_true(all(apex_m < base_m))
+  # strand_col = NULL: single row, single colour, no split
+  td2 <- build_motif_track_data(items, "M", NULL, 0.5, 0.2,
+                                region_start = 0, region_end = 100)
+  expect_equal(length(unique(td2$data$fill)), 1L)
+  expect_equal(nrow(td2$labels), 1L)
+  expect_equal(td2$y_max, 1.2)
+})
+
+test_that("renamed/removed plot_bigwig params redirect with a warning", {
+  fx <- bigwig_bedlink_fixtures()
+  skip_if(is.null(fx), "bigwig/bed test data not available")
+  expect_warning(
+    plot_bigwig(fx$bw[1], region = fx$region, show_gene_track = FALSE,
+                label_pos = "inside", label_color = "red",
+                track_space = 0.4, ticklabels_pos = "above",
+                heatmap = TRUE, heatmap_low = "#FFF", heatmap_high = "#000"),
+    "deprecated")
+  # chrom/start/end fold into region
+  parts <- strsplit(fx$region, ":")[[1]]
+  coords <- as.integer(strsplit(parts[2], "-")[[1]])
+  expect_warning(
+    plot_bigwig(fx$bw[1], chrom = parts[1], start = coords[1],
+                end = coords[2], show_gene_track = FALSE),
+    "chrom")
+  # missing window errors
+  expect_error(plot_bigwig(fx$bw[1], show_gene_track = FALSE), "Region")
+})

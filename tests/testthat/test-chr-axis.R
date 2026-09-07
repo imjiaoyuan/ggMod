@@ -57,24 +57,26 @@ test_that("build_chr_axis_panel draws bands, window frame and ticks", {
   path <- synth_cytoband()
   cb <- read_cytoband(path, "chr1")
   # sub-window: whole chromosome + red window frame layer
-  p <- build_chr_axis_panel("ideogram", start = 2e6, end = 4e6, cytoband = cb)
+  p <- build_chr_axis_panel(start = 2e6, end = 4e6, cytoband = cb)
   expect_s3_class(p, "ggplot")
   expect_gte(length(p$layers), 5)  # band rects + arm outlines + frame + ticks
   # full-chromosome window: no window frame layer
-  p_full <- build_chr_axis_panel("ideogram", start = 1L, end = 1e7,
-                                 cytoband = cb)
+  p_full <- build_chr_axis_panel(start = 1L, end = 1e7, cytoband = cb)
   expect_lt(length(p_full$layers), length(p$layers))
-  # arrow style needs no cytoband data
-  p_arrow <- build_chr_axis_panel("arrow", start = 1L, end = 1e7)
-  expect_s3_class(p_arrow, "ggplot")
-  # degenerate span draws nothing
-  expect_null(build_chr_axis_panel("arrow", start = 1L, end = 1L))
+  # ticklabels "none": ticks and labels gone
+  p_none <- build_chr_axis_panel(start = 2e6, end = 4e6, cytoband = cb,
+                                 chr_ticklabels_pos = "none")
+  build_none <- ggplot2::ggplot_build(p_none)
+  labels_none <- unlist(lapply(build_none$data,
+    function(d) if ("label" %in% names(d)) d$label else NULL))
+  expect_false(any(grepl("Mb", labels_none)))
+  # without cytoband data nothing is drawn
+  expect_null(build_chr_axis_panel(start = 2e6, end = 4e6))
 })
 
 test_that("ideogram splits p/q arms at the centromere with a red frame", {
   cb <- read_cytoband(synth_cytoband(), "chr1")  # acen band at 3-6 Mb
-  p <- build_chr_axis_panel("ideogram", start = 6500000, end = 8000000,
-                            cytoband = cb)
+  p <- build_chr_axis_panel(start = 6500000, end = 8000000, cytoband = cb)
   labels <- unlist(lapply(ggplot2::ggplot_build(p)$data,
                           function(d) if ("label" %in% names(d)) d$label else NULL))
   expect_true(all(c("p", "q") %in% labels))
@@ -89,7 +91,7 @@ test_that("ideogram splits p/q arms at the centromere with a red frame", {
   expect_false(acen_drawn)
 })
 
-test_that("plot_bigwig wires the chr panel with fallback and grid guard", {
+test_that("plot_bigwig wires the chr panel with guards", {
   bw <- file.path(
     if (dir.exists("test/mouse/bigwig")) "test/mouse/bigwig"
     else if (dir.exists("../../test/mouse/bigwig")) "../../test/mouse/bigwig"
@@ -97,18 +99,19 @@ test_that("plot_bigwig wires the chr panel with fallback and grid guard", {
     "H3K4me3.mP.rep1.rep2.merge.sort.bigwig")
   skip_if(!file.exists(bw), "mouse bigwig fixture missing")
 
-  # arrow style: panel list gains a chr entry and the result is a patchwork
-  panels <- plot_bigwig(bw, region = "chr8:46000000-46100000",
-                        chr_axis = "arrow", show_gene_track = FALSE,
-                        .return_panels = TRUE)
-  expect_false(is.null(panels$chr))
-  expect_s3_class(panels$chr, "ggplot")
+  # legacy arrow style: warns, falls back to the plain (no) axis
+  expect_warning(
+    panels <- plot_bigwig(bw, region = "chr8:46000000-46100000",
+                          chr_axis = "arrow", show_gene_track = FALSE,
+                          .return_panels = TRUE),
+    "removed")
+  expect_null(panels$chr)
 
-  # ideogram without cytoband_file warns and falls back to arrow
+  # ideogram without cytoband_file warns and draws no strip
   expect_warning(
     plot_bigwig(bw, region = "chr8:46000000-46100000",
                 chr_axis = "ideogram", show_gene_track = FALSE),
-    "falling back")
+    "needs cytoband_file")
 
   # default: no chr panel at all
   plain <- plot_bigwig(bw, region = "chr8:46000000-46100000",
@@ -118,7 +121,7 @@ test_that("plot_bigwig wires the chr panel with fallback and grid guard", {
   # grid mode ignores the axis with a warning
   expect_warning(
     plot_bigwig(bw, regions = "chr8:46000000-46100000",
-                chr_axis = "arrow", show_gene_track = FALSE),
+                chr_axis = "ideogram", show_gene_track = FALSE),
     "grid mode")
 })
 

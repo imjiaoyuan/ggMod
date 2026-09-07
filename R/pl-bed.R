@@ -64,7 +64,7 @@ build_bed_track_data <- function(bed_files, bed_labels, bed_height,
 #' @param bed_labels Character vector of track labels (default: file basenames
 #'   without extension, like \code{bw_labels}).
 #' @param bed_space Vertical gap between track rows (default: 0.2), analogous
-#'   to \code{track_space} in \code{\link{plot_bigwig}}.
+#'   to \code{bw_space} in \code{\link{plot_bigwig}}.
 #' @param bed_colors Fill colours, one per BED file (recycled), or a single
 #'   palette name resolved through \code{palette_colors()} (\code{"Set1"},
 #'   \code{"tab10"}, \code{"viridis"}, \code{"browser"}, ...). Default: Set1.

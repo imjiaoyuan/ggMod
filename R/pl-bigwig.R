@@ -29,44 +29,40 @@ cytoband_colors <- function(stains) {
 }
 
 
-#' Build the chromosome axis panel (chr_axis styles)
+#' Build the chromosome axis panel (ideogram strip)
 #'
 #' Draws a chromosome-level axis strip for the top of the track stack,
-#' independent of the signal panels' x-range. \code{"ideogram"} shades the
-#' cytobands from \code{\link{read_cytoband}} and, when the assembly carries
-#' centromere (\code{acen}) bands, renders the p and q arms as two
-#' flat-ended blocks whose inner edges taper into inward-pointing
-#' centromere-red tips meeting at the centromere, with italic p/q letters
-#' on the side opposite the ticks so the viewed window's arm is readable at
-#' a glance (acrocentric assemblies like mm10 have no acen rows and render
-#' as one q-arm block). \code{"arrow"} is a plain tapered chromosome shape
-#' needing no data. When the chromosome extent is known (cytoband data
-#' present) the axis spans the WHOLE chromosome and the viewed window is
-#' marked with a red frame (kept at a minimum visible width so narrow
-#' windows stay a box, not a hairline); without cytoband data the axis spans
-#' the requested region itself. Mb ticks with labels render below or above
-#' the bar per \code{ticklabels_pos}.
+#' independent of the signal panels' x-range. Shades the cytobands from
+#' \code{\link{read_cytoband}} and, when the assembly carries centromere
+#' (\code{acen}) bands, renders the p and q arms as two flat-ended blocks
+#' whose inner edges taper into inward-pointing centromere-red tips meeting
+#' at the centromere, with italic p/q letters on the side opposite the ticks
+#' so the viewed window's arm is readable at a glance (assemblies without
+#' acen rows, e.g. mm10, render as one q-arm block — the cytoband data simply
+#' carries no centromere). The axis spans the WHOLE chromosome and the viewed
+#' window is marked with a red frame (kept at a minimum visible width so
+#' narrow windows stay a box, not a hairline). Mb ticks with labels render
+#' below or above the bar per \code{chr_ticklabels_pos}; \code{"none"} draws
+#' neither ticks nor letters.
 #'
-#' @param style \code{"ideogram"} or \code{"arrow"}.
 #' @param start,end Viewed window (1-based inclusive).
-#' @param cytoband data.frame from \code{read_cytoband()} (NULL for
-#'   \code{"arrow"} or as an ideogram fallback).
-#' @param ticklabels_pos \code{"below"} or \code{"above"}.
+#' @param cytoband data.frame from \code{read_cytoband()} (NULL renders
+#'   nothing).
+#' @param chr_ticklabels_pos \code{"below"} (default), \code{"above"}, or
+#'   \code{"none"}.
 #' @param base_size Base font size.
 #' @return A ggplot (theme_void strip) or NULL when nothing can be drawn.
 #' @keywords internal
-build_chr_axis_panel <- function(style = c("ideogram", "arrow"),
-                                 start, end,
+build_chr_axis_panel <- function(start, end,
                                  cytoband = NULL,
-                                 ticklabels_pos = c("below", "above"),
+                                 chr_ticklabels_pos = c("below", "above", "none"),
                                  base_size = 10) {
-  style <- match.arg(style)
-  ticklabels_pos <- match.arg(ticklabels_pos)
+  chr_ticklabels_pos <- match.arg(chr_ticklabels_pos)
+  if (is.null(cytoband)) return(NULL)
 
-  # Axis x-range: the whole chromosome when the cytoband extent is known,
-  # otherwise the viewed window itself (arrow style without data).
+  # Axis x-range: the whole chromosome when the cytoband extent is known.
   axis_start <- 1L
-  axis_end <- if (!is.null(cytoband)) max(cytoband$end) else end
+  axis_end <- max(cytoband$end)
   if (!is.finite(axis_end) || axis_end <= axis_start) return(NULL)
   axis_span <- axis_end - axis_start
 
@@ -77,74 +73,73 @@ build_chr_axis_panel <- function(style = c("ideogram", "arrow"),
   p <- ggplot2::ggplot()
 
   # Centromere (acen bands) marks the p/q boundary
-  cen <- if (!is.null(cytoband))
-    cytoband[cytoband$gieStain == "acen" &
-             cytoband$end > axis_start & cytoband$start <= axis_end, ,
-             drop = FALSE]
-  has_cen <- style == "ideogram" && !is.null(cytoband) && nrow(cen) > 0L
-
-  if (style == "ideogram" && !is.null(cytoband)) {
-    bands <- cytoband[cytoband$gieStain != "acen" &
-                      cytoband$end > axis_start & cytoband$start <= axis_end, ,
-                      drop = FALSE]
-    if (nrow(bands) == 0L && !has_cen) return(NULL)
-    if (has_cen) {
-      cs <- min(cen$start); ce <- max(cen$end)
-      cen_x <- (cs + ce) / 2
-      # Two-block chromosome: flat telomere ends, inner edges tapering into
-      # inward-pointing tips that meet at the centromere (the acen extent
-      # caps the tip so a wide centromere can't swallow an arm).
-      tip_l <- min(cen_x - cs, 0.25 * (cen_x - axis_start))
-      tip_r <- min(ce - cen_x, 0.25 * (axis_end - ce))
-      body_l_end <- cen_x - tip_l
-      body_r_start <- cen_x + tip_r
-      # Band rects stay in the flat body of each arm, clear of the tips.
-      if (nrow(bands) > 0L) {
-        p_side <- bands$start < cen_x
-        bands$xmin <- ifelse(p_side, pmax(bands$start, axis_start),
-                             pmax(bands$start, body_r_start))
-        bands$xmax <- ifelse(p_side, pmin(bands$end, body_l_end),
-                             pmin(bands$end, axis_end))
-        bands <- bands[bands$xmax > bands$xmin, , drop = FALSE]
-      }
-      p_hex <- data.frame(
-        x = c(axis_start, axis_start, body_l_end, cen_x, body_l_end),
-        y = c(bar_b, bar_t, bar_t, bar_mid, bar_b))
-      q_hex <- data.frame(
-        x = c(body_r_start, axis_end, axis_end, body_r_start, cen_x),
-        y = c(bar_t, bar_t, bar_b, bar_b, bar_mid))
-      # Centromere tips in the acen colour
-      p_tip <- data.frame(
-        x = c(body_l_end, cen_x, body_l_end),
-        y = c(bar_b, bar_mid, bar_t))
-      q_tip <- data.frame(
-        x = c(body_r_start, cen_x, body_r_start),
-        y = c(bar_b, bar_mid, bar_t))
-      if (nrow(bands) > 0L) {
-        bands$fill <- cytoband_colors(bands$gieStain)
-        p <- p +
-          ggplot2::geom_rect(
-            data = bands,
-            ggplot2::aes(xmin = .data$xmin, xmax = .data$xmax,
-                         ymin = bar_b, ymax = bar_t),
-            fill = bands$fill, color = NA)
-      }
-      acen_col <- cytoband_colors("acen")
+  cen <- cytoband[cytoband$gieStain == "acen" &
+                  cytoband$end > axis_start & cytoband$start <= axis_end, ,
+                  drop = FALSE]
+  has_cen <- nrow(cen) > 0L
+  bands <- cytoband[cytoband$gieStain != "acen" &
+                    cytoband$end > axis_start & cytoband$start <= axis_end, ,
+                    drop = FALSE]
+  if (nrow(bands) == 0L && !has_cen) return(NULL)
+  if (has_cen) {
+    cs <- min(cen$start); ce <- max(cen$end)
+    cen_x <- (cs + ce) / 2
+    # Two-block chromosome: flat telomere ends, inner edges tapering into
+    # inward-pointing tips that meet at the centromere (the acen extent
+    # caps the tip so a wide centromere can't swallow an arm).
+    tip_l <- min(cen_x - cs, 0.25 * (cen_x - axis_start))
+    tip_r <- min(ce - cen_x, 0.25 * (axis_end - ce))
+    body_l_end <- cen_x - tip_l
+    body_r_start <- cen_x + tip_r
+    # Band rects stay in the flat body of each arm, clear of the tips.
+    if (nrow(bands) > 0L) {
+      p_side <- bands$start < cen_x
+      bands$xmin <- ifelse(p_side, pmax(bands$start, axis_start),
+                           pmax(bands$start, body_r_start))
+      bands$xmax <- ifelse(p_side, pmin(bands$end, body_l_end),
+                           pmin(bands$end, axis_end))
+      bands <- bands[bands$xmax > bands$xmin, , drop = FALSE]
+    }
+    p_hex <- data.frame(
+      x = c(axis_start, axis_start, body_l_end, cen_x, body_l_end),
+      y = c(bar_b, bar_t, bar_t, bar_mid, bar_b))
+    q_hex <- data.frame(
+      x = c(body_r_start, axis_end, axis_end, body_r_start, cen_x),
+      y = c(bar_t, bar_t, bar_b, bar_b, bar_mid))
+    # Centromere tips in the acen colour
+    p_tip <- data.frame(
+      x = c(body_l_end, cen_x, body_l_end),
+      y = c(bar_b, bar_mid, bar_t))
+    q_tip <- data.frame(
+      x = c(body_r_start, cen_x, body_r_start),
+      y = c(bar_b, bar_mid, bar_t))
+    if (nrow(bands) > 0L) {
+      bands$fill <- cytoband_colors(bands$gieStain)
       p <- p +
-        ggplot2::geom_polygon(data = p_tip,
-          ggplot2::aes(x = .data$x, y = .data$y),
-          fill = acen_col, color = NA) +
-        ggplot2::geom_polygon(data = q_tip,
-          ggplot2::aes(x = .data$x, y = .data$y),
-          fill = acen_col, color = NA) +
-        ggplot2::geom_polygon(data = p_hex,
-          ggplot2::aes(x = .data$x, y = .data$y),
-          fill = NA, color = "#555555", linewidth = 0.4) +
-        ggplot2::geom_polygon(data = q_hex,
-          ggplot2::aes(x = .data$x, y = .data$y),
-          fill = NA, color = "#555555", linewidth = 0.4)
-      # Arm letters opposite the tick labels
-      lab_y <- if (ticklabels_pos == "below") bar_t + 0.16 else bar_b - 0.16
+        ggplot2::geom_rect(
+          data = bands,
+          ggplot2::aes(xmin = .data$xmin, xmax = .data$xmax,
+                       ymin = bar_b, ymax = bar_t),
+          fill = bands$fill, color = NA)
+    }
+    acen_col <- cytoband_colors("acen")
+    p <- p +
+      ggplot2::geom_polygon(data = p_tip,
+        ggplot2::aes(x = .data$x, y = .data$y),
+        fill = acen_col, color = NA) +
+      ggplot2::geom_polygon(data = q_tip,
+        ggplot2::aes(x = .data$x, y = .data$y),
+        fill = acen_col, color = NA) +
+      ggplot2::geom_polygon(data = p_hex,
+        ggplot2::aes(x = .data$x, y = .data$y),
+        fill = NA, color = "#555555", linewidth = 0.4) +
+      ggplot2::geom_polygon(data = q_hex,
+        ggplot2::aes(x = .data$x, y = .data$y),
+        fill = NA, color = "#555555", linewidth = 0.4)
+    # Arm letters opposite the tick labels (dropped together with the ticks
+    # when chr_ticklabels_pos = "none")
+    if (chr_ticklabels_pos != "none") {
+      lab_y <- if (chr_ticklabels_pos == "below") bar_t + 0.16 else bar_b - 0.16
       lab_sz <- base_size / ggplot2::.pt * 0.9
       if (cs - axis_start > 0.06 * axis_span)
         p <- p + ggplot2::annotate("text", x = (axis_start + cs) / 2,
@@ -154,40 +149,26 @@ build_chr_axis_panel <- function(style = c("ideogram", "arrow"),
         p <- p + ggplot2::annotate("text", x = (ce + axis_end) / 2,
           y = lab_y, label = "q", size = lab_sz, color = "#666666",
           fontface = "italic")
-    } else {
-      # No acen bands (acrocentric assemblies): a single flat block
-      if (nrow(bands) > 0L) {
-        bands$xmin <- pmax(bands$start, axis_start)
-        bands$xmax <- pmin(bands$end, axis_end)
-        bands <- bands[bands$xmax > bands$xmin, , drop = FALSE]
-        bands$fill <- cytoband_colors(bands$gieStain)
-        p <- p +
-          ggplot2::geom_rect(
-            data = bands,
-            ggplot2::aes(xmin = .data$xmin, xmax = .data$xmax,
-                         ymin = bar_b, ymax = bar_t),
-            fill = bands$fill, color = NA)
-      }
-      p <- p +
-        ggplot2::annotate("rect",
-          xmin = axis_start, xmax = axis_end,
-          ymin = bar_b, ymax = bar_t,
-          fill = NA, color = "#555555", linewidth = 0.4)
     }
   } else {
-    # Arrow: hexagonal chromosome bar, telomere points at both ends.
-    cap <- 0.02 * axis_span
-    body_l <- axis_start + cap
-    body_r <- axis_end - cap
-    hex <- data.frame(
-      x = c(axis_start, body_l, body_r, axis_end, body_r, body_l),
-      y = c(bar_mid, bar_b, bar_b, bar_mid, bar_t, bar_t)
-    )
+    # No acen bands (acrocentric assemblies): a single flat block
+    if (nrow(bands) > 0L) {
+      bands$xmin <- pmax(bands$start, axis_start)
+      bands$xmax <- pmin(bands$end, axis_end)
+      bands <- bands[bands$xmax > bands$xmin, , drop = FALSE]
+      bands$fill <- cytoband_colors(bands$gieStain)
+      p <- p +
+        ggplot2::geom_rect(
+          data = bands,
+          ggplot2::aes(xmin = .data$xmin, xmax = .data$xmax,
+                       ymin = bar_b, ymax = bar_t),
+          fill = bands$fill, color = NA)
+    }
     p <- p +
-      ggplot2::geom_polygon(
-        data = hex,
-        ggplot2::aes(x = .data$x, y = .data$y),
-        fill = "#B0B0B0", color = "#555555", linewidth = 0.4)
+      ggplot2::annotate("rect",
+        xmin = axis_start, xmax = axis_end,
+        ymin = bar_b, ymax = bar_t,
+        fill = NA, color = "#555555", linewidth = 0.4)
   }
 
   # Viewed window: red frame on the chromosome, only when the window is
@@ -204,15 +185,17 @@ build_chr_axis_panel <- function(style = c("ideogram", "arrow"),
         fill = "#E11F26", alpha = 0.12, color = "#E11F26", linewidth = 0.7)
   }
 
-  # Mb ticks + labels below or above the bar
-  ticks <- pretty(c(axis_start, axis_end), n = 5)
+  # Mb ticks + labels below or above the bar. Aim for 4-6 readable marks:
+  # pretty() with n = 6 keeps whole-Mb steps in the 20-40 Mb range for
+  # mammalian chromosome spans and never leaves a bare two-tick axis.
+  ticks <- pretty(c(axis_start, axis_end), n = 6)
   ticks <- ticks[ticks >= axis_start & ticks <= axis_end]
   tick_lab <- if (axis_span >= 1e6) {
     scales::label_number(scale = 1e-6, accuracy = 0.1, suffix = " Mb")(ticks)
   } else {
     scales::label_number(scale = 1e-3, accuracy = 1, suffix = " kb")(ticks)
   }
-  if (ticklabels_pos == "below") {
+  if (chr_ticklabels_pos == "below") {
     y_in <- bar_b - 0.03
     y_out <- bar_b - 0.10
     y_lab <- bar_b - 0.17
@@ -221,15 +204,17 @@ build_chr_axis_panel <- function(style = c("ideogram", "arrow"),
     y_out <- bar_t + 0.10
     y_lab <- bar_t + 0.17
   }
-  for (i in seq_along(ticks)) {
-    p <- p +
-      ggplot2::annotate("segment",
-        x = ticks[i], xend = ticks[i], y = y_in, yend = y_out,
-        linewidth = 0.3, color = "#555555") +
-      ggplot2::annotate("text",
-        x = ticks[i], y = y_lab, label = tick_lab[i],
-        size = base_size / ggplot2::.pt * 0.85, color = "#333333",
-        vjust = 0.5)
+  if (chr_ticklabels_pos != "none") {
+    for (i in seq_along(ticks)) {
+      p <- p +
+        ggplot2::annotate("segment",
+          x = ticks[i], xend = ticks[i], y = y_in, yend = y_out,
+          linewidth = 0.3, color = "#555555") +
+        ggplot2::annotate("text",
+          x = ticks[i], y = y_lab, label = tick_lab[i],
+          size = base_size / ggplot2::.pt * 0.85, color = "#333333",
+          vjust = 0.5)
+    }
   }
 
   p +
@@ -249,46 +234,126 @@ build_chr_axis_panel <- function(style = c("ideogram", "arrow"),
 #' signal track with its own y-scale. Uses ggplot2 facet_wrap for clean
 #' per-track layout (inspired by  trackVis).
 #'
+#' Save with \code{\link{save_plot}} — \code{width}/\code{height} are
+#' attached to the returned plot as attributes, and \code{save_plot()}
+#' honours them; a bare \code{ggsave()} does not, which is the usual reason
+#' these two parameters appear to "have no effect".
+#'
 #' @param bw_files Character vector of paths to bigWig files (.bw / .bigwig).
-#' @param chrom Chromosome name (e.g. \code{"chr10"}).
-#' @param start Region start (1-based).
-#' @param end Region end (1-based).
-#' @param region browser-style region string \code{"chr:start-end"} as an
-#'   alternative to \code{chrom, start, end} separately.
-#' @param bw_labels Character vector of display labels (default: file basenames
-#'   without extension).
-#' @param bw_colors Character vector of fill colours (default: Set1 palette).
-#' @param binSize Target bin size in bp for aggregation (default: NULL,
-#'   uses finest bigwig zoom level).
-#' @param bw_alpha Fill transparency (default: 0.7).
+#' @param gtf_file Path to GTF/GFF annotation file (bgzip+tabix indexed).
+#' @param region browser-style region string \code{"chr:start-end"} defining the
+#'   viewed window (default: derived from \code{gene} when given).
+#' @param gene Query region by gene name (requires \code{gtf_file}).
+#' @param upstream Upstream extension (bp) applied only when \code{gene}
+#'   is given (default: 1000). Ignored when a region is supplied via
+#'   \code{region}.
+#' @param downstream Downstream extension (bp) applied only when \code{gene}
+#'   is given (default: 1000). Ignored when a region is supplied via
+#'   \code{region}.
+#' @param y_scale \code{"free"} (per-track) or \code{"fixed"} (shared scale).
 #' @param ylim Global Y-axis range as \code{c(min, max)}. When set, the view
 #'   is clamped to exactly this window in every track (both \code{"free"} and
 #'   \code{"fixed"} \code{y_scale}); data outside the range is clipped.
 #'   Supports negative values.
-#' @param y_scale \code{"free"} (per-track) or \code{"fixed"} (shared scale).
+#' @param ylim_pos_ratio X,Y position of y-axis range text as fraction of
+#'   panel (default: \code{c(0.01, 0.8)}).
+#' @param bw_labels Character vector of display labels (default: file basenames
+#'   without extension).
+#' @param bw_colors Character vector of fill colours (default: Set1 palette).
 #' @param bw_order Character vector of signal-track labels in desired display
 #'   order (top to bottom). Formerly \code{sample_order}.
+#' @param bw_space Vertical spacing between signal tracks in cm (default:
+#'   0.5). Formerly \code{track_space}.
+#' @param bw_label_pos Track label display mode: \code{"strip"} (facet strip
+#'   text, default), \code{"inside"} (in-track text), or \code{"none"}.
+#'   Formerly \code{label_pos}.
+#' @param bw_label_color Track label colour (default: \code{"black"}).
+#'   Formerly \code{label_color}.
+#' @param bw_label_pos_ratio X,Y position as fraction of panel for in-track
+#'   labels (default: \code{c(0.99, 0.8)}). Only used when
+#'   \code{bw_label_pos = "inside"}. Formerly \code{label_pos_ratio}.
+#' @param bw_alpha Fill transparency (default: 0.7).
+#' @param back_color Add alternating per-track background shading
+#'   (default: FALSE).
+#' @param back_alpha Background shading transparency (default: 0.15).
+#' @param highlight_region Genomic interval(s) to highlight. Accepts:
+#'   a single \code{"start-end"} string, a character vector of intervals,
+#'   or a data.frame with \code{xmin}, \code{xmax} columns (and optional
+#'   \code{color}, \code{alpha} columns for per-region styling).
+#' @param highlight_color Fill colour for highlight regions (default:
+#'   \code{"#FFE066"}). Overridden by per-row \code{color} column when
+#'   \code{highlight_region} is a data.frame.
+#' @param highlight_alpha Alpha transparency for highlight regions
+#'   (default: 0.25).
+#' @param bw_ht Render bigwig signal as heatmap tiles instead of filled bars.
+#'   Formerly \code{heatmap}.
+#' @param bw_ht_low Low colour for heatmap gradient (formerly
+#'   \code{heatmap_low}).
+#' @param bw_ht_high High colour for heatmap gradient (formerly
+#'   \code{heatmap_high}).
+#' @param x_label X-axis label (default: chromosome coordinates). When
+#'   \code{x_label_pos = "top"}, promoted to a centred plot title and the
+#'   auto region subtitle (\code{chr:start-end}) is dropped. A bottom
+#'   \code{x_label} that restates the region string is not drawn, so the
+#'   coordinates render only once (as the region subtitle).
+#' @param x_label_pos X-axis label position: \code{"bottom"} (default, axis
+#'   title), \code{"top"} (centred plot title), or \code{"none"}. Mirrors
+#'   \code{x_axis_pos}; \code{"top"} lets \code{x_label} (e.g. a coordinate
+#'   string) headline the plot in place of the top-left region subtitle.
+#' @param x_axis_pos X-axis position: \code{"bottom"}, \code{"top"},
+#'   or \code{"none"}.
+#' @param x_axis_breaks X-axis breaks: \code{NULL} (auto), an integer
+#'   (exact number of evenly-spaced tick marks), or a numeric vector
+#'   (exact positions).
+#' @param x_axis_angle X-axis text angle in degrees (default: 0).
+#' @param binSize Target bin size in bp for aggregation (default: NULL,
+#'   uses finest bigwig zoom level).
+#' @param show_ylim Show y-axis range text inside each track
+#'   (e.g. \code{"[0-123]"}). Default: \code{TRUE}.
 #' @param baseline_width Line width for the y=0 baseline (default: 0.3).
-#' @param gtf_file Path to GTF/GFF annotation file (bgzip+tabix indexed).
-#' @param gene Query region by gene name (requires \code{gtf_file}).
-#' @param upstream Upstream extension (bp) applied only when \code{gene}
-#'   is given (default: 1000). Ignored when a region is supplied via
-#'   \code{region} / \code{chrom}+\code{start}+\code{end}.
-#' @param downstream Downstream extension (bp) applied only when \code{gene}
-#'   is given (default: 1000). Ignored when a region is supplied via
-#'   \code{region} / \code{chrom}+\code{start}+\code{end}.
+#' @param regions Character vector of region strings (\code{"chr:start-end"}) or
+#'   a data.frame with \code{chrom}/\code{start}/\code{end} columns. When given
+#'   (or when \code{genes} is given), enters multi-region grid mode and delegates
+#'   to \code{\link{plot_bigwig_grid}}; single-region params are then ignored.
+#' @param genes Character vector of gene names (requires \code{gtf_file}).
+#'   Triggers multi-region grid mode, like \code{regions}.
+#' @param gtf_tag GTF attribute tag for gene lookup (default \code{"gene_name"}).
+#'   Grid mode only.
+#' @param ncol Number of columns in the grid (default: 1). Grid mode only.
+#' @param row_space Vertical spacer between stacked region bands (default 0.5).
+#'   Grid mode only.
+#' @param col_space Horizontal spacer between side-by-side region columns
+#'   (default 0.08; only when \code{ncol > 1}). Grid mode only.
+#' @param facet_yscale Y-axis scale across regions: \code{"free"} or
+#'   \code{"fixed"} (default \code{"free"}). Grid mode only.
+#' @param region_colors Optional per-region colours (mutually exclusive with
+#'   \code{bw_colors}). Grid mode only.
 #' @param show_genes Character vector of gene names to display (NULL = all).
+#' @param gene_biotype Keep only genes with these GTF \code{gene_biotype}
+#'   values (e.g. \code{c("protein_coding","lncRNA")}); NULL keeps all.
+#'   Ignored with a warning when the GTF lacks the attribute.
+#' @param exclude_genes Regular expression(s) matched against gene_name and
+#'   gene_id; matching genes are dropped entirely (e.g. \code{"^Gm[0-9]+$"}
+#'   hides mouse predicted Gm genes, which biotype filtering can't remove —
+#'   many Gm genes are themselves protein_coding).
 #' @param show_gene_track Render the gene annotation panel (default: TRUE).
 #' @param gene_track_pos \code{"top"} (above signals) or \code{"bottom"}.
+#' @param transcript_style Gene transcript display: \code{"collapse"} (merged,
+#'   default) or \code{"expand"} (one labelled row per isoform, the genome browser "RefSeq
+#'   All").
+#' @param transcript_show Optional transcript names to keep in expand mode
+#'   (\code{NULL} = all isoforms, longest first). Matches both the GTF
+#'   \code{transcript_name} and \code{transcript_id} attribute, so UCSC
+#'   RefSeq GTFs (which only carry \code{transcript_id}) work like GENCODE.
 #' @param exon_height Exon/CDS rectangle height as a fraction of the row
-#'   height (default 0.3).
+#'   height (default 0.6).
 #' @param exon_color Exon fill colour (\code{NULL} = the \code{gene_palette}
 #'   colours). A single colour or one per gene; no outline is drawn.
 #' @param exon_color_by Map per-gene / per-transcript colours from this GTF
 #'   column (\code{"gene_name"}, \code{"gene_id"}, \code{"transcript_name"};
 #'   transcript-level only in expand mode).
 #' @param exon_color_palette Palette for the \code{exon_color_by} mapping.
-#' @param intron_width Intron backbone line width (default 0.5).
+#' @param intron_width Intron backbone line width (default 0.8).
 #' @param intron_color Intron backbone colour (\code{NULL} = inherit exon
 #'   fill).
 #' @param intron_linetype Intron backbone line type (\code{"solid"},
@@ -299,40 +364,52 @@ build_chr_axis_panel <- function(style = c("ideogram", "arrow"),
 #' @param arrow_type \code{"open"} (hollow, default) or \code{"closed"}.
 #' @param arrow_height_ratio Chevron height as a fraction of the CDS block
 #'   height (default 0.1, small the genome browser-like marks).
-#' @param transcript_style Gene transcript display: \code{"collapse"} (merged,
-#'   default) or \code{"expand"} (one labelled row per isoform, the genome browser "RefSeq
-#'   All").
-#' @param transcript_show Optional transcript names to keep in expand mode
-#'   (\code{NULL} = all isoforms, longest first).
-#' @param gene_biotype Keep only genes with these GTF \code{gene_biotype}
-#'   values (e.g. \code{c("protein_coding","lncRNA")}); NULL keeps all.
-#'   Ignored with a warning when the GTF lacks the attribute.
-#' @param exclude_genes Regular expression(s) matched against gene_name and
-#'   gene_id; matching genes are dropped entirely (e.g. \code{"^Gm[0-9]+$"}
-#'   hides mouse predicted Gm genes, which biotype filtering can't remove —
-#'   many Gm genes are themselves protein_coding).
-#' @param gene_label_size Gene name font size in mm; NULL (default) auto-fits
-#'   to the gene panel's row height so dense panels don't stack label on label.
 #' @param utr_height_ratio UTR height relative to CDS height (default 0.5,
 #'   the the genome browser/ value — UTR is half the CDS height).
-#' @param gene_palette Palette name for per-gene fill colours (default
-#'   \code{"browser"}, a blue browser-style family, matching \code{plot_locus}). One
-#'   colour per gene.
-#' @param panel_ratio Numeric vector of relative panel heights (signal, and any
-#'   of bed/link/motif/gene in display order). \code{NULL} (default) uses auto
-#'   ratios.
+#' @param gene_palette Named-gene fill palette (\code{"browser"} default) used
+#'   only when \code{exon_color} is \code{NULL}: one colour per gene, in
+#'   panel order. Set \code{exon_color} directly to override.
+#' @param chr_axis Chromosome axis strip on top of the stack:
+#'   \code{"default"} (none) or \code{"ideogram"} (cytoband-shaded whole
+#'   chromosome with the viewed window highlighted; requires
+#'   \code{cytoband_file}). Not supported in grid mode.
+#' @param cytoband_file UCSC \code{cytoBand.txt(.gz)} path for
+#'   \code{chr_axis = "ideogram"} (see \code{\link{read_cytoband}}).
+#'   Note: the mouse mm10 cytoBand ships no \code{acen} rows, so its
+#'   chromosomes render as one q-arm block without a centromere; human
+#'   hg38/hg19 cytobands carry full centromere data.
+#' @param chr_ticklabels_pos Chromosome-axis tick label position:
+#'   \code{"below"} (default), \code{"above"}, or \code{"none"}. Formerly
+#'   \code{ticklabels_pos}.
+#' @param ht_matrix Gene expression matrix for a heatmap panel beside the
+#'   signal tracks. Rows (or, failing that, columns) must match
+#'   \code{bw_labels}; each row is one sample aligned with its bigwig track.
+#' @param ht_color Gradient colours for the expression heatmap (default:
+#'   two-colour blue-to-red). Any number of colours is allowed; with more
+#'   than two they are spread evenly across \code{ht_color_range}.
+#' @param ht_color_range Numeric gradient breaks for \code{ht_matrix}
+#'   (default: \code{c(-2, 0, 2)}), i.e. the value window after scaling.
+#'   When its length matches \code{ht_color}, colours anchor at these
+#'   values; otherwise the colours spread evenly over the range.
+#' @param ht_scale Row standardisation for \code{ht_matrix}: \code{"row"}
+#'   (default, z-score per sample row) or \code{"none"} (raw values). With
+#'   a single feature column the z-score is taken across samples instead —
+#'   scaling each one-value row is undefined.
+#' @param ht_pos Heatmap panel placement: \code{"right"} (default) or
+#'   \code{"left"} of the track stack.
 #' @param bed_files BED file path(s) for peak/annotation tracks below the
 #'   signal. Each file becomes its own track row.
-#' @param bed_height Rectangle height of each BED track as a fraction of a
-#'   track row (default: 0.1). Shared with \code{\link{plot_bed}}.
 #' @param bed_labels Track labels for the BED files (default: basenames
 #'   without extension, like \code{bw_labels}).
-#' @param bed_space Vertical gap between BED track rows (default: 0.2),
-#'   analogous to \code{track_space}.
 #' @param bed_colors Fill colour(s) for the BED track rectangles, one per BED
 #'   file (default red). Formerly \code{bed_color}.
 #' @param bed_order Character vector of \code{bed_labels} in desired
 #'   top-to-bottom display order. \code{NULL} (default) keeps the input order.
+#'   Colours/labels follow their track through the reordering.
+#' @param bed_height Rectangle height of each BED track as a fraction of a
+#'   track row (default: 0.1). Shared with \code{\link{plot_bed}}.
+#' @param bed_space Vertical gap between BED track rows (default: 0.2),
+#'   analogous to \code{bw_space}.
 #' @param link_files Chromatin loops/links: file path(s), a data.frame with
 #'   \code{start}/\code{end} columns, or a list of such data.frames. Each
 #'   input becomes its own link track row. Plain BED5 files are supported —
@@ -340,243 +417,186 @@ build_chr_axis_panel <- function(style = c("ideogram", "arrow"),
 #' @param link_labels Track labels for the link inputs (default:
 #'   \code{"link1"}, \code{"link2"}, ...).
 #' @param link_colors Static colour per link track, recycled as needed. Only
-#'   used when \code{link_color_col} has no numeric values to map.
+#'   used when \code{link_color_col} has no numeric values to map. Colours
+#'   follow their track when \code{link_order} reorders rows.
+#' @param link_order Character vector of \code{link_labels} in desired
+#'   top-to-bottom display order. \code{NULL} (default) keeps the input order.
+#' @param link_space Vertical gap between link track rows (default: 0.2),
+#'   analogous to \code{bw_space}.
 #' @param link_color_col Column name for numeric signal/strength colour
 #'   mapping (default: \code{"value"}; BED score is aliased automatically).
 #'   Set to \code{NULL} to use static track colours.
 #' @param link_palette Colours for the signal gradient when
 #'   \code{link_color_col} is mapped: 2 values (low, high) or a gradientn
 #'   vector.
-#' @param link_linewidth Link line width (default: 0.5).
 #' @param link_linetype Link line type (default: \code{"solid"}).
-#' @param link_arc_height Link arc apex height as a fraction of a track row
-#'   (default: 0.5). Clamped to stay visible.
-#' @param link_space Vertical gap between link track rows (default: 0.2),
-#'   analogous to \code{track_space}.
-#' @param link_order Character vector of \code{link_labels} in desired
-#'   top-to-bottom display order. \code{NULL} (default) keeps the input order.
+#' @param link_linewidth Link line width (default: 0.5).
 #' @param link_arc_orient Arc opening direction: \code{"down"} (default,
 #'   arch/bead shape) or \code{"up"} (valley). See \code{\link{make_link_arcs}}.
+#' @param link_arc_height Link arc apex height as a fraction of a track row
+#'   (default: 0.5). Clamped to stay visible.
 #' @param motif_files Motif site track(s): file path(s), a data.frame with
 #'   \code{start}/\code{end} (and optionally a strand column), or a list of
 #'   such data.frames. Each input becomes one motif row drawn as directional
-#'   chevrons (\code{+} points right, \code{-} points left).
+#'   chevrons (\code{+} points right, \code{-} points left). When
+#'   \code{motif_strand_col} is set and both strands occur, each file
+#'   occupies two rows: \code{+} on top, \code{-} below, coloured by strand.
 #' @param motif_labels Track labels for the motif inputs (default: basenames
 #'   without extension, like \code{bw_labels}).
-#' @param motif_strand_col Column name holding the strand (default:
-#'   \code{"strand"}); sites without this column are treated as \code{"+"}.
+#' @param motif_colors Fill colour(s) for the motif chevrons: one per track
+#'   (default grey40), or a named vector \code{c("+"=…, "-"=…)} to colour by
+#'   strand. With strand rows active and no named colours, defaults to
+#'   \code{c("+"="#E41A1C", "-"="#377EB8")}.
 #' @param motif_height Directional marker height as a fraction of a track row
 #'   (default: 0.5).
 #' @param motif_space Vertical gap between motif track rows (default: 0.2),
-#'   analogous to \code{track_space}.
-#' @param motif_colors Fill colour(s) for the motif chevrons, one per track
-#'   (default: grey40).
-#' @param heatmap Render bigwig signal as heatmap tiles instead of filled bars.
-#' @param heatmap_low Low colour for heatmap gradient.
-#' @param heatmap_high High colour for heatmap gradient.
-#' @param ht_matrix Gene expression matrix for a heatmap panel beside the
-#'   signal tracks. Rows (or, failing that, columns) must match
-#'   \code{bw_labels}; each row is one sample aligned with its bigwig track.
-#' @param ht_color Two-element colour vector for the expression heatmap
-#'   gradient (default: blue-to-red).
-#' @param ht_color_range Numeric gradient breaks for \code{ht_matrix}
-#'   (default: \code{c(-2, 0, 2)}), i.e. the value window after scaling.
-#' @param ht_scale Row standardisation for \code{ht_matrix}: \code{"row"}
-#'   (default, z-score per sample row) or \code{"none"} (raw values).
-#' @param ht_pos Heatmap panel placement: \code{"right"} (default) or
-#'   \code{"left"} of the track stack.
-#' @param highlight_region Genomic interval(s) to highlight. Accepts:
-#'   a single \code{"start-end"} string, a character vector of intervals,
-#'   or a data.frame with \code{xmin}, \code{xmax} columns (and optional
-#'   \code{color}, \code{alpha} columns for per-region styling).
-#' @param highlight_color Fill colour for highlight regions (default:
-#'   \code{"#FFE066"}). Overridden by per-row \code{color} column when
-#'   \code{highlight_region} is a data.frame.
-#' @param highlight_alpha Alpha transparency for highlight regions
-#'   (default: 0.25).
-#' @param x_label X-axis label (default: chromosome coordinates). When
-#'   \code{x_label_pos = "top"}, promoted to a centred plot title and the
-#'   auto region subtitle (\code{chr:start-end}) is dropped. A bottom
-#'   \code{x_label} that restates the region string is not drawn, so the
-#'   coordinates render only once (as the region subtitle).
-#' @param x_label_pos X-axis label position: \code{"bottom"} (default, axis
-#'   title), \code{"top"} (centred plot title), or \code{"none"}. Mirrors
-#'   \code{x_axis_pos}; \code{"top"} lets \code{x_label} (e.g. a coordinate
-#'   string) headline the plot in place of the top-left region subtitle.
-#' @param label_pos Label display mode: \code{"strip"} (facet strip text,
-#'   default), \code{"inside"} (in-track text), or \code{"none"}.
-#' @param label_color Track label colour (default: \code{"black"}).
-#' @param label_pos_ratio X,Y position as fraction of panel for in-track
-#'   labels (default: \code{c(0.99, 0.8)}). Only used when
-#'   \code{label_pos = "inside"}.
-#' @param x_axis_angle X-axis text angle in degrees (default: 0).
-#' @param x_axis_breaks X-axis breaks: \code{NULL} (auto), an integer
-#'   (exact number of evenly-spaced tick marks), or a numeric vector
-#'   (exact positions).
-#' @param x_axis_pos X-axis position: \code{"bottom"}, \code{"top"},
-#'   or \code{"none"}.
+#'   analogous to \code{bw_space}.
+#' @param motif_strand_col Column name holding the strand (default:
+#'   \code{"strand"}); sites without this column are treated as \code{"+"}.
+#'   Set to \code{NULL} to draw one single-colour row per file (no strand
+#'   split).
 #' @param grid Show panel grid lines? Default \code{FALSE}, so every theme
 #'   (including \code{"bw"}, \code{"gray"}, \code{"light"}) renders a clean
 #'   blank background like \code{"classic"}. Set \code{TRUE} to keep each
 #'   theme's native grid.
-#' @param show_ylim Show y-axis range text inside each track
-#'   (e.g. \code{"[0-123]"}). Default: \code{TRUE}.
-#' @param ylim_pos_ratio X,Y position of y-axis range text as fraction of
-#'   panel (default: \code{c(0.01, 0.8)}).
-#' @param back_color Add alternating per-track background shading
-#'   (default: FALSE).
-#' @param back_alpha Background shading transparency (default: 0.15).
-#' @param chr_axis Chromosome axis strip on top of the stack:
-#'   \code{"default"} (none), \code{"arrow"} (tapered chromosome shape over
-#'   the viewed span, no extra data), or \code{"ideogram"} (cytoband-shaded
-#'   whole chromosome with the viewed window highlighted; requires
-#'   \code{cytoband_file}). Not supported in grid mode.
-#' @param cytoband_file UCSC \code{cytoBand.txt(.gz)} path for
-#'   \code{chr_axis = "ideogram"} (see \code{\link{read_cytoband}}).
-#' @param ticklabels_pos Chromosome-axis tick label position: \code{"below"}
-#'   (default) or \code{"above"} the bar.
-#' @param track_space Vertical spacing between tracks in cm (default: 0.5).
-#' @param base_size Base font size (default: 10). The single font-size knob:
-#'   all in-track text (track labels, y-range text, gene labels) and axis
-#'   text are derived from this.
-#' @param width Plot width in inches (default: 12).
-#' @param height Plot height in inches (default: auto).
 #' @param theme ggplot2 theme name. Built-in: \code{"classic"} (default),
 #'   \code{"bw"}, \code{"minimal"}, \code{"gray"}, \code{"dark"},
 #'   \code{"light"}, \code{"void"}, \code{"nanopre"}, \code{"track"}.
+#' @param width Plot width in inches (default: 12). Honoured by
+#'   \code{\link{save_plot}} (see also \code{height}).
+#' @param height Plot height in inches (default: auto). Honoured by
+#'   \code{\link{save_plot}}; \code{ggsave()} ignores plot attributes.
+#' @param base_size Base font size (default: 10). The single font-size knob:
+#'   all in-track text (track labels, y-range text, gene labels) and axis
+#'   text are derived from this.
+#' @param panel_ratio Numeric vector of relative panel heights (signal, and any
+#'   of bed/link/motif/gene in display order). \code{NULL} (default) uses auto
+#'   ratios.
 #' @param .return_panels Internal. When \code{TRUE}, return the un-assembled
 #'   component panels (a list with \code{signal}, \code{gene}, \code{bed},
 #'   \code{link}, \code{motif} ggplots plus \code{region_label} and
 #'   \code{heights_by_type}) instead of an assembled plot. Used by
 #'   \code{\link{plot_bigwig_grid}} to recompose regions into a flat design
 #'   matrix for cross-region alignment.
-#' @param regions Character vector of region strings (\code{"chr:start-end"}) or
-#'   a data.frame with \code{chrom}/\code{start}/\code{end} columns. When given
-#'   (or when \code{genes} is given), enters multi-region grid mode and delegates
-#'   to \code{\link{plot_bigwig_grid}}; single-region params are then ignored.
-#' @param genes Character vector of gene names (requires \code{gtf_file}).
-#'   Triggers multi-region grid mode, like \code{regions}.
-#' @param gtf_tag GTF attribute tag for gene lookup (default \code{"gene_name"}).
-#'   Grid mode only.
-#' @param ncol Number of columns in the grid (default: 1). Grid mode only.
-#' @param facet_yscale Y-axis scale across regions: \code{"free"} or
-#'   \code{"fixed"} (default \code{"free"}). Grid mode only.
-#' @param row_space Vertical spacer between stacked region bands (default 0.5).
-#'   Grid mode only.
-#' @param col_space Horizontal spacer between side-by-side region columns
-#'   (default 0.08; only when \code{ncol > 1}). Grid mode only.
-#' @param region_colors Optional per-region colours (mutually exclusive with
-#'   \code{bw_colors}). Grid mode only.
-#' @param ... Deprecated aliases \code{sample_order} (now \code{bw_order}) and
-#'   \code{bed_color} (now \code{bed_colors}) for backward compatibility.
+#' @param ... Deprecated aliases (\code{sample_order}, \code{bed_color},
+#'   \code{chrom}/{\code{start}}/{\code{end}}, the pre-rename
+#'   \code{label_pos}/{\code{label_color}}/{\code{label_pos_ratio}},
+#'   \code{track_space}, \code{heatmap}/{\code{heatmap_low}}/{\code{heatmap_high}},
+#'   \code{ticklabels_pos}, \code{gene_label_size}) for backward
+#'   compatibility.
 #'
 #' @return A ggplot2 object assembled by \code{patchwork}, with attributes
 #'   \code{width} and \code{height}.
 #' @seealso [plot_locus()], [plot_circos()]
 #' @export
-plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
-                          region = NULL,
-                          bw_labels = NULL, bw_colors = NULL,
-                          binSize = NULL,
-                          baseline_width = 0.3, bw_alpha = 0.7,
-                          x_label = NULL,
-                          label_color = "black",
-                          base_size = 10,
-                          theme = c("classic", "bw", "minimal", "gray",
-                                    "dark", "light", "void", "nanopre", "track"),
-                          grid = FALSE,
-                          width = 12, height = NULL,
-                          ylim = NULL, y_scale = c("free", "fixed"),
-                          highlight_region = NULL,
-                          highlight_color = "#FFE066",
-                          highlight_alpha = 0.25,
-                          bw_order = NULL,
-                          gtf_file = NULL,
-                          gene = NULL,
-                          upstream = 1000,
-                          downstream = 1000,
-                          show_genes = NULL,
-                          show_gene_track = TRUE,
-                          gene_track_pos = c("bottom", "top"),
-                          transcript_style = "collapse",
-                          transcript_show = NULL,
-                          gene_biotype = NULL,
-                          exclude_genes = NULL,
-                          gene_label_size = NULL,
-                          utr_height_ratio = 0.5,
-                          exon_height = 0.3,
-                          exon_color = NULL,
-                          exon_color_by = NULL,
-                          exon_color_palette = "Set2",
-                          intron_width = 0.5,
-                          intron_color = NULL,
-                          intron_linetype = "solid",
-                          arrow_size = 1,
-                          arrow_color = NULL,
-                          arrow_type = "open",
-                          arrow_height_ratio = 0.1,
-                          gene_palette = "browser",
-                          panel_ratio = NULL,
-                          bed_files = NULL,
-                          bed_height = 0.1,
-                          bed_labels = NULL,
-                          bed_space = 0.2,
-                          bed_colors = NULL,
-                          bed_order = NULL,
-                          link_files = NULL,
-                          link_labels = NULL,
-                          link_colors = NULL,
-                          link_color_col = "value",
-                          link_palette = NULL,
-                          link_linewidth = 0.5,
-                          link_linetype = "solid",
-                          link_arc_height = 0.5,
-                          link_space = 0.2,
-                          link_order = NULL,
-                          link_arc_orient = "down",
-                          motif_files = NULL,
-                          motif_labels = NULL,
-                          motif_strand_col = "strand",
-                          motif_height = 0.5,
-                          motif_space = 0.2,
-                          motif_colors = NULL,
-                          heatmap = FALSE,
-                          heatmap_low = "#FFF7EC",
-                          heatmap_high = "#1A1A6B",
-                          ht_matrix = NULL,
-                          ht_color = c("#2166AC", "#B2182B"),
-                          ht_color_range = c(-2, 0, 2),
-                          ht_scale = c("row", "none"),
-                          ht_pos = c("right", "left"),
-                          back_color = FALSE,
-                          back_alpha = 0.15,
-                          chr_axis = c("default", "arrow", "ideogram"),
-                          cytoband_file = NULL,
-                          ticklabels_pos = c("below", "above"),
-                          show_ylim = TRUE,
-                          ylim_pos_ratio = c(0.01, 0.8),
-                          label_pos = c("strip", "inside", "none"),
-                          label_pos_ratio = c(0.99, 0.8),
-                          x_axis_angle = 0,
-                          x_axis_pos = c("bottom", "top", "none"),
-                          x_label_pos = c("bottom", "top", "none"),
-                          x_axis_breaks = NULL,
-                          track_space = 0.5,
-                          regions = NULL,
-                          genes = NULL,
-                          gtf_tag = "gene_name",
-                          ncol = 1L,
-                          facet_yscale = c("free", "fixed"),
-                          row_space = 0.5,
-                          col_space = 0.08,
-                          region_colors = NULL,
-                          .return_panels = FALSE,
-                          ...) {
+plot_bigwig <- function(bw_files,
+                        gtf_file = NULL,
+                        region = NULL,
+                        gene = NULL,
+                        upstream = 1000,
+                        downstream = 1000,
+                        y_scale = c("free", "fixed"),
+                        ylim = NULL,
+                        ylim_pos_ratio = c(0.01, 0.8),
+                        bw_labels = NULL,
+                        bw_colors = NULL,
+                        bw_order = NULL,
+                        bw_space = 0.5,
+                        bw_label_pos = c("strip", "inside", "none"),
+                        bw_label_color = "black",
+                        bw_label_pos_ratio = c(0.99, 0.8),
+                        bw_alpha = 0.7,
+                        back_color = FALSE,
+                        back_alpha = 0.15,
+                        highlight_region = NULL,
+                        highlight_color = "#FFE066",
+                        highlight_alpha = 0.25,
+                        bw_ht = FALSE,
+                        bw_ht_low = "#FFF7EC",
+                        bw_ht_high = "#1A1A6B",
+                        x_label = NULL,
+                        x_label_pos = c("bottom", "top", "none"),
+                        x_axis_pos = c("bottom", "top", "none"),
+                        x_axis_breaks = NULL,
+                        x_axis_angle = 0,
+                        binSize = NULL,
+                        show_ylim = TRUE,
+                        baseline_width = 0.3,
+                        regions = NULL,
+                        genes = NULL,
+                        gtf_tag = "gene_name",
+                        ncol = 1L,
+                        row_space = 0.5,
+                        col_space = 0.08,
+                        facet_yscale = c("free", "fixed"),
+                        region_colors = NULL,
+                        show_genes = NULL,
+                        gene_biotype = NULL,
+                        exclude_genes = NULL,
+                        show_gene_track = TRUE,
+                        gene_track_pos = c("bottom", "top"),
+                        transcript_style = "collapse",
+                        transcript_show = NULL,
+                        exon_height = 0.6,
+                        exon_color = NULL,
+                        exon_color_by = NULL,
+                        exon_color_palette = "Set2",
+                        intron_width = 0.8,
+                        intron_color = NULL,
+                        intron_linetype = "solid",
+                        arrow_size = 1,
+                        arrow_color = NULL,
+                        arrow_type = "open",
+                        arrow_height_ratio = 0.1,
+                        utr_height_ratio = 0.5,
+                        gene_palette = "browser",
+                        chr_axis = c("default", "ideogram"),
+                        cytoband_file = NULL,
+                        chr_ticklabels_pos = c("below", "above", "none"),
+                        ht_matrix = NULL,
+                        ht_color = c("#2166AC", "#B2182B"),
+                        ht_color_range = c(-2, 0, 2),
+                        ht_scale = c("row", "none"),
+                        ht_pos = c("right", "left"),
+                        bed_files = NULL,
+                        bed_labels = NULL,
+                        bed_colors = NULL,
+                        bed_order = NULL,
+                        bed_height = 0.1,
+                        bed_space = 0.2,
+                        link_files = NULL,
+                        link_labels = NULL,
+                        link_colors = NULL,
+                        link_order = NULL,
+                        link_space = 0.2,
+                        link_color_col = "value",
+                        link_palette = NULL,
+                        link_linetype = "solid",
+                        link_linewidth = 0.5,
+                        link_arc_orient = "down",
+                        link_arc_height = 0.5,
+                        motif_files = NULL,
+                        motif_labels = NULL,
+                        motif_colors = NULL,
+                        motif_height = 0.5,
+                        motif_space = 0.2,
+                        motif_strand_col = "strand",
+                        grid = FALSE,
+                        theme = c("classic", "bw", "minimal", "gray",
+                                  "dark", "light", "void", "nanopre", "track"),
+                        width = 12, height = NULL,
+                        base_size = 10,
+                        panel_ratio = NULL,
+                        .return_panels = FALSE,
+                        ...) {
   if (length(bw_files) == 0) stop("No bigwig files provided.")
 
   # Backward-compatible aliases for renamed parameters. `sample_order` was
   # renamed to `bw_order` and `bed_color` to `bed_colors` to sit alongside
-  # the plural `*_colors` / per-track `*_order` family.
+  # the plural `*_colors` / per-track `*_order` family; the 26-9-5 review
+  # renamed the label/track/heatmap family to the bw_* names, folded
+  # chrom/start/end into `region`, and dropped gene_label_size in favour of
+  # the auto-fit driven by base_size.
   dots <- list(...)
   if (length(dots) > 0L) {
     if (!is.null(dots$sample_order) && is.null(bw_order)) {
@@ -587,7 +607,54 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
       warning("`bed_color` is deprecated; use `bed_colors`.")
       bed_colors <- dots$bed_color
     }
-    unknown <- setdiff(names(dots), c("sample_order", "bed_color"))
+    if (!is.null(dots$label_pos) && missing(bw_label_pos)) {
+      warning("`label_pos` is deprecated; use `bw_label_pos`.")
+      bw_label_pos <- dots$label_pos
+    }
+    if (!is.null(dots$label_color) && missing(bw_label_color)) {
+      warning("`label_color` is deprecated; use `bw_label_color`.")
+      bw_label_color <- dots$label_color
+    }
+    if (!is.null(dots$bw_label_pos_ratio) && missing(bw_label_pos_ratio)) {
+      warning("`label_pos_ratio` is deprecated; use `bw_label_pos_ratio`.")
+      bw_label_pos_ratio <- dots$bw_label_pos_ratio
+    }
+    if (!is.null(dots$track_space) && missing(bw_space)) {
+      warning("`track_space` is deprecated; use `bw_space`.")
+      bw_space <- dots$track_space
+    }
+    if (!is.null(dots$heatmap) && missing(bw_ht)) {
+      warning("`heatmap` is deprecated; use `bw_ht`.")
+      bw_ht <- dots$heatmap
+    }
+    if (!is.null(dots$heatmap_low) && missing(bw_ht_low)) {
+      warning("`heatmap_low` is deprecated; use `bw_ht_low`.")
+      bw_ht_low <- dots$heatmap_low
+    }
+    if (!is.null(dots$heatmap_high) && missing(bw_ht_high)) {
+      warning("`heatmap_high` is deprecated; use `bw_ht_high`.")
+      bw_ht_high <- dots$heatmap_high
+    }
+    if (!is.null(dots$ticklabels_pos) && missing(chr_ticklabels_pos)) {
+      warning("`ticklabels_pos` is deprecated; use `chr_ticklabels_pos`.")
+      chr_ticklabels_pos <- dots$ticklabels_pos
+    }
+    if (!is.null(dots$gene_label_size)) {
+      warning("`gene_label_size` is removed; gene labels auto-fit to the ",
+              "panel (font scales with `base_size`).")
+    }
+    # chrom/start/end folded into region
+    if (!is.null(dots$chrom) && !is.null(dots$start) && !is.null(dots$end) &&
+        is.null(region)) {
+      warning("`chrom`/`start`/`end` are removed; pass `region = ",
+              "\"chr:start-end\"` instead.", call. = FALSE)
+      region <- sprintf("%s:%s-%s", dots$chrom, dots$start, dots$end)
+    }
+    known <- c("sample_order", "bed_color", "label_pos", "label_color",
+               "label_pos_ratio", "track_space", "heatmap", "heatmap_low",
+               "heatmap_high", "ticklabels_pos", "gene_label_size",
+               "chrom", "start", "end")
+    unknown <- setdiff(names(dots), known)
     if (length(unknown) > 0L) {
       warning("Ignoring unknown plot_bigwig argument(s): ",
               paste(unknown, collapse = ", "))
@@ -596,15 +663,21 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
 
   y_scale <- match.arg(y_scale)
   link_arc_orient <- match.arg(link_arc_orient, c("down", "up"))
-  label_pos <- match.arg(label_pos)
+  bw_label_pos <- match.arg(bw_label_pos)
   gene_track_pos <- match.arg(gene_track_pos)
   x_axis_pos <- match.arg(x_axis_pos)
   x_label_pos <- match.arg(x_label_pos)
   theme <- match.arg(theme)
   ht_scale <- match.arg(ht_scale)
   ht_pos <- match.arg(ht_pos)
+  # Legacy "arrow" style was removed with the 26-9-5 revision: fall back to
+  # the plain axis instead of erroring on old scripts.
+  if (identical(chr_axis, "arrow")) {
+    warning("chr_axis = \"arrow\" was removed; using \"default\".")
+    chr_axis <- "default"
+  }
   chr_axis <- match.arg(chr_axis)
-  ticklabels_pos <- match.arg(ticklabels_pos)
+  chr_ticklabels_pos <- match.arg(chr_ticklabels_pos)
 
   # The grid assembler recomposes a fixed panel set; the chromosome axis is a
   # single-region strip and is ignored in grid mode.
@@ -621,9 +694,9 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
     ht_matrix <- NULL
   }
 
-  # Multi-region / multi-gene mode: delegate to the grid assembler. Callers that
-  # specify chrom/start/end, region, or gene (single-region) skip this and
-  # use the path below unchanged.
+  # Multi-region / multi-gene mode: delegate to the grid assembler. Callers
+  # that specify region or gene (single-region) skip this and use the path
+  # below unchanged.
   if (!is.null(regions) || !is.null(genes)) {
     return(plot_bigwig_grid(
       regions = regions, genes = genes,
@@ -635,7 +708,8 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
       width = width, height = height,
       bw_files = bw_files, bw_labels = bw_labels, bw_colors = bw_colors,
       binSize = binSize, baseline_width = baseline_width, bw_alpha = bw_alpha,
-      x_label = x_label, label_color = label_color, base_size = base_size,
+      x_label = x_label, bw_label_color = bw_label_color,
+      base_size = base_size,
       theme = theme, ylim = ylim,
       highlight_region = highlight_region, highlight_color = highlight_color,
       highlight_alpha = highlight_alpha, bw_order = bw_order,
@@ -643,7 +717,6 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
       gene_track_pos = gene_track_pos,
       gene_biotype = gene_biotype,
       exclude_genes = exclude_genes,
-      gene_label_size = gene_label_size,
       transcript_style = transcript_style,
       transcript_show = transcript_show,
       exon_height = exon_height, exon_color = exon_color,
@@ -665,41 +738,41 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
       motif_files = motif_files, motif_labels = motif_labels,
       motif_strand_col = motif_strand_col, motif_height = motif_height,
       motif_space = motif_space, motif_colors = motif_colors,
-      heatmap = heatmap,
-      heatmap_low = heatmap_low, heatmap_high = heatmap_high,
+      bw_ht = bw_ht,
+      bw_ht_low = bw_ht_low, bw_ht_high = bw_ht_high,
       back_color = back_color, back_alpha = back_alpha,
       show_ylim = show_ylim, ylim_pos_ratio = ylim_pos_ratio,
-      label_pos = label_pos,
-      label_pos_ratio = label_pos_ratio,
+      bw_label_pos = bw_label_pos,
+      bw_label_pos_ratio = bw_label_pos_ratio,
       y_scale = y_scale, x_label_pos = x_label_pos, grid = grid,
       x_axis_angle = x_axis_angle, x_axis_pos = x_axis_pos,
-      x_axis_breaks = x_axis_breaks, track_space = track_space
+      x_axis_breaks = x_axis_breaks, bw_space = bw_space
     ))
   }
 
-  if (!is.null(region)) {
+  if (is.null(region)) {
+    if (is.null(gene))
+      stop("Region required. Use region = \"chr:start-end\" or gene.")
+    if (is.null(gtf_file)) stop("gtf_file is required when gene is used.")
+    gcoords <- query_gene_coords(gene, gtf_file)
+    if (is.null(gcoords)) stop("Gene '", gene, "' not found in GTF.")
+    chrom <- gcoords$chrom
+    start <- max(1L, gcoords$start - upstream)
+    end   <- gcoords$end + downstream
+  } else {
     parts <- strsplit(region, ":")[[1]]
     if (length(parts) != 2) stop("Invalid region format. Use: chr:start-end")
-    chrom <- parts[1]
     coords <- as.integer(strsplit(parts[2], "-")[[1]])
     if (length(coords) != 2 || any(is.na(coords)))
       stop("Invalid region coordinates. Use: chr:start-end")
+    chrom <- parts[1]
     start <- coords[1]
     end   <- coords[2]
+    if (!is.null(gene)) {
+      # region wins for the window; gene is then only a display filter
+      if (is.null(show_genes)) show_genes <- gene
+    }
   }
-
-  if (!is.null(gene)) {
-    if (is.null(gtf_file)) stop("--gtf is required when --gene is used.")
-    gcoords <- query_gene_coords(gene, gtf_file)
-    if (is.null(gcoords)) stop("Gene '", gene, "' not found in GTF.")
-    chrom  <- gcoords$chrom
-    start  <- max(1L, gcoords$start - upstream)
-    end    <- gcoords$end + downstream
-  }
-
-  if (is.null(chrom) || is.null(start) || is.null(end) ||
-      is.na(start) || is.na(end))
-    stop("Region required. Use region=\"chr:start-end\" or chrom, start, end.")
 
   if (is.null(bw_labels)) {
     bw_labels <- sub("\\.[bB][wW]$", "", sub("\\.[bB][iI][gG][wW][iI][gG]$", "",
@@ -800,13 +873,13 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
   names(bw_colors) <- bw_labels
 
   # Resolve label colours uniformly
-  label_colors <- rep(label_color, length.out = length(bw_files))
+  label_colors <- rep(bw_label_color, length.out = length(bw_files))
   names(label_colors) <- bw_labels
 
   # Native facet strip text carries a single colour for every strip, so per-track
   # strip colours need a manual coloured-text layer (see "Multi-colour strip
   # labels" below). Single-colour strips keep using the native facet strip.
-  multi_color_strip <- label_pos == "strip" && length(unique(label_colors)) > 1
+  multi_color_strip <- bw_label_pos == "strip" && length(unique(label_colors)) > 1
 
   # -- Global y-scale --
   if (y_scale == "fixed") {
@@ -867,7 +940,7 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
   }
 
   # Signal rendering
-  if (heatmap) {
+  if (bw_ht) {
     tile_w <- region_width / max(2, bins)
     bw_combined$bin_mid <- (bw_combined$start + bw_combined$end) / 2
     p_signal <- p_signal +
@@ -896,7 +969,7 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
   }
 
   # Facet for per-track panels
-  if (heatmap) {
+  if (bw_ht) {
     p_signal <- p_signal +
       ggplot2::facet_wrap(~file, ncol = 1, strip.position = "left",
                           scales = "free_y")
@@ -916,7 +989,7 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
   }
 
   # Color scales
-  if (heatmap) {
+  if (bw_ht) {
     # Quantile-spaced gradient: ChIP/mod signal is heavily right-skewed
     # (background ~0, sharp peaks), so a linear ramp maps the entire
     # background to the lowest colour and the plot reads as blank. Spacing
@@ -925,7 +998,7 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
     hq <- as.numeric(stats::quantile(
       bw_combined$score, c(0, 0.5, 0.9, 1), na.rm = TRUE))
     hq <- if (length(unique(hq)) < 2) c(0, 1) else hq
-    h_ramp <- grDevices::colorRampPalette(c(heatmap_low, heatmap_high))(4)
+    h_ramp <- grDevices::colorRampPalette(c(bw_ht_low, bw_ht_high))(4)
     p_signal <- p_signal +
       ggplot2::scale_fill_gradientn(
         colors = h_ramp,
@@ -953,8 +1026,8 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
     }
   }
 
-  # -- Pre-compute per-track max/min values (used by show_ylim and label_pos) --
-  if (show_ylim || label_pos == "inside" || multi_color_strip) {
+  # -- Pre-compute per-track max/min values (used by show_ylim and bw_label_pos) --
+  if (show_ylim || bw_label_pos == "inside" || multi_color_strip) {
     per_max_free <- if (y_scale == "free") {
       vapply(file_levels, function(fn) {
         sd <- bw_combined[bw_combined$file == fn, , drop = FALSE]
@@ -983,7 +1056,7 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
         label = paste0("[", round(y_min, 1), "-", round(y_max, 1), "]"),
         x = region_range[1] + ylim_pos_ratio[1] *
           (region_range[2] - region_range[1]),
-        y = ylim_pos_ratio[2] * (if (heatmap) 1 else y_max),
+        y = ylim_pos_ratio[2] * (if (bw_ht) 1 else y_max),
         stringsAsFactors = FALSE
       )
       p_signal <- p_signal +
@@ -999,7 +1072,7 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
         file = factor(file_levels, levels = file_levels),
         x = region_range[1] + ylim_pos_ratio[1] *
           (region_range[2] - region_range[1]),
-        y = ylim_pos_ratio[2] * (if (heatmap) 1 else free_anchor_max),
+        y = ylim_pos_ratio[2] * (if (bw_ht) 1 else free_anchor_max),
         stringsAsFactors = FALSE
       )
       p_signal <- p_signal +
@@ -1011,19 +1084,19 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
     }
   }
 
-  # -- In-plot sample labels (label_pos = "inside") --
-  if (label_pos == "inside") {
-    label_pos_ratio <- rep(label_pos_ratio, length.out = 2)
-    label_x_ratio <- label_pos_ratio[1]
-    label_y_ratio <- label_pos_ratio[2]
+  # -- In-plot sample labels (bw_label_pos = "inside") --
+  if (bw_label_pos == "inside") {
+    bw_label_pos_ratio <- rep(bw_label_pos_ratio, length.out = 2)
+    label_x_ratio <- bw_label_pos_ratio[1]
+    label_y_ratio <- bw_label_pos_ratio[2]
     if (y_scale == "fixed") {
       labelinfo <- data.frame(
         file = factor(file_levels, levels = file_levels),
         label = file_levels,
         x = region_range[1] + label_x_ratio *
           (region_range[2] - region_range[1]),
-        y = label_y_ratio * (if (heatmap) 1 else y_max),
-        label_color = label_colors[file_levels],
+        y = label_y_ratio * (if (bw_ht) 1 else y_max),
+        bw_label_color = label_colors[file_levels],
         stringsAsFactors = FALSE
       )
     } else {
@@ -1032,8 +1105,8 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
         label = file_levels,
         x = region_range[1] + label_x_ratio *
           (region_range[2] - region_range[1]),
-        y = label_y_ratio * (if (heatmap) 1 else free_anchor_max),
-        label_color = label_colors[file_levels],
+        y = label_y_ratio * (if (bw_ht) 1 else free_anchor_max),
+        bw_label_color = label_colors[file_levels],
         stringsAsFactors = FALSE
       )
     }
@@ -1041,7 +1114,7 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
       ggplot2::geom_text(
         data = labelinfo,
         ggplot2::aes(x = .data$x, y = .data$y, label = .data$label,
-                     color = .data$label_color),
+                     color = .data$bw_label_color),
         size = base_size / ggplot2::.pt, hjust = 1,
         fontface = "bold",
         show.legend = FALSE, inherit.aes = FALSE
@@ -1078,11 +1151,18 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
   # endpoint label effectively ends further from the canvas edge than the
   # right one. Add the estimated strip width to the right margin so both
   # sides carry the same whitespace.
-  strip_shown <- label_pos == "strip" && !multi_color_strip
+  strip_shown <- bw_label_pos == "strip" && !multi_color_strip
+  strip_w <- 0
   if (strip_shown) {
     strip_w <- max(nchar(file_levels)) * 0.62 * base_size + 10
     margin_r <- margin_r + strip_w
   }
+
+  # Left inset of the signal panel box: margin + the facet strip it carries.
+  # bed/link/motif/gene/chr panels reproduce it as a plain margin so their
+  # panel boxes (and their gutter labels) align with the signal tracks.
+  aux_margin_l <- margin_l + strip_w
+  aux_margin_r <- margin_r
 
   # Keep a fixed ~5pt gutter between the strip labels' right edge and the
   # panel border; x is genomic, so convert through the panel width in pt.
@@ -1097,7 +1177,7 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
         label = file_levels,
         x = start - strip_gap_x,
         y = (y_min + y_max) / 2,
-        label_color = label_colors[file_levels],
+        bw_label_color = label_colors[file_levels],
         stringsAsFactors = FALSE
       )
     } else {
@@ -1106,7 +1186,7 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
         label = file_levels,
         x = start - strip_gap_x,
         y = (per_min_free + per_max_free) / 2,
-        label_color = label_colors[file_levels],
+        bw_label_color = label_colors[file_levels],
         stringsAsFactors = FALSE
       )
     }
@@ -1114,7 +1194,7 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
       ggplot2::geom_text(
         data = strip_label_info,
         ggplot2::aes(x = .data$x, y = .data$y, label = .data$label,
-                     color = .data$label_color),
+                     color = .data$bw_label_color),
         size = base_size / ggplot2::.pt, fontface = "bold",
         hjust = 1, vjust = 0.5,
         show.legend = FALSE, inherit.aes = FALSE
@@ -1138,14 +1218,14 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
   # Strip text: hidden for inside/none and for multi-colour strip (the manual
   # coloured-text layer above draws those labels into the left margin). The
   # right margin keeps the hjust = 1 text from touching the panel border.
-  if (label_pos %in% c("inside", "none") || multi_color_strip) {
+  if (bw_label_pos %in% c("inside", "none") || multi_color_strip) {
     strip_text <- ggplot2::element_blank()
   } else {
     strip_text <- ggplot2::element_text(angle = 0, face = "bold",
                                          size = base_size,
                                          hjust = 1, vjust = 0.5,
                                          margin = ggplot2::margin(r = 4),
-                                         color = label_color[1])
+                                         color = bw_label_color[1])
   }
 
   # -- Region subtitle --
@@ -1191,7 +1271,7 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
       strip.text.y.left  = strip_text,
       strip.placement    = "outside",
       strip.background   = ggplot2::element_rect(fill = NA, colour = NA),
-      panel.spacing      = ggplot2::unit(track_space, "cm"),
+      panel.spacing      = ggplot2::unit(bw_space, "cm"),
       legend.position    = "none",
       axis.ticks.y       = ggplot2::element_blank(),
       axis.text.y        = ggplot2::element_blank(),
@@ -1307,7 +1387,7 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
                        transcript_show = transcript_show,
                        utr_height_ratio = utr_eff,
                        gene_label = "gene_name",
-                       label_size = gene_label_size %||% lbl_auto,
+                       label_size = lbl_auto,
                        show_gene_len = FALSE,
                        view_start = start, view_end = end) +
       ggplot2::coord_cartesian(xlim = c(start, end),
@@ -1316,10 +1396,11 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
       ggplot2::scale_x_continuous(expand = c(0, 0)) +
       ggplot2::theme_void() +
       ggplot2::theme(
-        plot.margin = ggplot2::margin(t = 2, r = 8, b = 0, l = 4))
+        plot.margin = ggplot2::margin(t = 2, r = aux_margin_r, b = 0,
+                                      l = aux_margin_l))
   }
 
-  # -- BED panel: one stacked row per BED file, labels inside the left edge --
+  # -- BED panel: one stacked row per BED file, gutter labels + frame --
   p_bed <- NULL
   if (n_bed > 0) {
     if (is.null(bed_labels)) {
@@ -1328,6 +1409,14 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
     if (length(bed_labels) != n_bed) {
       stop("Length of bed_labels must match length of bed_files.")
     }
+    # Anchor colours to labels BEFORE reordering so bed_order can't scramble
+    # them (same rule as bw_colors following bw_order).
+    bcols <- if (!is.null(bed_colors)) {
+      rep(bed_colors, length.out = n_bed)
+    } else {
+      rep("#E41A1C", n_bed)
+    }
+    names(bcols) <- bed_labels
     # Top-to-bottom display order override (bed_order lists bed_labels).
     if (!is.null(bed_order)) {
       b_idx <- match(bed_order, bed_labels)
@@ -1348,12 +1437,8 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
                                        region_start = start, region_end = end)
     if (!is.null(bed_tracks) && nrow(bed_tracks$data) > 0) {
       bed_df <- bed_tracks$data
-      bcols <- if (!is.null(bed_colors)) {
-        rep(bed_colors, length.out = n_bed)
-      } else {
-        rep("#E41A1C", n_bed)
-      }
-      bed_df$fill <- bcols[as.integer(bed_df$track)]
+      bed_df$fill <- unname(bcols[as.character(bed_df$track)])
+      bed_y_max <- n_bed * (1 + bed_space)
       p_bed <- ggplot2::ggplot(bed_df) +
         ggplot2::geom_rect(
           ggplot2::aes(xmin = .data$start, xmax = .data$end,
@@ -1361,20 +1446,25 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
           fill = bed_df$fill, color = NA) +
         ggplot2::geom_text(
           data = bed_tracks$labels,
-          ggplot2::aes(x = start + 0.01 * (end - start),
+          ggplot2::aes(x = start - strip_gap_x,
                        y = .data$y, label = .data$label),
-          hjust = 0, vjust = 0.5,
+          hjust = 1, vjust = 0.5, fontface = "bold",
+          color = bw_label_color[1],
           size = max(base_size / ggplot2::.pt * 0.8, 1.8)
         ) +
+        ggplot2::annotate(
+          "rect", xmin = start, xmax = end, ymin = 0, ymax = bed_y_max,
+          fill = NA, color = "black", linewidth = 0.35) +
         ggplot2::coord_cartesian(
           xlim = c(start, end),
-          ylim = c(0, n_bed * (1 + bed_space)),
+          ylim = c(0, bed_y_max),
           expand = FALSE, clip = "off"
         ) +
         ggplot2::scale_x_continuous(expand = c(0, 0)) +
         ggplot2::theme_void() +
         ggplot2::theme(
-          plot.margin = ggplot2::margin(t = 2, r = 8, b = 0, l = 4))
+          plot.margin = ggplot2::margin(t = 2, r = aux_margin_r, b = 0,
+                                        l = aux_margin_l))
     }
   }
 
@@ -1394,6 +1484,9 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
         link_colors <- palette_colors("Set1", length(link_items))
       }
       link_colors <- rep(link_colors, length.out = length(link_items))
+      # Name colours by label so link_order (which reorders rows inside the
+      # builder) can't scramble them — scale_color_manual matches by name.
+      if (is.null(names(link_colors))) names(link_colors) <- link_labels
       link_tracks <- build_link_track_data(
         link_items, link_labels, link_color_col,
         link_arc_height, link_space,
@@ -1430,11 +1523,16 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
         p_link <- p_link +
           ggplot2::geom_text(
             data = link_tracks$labels,
-            ggplot2::aes(x = start + 0.01 * (end - start),
+            ggplot2::aes(x = start - strip_gap_x,
                          y = .data$y, label = .data$label),
-            hjust = 0, vjust = 0.5,
+            hjust = 1, vjust = 0.5, fontface = "bold",
+            color = bw_label_color[1],
             size = max(base_size / ggplot2::.pt * 0.8, 1.8)
           ) +
+          ggplot2::annotate(
+            "rect", xmin = start, xmax = end, ymin = 0,
+            ymax = link_tracks$y_max,
+            fill = NA, color = "black", linewidth = 0.35) +
           ggplot2::coord_cartesian(
             xlim = c(start, end), ylim = c(0, link_tracks$y_max),
             expand = FALSE, clip = "off"
@@ -1442,7 +1540,8 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
           ggplot2::scale_x_continuous(expand = c(0, 0)) +
           ggplot2::theme_void() +
           ggplot2::theme(
-            plot.margin = ggplot2::margin(t = 2, r = 8, b = 0, l = 4))
+            plot.margin = ggplot2::margin(t = 2, r = aux_margin_r, b = 0,
+                                          l = aux_margin_l))
       }
     }
   }
@@ -1472,49 +1571,57 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
         mdf <- motif_tracks$data
         p_motif <- ggplot2::ggplot(mdf) +
           ggplot2::geom_polygon(
-            ggplot2::aes(x = .data$x, y = .data$y,
-                         group = .data$.id, fill = .data$.track),
-            color = NA) +
-          ggplot2::scale_fill_manual(values = motif_colors, guide = "none") +
+            ggplot2::aes(x = .data$x, y = .data$y, group = .data$.id),
+            fill = mdf$fill, color = NA) +
           ggplot2::geom_text(
             data = motif_tracks$labels,
-            ggplot2::aes(x = start + 0.01 * (end - start),
+            ggplot2::aes(x = start - strip_gap_x,
                          y = .data$y, label = .data$label),
-            hjust = 0, vjust = 0.5,
+            hjust = 1, vjust = 0.5, fontface = "bold",
+            color = bw_label_color[1],
             size = max(base_size / ggplot2::.pt * 0.8, 1.8)) +
+          ggplot2::annotate(
+            "rect", xmin = start, xmax = end, ymin = 0,
+            ymax = motif_tracks$y_max,
+            fill = NA, color = "black", linewidth = 0.35) +
           ggplot2::coord_cartesian(
             xlim = c(start, end), ylim = c(0, motif_tracks$y_max),
             expand = FALSE, clip = "off") +
           ggplot2::scale_x_continuous(expand = c(0, 0)) +
           ggplot2::theme_void() +
           ggplot2::theme(
-            plot.margin = ggplot2::margin(t = 2, r = 8, b = 0, l = 4))
+            plot.margin = ggplot2::margin(t = 2, r = aux_margin_r, b = 0,
+                                          l = aux_margin_l))
       }
     }
   }
 
-  # -- Chromosome axis panel (top strip) --
+  # -- Chromosome axis panel (top strip, ideogram) --
   p_chr <- NULL
-  if (chr_axis != "default") {
+  if (chr_axis == "ideogram") {
     cytoband <- NULL
-    if (chr_axis == "ideogram") {
-      if (is.null(cytoband_file)) {
-        warning("chr_axis = 'ideogram' needs cytoband_file; ",
-                "falling back to 'arrow'.")
-      } else {
-        cytoband <- read_cytoband(cytoband_file, chrom)
-        if (is.null(cytoband)) {
-          warning("No cytobands for '", chrom, "' in ", cytoband_file,
-                  "; falling back to 'arrow'.")
-        }
+    if (is.null(cytoband_file)) {
+      warning("chr_axis = 'ideogram' needs cytoband_file; ",
+              "no axis strip drawn.")
+    } else {
+      cytoband <- read_cytoband(cytoband_file, chrom)
+      if (is.null(cytoband)) {
+        warning("No cytobands for '", chrom, "' in ", cytoband_file,
+                "; no axis strip drawn.")
       }
     }
     p_chr <- build_chr_axis_panel(
-      style = if (!is.null(cytoband)) "ideogram" else "arrow",
       start = start, end = end,
       cytoband = cytoband,
-      ticklabels_pos = ticklabels_pos,
+      chr_ticklabels_pos = chr_ticklabels_pos,
       base_size = base_size)
+    if (!is.null(p_chr)) {
+      # same horizontal inset as the signal panel so ideogram and track
+      # boxes share edges
+      p_chr <- p_chr + ggplot2::theme(
+        plot.margin = ggplot2::margin(t = 2, r = aux_margin_r, b = 2,
+                                      l = aux_margin_l))
+    }
   }
 
   # -- Expression heatmap panel (beside the track stack) --
@@ -1660,14 +1767,15 @@ plot_bigwig <- function(bw_files, chrom = NULL, start = NULL, end = NULL,
       p_ht, patchwork::plot_spacer(), ncol = 1,
       heights = c(sig_frac, 1 - sig_frac))
     gutter <- patchwork::plot_spacer()
+    # the expression column is half its old width (reviewer: tiles too wide);
+    # the Expr colour bar rides inside the panel, beside the tiles
     p <- if (ht_pos == "left") {
       patchwork::wrap_plots(ht_col, gutter, p, ncol = 3,
-                            widths = c(0.22, 0.015, 1), guides = "collect")
+                            widths = c(0.115, 0.015, 1))
     } else {
       patchwork::wrap_plots(p, gutter, ht_col, ncol = 3,
-                            widths = c(1, 0.015, 0.22), guides = "collect")
+                            widths = c(1, 0.015, 0.115))
     }
-    p <- p & ggplot2::theme(legend.position = "bottom")
   }
 
   total_h <- sum(panel_heights) * 1.1
@@ -1823,9 +1931,9 @@ plot_bigwig_grid <- function(regions = NULL, genes = NULL,
   # Per-region ratio overrides may be passed as a list (one entry per region),
   # mirroring grid_ylim. Pull them out of dots and resolve element i in the
   # build loop below so each region can get its own label/ylim text position.
-  grid_label_ratio <- dots$label_pos_ratio
+  grid_label_ratio <- dots$bw_label_pos_ratio
   grid_ylim_ratio  <- dots$ylim_pos_ratio
-  dots$label_pos_ratio <- NULL
+  dots$bw_label_pos_ratio <- NULL
   dots$ylim_pos_ratio  <- NULL
 
   # Fixed y-scale: unify the y-range across regions UP FRONT by pre-scanning
@@ -1908,7 +2016,7 @@ plot_bigwig_grid <- function(regions = NULL, genes = NULL,
   panels_list <- vector("list", n_regions)
   for (i in seq_len(n_regions)) {
     r <- region_list[[i]]
-    args <- c(list(chrom = r$chrom, start = r$start, end = r$end), dots)
+    args <- c(list(region = sprintf("%s:%d-%d", r$chrom, r$start, r$end)), dots)
     if (!is.null(region_exon_colors))
       args$exon_color <- region_exon_colors[[i]]
     if (!is.null(region_colors)) {
@@ -1920,7 +2028,7 @@ plot_bigwig_grid <- function(regions = NULL, genes = NULL,
         grid_ylim[[min(i, length(grid_ylim))]] else grid_ylim
     }
     if (!is.null(grid_label_ratio)) {
-      args$label_pos_ratio <- if (is.list(grid_label_ratio))
+      args$bw_label_pos_ratio <- if (is.list(grid_label_ratio))
         grid_label_ratio[[min(i, length(grid_label_ratio))]] else grid_label_ratio
     }
     if (!is.null(grid_ylim_ratio)) {
@@ -2097,7 +2205,18 @@ parse_highlight_regions <- function(x, default_color = "#FFE066",
 #' (aligned with the signal track stack). Rows are preferred over columns as
 #' the sample axis; values are optionally z-scored per row
 #' (\code{ht_scale = "row"}), then clipped to \code{ht_color_range} on a
-#' diverging gradient from \code{ht_color}. @keywords internal
+#' gradient from \code{ht_color} (evenly spread unless colour and break
+#' counts match).
+#'
+#' @param ht_matrix numeric matrix/data.frame of expression values.
+#' @param bw_labels sample labels, one tile row each.
+#' @param ht_color gradient colours.
+#' @param ht_color_range gradient breaks (value window after scaling).
+#' @param ht_scale \code{"row"} (z-score) or \code{"none"}.
+#' @param ht_pos panel side, \code{"right"} or \code{"left"} (legend placement
+#'   is beside the tiles either way).
+#' @param base_size base font size.
+#' @keywords internal
 build_bigwig_ht_panel <- function(ht_matrix, bw_labels, ht_color,
                                   ht_color_range, ht_scale, ht_pos,
                                   base_size) {
@@ -2130,8 +2249,14 @@ build_bigwig_ht_panel <- function(ht_matrix, bw_labels, ht_color,
     stop("ht_matrix must contain numeric values.")
   }
 
-  if (ht_scale == "row" && ncol(num) >= 2) {
-    num <- t(scale(t(num)))
+  if (ht_scale == "row") {
+    if (ncol(num) >= 2) {
+      num <- t(scale(t(num)))
+    } else if (nrow(num) >= 2) {
+      # A single feature column makes per-row z-scores undefined; scale the
+      # values across samples instead (z-score of the original matrix rows).
+      num[] <- as.numeric(scale(num[, 1]))
+    }
   }
   # clip to the colour range so extreme outliers don't dominate the gradient
   lo <- min(ht_color_range); hi <- max(ht_color_range)
@@ -2145,14 +2270,19 @@ build_bigwig_ht_panel <- function(ht_matrix, bw_labels, ht_color,
     value = as.numeric(num),
     stringsAsFactors = FALSE
   )
-  n_col <- length(ht_color_range)
-  ramp <- grDevices::colorRampPalette(ht_color)(n_col)
-  vals <- scales::rescale(as.numeric(ht_color_range))
-  if (any(!is.finite(vals))) vals <- NULL
+  # Colour placement: gradient break values anchor the colours when they come
+  # in the same count; otherwise spread the colours evenly across the range
+  # (the old ramp-to-n_col trick silently dropped colours whenever the two
+  # lengths differed, e.g. blue/pink/yellow + c(-2, 2) rendered blue->yellow).
+  vals <- if (length(ht_color_range) == length(ht_color)) {
+    v <- scales::rescale(as.numeric(ht_color_range))
+    if (any(!is.finite(v))) NULL else v
+  }
 
   # Sample labels are deliberately omitted: rows align 1:1 with the signal
   # tracks, which already carry their own labels — repeating them on the tiles
   # just clutters the gradient.
+  ramp <- grDevices::colorRampPalette(ht_color)(max(length(ht_color), 2))
   p <- ggplot2::ggplot(df, ggplot2::aes(x = .data$feature, y = .data$sample,
                                         fill = .data$value)) +
     ggplot2::geom_tile(color = NA) +
@@ -2165,6 +2295,13 @@ build_bigwig_ht_panel <- function(ht_matrix, bw_labels, ht_color,
     ggplot2::theme_void(base_size = base_size) +
     ggplot2::theme(
       axis.text.y = ggplot2::element_blank(),
+      # the Expr colour bar sits beside the tiles (reviewer: "Expr 放在和热图
+      # 并排的地方"), vertical, title above the key
+      legend.position = "right",
+      legend.direction = "vertical",
+      legend.title = ggplot2::element_text(size = base_size * 0.8),
+      legend.key.height = ggplot2::unit(1.4, "line"),
+      legend.text = ggplot2::element_text(size = base_size * 0.7),
       plot.margin = ggplot2::margin(t = 2, r = 4, b = 4, l = 4)
     )
   p
@@ -2200,10 +2337,14 @@ read_motif_annotations <- function(path, chrom = NULL,
   df$end   <- suppressWarnings(as.numeric(df$end))
   df <- df[is.finite(df$start) & is.finite(df$end), , drop = FALSE]
   if (nrow(df) == 0) return(NULL)
-  if (!strand_col %in% names(df)) df[[strand_col]] <- "+"
-  st <- toupper(as.character(df[[strand_col]]))
-  st[!st %in% c("+", "-")] <- "+"
-  df[[strand_col]] <- st
+  if (!is.null(strand_col)) {
+    if (!is.null(strand_col)) {
+      if (!strand_col %in% names(df)) df[[strand_col]] <- "+"
+      st <- toupper(as.character(df[[strand_col]]))
+      st[!st %in% c("+", "-")] <- "+"
+      df[[strand_col]] <- st
+    }
+  }
   if (!is.null(chrom) && "chrom" %in% names(df)) {
     df <- df[as.character(df$chrom) == chrom, , drop = FALSE]
   }
@@ -2238,10 +2379,12 @@ normalize_motif_input <- function(motif_files, chrom = NULL,
     df$end   <- suppressWarnings(as.numeric(df$end))
     df <- df[is.finite(df$start) & is.finite(df$end), , drop = FALSE]
     if (nrow(df) == 0) return(df)
-    if (!strand_col %in% names(df)) df[[strand_col]] <- "+"
-    st <- toupper(as.character(df[[strand_col]]))
-    st[!st %in% c("+", "-")] <- "+"
-    df[[strand_col]] <- st
+    if (!is.null(strand_col)) {
+      if (!strand_col %in% names(df)) df[[strand_col]] <- "+"
+      st <- toupper(as.character(df[[strand_col]]))
+      st[!st %in% c("+", "-")] <- "+"
+      df[[strand_col]] <- st
+    }
     if (!is.null(chrom) && "chrom" %in% names(df)) {
       df <- df[as.character(df$chrom) == chrom, , drop = FALSE]
     }
@@ -2259,6 +2402,9 @@ normalize_motif_input <- function(motif_files, chrom = NULL,
 
 # Motif markers use the triangle glyphs (▶ right, ◀ left) so orientation stays
 # readable at any genomic scale; a bp-sized polygon would collapse to a sliver.
+# With a strand column present and both strands occurring (motif_strand_col
+# set), each file splits into two rows — "+" on top, "-" below — coloured by
+# strand; motif_strand_col = NULL keeps one single-colour row per file.
 build_motif_track_data <- function(motif_items, motif_labels, strand_col,
                                    motif_height, motif_space,
                                    region_start = NULL, region_end = NULL,
@@ -2268,8 +2414,28 @@ build_motif_track_data <- function(motif_items, motif_labels, strand_col,
   if (length(motif_labels) != n) {
     stop("Length of motif_labels must match the number of motif tracks.")
   }
+  # Colour resolution: named "+"/"-" colours strand-split rows; a plain
+  # vector colours per file (recycled). No colours + strand rows active ->
+  # the documented default pair (matches plot_motif's red/blue convention).
+  strand_colors <- NULL
+  if (!is.null(motif_colors) && !is.null(names(motif_colors)) &&
+      any(names(motif_colors) %in% c("+", "-"))) {
+    strand_colors <- unlist(motif_colors[c("+", "-")])
+  }
   if (is.null(motif_colors)) motif_colors <- rep("#4D4D4D", n)
   motif_colors <- rep(motif_colors, length.out = n)
+  split_strand <- !is.null(strand_col) &&
+    any(vapply(motif_items, function(d) {
+      !is.null(d) && nrow(d) > 0 && any(d[[strand_col]] == "-",
+                                         na.rm = TRUE)
+    }, logical(1)))
+  if (split_strand && is.null(strand_colors)) {
+    if (!is.null(motif_colors) && length(motif_colors) == 2 && n == 1) {
+      strand_colors <- c("+" = motif_colors[1], "-" = motif_colors[2])
+    } else {
+      strand_colors <- c("+" = "#E41A1C", "-" = "#377EB8")
+    }
+  }
   if (is.null(region_start) || is.null(region_end)) {
     all_st <- unlist(lapply(motif_items, function(d) d$start), use.names = FALSE)
     all_en <- unlist(lapply(motif_items, function(d) d$end), use.names = FALSE)
@@ -2279,32 +2445,65 @@ build_motif_track_data <- function(motif_items, motif_labels, strand_col,
   w <- 0.009 * span
   h <- max(min(motif_height, 0.95), 0.05) / 2
   pts <- list()
+  labels <- list()
   next_id <- 1L
+  li <- 1L
   for (i in seq_len(n)) {
     df <- motif_items[[i]]
     if (is.null(df) || nrow(df) == 0) next
-    x0 <- (df$start + df$end) / 2
-    cy <- (i - 1) * (1 + motif_space) + 0.5
-    fwd <- df[[strand_col]] == "+"
-    xs1 <- ifelse(fwd, x0 - w, x0 + w)
-    xs2 <- ifelse(fwd, x0 + w, x0 - w)
-    gid <- next_id + seq_along(x0) - 1L
-    next_id <- next_id + length(x0)
-    pts[[length(pts) + 1L]] <- data.frame(
-      x      = c(rbind(xs1, xs1, xs2)),
-      y      = rep(c(cy - h, cy + h, cy), length(x0)),
-      .id    = rep(gid, each = 3),
-      .track = factor(motif_labels[i], levels = motif_labels),
-      fill   = motif_colors[i],
-      stringsAsFactors = FALSE
-    )
+    if (split_strand) {
+      block_rows <- numeric(0)
+      for (st in c("-", "+")) {  # bottom row first: "-" below "+"
+        sub <- df[df[[strand_col]] == st, , drop = FALSE]
+        if (nrow(sub) == 0) next
+        cy <- (li - 1) * (1 + motif_space) + 0.5
+        li <- li + 1L
+        block_rows <- c(block_rows, cy)
+        col <- unname(strand_colors[[st]] %||% motif_colors[i])
+        x0 <- (sub$start + sub$end) / 2
+        # scalar strand: plain arithmetic (ifelse() with a length-1 test
+        # collapses the vectors to length 1 — the strand-split bug)
+        xs1 <- if (st == "+") x0 - w else x0 + w
+        xs2 <- if (st == "+") x0 + w else x0 - w
+        gid <- next_id + seq_along(x0) - 1L
+        next_id <- next_id + length(x0)
+        pts[[length(pts) + 1L]] <- data.frame(
+          x      = c(rbind(xs1, xs1, xs2)),
+          y      = rep(c(cy - h, cy + h, cy), length(x0)),
+          .id    = rep(gid, each = 3),
+          .track = factor(motif_labels[i], levels = motif_labels),
+          fill   = col,
+          stringsAsFactors = FALSE
+        )
+      }
+      if (length(block_rows) == 0) next
+      labels[[length(labels) + 1L]] <- data.frame(
+        y = mean(block_rows), label = motif_labels[i],
+        stringsAsFactors = FALSE)
+    } else {
+      cy <- (li - 1) * (1 + motif_space) + 0.5
+      li <- li + 1L
+      x0 <- (df$start + df$end) / 2
+      fwd <- if (is.null(strand_col)) rep(TRUE, nrow(df)) else
+        df[[strand_col]] == "+"
+      xs1 <- ifelse(fwd, x0 - w, x0 + w)
+      xs2 <- ifelse(fwd, x0 + w, x0 - w)
+      gid <- next_id + seq_along(x0) - 1L
+      next_id <- next_id + length(x0)
+      pts[[length(pts) + 1L]] <- data.frame(
+        x      = c(rbind(xs1, xs1, xs2)),
+        y      = rep(c(cy - h, cy + h, cy), length(x0)),
+        .id    = rep(gid, each = 3),
+        .track = factor(motif_labels[i], levels = motif_labels),
+        fill   = motif_colors[i],
+        stringsAsFactors = FALSE
+      )
+      labels[[length(labels) + 1L]] <- data.frame(
+        y = cy, label = motif_labels[i], stringsAsFactors = FALSE)
+    }
   }
   if (length(pts) == 0) return(NULL)
   data <- do.call(rbind, pts)
-  labels <- data.frame(
-    y = (seq_len(n) - 1) * (1 + motif_space) + 0.5,
-    label = motif_labels,
-    stringsAsFactors = FALSE
-  )
-  list(data = data, labels = labels, y_max = n * (1 + motif_space))
+  labels <- do.call(rbind, labels)
+  list(data = data, labels = labels, y_max = (li - 1L) * (1 + motif_space))
 }

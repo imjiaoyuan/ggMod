@@ -121,13 +121,13 @@ test_that("plot_bigwig_grid rejects region_colors used with bw_colors", {
   )
 })
 
-# ---- plot_bigwig regression tests (label_color / ylim / x_axis_breaks) ----
+# ---- plot_bigwig regression tests (bw_label_color / ylim / x_axis_breaks) ----
 
-test_that("label_color applies distinct per-track colours in inside mode", {
+test_that("bw_label_color applies distinct per-track colours in inside mode", {
   fx <- bigwig_fixtures()
   skip_if(is.null(fx), "bigwig/gtf test data not available")
   p <- plot_bigwig(c(fx$bw, fx$bw2), region = fx$region, bw_labels = c("RS2", "RS4"),
-                   label_pos = "inside", label_color = c("red", "blue"))
+                   bw_label_pos = "inside", bw_label_color = c("red", "blue"))
   b <- ggplot2::ggplot_build(p)
   # Collect colours from GeomText layers that map a colour aesthetic (the
   # inside-label layer); the show_ylim text layer has no mapped colour.
@@ -141,13 +141,13 @@ test_that("label_color applies distinct per-track colours in inside mode", {
   expect_setequal(txt_cols, c("red", "blue"))
 })
 
-test_that("label_color applies distinct per-track colours in strip mode", {
+test_that("bw_label_color applies distinct per-track colours in strip mode", {
   fx <- bigwig_fixtures()
   skip_if(is.null(fx), "bigwig/gtf test data not available")
   # strip mode: native facet strip text only carries one colour, so a manual
   # coloured-text layer must be used when >1 colour is requested.
   p <- plot_bigwig(c(fx$bw, fx$bw2), region = fx$region, bw_labels = c("RS2", "RS4"),
-                   label_pos = "strip", label_color = c("#1F77B4", "#FF7F0E"))
+                   bw_label_pos = "strip", bw_label_color = c("#1F77B4", "#FF7F0E"))
   b <- ggplot2::ggplot_build(p)
   txt_cols <- character()
   for (i in seq_along(p$layers)) {
