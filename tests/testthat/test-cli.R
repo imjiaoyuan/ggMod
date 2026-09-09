@@ -307,3 +307,29 @@ test_that("ggMod_cli enrich --ai without a key fails cleanly after the tables", 
   # tables written before the AI step still exist
   expect_true(file.exists(paste0(stem, "_gene_targets.tsv")))
 })
+
+test_that("parse_ylim_flag handles global and per-track forms", {
+  # global 'min,max' stays numeric
+  expect_equal(parse_ylim_flag(c("0", "100")), c(0, 100))
+  expect_equal(parse_ylim_flag(c("-0.05", "0.6")), c(-0.05, 0.6))
+  expect_null(parse_ylim_flag(NULL))
+  # per-track 'label:min-max' entries become a named list
+  out <- parse_ylim_flag(c("TU_RNA_TU:0-10", "TU_Pacbio_TU:0-100"))
+  expect_type(out, "list")
+  expect_equal(out$TU_RNA_TU, c(0, 10))
+  expect_equal(out$TU_Pacbio_TU, c(0, 100))
+  # negative bounds parse
+  out <- parse_ylim_flag(c("A:-5-5"))
+  expect_equal(out$A, c(-5, 5))
+  # mixed forms and malformed entries are hard errors
+  expect_error(parse_ylim_flag(c("A:0-10", "5")), "not both")
+  expect_error(parse_ylim_flag(c("A:0")), "label:min-max")
+  expect_error(parse_ylim_flag(c("x", "y")), "min,max")
+})
+
+test_that("bigwig --ylim parses through to the params list", {
+  opt <- parse_flag_args(c("--ylim", "0,100"), bigwig_specs())
+  expect_equal(parse_ylim_flag(opt$ylim), c(0, 100))
+  opt <- parse_flag_args(c("--ylim", "RS2:0-10,RS8:0-100"), bigwig_specs())
+  expect_equal(parse_ylim_flag(opt$ylim)$RS8, c(0, 100))
+})

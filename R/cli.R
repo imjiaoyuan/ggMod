@@ -1325,8 +1325,9 @@ bigwig_specs <- function() {
       "Output as SVG",
       category = "Output"
     ),
-    flag_spec("--ylim", "ylim", "num_list", NULL,
-      "Y-axis range (min,max). Supports negative values",
+    flag_spec("--ylim", "ylim", "str_list", NULL,
+      paste0("Y range: 'min,max' for all tracks, or per-track ",
+             "'label:min-max' entries (comma-separated; labels = bw_labels)"),
       category = "Display"
     ),
     flag_spec("--y-scale", "y_scale", "str", "free",
@@ -1468,6 +1469,40 @@ print_bigwig_help <- function() {
 }
 
 
+#' Convert the --ylim flag value into a global pair or per-track windows
+#'
+#' \code{min,max} stays a length-2 numeric (the historical form); entries
+#' shaped \code{label:min-max} become a named list of per-track windows for
+#' \code{\link{plot_bigwig}} (labels must match \code{bw_labels}; tracks left
+#' out keep their free data-driven scale). Mixing the two forms is rejected —
+#' one or the other.
+#' @param x Character vector (comma-split flag value) or NULL.
+#' @return NULL, a numeric length 2, or a named list of length-2 numerics.
+#' @keywords internal
+parse_ylim_flag <- function(x) {
+  if (is.null(x)) return(NULL)
+  x <- trimws(x)
+  per <- grepl(":", x, fixed = TRUE)
+  if (all(per)) {
+    m <- regmatches(x, regexec("^([^:]+):(-?[0-9.eE]+)-(-?[0-9.eE]+)$", x))
+    bad <- vapply(m, length, integer(1)) != 4L
+    if (any(bad))
+      stop("Invalid --ylim entry: ", paste(x[bad], collapse = ", "),
+           " — use label:min-max (e.g. RS2:0-10)", call. = FALSE)
+    out <- lapply(m, function(g) as.numeric(g[3:4]))
+    names(out) <- vapply(m, function(g) g[2], character(1))
+    return(out)
+  }
+  if (any(per))
+    stop("--ylim must be either 'min,max' or per-track 'label:min-max' ",
+         "entries, not both", call. = FALSE)
+  v <- suppressWarnings(as.numeric(x))
+  if (length(v) != 2L || any(is.na(v)))
+    stop("Invalid --ylim: expected 'min,max' (e.g. 0,100)", call. = FALSE)
+  v
+}
+
+
 #' Parse CLI arguments for bigwig mode
 #' @param args Character vector of CLI arguments (subcommand already stripped)
 #' @return Named list for do.call(plot_bigwig, ...) + $output
@@ -1547,7 +1582,7 @@ parse_bigwig_args <- function(args) {
     theme             = opt$theme %||% "classic",
     width             = opt$width %||% 10,
     height            = opt$height,
-    ylim              = opt$ylim,
+    ylim              = parse_ylim_flag(opt$ylim),
     y_scale           = opt$y_scale %||% "free",
     highlight_region  = hr,
     highlight_color   = hc,

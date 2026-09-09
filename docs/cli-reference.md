@@ -253,7 +253,7 @@ Rscript ggMod.R bigwig --bw bw1.bw --gene NAME --gtf annot.gtf [options]
 | `--colors` | str_list | auto | Fill colours |
 | `--alpha` | num | 0.7 | Fill transparency (0–1) |
 | `--bin-size` | int | auto | Bin size (0 = full resolution) |
-| `--ylim` | num_list | auto | Y-axis range (supports negatives) |
+| `--ylim` | str_list | auto | Y range `min,max`, or per-track `label:min-max` pairs (unset tracks stay free) |
 | `--y-scale` | str | free | `free` (per-track) or `fixed` |
 | `--bw-order` | str_list | — | Signal-track display order |
 | `--x-label` | str | auto | X-axis label |

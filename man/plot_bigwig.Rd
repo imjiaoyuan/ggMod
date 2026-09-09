@@ -128,10 +128,16 @@ is given (default: 1000). Ignored when a region is supplied via
 
 \item{y_scale}{\code{"free"} (per-track) or \code{"fixed"} (shared scale).}
 
-\item{ylim}{Global Y-axis range as \code{c(min, max)}. When set, the view
-is clamped to exactly this window in every track (both \code{"free"} and
-\code{"fixed"} \code{y_scale}); data outside the range is clipped.
-Supports negative values.}
+\item{ylim}{Y-axis range. A length-2 numeric \code{c(min, max)} sets one
+shared window for every track (the view is clamped to it; negative values
+supported). A list sets per-track windows instead: unnamed elements map
+positionally onto the tracks in display order, or name them by
+\code{bw_labels} — \code{list(RNA = c(0, 10), Pacbio = c(0, 100))} caps
+two tracks while unlisted ones keep their free data-driven scale.
+Per-track windows imply \code{y_scale = "free"} (a warning is issued when
+\code{"fixed"}); windowed tracks report their window in the
+\code{show_ylim} range text. Not supported with \code{bw_ht} tiles
+(warns and is ignored).}
 
 \item{ylim_pos_ratio}{X,Y position of y-axis range text as fraction of
 panel (default: \code{c(0.01, 0.8)}).}

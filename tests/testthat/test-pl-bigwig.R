@@ -324,3 +324,103 @@ test_that("renamed/removed plot_bigwig params redirect with a warning", {
   # missing window errors
   expect_error(plot_bigwig(fx$bw[1], show_gene_track = FALSE), "Region")
 })
+
+# ---- per-track ylim windows (26-9-9) ------------------------------------
+
+test_that("normalize_ylim_windows handles global, positional and named forms", {
+  labs <- c("A", "B", "C")
+  # global pair -> identical window everywhere
+  w <- normalize_ylim_windows(c(0, 100), labs)
+  expect_equal(w, list(A = c(0, 100), B = c(0, 100), C = c(0, 100)))
+  # unnamed list -> positional (length 1 recycles, length n maps)
+  expect_equal(normalize_ylim_windows(list(c(0, 10)), labs)$B, c(0, 10))
+  expect_equal(normalize_ylim_windows(list(c(0, 10), c(0, 20), c(0, 30)), labs),
+               list(A = c(0, 10), B = c(0, 20), C = c(0, 30)))
+  # named list -> targeted, unlisted tracks stay free (NULL)
+  w <- normalize_ylim_windows(list(A = c(0, 10), C = c(0, 100)), labs)
+  expect_equal(w$A, c(0, 10)); expect_null(w$B); expect_equal(w$C, c(0, 100))
+  # NULL -> all free
+  expect_null(normalize_ylim_windows(NULL, labs)$A)
+  # validation: bad window, wrong length, unknown label
+  expect_error(normalize_ylim_windows(c(10, 0), labs), "min < max")
+  expect_error(normalize_ylim_windows(c(0, 1, 2), labs), "length 2")
+  expect_error(normalize_ylim_windows(list(c(0, 1), c(0, 2)), labs),
+               "one c\\(min, max\\) per track")
+  expect_error(normalize_ylim_windows(list("a", "b"), labs), "numeric")
+  expect_warning(normalize_ylim_windows(list(Z = c(0, 5)), labs), "Z")
+})
+
+test_that("per-track ylim windows stretch each facet to its own range", {
+  fx <- bigwig_bedlink_fixtures()
+  skip_if(is.null(fx), "bigwig/bed test data not available")
+  labs <- c("RS2", "RS4", "RS8")
+  panels <- plot_bigwig(
+    fx$bw, region = fx$region, bw_labels = labs,
+    show_gene_track = FALSE, .return_panels = TRUE,
+    ylim = list(RS2 = c(0, 10), RS4 = c(0, 10), RS8 = c(0, 100)))
+  # free facets in file order: panels 1..3 = RS2/RS4/RS8
+  yr <- lapply(ggplot2::ggplot_build(panels$signal)$layout$panel_params,
+               function(pp) range(pp$y.range))
+  expect_equal(yr[[1]], c(0, 10))
+  expect_equal(yr[[2]], c(0, 10))
+  expect_equal(yr[[3]], c(0, 100))
+  # overflowing signal is clamped inside each window (ribbon layer 1)
+  d <- ggplot2::ggplot_build(panels$signal)$data[[1]]
+  ymax_by_panel <- tapply(d$ymax, d$PANEL, max)
+  expect_lte(ymax_by_panel[[1]], 10)
+  expect_lte(ymax_by_panel[[3]], 100)
+  # show_ylim text reports the windows, not the data range: the GeomText
+  # layers carry a `label` column in the built data
+  built <- ggplot2::ggplot_build(panels$signal)
+  all_labels <- unlist(lapply(built$data,
+    function(d) if ("label" %in% names(d)) d$label else NULL))
+  expect_true("[0-10]" %in% all_labels)
+  expect_true("[0-100]" %in% all_labels)
+})
+
+test_that("partial windows leave unlisted tracks on their free scale", {
+  fx <- bigwig_bedlink_fixtures()
+  skip_if(is.null(fx), "bigwig/bed test data not available")
+  labs <- c("RS2", "RS4", "RS8")
+  panels <- plot_bigwig(
+    fx$bw, region = fx$region, bw_labels = labs,
+    show_gene_track = FALSE, .return_panels = TRUE,
+    ylim = list(RS2 = c(0, 5)))   # RS4/RS8 free
+  yr <- lapply(ggplot2::ggplot_build(panels$signal)$layout$panel_params,
+               function(pp) range(pp$y.range))
+  expect_equal(yr[[1]], c(0, 5))
+  # free tracks are NOT pinned to 5 (their data max exceeds it in this region)
+  expect_gt(yr[[2]][2], 5)
+  expect_gt(yr[[3]][2], 5)
+})
+
+test_that("unnamed per-track list maps positionally", {
+  fx <- bigwig_bedlink_fixtures()
+  skip_if(is.null(fx), "bigwig/bed test data not available")
+  labs <- c("RS2", "RS4", "RS8")
+  panels <- plot_bigwig(
+    fx$bw, region = fx$region, bw_labels = labs,
+    show_gene_track = FALSE, .return_panels = TRUE,
+    ylim = list(c(0, 4), c(0, 8), c(0, 12)))
+  yr <- lapply(ggplot2::ggplot_build(panels$signal)$layout$panel_params,
+               function(pp) range(pp$y.range))
+  expect_equal(vapply(yr, function(r) r[2], numeric(1)), c(4, 8, 12))
+})
+
+test_that("per-track ylim overrides y_scale fixed and bw_ht with warnings", {
+  fx <- bigwig_bedlink_fixtures()
+  skip_if(is.null(fx), "bigwig/bed test data not available")
+  # differing windows over two tracks => per-track mode
+  expect_warning(
+    p <- plot_bigwig(fx$bw[1:2], region = fx$region, show_gene_track = FALSE,
+                     ylim = list(c(0, 10), c(0, 20)), y_scale = "fixed"),
+    "free")
+  expect_warning(
+    p <- plot_bigwig(fx$bw[1:2], region = fx$region, show_gene_track = FALSE,
+                     bw_ht = TRUE, ylim = list(c(0, 10), c(0, 20))),
+    "bw_ht")
+  # global numeric ylim keeps the historical single coord window
+  p <- plot_bigwig(fx$bw[1], region = fx$region, show_gene_track = FALSE,
+                   ylim = c(-2, 20))
+  expect_s3_class(p, "ggplot")
+})

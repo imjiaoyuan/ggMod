@@ -425,6 +425,7 @@ save_plot(plot_bigwig(M$bw1, region = BW_REGION, bw_labels = "RS2", bw_ht = TRUE
 save_plot(plot_bigwig(c(M$bw1, M$bw2, M$bw3), region = BW_REGION, bw_labels = c("RS2", "RS4", "RS8"), back_color = TRUE, back_alpha = 0.4, y_scale = "free", bw_space = 0.3, base_size = 9), "output/mouse/bigwig_backcolor_free.pdf")
 save_plot(plot_bigwig(M$bw1, region = BW_REGION, bw_labels = "RS2", bw_label_pos = "inside", bw_label_color = "#E41A1C", show_ylim = TRUE, ylim_pos_ratio = 0.95), "output/mouse/bigwig_inside_label.pdf")
 save_plot(plot_bigwig(c(M$bw1, M$bw2, M$bw3), region = BW_REGION, bw_labels = c("RS2", "RS4", "RS8"), y_scale = "fixed", ylim = c(-2, 20), bw_label_pos = "strip"), "output/mouse/bigwig_fixed_ylim.pdf")
+save_plot(plot_bigwig(c(M$bw1, M$bw2, M$bw3), region = BW_REGION, bw_labels = c("RS2", "RS4", "RS8"), ylim = list(RS2 = c(0, 10), RS4 = c(0, 10), RS8 = c(0, 100))), "output/mouse/bigwig_pertrack_ylim.pdf")
 save_plot(plot_bigwig(M$bw1, region = BW_REGION, bw_labels = "RS2", highlight_region = "85030000-85040000", highlight_color = "#FFE066", highlight_alpha = 0.3), "output/mouse/bigwig_highlight.pdf")
 save_plot(plot_bigwig(M$bw1, region = BW_REGION, bw_labels = "RS2", gtf_file = M$gtf, gene = BW_GENE, upstream = 3000, downstream = 3000, gene_track_pos = "bottom", transcript_style = "expand"), "output/mouse/bigwig_gene.pdf")
 save_plot(plot_bigwig(M$bw1, region = BW_REGION, bw_labels = "RS2", x_axis_angle = 45, x_axis_pos = "bottom", x_axis_breaks = 5, x_label = "chr8"), "output/mouse/bigwig_xaxis.pdf")

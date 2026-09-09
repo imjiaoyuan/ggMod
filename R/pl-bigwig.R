@@ -227,6 +227,80 @@ build_chr_axis_panel <- function(start, end,
 }
 
 
+#' Normalise \code{ylim} into one window per track
+#'
+#' Accepts the three user forms — a global numeric \code{c(min, max)} applied
+#' to every track, an unnamed list mapping positionally onto the tracks in
+#' display order, or a named list keyed by \code{bw_labels} (tracks left
+#' unnamed keep their free data-driven scale) — and returns a named list of
+#' \code{length(bw_labels)} whose elements are either a length-2 numeric
+#' window or NULL.
+#'
+#' @param ylim Global pair, positional list, or named list (NULL → all free).
+#' @param bw_labels Track labels in display order.
+#' @param what Argument name for error messages.
+#' @return Named list (names = bw_labels) of NULL / c(min, max) windows.
+#' @keywords internal
+normalize_ylim_windows <- function(ylim, bw_labels, what = "ylim") {
+  n <- length(bw_labels)
+  if (is.null(ylim)) {
+    return(setNames(vector("list", n), bw_labels))
+  }
+  check_window <- function(w, idx) {
+    w <- suppressWarnings(as.numeric(w))
+    if (length(w) != 2L || any(!is.finite(w)) || w[1] >= w[2]) {
+      stop(what, " window ", idx, " must be c(min, max) with min < max",
+           call. = FALSE)
+    }
+    w
+  }
+  if (is.numeric(ylim)) {
+    if (length(ylim) != 2L) {
+      stop(what, ": numeric form must be length 2, c(min, max) — ",
+           "use a list for per-track windows", call. = FALSE)
+    }
+    w <- check_window(ylim, 1L)
+    return(setNames(rep(list(w), n), bw_labels))
+  }
+  if (!is.list(ylim)) {
+    stop(what, " must be c(min, max) or a list of per-track c(min, max)",
+         call. = FALSE)
+  }
+  if (any(vapply(ylim, function(x) !is.numeric(x) || length(x) != 2L,
+                 logical(1)))) {
+    stop(what, ": every list element must be a numeric c(min, max)",
+         call. = FALSE)
+  }
+  # check_window() runs over indices (for error messages) — setNames keeps
+  # the named-list form intact through the lapply
+  ylim <- setNames(lapply(seq_along(ylim), function(i) check_window(ylim[[i]], i)),
+                   names(ylim))
+  nm <- names(ylim)
+  named <- !is.null(nm) && any(nzchar(nm))
+  if (!named) {
+    if (length(ylim) == 1L) {
+      return(setNames(rep(ylim, n), bw_labels))
+    }
+    if (length(ylim) != n) {
+      stop(what, ": unnamed list needs one c(min, max) per track (got ",
+           length(ylim), ", need ", n, ")", call. = FALSE)
+    }
+    return(setNames(ylim, bw_labels))
+  }
+  if (any(!nzchar(nm))) {
+    stop(what, ": named windows must all carry a bw_labels name", call. = FALSE)
+  }
+  unknown <- setdiff(nm, bw_labels)
+  if (length(unknown) > 0L) {
+    warning(what, ": no track named ", paste(unknown, collapse = ", "),
+            " in bw_labels; ignoring its window", call. = FALSE)
+  }
+  out <- setNames(vector("list", n), bw_labels)
+  for (h in intersect(nm, bw_labels)) out[[h]] <- ylim[[h]]
+  out
+}
+
+
 #' Multi-track bigwig signal browser plot
 #'
 #' Reads one or more bigWig files and renders a stacked track view with
@@ -251,10 +325,16 @@ build_chr_axis_panel <- function(start, end,
 #'   is given (default: 1000). Ignored when a region is supplied via
 #'   \code{region}.
 #' @param y_scale \code{"free"} (per-track) or \code{"fixed"} (shared scale).
-#' @param ylim Global Y-axis range as \code{c(min, max)}. When set, the view
-#'   is clamped to exactly this window in every track (both \code{"free"} and
-#'   \code{"fixed"} \code{y_scale}); data outside the range is clipped.
-#'   Supports negative values.
+#' @param ylim Y-axis range. A length-2 numeric \code{c(min, max)} sets one
+#'   shared window for every track (the view is clamped to it; negative values
+#'   supported). A list sets per-track windows instead: unnamed elements map
+#'   positionally onto the tracks in display order, or name them by
+#'   \code{bw_labels} — \code{list(RNA = c(0, 10), Pacbio = c(0, 100))} caps
+#'   two tracks while unlisted ones keep their free data-driven scale.
+#'   Per-track windows imply \code{y_scale = "free"} (a warning is issued when
+#'   \code{"fixed"}); windowed tracks report their window in the
+#'   \code{show_ylim} range text. Not supported with \code{bw_ht} tiles
+#'   (warns and is ignored).
 #' @param ylim_pos_ratio X,Y position of y-axis range text as fraction of
 #'   panel (default: \code{c(0.01, 0.8)}).
 #' @param bw_labels Character vector of display labels (default: file basenames
@@ -803,6 +883,26 @@ plot_bigwig <- function(bw_files,
     file_levels <- bw_labels
   }
 
+  # -- Y windows: a shared pair, a positional list, or a named per-label list
+  # (see normalize_ylim_windows). global_ylim keeps the historical single
+  # coord window (identical for every track); per_track_ylim runs each facet
+  # on its own window via anchor points below.
+  ylim_windows <- normalize_ylim_windows(ylim, file_levels)
+  win_set <- !vapply(ylim_windows, is.null, logical(1))
+  global_ylim <- all(win_set) && length(unique(ylim_windows[win_set])) == 1L
+  per_track_ylim <- any(win_set) && !global_ylim
+  if (per_track_ylim && bw_ht) {
+    warning("plot_bigwig: per-track ylim is not supported with bw_ht tiles; ",
+            "ignoring the windows.")
+    ylim_windows <- setNames(vector("list", length(file_levels)), file_levels)
+    per_track_ylim <- FALSE
+  }
+  if (per_track_ylim && y_scale == "fixed") {
+    warning("plot_bigwig: per-track ylim implies y_scale = \"free\"; ",
+            "ignoring \"fixed\".")
+    y_scale <- "free"
+  }
+
   # Reconcile the query chromosome against the bigWig's actual chromosomes.
   # Handles the common Ensembl ("8") vs UCSC ("chr8") naming mismatch, which
   # otherwise silently empties the signal panel when the region comes from a GTF
@@ -886,22 +986,33 @@ plot_bigwig <- function(bw_files,
     data_min <- min(track_min, na.rm = TRUE)
     data_max <- max(track_max, na.rm = TRUE)
   }
-  if (!is.null(ylim)) {
-    # ylim is authoritative: clamp the view to exactly [ylim[1], ylim[2]]
-    y_min <- ylim[1]
-    y_max <- ylim[2]
+  if (global_ylim) {
+    # a single shared window is authoritative: clamp the view to exactly it
+    w0 <- ylim_windows[[file_levels[1]]]
+    y_min <- w0[1]
+    y_max <- w0[2]
   } else if (y_scale == "fixed") {
     y_min <- if (is.finite(data_min)) data_min else 0
     y_max <- if (is.finite(data_max) && data_max > y_min) data_max else y_min + 1
   }
 
-  # When ylim clamps the view, cap the plotted signal at the clamp window so the
-  # ribbon is truncated instead of overflowing past the limit. The coord keeps
-  # clip = "off" (in-plot / strip labels are drawn in the margin), so the coord
-  # alone cannot clip the ribbon. score_plot stays equal to score when no ylim.
+  # When a window clamps the view, cap the plotted signal at the clamp window
+  # so the ribbon is truncated instead of overflowing past the limit. coord
+  # keeps clip = "off" (in-plot / strip labels are drawn in the margin), so the
+  # coord alone cannot clip the ribbon. score_plot stays equal to score with no
+  # windows; per-track windows clamp each track to its own pair.
   bw_combined$score_plot <- bw_combined$score
-  if (!is.null(ylim)) {
+  if (global_ylim) {
     bw_combined$score_plot <- pmin(pmax(bw_combined$score_plot, y_min), y_max)
+  } else if (per_track_ylim) {
+    file_chr <- as.character(bw_combined$file)
+    for (fn in file_levels) {
+      w <- ylim_windows[[fn]]
+      if (is.null(w)) next
+      sel <- file_chr == fn
+      bw_combined$score_plot[sel] <-
+        pmin(pmax(bw_combined$score_plot[sel], w[1]), w[2])
+    }
   }
 
   # -- Resolve x_label --
@@ -980,6 +1091,23 @@ plot_bigwig <- function(bw_files,
                           scales = scales_facet)
   }
 
+  # Per-track y windows: coord_cartesian cannot limit facets individually, so
+  # invisible anchor points at each window's ends stretch the free facet scale
+  # to exactly the window (coord expand = FALSE keeps the ends exact); the
+  # per-track clamp above already truncates ribbons that overflow it.
+  if (per_track_ylim && !bw_ht) {
+    wn <- file_levels[!vapply(ylim_windows[file_levels], is.null, logical(1))]
+    anchor_df <- do.call(rbind, lapply(wn, function(fn)
+      data.frame(file = factor(fn, levels = file_levels),
+                 y = ylim_windows[[fn]], stringsAsFactors = FALSE)))
+    p_signal <- p_signal +
+      ggplot2::geom_point(
+        data = anchor_df,
+        ggplot2::aes(x = region_range[1], y = .data$y),
+        alpha = 0, size = 0, na.rm = TRUE,
+        show.legend = FALSE, inherit.aes = FALSE)
+  }
+
   # Y-axis break control for "fixed" mode (clipping via coord_cartesian below)
   if (y_scale == "fixed") {
     p_signal <- p_signal +
@@ -1044,9 +1172,19 @@ plot_bigwig <- function(bw_files,
     } else {
       NULL
     }
-    # When ylim clamps the view, anchor in-plot text to the clamp window —
-    # per_max_free may exceed ylim[2] and would otherwise render off-screen
-    free_anchor_max <- if (!is.null(ylim)) ylim[2] else per_max_free
+    # When a window clamps the view, anchor in-plot text to the clamp window —
+    # per_max_free may exceed it and would otherwise render off-screen.
+    # Per-track windows anchor their track, free tracks keep their data max.
+    free_anchor_max <- if (global_ylim) {
+      y_max
+    } else if (per_track_ylim) {
+      vapply(file_levels, function(fn) {
+        w <- ylim_windows[[fn]]
+        if (is.null(w)) per_max_free[fn] else w[2]
+      }, numeric(1))
+    } else {
+      per_max_free
+    }
   }
 
   # -- In-plot y-axis range text (show_ylim) --
@@ -1066,9 +1204,19 @@ plot_bigwig <- function(bw_files,
           size = base_size / ggplot2::.pt, hjust = 0, inherit.aes = FALSE
         )
     } else {
+      # Per-track windows display the window itself; free tracks the data
+      # range, so a track capped at 10 reads "[0-10]" not "[0-7.3]".
+      disp_min <- per_min_free
+      disp_max <- per_max_free
+      if (per_track_ylim) {
+        for (fn in file_levels) {
+          w <- ylim_windows[[fn]]
+          if (!is.null(w)) { disp_min[fn] <- w[1]; disp_max[fn] <- w[2] }
+        }
+      }
       yinfo <- data.frame(
-        label = paste0("[", round(per_min_free, 1), "-",
-                        round(per_max_free, 1), "]"),
+        label = paste0("[", round(disp_min, 1), "-",
+                        round(disp_max, 1), "]"),
         file = factor(file_levels, levels = file_levels),
         x = region_range[1] + ylim_pos_ratio[1] *
           (region_range[2] - region_range[1]),
@@ -1248,7 +1396,7 @@ plot_bigwig <- function(bw_files,
       ggplot2::xlab(x_label) else NULL) +
     ggplot2::coord_cartesian(
       xlim = c(start, end),
-      ylim = if (y_scale == "fixed" || !is.null(ylim)) c(y_min, y_max) else NULL,
+      ylim = if (y_scale == "fixed" || global_ylim) c(y_min, y_max) else NULL,
       expand = FALSE, clip = "off"
     ) +
     ggplot2::scale_x_continuous(
