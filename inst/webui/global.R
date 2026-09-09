@@ -85,24 +85,51 @@ theme_select <- function(id, label, choices, selected) {
               width = "100%")
 }
 
-pill_button <- function(id, label, state) {
-  actionButton(id, label,
-    class = paste("pill", if (isTRUE(state)) "on" else "off"),
-    style = "padding: 2px 8px;")
+# Mode id -> (nav label, inspector title)
+MODE_LABELS <- c(
+  locus   = "Genome Viewer",
+  bigwig  = "BigWig",
+  segmeth = "Multi-region",
+  qc      = "QC",
+  enrich  = "Analysis"
+)
+
+# Swatch colors for left-panel track rows (cycled per file index)
+DEFAULT_TRACK_COLORS <- c("#377EB8", "#E8853D", "#59A14F", "#B07AA1",
+                          "#E377C2", "#E15759", "#8CD17D", "#499894")
+
+#' "50 kb" / "1 Mb" -> basepairs
+parse_span_kb <- function(x) {
+  n <- suppressWarnings(as.numeric(regmatches(x,
+    regexec("^([0-9.]+)", trimws(x)))[[1]][2]))
+  if (is.na(n)) return(50000)
+  if (grepl("Mb", x, fixed = TRUE)) n * 1e6 else n * 1e3
 }
 
-mode_button <- function(id, label, active) {
-  actionButton(id, label, class = paste("mode-btn", if (active) "active" else ""))
+#' Drop files whose basename is ticked off in the left panel. Order (and
+#' therefore track order) is the raw comma-list order — reordering is done by
+#' rewriting that list, not here.
+apply_track_off <- function(files, off) {
+  off <- off %||% character(0)
+  if (!length(files) || !length(off)) return(files)
+  files[!basename(files) %in% off]
+}
+
+#' Parallel labels/colors CSV (one entry per raw file) narrowed to the
+#' effective (off-filtered) files. Returns "" when the CSV is empty or its
+#' length does not match the raw file count (cannot be aligned -> drop).
+subset_parallel_csv <- function(csv, raw, eff) {
+  v <- split_csv(csv)
+  if (!length(v) || !length(raw) || length(v) != length(raw)) return("")
+  if (!length(eff)) return("")
+  idx <- match(basename(eff), basename(raw))
+  paste(v[idx], collapse = ",")
 }
 
 DEFAULT_REGION <- "chr19:56172382-56187168"
 MAX_CACHE_ENTRIES <- 4L   # LRU cap on in-memory parse cache (per session)
 
-# Dev convenience only: seed the path fields when the repo's test/ fixtures are
-# reachable — from a repo-root cwd (Rscript app.R) or two levels above the app
-# dir (runApp from a source checkout, where wd = inst/webui). An installed
-# package has no fixtures, so the fields start empty instead of pointing at
-# phantom paths inside the R library.
+# Dev convenience: fixture paths for the Examples modal (explicit load only).
 test_fixture <- function(...) {
   for (root in c(launch_dir(), file.path(launch_dir(), "..", ".."))) {
     p <- file.path(root, "test", ...)
@@ -110,14 +137,6 @@ test_fixture <- function(...) {
   }
   ""
 }
-DEFAULT_BAM <- test_fixture("human", "dna_bam",
-                            "MCF7_ATCC.modification_tags.caps_MM_ML.bam")
-DEFAULT_GTF <- test_fixture("human", "gtf",
-                            "Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz")
-DEFAULT_BW  <- test_fixture("human", "bigwig",
-                            "HG002_barcode01.mods.m5C.bw")
-DEFAULT_BED <- test_fixture("human", "bed",
-                            "MCF7.example.segments.bed")
 
 # ---------------------------------------------------------------------------
 # Small utilities
@@ -171,10 +190,13 @@ existing_paths <- function(x) {
 #' Returns NULL with a reason attribute when malformed.
 parse_region <- function(s) {
   bad <- function(reason) list(ok = FALSE, reason = reason)
-  if (is.null(s) || !is.character(s) || !nzchar(trimws(s))) {
+  if (is.null(s) || !is.character(s) || length(s) == 0L ||
+      !nzchar(trimws(s))) {
     return(bad("Region is empty. Expected chr:start-end (e.g. chr19:56172382-56187168)"))
   }
   s <- trimws(s)
+  # accept comma-grouped coordinates (chr19:56,172,382-56,187,168)
+  s <- gsub("[[:space:],]", "", s)
   m <- regmatches(s, regexec("^([A-Za-z0-9_.]+):([0-9]+)-([0-9]+)$", s))[[1]]
   if (length(m) != 4L) {
     return(bad("[ERR: Invalid format. Expected chr:start-end (e.g. chr19:56172382-56187168)]"))
@@ -651,6 +673,10 @@ run_segmeth_mode <- function(s) {
                 elapsed_ms = now_ms() - t0))
   }
   mods <- if (nzchar(s$mods %||% "")) strsplit(s$mods, ",")[[1]] else NULL
+  if (length(s$bam_files) == 0) {
+    return(list(status = "NO_INPUT", msg = "[ERROR: No BAM files provided]",
+                result = NULL, elapsed_ms = now_ms() - t0))
+  }
   chunk <- capture_msgs({
     ggMod::run_segmeth(
       bam_paths = s$bam_files,
@@ -1020,9 +1046,11 @@ build_code <- function(mode, s) {
 # ---------------------------------------------------------------------------
 
 default_state <- function() {
+  # Fields start EMPTY: no implicit test-data loading (explicit loads go
+  # through the Examples modal, see example_state() below).
   list(
     locus = list(
-      bam_files = DEFAULT_BAM, gtf_file = DEFAULT_GTF,
+      bam_files = "", gtf_file = "",
       mods = "5mC", rna_mode = FALSE,
       meth_thresh = 0.8, can_thresh = 0.8, min_mapq = 0L,
       motif = "", smooth_func = "hanning", smooth_window_size = 100,
@@ -1033,8 +1061,8 @@ default_state <- function() {
       show_ambiguous = TRUE, exon_filter = TRUE
     ),
     bigwig = list(
-      bw_files = DEFAULT_BW, bw_labels = "", bw_colors = "",
-      gtf_file = DEFAULT_GTF, theme = "classic", heatmap = FALSE,
+      bw_files = "", bw_labels = "", bw_colors = "",
+      gtf_file = "", theme = "classic", heatmap = FALSE,
       y_scale = "free", show_gene_track = TRUE, show_ylim = TRUE,
       utr_height_ratio = 0.5, bin_size = NA_real_,
       bed_files = "", bed_labels = "", bed_colors = "",
@@ -1046,25 +1074,54 @@ default_state <- function() {
       ht_pos = "right"
     ),
     segmeth = list(
-      bam_files = DEFAULT_BAM,
-      intervals_bed = DEFAULT_BED,
+      bam_files = "",
+      intervals_bed = "",
       mods = "5mC", rna_mode = FALSE,
       meth_thresh = 0.8, can_thresh = 0.8,
       predict_dmr = FALSE, dmr_minreads = 8L, dmr_minratio = 0.05,
       dmr_maxoverlap = 0.15, dmr_mindiff = 0.3
     ),
     enrich = list(
-      enr_regions = "", enr_gtf = DEFAULT_GTF, enr_cpg = "", enr_bg = "",
+      enr_regions = "", enr_gtf = "", enr_cpg = "", enr_bg = "",
       enr_display = "features", enr_upkb = 5, enr_downkb = 1, enr_topn = 15,
       enr_species = "", enr_genome = "mm10",
       enr_go = FALSE, enr_kegg = FALSE, enr_great = FALSE, enr_ai = FALSE,
       enr_ai_provider = "anthropic", enr_ai_model = ""
     ),
     qc = list(
-      qc_bam = DEFAULT_BAM, max_reads = 20000L, qc_plot = "composition",
+      qc_bam = "", max_reads = 20000L, qc_plot = "composition",
       qc_chrom = "", bin_width = 1e5, rna_mode = FALSE
     )
   )
+}
+
+#' Fixture-seeded state for the Examples modal (explicit load only — the app
+#' itself starts with empty fields).
+example_state <- function(m) {
+  s <- default_state()[[m]]
+  if (m == "locus") {
+    s$bam_files <- test_fixture("human", "dna_bam",
+                                "MCF7_ATCC.modification_tags.caps_MM_ML.bam")
+    s$gtf_file <- test_fixture("human", "gtf",
+                               "Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz")
+  } else if (m == "bigwig") {
+    s$bw_files <- test_fixture("human", "bigwig",
+                               "HG002_barcode01.mods.m5C.bw")
+    s$gtf_file <- test_fixture("human", "gtf",
+                               "Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz")
+  } else if (m == "segmeth") {
+    s$bam_files <- test_fixture("human", "dna_bam",
+                                "MCF7_ATCC.modification_tags.caps_MM_ML.bam")
+    s$intervals_bed <- test_fixture("human", "bed",
+                                    "MCF7.example.segments.bed")
+  } else if (m == "qc") {
+    s$qc_bam <- test_fixture("human", "dna_bam",
+                             "MCF7_ATCC.modification_tags.caps_MM_ML.bam")
+  } else if (m == "enrich") {
+    s$enr_gtf <- test_fixture("human", "gtf",
+                              "Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz")
+  }
+  s
 }
 
 # ---------------------------------------------------------------------------
@@ -1083,26 +1140,35 @@ draw_plot <- function(x) {
   }
 }
 
-export_plot_file <- function(result, ext, dir, stem) {
+export_plot_file <- function(result, ext, dir, stem,
+                             width = NULL, height = NULL,
+                             dpi = NULL, bg = NULL) {
   dir.create(dir, recursive = TRUE, showWarnings = FALSE)
   file <- file.path(dir, paste0(stem, ".", ext))
-  w <- result$attrs[["w"]] %||% 10
-  h <- result$attrs[["h"]] %||% 6
+  w <- as.numeric(width) %||% result$attrs[["w"]] %||% 10
+  h <- as.numeric(height) %||% result$attrs[["h"]] %||% 6
+  if (is.na(w) || w <= 0) w <- result$attrs[["w"]] %||% 10
+  if (is.na(h) || h <= 0) h <- result$attrs[["h"]] %||% 6
+  res <- as.integer(dpi) %||% 300L
+  bgc <- bg %||% "white"
   obj <- result$object
   ok <- capture_msgs({
     if (result$kind == "grob") {
       if (identical(ext, "png")) {
-        grDevices::png(file, width = w, height = h, units = "in", res = 300)
+        grDevices::png(file, width = w, height = h, units = "in",
+                       res = res, bg = bgc)
         grid::grid.draw(obj)
         grDevices::dev.off()
       } else {
-        ggplot2::ggsave(file, plot = obj, width = w, height = h, limitsize = FALSE)
+        ggplot2::ggsave(file, plot = obj, width = w, height = h,
+                        bg = bgc, limitsize = FALSE)
       }
     } else if (identical(ext, "png")) {
       ggplot2::ggsave(file, plot = obj, width = w, height = h,
-                      dpi = 300, limitsize = FALSE)
+                      dpi = res, bg = bgc, limitsize = FALSE)
     } else {
-      ggplot2::ggsave(file, plot = obj, width = w, height = h, limitsize = FALSE)
+      ggplot2::ggsave(file, plot = obj, width = w, height = h,
+                      bg = bgc, limitsize = FALSE)
     }
   })
   if (!ok$ok) {

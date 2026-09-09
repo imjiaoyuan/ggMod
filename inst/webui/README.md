@@ -1,9 +1,8 @@
 # ggMod WebUI
 
-A minimal, dependency-light Shiny interface over the native `ggMod` R API.
+A genome-browser-style Shiny workbench over the native `ggMod` R API.
 No CLI round-trips — every action dispatches the exported ggMod functions
-in-process via `ggMod::`. Plain-text engineering-console styling: no icons,
-no shadows, no rounded corners.
+in-process via `ggMod::`.
 
 ## Launch
 
@@ -19,22 +18,43 @@ In RStudio: Addins → Start ggMod WebUI. From a source checkout:
 
 ```bash
 Rscript inst/webui/app.R
-```
-
-```r
+# or
 shiny::runApp("inst/webui")
 ```
 
 Requirements: `shiny`, `DT` (both already installed alongside the package).
 
-## What it does
+## Layout
 
-| Mode    | Native call(s) behind the button            | Output                      |
-|---------|---------------------------------------------|-----------------------------|
-| Locus   | `ggMod::plot_locus()`                        | ggplot/patchwork (canvas)   |
-| BigWig  | `ggMod::plot_bigwig()`                       | ggplot/patchwork (canvas)   |
-| SegMeth | `ggMod::run_segmeth()` (over BED intervals)  | interactive table + TSV export |
-| QC      | `read_mod_bam()` + `plot_summary_composite()` / single QC plots | composite grob (canvas) |
+```
+[ GGMOD | Genome Viewer | BigWig | Multi-region | QC | Analysis |  Help Examples Session Settings | Export png ]
+[ View by (R)Region ( )Gene  [chr19:56,172,382-56,187,168] hg38  |< < > >| (+)(-) [50 kb]  Gene [..] Up/Dn [Go] Reset ]
++----------------+----------------------------------------------------+--------------------------+
+| DATA & TRACKS  |  region · span · mode badge                        | TRACK INSPECTOR          |
+|  [+ Add Data]  |  [status banner]                                   |  Data|Scale|Appearance|  |
+|  v BAM (n)     |  [ plot / table / AI report ]                      |  Labels                  |
+|  v Tracks (6)  |  scale · coordinates footer                        +--------------------------+
+| TRACK ORDER    |                                                    | FIGURE SETTINGS          |
+|  (drag rows)   |  [R Code | Logs | Data Summary]  [Copy] [Download] |  width/height/dpi/bg     |
++----------------+----------------------------------------------------+--------------------------+
+```
+
+- **Nav tabs** = modes: Genome Viewer (`plot_locus`), BigWig (`plot_bigwig`),
+  Multi-region (`run_segmeth`), QC (`read_mod_bam` + QC composites),
+  Analysis (`annotate_regions` → enrichment → optional AI report).
+- **Left panel**: per-track checkboxes include/exclude files and toggle plot
+  panels; the track-order list drag-reorders the underlying file vectors
+  (drag restricted within a group).
+- **Toolbar**: `View by Gene` resolves a gene symbol through the configured
+  GTF (`query_gene_coords`) and jumps ±kb; the span dropdown recentres the
+  window; Go (or Ctrl+Enter) executes.
+- **Track Inspector**: all per-mode settings in four tabs (Data / Scale /
+  Appearance / Labels) with browser file-upload pairs on every path field.
+- **Figure Settings** apply to the exported file (width/height/DPI/background);
+  format sits next to the Export button (png/pdf/svg).
+- **Console**: live syntax-highlighted native `ggMod::` calls (Copy / Download
+  script), package messages under Logs, inputs + file sizes + last-run info
+  under Data Summary.
 
 ### Two-layer execution cache
 
@@ -49,43 +69,30 @@ Aesthetic-only changes (smooth kernel, window size, theme, colors, track toggles
 gene display) hit the cache and render in ~0.1–0.3 s vs. ~6 s for a first BAM
 parse. Navigating to a neighboring region on the same chromosome is also a cache
 hit — only a tiny windowed tabix file is rewritten. The cache is per-session and
-lives under `output/webui_cache/`.
+lives under `output/webui_cache/` (clear it from Settings).
 
 ### Error handling
 
 - Pre-flight validation before every run: file existence, BAM `.bai`/`.csi`
-  index, GTF index (notice only), region syntax (`chr:start-end`), `start < end`.
+  index, GTF index (notice only), region syntax (`chr:start-end`, commas
+  tolerated), `start < end`.
 - Execution errors are intercepted with `tryCatch` and re-mapped to actionable
   diagnostics in the status banner: `FILE_NOT_FOUND`, `MISSING_BAI`,
   `INVALID_FORMAT`, `START_GE_END`, zero-coverage regions, missing MM/ML tags,
-  mutually exclusive inputs.
-- Package `message()`/`warning()` output is captured and shown under the banner
-  (e.g. GTF notices, VCF counts).
+  mutually exclusive inputs. Package `message()`/`warning()` output lands in
+  the Logs tab.
 
 ### Responsive canvas
 
-- The server receives the live canvas width and viewport height from the browser
-  and sizes the render device accordingly, preserving the plot's native aspect
-  ratio (`attr(p, "width")` / `attr(p, "height")`).
-- Width ≥ 1200 px: the inspector is a fixed 280 px side panel. Below 1200 px it
-  becomes a slide-out drawer toggled with `[PANEL]`.
+- The server receives the live canvas width and viewport height from the
+  browser and sizes the render device accordingly, preserving the plot's native
+  aspect ratio (`attr(p, "width")` / `attr(p, "height")`).
+- Below 1250 px the right column becomes an overlay drawer; `+ Add Data` opens
+  it on the Data tab, the inspector `×` hides it (on wide screens it collapses
+  entirely and the canvas grows).
 
 ### Reproducibility
 
-Every control state is mirrored live in the bottom "R FUNCTION CONSOLE" as
-copy-pasteable native `ggMod::` calls — `[COPY R CODE]` puts it on the
-clipboard for batch figure generation in RStudio.
-
-## Layout recap
-
-```
-[ggMod Workbench | Mode: Locus|BigWig|SegMeth|QC | Region: chr19:... | < Step | Zoom - | Zoom + | Step > | EXECUTE | RESET | PANEL | EXPORT]
-+---------------------------------------------------------------------------------------------------+
-| [Track: Reads (ON)] [Track: Smooth (ON)] [Track: Genes (ON)] [Track: Coverage (OFF)] ...          |
-| STATUS> [OK] 1 sample(s), 612,273 call(s) on chr19 (cache) | span 14.79 kb (0.17s elapsed)        |
-| [plot output sized to container]                            |  DATA SOURCES / MODULATION & FILTER  |
-| Scale: ~1.5 kb/tick | Coordinates: chr19:56,172,382 - 56,187,168 (Span: 14.79 kb) | AESTHETICS    |
-+---------------------------------------------------------------------------------------------------+
-| > p <- ggMod::plot_locus( bam_files = "...", region = "chr19:...", mods = "5mC", ... )  [COPY]    |
-+---------------------------------------------------------------------------------------------------+
-```
+Every control state is mirrored live in the bottom "R Code" pane as
+copy-pasteable native `ggMod::` calls — Copy puts it on the clipboard,
+Download script saves a runnable `.R` file for batch figure generation.

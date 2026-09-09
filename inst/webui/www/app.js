@@ -1,7 +1,8 @@
 /* ===========================================================================
    ggMod WebUI — client-side behavior
-   Viewport capture, responsive drawer, keyboard shortcuts, clipboard copy.
-   Pure vanilla JS; no dependencies.
+   Viewport capture, tab switching, collapsible groups, drag-reorder,
+   R syntax highlighting, keyboard shortcuts, clipboard copy.
+   Pure vanilla JS; no external dependencies.
    =========================================================================== */
 
 (function () {
@@ -9,92 +10,224 @@
 
   function debounce(fn, ms) {
     var t;
-    return function () {
-      clearTimeout(t);
-      t = setTimeout(fn, ms);
-    };
+    return function () { clearTimeout(t); setTimeout(fn, ms); };
   }
 
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function $all(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+
   // --- 1. container size capture -> R (responsive render device) -----------
-  var canvasEl = document.getElementById("canvas-container");
   function reportSize() {
-    if (!canvasEl) return;
-    var w = canvasEl.clientWidth || 960;
-    var h = canvasEl.clientHeight || window.innerHeight || 900;
-    if (window.Shiny && Shiny.setInputValue) {
-      Shiny.setInputValue("vw_w", w, { priority: "event" });
-      Shiny.setInputValue("vw_h", h, { priority: "event" });
-    }
+    var el = document.getElementById("canvas-container");
+    if (!el || !window.Shiny || !Shiny.setInputValue) return;
+    Shiny.setInputValue("vw_w", el.clientWidth || 960, { priority: "event" });
+    Shiny.setInputValue("vw_h", el.clientHeight || window.innerHeight || 900, { priority: "event" });
   }
+  var canvasEl = document.getElementById("canvas-container");
   if (canvasEl && window.ResizeObserver) {
     new ResizeObserver(debounce(reportSize, 80)).observe(canvasEl);
   }
   window.addEventListener("resize", debounce(reportSize, 120));
   window.addEventListener("load", reportSize);
-  if (window.Shiny) {
-    $(document).on("shiny:connected", reportSize);
+  if (window.Shiny && window.jQuery) {
+    jQuery(document).on("shiny:connected", reportSize);
   }
 
-  // --- 2. responsive breakpoint: drawer panel below 1200px ------------------
-  function applyBreakpoint() {
-    var wide = window.innerWidth >= 1200;
-    document.body.classList.toggle("wide", wide);
-  }
-  window.addEventListener("resize", debounce(applyBreakpoint, 60));
-  applyBreakpoint();
+  // --- 2. inspector tabs / console tabs (delegated, DOM is re-rendered) -----
+  document.addEventListener("click", function (e) {
+    var tab = e.target.closest ? e.target.closest(".itab") : null;
+    if (tab) {
+      var card = tab.closest(".inspector-card");
+      $all(".itab", card).forEach(function (t) { t.classList.remove("active"); });
+      tab.classList.add("active");
+      $all(".ipane", card).forEach(function (p) {
+        p.classList.toggle("active", p.getAttribute("data-pane") === tab.getAttribute("data-pane"));
+      });
+      return;
+    }
+    var ctab = e.target.closest ? e.target.closest(".ctab") : null;
+    if (ctab) {
+      var con = ctab.closest(".console");
+      $all(".ctab", con).forEach(function (t) { t.classList.remove("active"); });
+      ctab.classList.add("active");
+      $all(".cpane", con).forEach(function (p) {
+        p.classList.toggle("active", p.id === "pane_" + ctab.getAttribute("data-pane"));
+      });
+      return;
+    }
+    // collapsible track groups
+    var head = e.target.closest ? e.target.closest(".trk-head") : null;
+    if (head) {
+      head.parentElement.classList.toggle("open");
+      return;
+    }
+  });
 
-  var panelBtn = document.getElementById("btn_panel");
-  if (panelBtn) {
-    panelBtn.addEventListener("click", function () {
-      document.body.classList.toggle("panel-open");
-    });
+  // --- 3. Add Data / inspector visibility -----------------------------------
+  function isNarrow() { return window.matchMedia("(max-width: 1249px)").matches; }
+  document.addEventListener("click", function (e) {
+    if (e.target.closest && e.target.closest("#btn_adddata")) {
+      document.body.classList.remove("noright");
+      document.body.classList.add("showright");
+      var dataTab = $('.inspector-card .itab[data-pane="data"]');
+      if (dataTab) dataTab.click();
+      reportSize();
+      return;
+    }
+    if (e.target.closest && e.target.closest("#inspector_close")) {
+      if (isNarrow()) document.body.classList.remove("showright");
+      else document.body.classList.toggle("noright");
+      setTimeout(reportSize, 260);
+    }
+  });
+
+  // --- 4. View by Region/Gene: dim the inactive control group ---------------
+  document.addEventListener("change", function (e) {
+    var t = e.target;
+    if (t && t.name === "viewby") {
+      var gene = t.value === "Gene" && t.checked;
+      var rg = $(".tb-region"), gn = $(".tb-gene");
+      if (rg) rg.classList.toggle("dim", gene);
+      if (gn) gn.classList.toggle("dim", !gene);
+    }
+  });
+
+  // --- 5. track order drag & reorder -> Shiny -------------------------------
+  var dragRow = null;
+  document.addEventListener("dragstart", function (e) {
+    var row = e.target.closest ? e.target.closest('.ord-row[draggable="true"]') : null;
+    if (!row) return;
+    dragRow = row;
+    row.classList.add("dragging");
+    try { e.dataTransfer.setData("text/plain", row.getAttribute("data-name")); } catch (err) {}
+    e.dataTransfer.effectAllowed = "move";
+  });
+  document.addEventListener("dragover", function (e) {
+    if (!dragRow) return;
+    var row = e.target.closest ? e.target.closest('.ord-row[draggable="true"]') : null;
+    if (!row || row === dragRow || row.getAttribute("data-group") !== dragRow.getAttribute("data-group")) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    var rect = row.getBoundingClientRect();
+    var before = (e.clientY - rect.top) < rect.height / 2;
+    row.parentNode.insertBefore(dragRow, before ? row : row.nextSibling);
+  });
+  document.addEventListener("drop", function (e) {
+    if (!dragRow) return;
+    e.preventDefault();
+  });
+  document.addEventListener("dragend", function () {
+    if (!dragRow) return;
+    dragRow.classList.remove("dragging");
+    dragRow = null;
+    emitOrder();
+  });
+
+  function emitOrder() {
+    var list = document.getElementById("track_order");
+    if (!list || !window.Shiny || !Shiny.setInputValue) return;
+    var first = list.querySelector('.ord-row[draggable="true"]');
+    if (!first) return;
+    var group = first.getAttribute("data-group");
+    var files = $all('.ord-row[draggable="true"]', list)
+      .filter(function (r) { return r.getAttribute("data-group") === group; })
+      .map(function (r) { return r.getAttribute("data-name"); });
+    Shiny.setInputValue("reorder",
+      JSON.stringify({ group: group, files: files }), { priority: "event" });
   }
 
-  // --- 3. Ctrl/Cmd+Enter -> EXECUTE -----------------------------------------
+  // --- 6. Ctrl/Cmd+Enter -> Go (execute) -------------------------------------
   document.addEventListener("keydown", function (e) {
     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
-      var btn = document.getElementById("btn_execute");
+      var btn = document.getElementById("btn_go");
       if (btn) { e.preventDefault(); btn.click(); }
     }
   });
 
-  // --- 4. COPY R CODE -------------------------------------------------------
-  var copyBtn = document.getElementById("btn_copy");
-  if (copyBtn) {
-    copyBtn.addEventListener("click", function () {
-      var pre = document.getElementById("code_block");
-      if (!pre) return;
-      var text = (pre.textContent || pre.innerText || "").trim();
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(
-          function () { flashCopy("copied"); },
-          function () { fallbackCopy(pre); }
-        );
-      } else {
-        fallbackCopy(pre);
-      }
+  // --- 7. COPY R CODE (delegated: survives any re-render, zero polling) -----
+  function codeText() {
+    var raw = document.getElementById("code_raw");
+    if (raw) return (raw.textContent || "").trim();
+    var pre = document.getElementById("code_block");
+    return pre ? (pre.textContent || "").trim() : "";
+  }
+  function flashCopy(msg) {
+    var b = document.getElementById("btn_copy");
+    if (!b) return;
+    var label = b.querySelector(".btn-label");
+    if (!label) return;
+    var old = label.textContent;
+    label.textContent = msg;
+    setTimeout(function () { label.textContent = old; }, 1200);
+  }
+
+  // --- 8. R syntax highlighting for the code console ------------------------
+  var TOK_RE = /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(#[^\n]*)|\b(TRUE|FALSE|NULL|NA|NA_integer_|NA_real_|NaN|Inf|function|if|else|for|while|in|repeat|next|break)\b|\b(\d+(?:\.\d+)?(?:e[+-]?\d+)?)\b|([A-Za-z_][\w.]*)::|([A-Za-z_][\w.]*)(?=\s*\()/g;
+
+  function esc(s) {
+    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+  function highlightLine(line) {
+    var out = "", last = 0, m;
+    TOK_RE.lastIndex = 0;
+    while ((m = TOK_RE.exec(line)) !== null) {
+      out += esc(line.slice(last, m.index));
+      if (m[1]) out += '<span class="tok-str">' + esc(m[1]) + "</span>";
+      else if (m[2]) out += '<span class="tok-cmt">' + esc(m[2]) + "</span>";
+      else if (m[3]) out += '<span class="tok-kw">' + esc(m[3]) + "</span>";
+      else if (m[4]) out += '<span class="tok-num">' + esc(m[4]) + "</span>";
+      else if (m[5]) out += '<span class="tok-ns">' + esc(m[5]) + "::</span>";
+      else if (m[6]) out += '<span class="tok-fn">' + esc(m[6]) + "</span>";
+      last = m.index + m[0].length;
+      if (m[0].length === 0) TOK_RE.lastIndex++;
+    }
+    out += esc(line.slice(last));
+    return out;
+  }
+
+  function renderCode() {
+    var raw = document.getElementById("code_raw");
+    var block = document.getElementById("code_block");
+    if (!raw || !block) return;
+    var text = raw.textContent || "";
+    var lines = text.replace(/\n$/, "").split("\n");
+    if (lines.length === 1 && lines[0] === "") lines = [];
+    var html = lines.map(function (l, i) {
+      return '<div class="cl"><span class="ln">' + (i + 1) +
+        '</span><span class="lc">' + (highlightLine(l) || " ") + "</span></div>";
+    }).join("");
+    block.innerHTML = html;
+  }
+  if (window.Shiny && window.jQuery) {
+    jQuery(document).on("shiny:value", function (e) {
+      if (e.target && e.target.id === "code_block") setTimeout(renderCode, 0);
     });
   }
+  window.addEventListener("load", renderCode);
 
-  function fallbackCopy(pre) {
-    var sel = window.getSelection();
-    var range = document.createRange();
-    range.selectNodeContents(pre);
-    sel.removeAllRanges();
-    sel.addRange(range);
-    try {
-      document.execCommand("copy");
-      flashCopy("copied");
-    } catch (err) { flashCopy("copy failed"); }
-    sel.removeAllRanges();
+  // --- 9. busy feedback: progress cursor while a run is executing -----------
+  var banner = document.getElementById("banner");
+  if (banner && window.MutationObserver) {
+    var syncBusy = function () {
+      document.body.classList.toggle("busy", !!banner.querySelector(".status-running"));
+    };
+    new MutationObserver(syncBusy).observe(banner,
+      { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+    syncBusy();
   }
 
-  function flashCopy(msg) {
-    if (!copyBtn) return;
-    var old = copyBtn.textContent;
-    copyBtn.textContent = "[" + msg.toUpperCase() + "]";
-    setTimeout(function () { copyBtn.textContent = old; }, 1200);
-  }
+  // --- 10. delegated Copy click ---------------------------------------------
+  document.addEventListener("click", function (e) {
+    if (!(e.target.closest && e.target.closest("#btn_copy"))) return;
+    var text = codeText();
+    if (!text) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(
+        function () { flashCopy("copied"); },
+        function () { flashCopy("copy failed"); });
+    } else { flashCopy("use Ctrl+C"); }
+  });
 
-  // (status banner colors are applied server-side via renderUI class)
+  // --- 11. keep plots sized when panels toggle --------------------------------
+  window.addEventListener("transitionend", debounce(reportSize, 60));
 })();
