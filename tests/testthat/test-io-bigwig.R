@@ -121,13 +121,13 @@ test_that("plot_bigwig_grid rejects region_colors used with bw_colors", {
   )
 })
 
-# ---- plot_bigwig regression tests (bw_label_color / ylim / x_axis_breaks) ----
+# ---- plot_bigwig regression tests (bw_label_colors / ylim / x_axis_breaks) ----
 
-test_that("bw_label_color applies distinct per-track colours in inside mode", {
+test_that("bw_label_colors applies distinct per-track colours in inside mode", {
   fx <- bigwig_fixtures()
   skip_if(is.null(fx), "bigwig/gtf test data not available")
   p <- plot_bigwig(c(fx$bw, fx$bw2), region = fx$region, bw_labels = c("RS2", "RS4"),
-                   bw_label_pos = "inside", bw_label_color = c("red", "blue"))
+                   bw_label_pos = "inside", bw_label_colors = c("red", "blue"))
   b <- ggplot2::ggplot_build(p)
   # Collect colours from GeomText layers that map a colour aesthetic (the
   # inside-label layer); the show_ylim text layer has no mapped colour.
@@ -141,13 +141,13 @@ test_that("bw_label_color applies distinct per-track colours in inside mode", {
   expect_setequal(txt_cols, c("red", "blue"))
 })
 
-test_that("bw_label_color applies distinct per-track colours in strip mode", {
+test_that("bw_label_colors applies distinct per-track colours in strip mode", {
   fx <- bigwig_fixtures()
   skip_if(is.null(fx), "bigwig/gtf test data not available")
   # strip mode: native facet strip text only carries one colour, so a manual
   # coloured-text layer must be used when >1 colour is requested.
   p <- plot_bigwig(c(fx$bw, fx$bw2), region = fx$region, bw_labels = c("RS2", "RS4"),
-                   bw_label_pos = "strip", bw_label_color = c("#1F77B4", "#FF7F0E"))
+                   bw_label_pos = "strip", bw_label_colors = c("#1F77B4", "#FF7F0E"))
   b <- ggplot2::ggplot_build(p)
   txt_cols <- character()
   for (i in seq_along(p$layers)) {
@@ -310,4 +310,47 @@ test_that("plot_bigwig renders RNA and PacBio tracks over GRCz11", {
   expect_s3_class(p, "ggplot")
   # plain ggplot or patchwork depending on panels; ggplotGrob covers both
   expect_silent(ggplot2::ggplotGrob(p))
+})
+
+# ---- Dam-treatment chrM GATC bigWigs (single-chrom mito tracks) ----
+gatc_bw_fixtures <- function() {
+  root <- "."
+  if (!file.exists(file.path(root, "test"))) root <- "../.."
+  bw <- file.path(root, "test/mouse/chrm",
+                  c("Treat2_GATC_forward.bigwig", "Treat2_GATC_reverse.bigwig"))
+  if (!all(file.exists(bw))) return(NULL)
+  list(bw = bw, region = "chrM:1-16299")
+}
+
+test_that("bigwig_chroms lists chrM for the GATC Dam-treatment tracks", {
+  fx <- gatc_bw_fixtures()
+  skip_if(is.null(fx), "chrM GATC bigwig test data not available")
+  expect_equal(bigwig_chroms(fx$bw[1]), "chrM")
+  expect_equal(bigwig_chroms(fx$bw[2]), "chrM")
+})
+
+test_that("read_bigwig reads GATC forward and reverse signal over chrM", {
+  fx <- gatc_bw_fixtures()
+  skip_if(is.null(fx), "chrM GATC bigwig test data not available")
+  fwd <- read_bigwig(fx$bw[1], "chrM", 1, 16299, bins = 200)
+  rev <- read_bigwig(fx$bw[2], "chrM", 1, 16299, bins = 200)
+  expect_equal(nrow(fwd), 200L)
+  expect_equal(nrow(rev), 200L)
+  expect_gt(max(fwd$score), 0)
+  expect_gt(max(rev$score), 0)
+  # strand-specific GATC signal: the two tracks are not the same profile
+  expect_lt(stats::cor(fwd$score, rev$score), 0.95)
+  # bins tile the region without running past its end
+  expect_equal(min(fwd$start), 1L)
+  expect_lte(max(fwd$end), 16299L)
+})
+
+test_that("read_bigwig returns binned GATC signal with the default binning", {
+  fx <- gatc_bw_fixtures()
+  skip_if(is.null(fx), "chrM GATC bigwig test data not available")
+  d <- read_bigwig(fx$bw[1], "chrM", 1, 16299)
+  expect_gt(nrow(d), 100L)
+  expect_gt(max(d$score), 0)
+  # a chromosome absent from the file warns and yields NULL
+  expect_null(suppressWarnings(read_bigwig(fx$bw[1], "chr1", 1, 1000)))
 })

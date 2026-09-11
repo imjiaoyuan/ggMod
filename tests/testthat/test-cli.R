@@ -190,8 +190,8 @@ test_that("locus specs expose ambiguous/exon-filter flags matching plot_locus", 
   new_dests <- c("show_ambiguous", "exon_filter", "amb_color", "amb_size",
                  "amb_alpha")
   expect_true(all(new_dests %in% dests))
-  # defaults: TRUE / TRUE / #999999 / NULL / 0.5
-  expect_equal(sp[[which(dests == "show_ambiguous")[1]]]$default, TRUE)
+  # defaults: FALSE / TRUE / #999999 / NULL / 0.5 (26-9-10: ambiguous off by default)
+  expect_equal(sp[[which(dests == "show_ambiguous")[1]]]$default, FALSE)
   expect_equal(sp[[which(dests == "exon_filter")]]$default, TRUE)
   expect_equal(sp[[which(dests == "amb_color")]]$default, "#999999")
   expect_equal(sp[[which(dests == "amb_size")]]$default, NULL)

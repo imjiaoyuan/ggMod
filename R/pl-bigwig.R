@@ -81,6 +81,21 @@ build_chr_axis_panel <- function(start, end,
                     cytoband$end > axis_start & cytoband$start <= axis_end, ,
                     drop = FALSE]
   if (nrow(bands) == 0L && !has_cen) return(NULL)
+  # Acrocentric / telocentric assemblies (mouse mm10, zebrafish) ship a
+  # q-arm-only cytoband table with no acen rows, because their centromere sits
+  # flush against the chromosome start. Synthesise a narrow band there so the
+  # centromere is still drawn instead of silently vanishing (mm10 cytoBand has
+  # 403 bands, all q*, and zero acen - UCSC simply omits it).
+  acrocentric <- FALSE
+  if (!has_cen && nrow(bands) > 0L && all(substr(bands$name, 1, 1) == "q")) {
+    acrocentric <- TRUE
+    cen_w <- max(0.006 * axis_span, min(bands$end[1] - bands$start[1],
+                                        0.02 * axis_span))
+    cen <- data.frame(chrom = bands$chrom[1], start = axis_start,
+                      end = axis_start + cen_w, name = "acen",
+                      gieStain = "acen", stringsAsFactors = FALSE)
+    has_cen <- TRUE
+  }
   if (has_cen) {
     cs <- min(cen$start); ce <- max(cen$end)
     cen_x <- (cs + ce) / 2
@@ -88,6 +103,8 @@ build_chr_axis_panel <- function(start, end,
     # inward-pointing tips that meet at the centromere (the acen extent
     # caps the tip so a wide centromere can't swallow an arm).
     tip_l <- min(cen_x - cs, 0.25 * (cen_x - axis_start))
+    # Acrocentric: no short arm at all - the centromere caps the left end.
+    if (acrocentric) tip_l <- 0
     tip_r <- min(ce - cen_x, 0.25 * (axis_end - ce))
     body_l_end <- cen_x - tip_l
     body_r_start <- cen_x + tip_r
@@ -347,8 +364,9 @@ normalize_ylim_windows <- function(ylim, bw_labels, what = "ylim") {
 #' @param bw_label_pos Track label display mode: \code{"strip"} (facet strip
 #'   text, default), \code{"inside"} (in-track text), or \code{"none"}.
 #'   Formerly \code{label_pos}.
-#' @param bw_label_color Track label colour (default: \code{"black"}).
-#'   Formerly \code{label_color}.
+#' @param bw_label_colors Track label colour(s) (default: \code{"black"}).
+#'   Recycled over tracks when more than one is given. Formerly
+#'   \code{label_color}.
 #' @param bw_label_pos_ratio X,Y position as fraction of panel for in-track
 #'   labels (default: \code{c(0.99, 0.8)}). Only used when
 #'   \code{bw_label_pos = "inside"}. Formerly \code{label_pos_ratio}.
@@ -488,6 +506,8 @@ normalize_ylim_windows <- function(ylim, bw_labels, what = "ylim") {
 #'   Colours/labels follow their track through the reordering.
 #' @param bed_height Rectangle height of each BED track as a fraction of a
 #'   track row (default: 0.1). Shared with \code{\link{plot_bed}}.
+#' @param bed_label_colors Gutter label colour(s) for the BED tracks.
+#'   Defaults to \code{bw_label_colors} (black).
 #' @param bed_space Vertical gap between BED track rows (default: 0.2),
 #'   analogous to \code{bw_space}.
 #' @param link_files Chromatin loops/links: file path(s), a data.frame with
@@ -513,6 +533,8 @@ normalize_ylim_windows <- function(ylim, bw_labels, what = "ylim") {
 #' @param link_linewidth Link line width (default: 0.5).
 #' @param link_arc_orient Arc opening direction: \code{"down"} (default,
 #'   arch/bead shape) or \code{"up"} (valley). See \code{\link{make_link_arcs}}.
+#' @param link_label_colors Gutter label colour(s) for the link tracks.
+#'   Defaults to \code{bw_label_colors} (black).
 #' @param link_arc_height Link arc apex height as a fraction of a track row
 #'   (default: 0.5). Clamped to stay visible.
 #' @param motif_files Motif site track(s): file path(s), a data.frame with
@@ -531,6 +553,8 @@ normalize_ylim_windows <- function(ylim, bw_labels, what = "ylim") {
 #'   (default: 0.5).
 #' @param motif_space Vertical gap between motif track rows (default: 0.2),
 #'   analogous to \code{bw_space}.
+#' @param motif_label_colors Gutter label colour(s) for the motif tracks.
+#'   Defaults to \code{bw_label_colors} (black).
 #' @param motif_strand_col Column name holding the strand (default:
 #'   \code{"strand"}); sites without this column are treated as \code{"+"}.
 #'   Set to \code{NULL} to draw one single-colour row per file (no strand
@@ -577,13 +601,13 @@ plot_bigwig <- function(bw_files,
                         downstream = 1000,
                         y_scale = c("free", "fixed"),
                         ylim = NULL,
-                        ylim_pos_ratio = c(0.01, 0.8),
+                        ylim_pos_ratio = c(0.01, 0.5),
                         bw_labels = NULL,
                         bw_colors = NULL,
                         bw_order = NULL,
                         bw_space = 0.5,
                         bw_label_pos = c("strip", "inside", "none"),
-                        bw_label_color = "black",
+                        bw_label_colors = "black",
                         bw_label_pos_ratio = c(0.99, 0.8),
                         bw_alpha = 0.7,
                         back_color = FALSE,
@@ -644,6 +668,7 @@ plot_bigwig <- function(bw_files,
                         bed_order = NULL,
                         bed_height = 0.1,
                         bed_space = 0.2,
+                        bed_label_colors = NULL,
                         link_files = NULL,
                         link_labels = NULL,
                         link_colors = NULL,
@@ -655,12 +680,14 @@ plot_bigwig <- function(bw_files,
                         link_linewidth = 0.5,
                         link_arc_orient = "down",
                         link_arc_height = 0.5,
+                        link_label_colors = NULL,
                         motif_files = NULL,
                         motif_labels = NULL,
                         motif_colors = NULL,
                         motif_height = 0.5,
                         motif_space = 0.2,
                         motif_strand_col = "strand",
+                        motif_label_colors = NULL,
                         grid = FALSE,
                         theme = c("classic", "bw", "minimal", "gray",
                                   "dark", "light", "void", "nanopre", "track"),
@@ -691,9 +718,9 @@ plot_bigwig <- function(bw_files,
       warning("`label_pos` is deprecated; use `bw_label_pos`.")
       bw_label_pos <- dots$label_pos
     }
-    if (!is.null(dots$label_color) && missing(bw_label_color)) {
-      warning("`label_color` is deprecated; use `bw_label_color`.")
-      bw_label_color <- dots$label_color
+    if (!is.null(dots$label_color) && missing(bw_label_colors)) {
+      warning("`label_color` is deprecated; use `bw_label_colors`.")
+      bw_label_colors <- dots$label_color
     }
     if (!is.null(dots$bw_label_pos_ratio) && missing(bw_label_pos_ratio)) {
       warning("`label_pos_ratio` is deprecated; use `bw_label_pos_ratio`.")
@@ -788,7 +815,7 @@ plot_bigwig <- function(bw_files,
       width = width, height = height,
       bw_files = bw_files, bw_labels = bw_labels, bw_colors = bw_colors,
       binSize = binSize, baseline_width = baseline_width, bw_alpha = bw_alpha,
-      x_label = x_label, bw_label_color = bw_label_color,
+      x_label = x_label, bw_label_colors = bw_label_colors,
       base_size = base_size,
       theme = theme, ylim = ylim,
       highlight_region = highlight_region, highlight_color = highlight_color,
@@ -973,8 +1000,18 @@ plot_bigwig <- function(bw_files,
   names(bw_colors) <- bw_labels
 
   # Resolve label colours uniformly
-  label_colors <- rep(bw_label_color, length.out = length(bw_files))
+  label_colors <- rep(bw_label_colors, length.out = length(bw_files))
   names(label_colors) <- bw_labels
+
+  # Gutter label colours for the annotation tracks (bed / link / motif). Each
+  # defaults to bw_label_colors (black) so the three tracks match the signal
+  # tracks unless explicitly overridden.
+  bed_label_colors   <- if (is.null(bed_label_colors)) bw_label_colors[1]
+                        else rep(bed_label_colors, length.out = max(length(bed_files), 1L))[1]
+  link_label_colors  <- if (is.null(link_label_colors)) bw_label_colors[1]
+                        else rep(link_label_colors, length.out = max(length(link_files), 1L))[1]
+  motif_label_colors <- if (is.null(motif_label_colors)) bw_label_colors[1]
+                        else rep(motif_label_colors, length.out = max(length(motif_files), 1L))[1]
 
   # Native facet strip text carries a single colour for every strip, so per-track
   # strip colours need a manual coloured-text layer (see "Multi-colour strip
@@ -1185,6 +1222,18 @@ plot_bigwig <- function(bw_files,
     } else {
       per_max_free
     }
+    # Lower edge of each track's own view. A per-track window clamps it, so
+    # in-plot text lands at the same fraction of the visible track (and thus
+    # reads as centred) instead of drifting toward the panel top.
+    disp_min_all <- per_min_free
+    disp_max_all <- per_max_free
+    if (per_track_ylim) {
+      for (fn in file_levels) {
+        w <- ylim_windows[[fn]]
+        if (!is.null(w)) { disp_min_all[fn] <- w[1]; disp_max_all[fn] <- w[2] }
+      }
+    }
+    free_anchor_base <- if (global_ylim) y_min else disp_min_all
   }
 
   # -- In-plot y-axis range text (show_ylim) --
@@ -1194,7 +1243,11 @@ plot_bigwig <- function(bw_files,
         label = paste0("[", round(y_min, 1), "-", round(y_max, 1), "]"),
         x = region_range[1] + ylim_pos_ratio[1] *
           (region_range[2] - region_range[1]),
-        y = ylim_pos_ratio[2] * (if (bw_ht) 1 else y_max),
+        # Position is a fraction of the VISIBLE window, so a clamped track
+        # (ylim = c(0, 10)) puts the text at 50 percent of that window rather
+        # than 80 percent of a data maximum that is off-screen.
+        y = ylim_pos_ratio[2] * (if (bw_ht) 1 else (y_max - y_min)) +
+          (if (bw_ht) 0 else y_min),
         stringsAsFactors = FALSE
       )
       p_signal <- p_signal +
@@ -1206,21 +1259,16 @@ plot_bigwig <- function(bw_files,
     } else {
       # Per-track windows display the window itself; free tracks the data
       # range, so a track capped at 10 reads "[0-10]" not "[0-7.3]".
-      disp_min <- per_min_free
-      disp_max <- per_max_free
-      if (per_track_ylim) {
-        for (fn in file_levels) {
-          w <- ylim_windows[[fn]]
-          if (!is.null(w)) { disp_min[fn] <- w[1]; disp_max[fn] <- w[2] }
-        }
-      }
+      disp_min <- disp_min_all
+      disp_max <- disp_max_all
       yinfo <- data.frame(
         label = paste0("[", round(disp_min, 1), "-",
                         round(disp_max, 1), "]"),
         file = factor(file_levels, levels = file_levels),
         x = region_range[1] + ylim_pos_ratio[1] *
           (region_range[2] - region_range[1]),
-        y = ylim_pos_ratio[2] * (if (bw_ht) 1 else free_anchor_max),
+        y = if (bw_ht) ylim_pos_ratio[2] else
+          ylim_pos_ratio[2] * (disp_max - disp_min) + disp_min,
         stringsAsFactors = FALSE
       )
       p_signal <- p_signal +
@@ -1244,7 +1292,7 @@ plot_bigwig <- function(bw_files,
         x = region_range[1] + label_x_ratio *
           (region_range[2] - region_range[1]),
         y = label_y_ratio * (if (bw_ht) 1 else y_max),
-        bw_label_color = label_colors[file_levels],
+        bw_label_colors = label_colors[file_levels],
         stringsAsFactors = FALSE
       )
     } else {
@@ -1254,7 +1302,7 @@ plot_bigwig <- function(bw_files,
         x = region_range[1] + label_x_ratio *
           (region_range[2] - region_range[1]),
         y = label_y_ratio * (if (bw_ht) 1 else free_anchor_max),
-        bw_label_color = label_colors[file_levels],
+        bw_label_colors = label_colors[file_levels],
         stringsAsFactors = FALSE
       )
     }
@@ -1262,7 +1310,7 @@ plot_bigwig <- function(bw_files,
       ggplot2::geom_text(
         data = labelinfo,
         ggplot2::aes(x = .data$x, y = .data$y, label = .data$label,
-                     color = .data$bw_label_color),
+                     color = .data$bw_label_colors),
         size = base_size / ggplot2::.pt, hjust = 1,
         fontface = "bold",
         show.legend = FALSE, inherit.aes = FALSE
@@ -1325,7 +1373,7 @@ plot_bigwig <- function(bw_files,
         label = file_levels,
         x = start - strip_gap_x,
         y = (y_min + y_max) / 2,
-        bw_label_color = label_colors[file_levels],
+        bw_label_colors = label_colors[file_levels],
         stringsAsFactors = FALSE
       )
     } else {
@@ -1333,8 +1381,10 @@ plot_bigwig <- function(bw_files,
         file = factor(file_levels, levels = file_levels),
         label = file_levels,
         x = start - strip_gap_x,
-        y = (per_min_free + per_max_free) / 2,
-        bw_label_color = label_colors[file_levels],
+        # Centre of each track's VISIBLE window: with per-track ylim the data
+        # range no longer matches the panel, so the label would sit off-centre.
+        y = (disp_min_all + disp_max_all) / 2,
+        bw_label_colors = label_colors[file_levels],
         stringsAsFactors = FALSE
       )
     }
@@ -1342,7 +1392,7 @@ plot_bigwig <- function(bw_files,
       ggplot2::geom_text(
         data = strip_label_info,
         ggplot2::aes(x = .data$x, y = .data$y, label = .data$label,
-                     color = .data$bw_label_color),
+                     color = .data$bw_label_colors),
         size = base_size / ggplot2::.pt, fontface = "bold",
         hjust = 1, vjust = 0.5,
         show.legend = FALSE, inherit.aes = FALSE
@@ -1373,7 +1423,7 @@ plot_bigwig <- function(bw_files,
                                          size = base_size,
                                          hjust = 1, vjust = 0.5,
                                          margin = ggplot2::margin(r = 4),
-                                         color = bw_label_color[1])
+                                         color = bw_label_colors[1])
   }
 
   # -- Region subtitle --
@@ -1597,7 +1647,7 @@ plot_bigwig <- function(bw_files,
           ggplot2::aes(x = start - strip_gap_x,
                        y = .data$y, label = .data$label),
           hjust = 1, vjust = 0.5, fontface = "bold",
-          color = bw_label_color[1],
+          color = bed_label_colors,
           size = max(base_size / ggplot2::.pt * 0.8, 1.8)
         ) +
         ggplot2::annotate(
@@ -1674,7 +1724,7 @@ plot_bigwig <- function(bw_files,
             ggplot2::aes(x = start - strip_gap_x,
                          y = .data$y, label = .data$label),
             hjust = 1, vjust = 0.5, fontface = "bold",
-            color = bw_label_color[1],
+            color = link_label_colors,
             size = max(base_size / ggplot2::.pt * 0.8, 1.8)
           ) +
           ggplot2::annotate(
@@ -1726,7 +1776,7 @@ plot_bigwig <- function(bw_files,
             ggplot2::aes(x = start - strip_gap_x,
                          y = .data$y, label = .data$label),
             hjust = 1, vjust = 0.5, fontface = "bold",
-            color = bw_label_color[1],
+            color = motif_label_colors,
             size = max(base_size / ggplot2::.pt * 0.8, 1.8)) +
           ggplot2::annotate(
             "rect", xmin = start, xmax = end, ymin = 0,

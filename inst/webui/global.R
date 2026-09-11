@@ -338,7 +338,7 @@ create_cache_manager <- function() {
       s$mods %||% "any",
       s$meth_thresh %||% "0.8",
       s$can_thresh %||% "0.8",
-      s$show_ambiguous %||% TRUE,
+      s$show_ambiguous %||% FALSE,
       parsed$chrom
     ), collapse = "\x1f")
   }
@@ -896,7 +896,7 @@ build_locus_code <- function(s) {
       "show_smoothed = TRUE",   # RNA default is off; make re-runs faithful
     if (!isTRUE(s$show_read)) "show_read_lines = FALSE",
     if (!isTRUE(s$show_canonical)) "show_canonical = FALSE",
-    if (!isTRUE(s$show_ambiguous)) "show_ambiguous = FALSE",
+    if (isTRUE(s$show_ambiguous)) "show_ambiguous = TRUE",
     if (!isTRUE(s$exon_filter)) "exon_filter = FALSE",
     if (!isTRUE(s$show_link)) "show_mod_link = FALSE",
     if (isTRUE(s$show_coverage)) "show_coverage = TRUE",
@@ -1053,12 +1053,12 @@ default_state <- function() {
       bam_files = "", gtf_file = "",
       mods = "5mC", rna_mode = FALSE,
       meth_thresh = 0.8, can_thresh = 0.8, min_mapq = 0L,
-      motif = "", smooth_func = "hanning", smooth_window_size = 100,
+      motif = "", smooth_func = "hanning", smooth_window_size = 500,
       utr_height_ratio = 0.5,
       theme = "classic", color_preset = "default",
       show_gene = TRUE, show_smoothed = TRUE, show_read = TRUE,
       show_canonical = TRUE, show_link = TRUE, show_coverage = FALSE,
-      show_ambiguous = TRUE, exon_filter = TRUE
+      show_ambiguous = FALSE, exon_filter = TRUE
     ),
     bigwig = list(
       bw_files = "", bw_labels = "", bw_colors = "",

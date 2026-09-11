@@ -354,7 +354,7 @@ locus_specs <- function() {
       category = "Basic"
     ),
 
-    flag_spec("--smooth-window-size", "smooth_window_size", "int", 100L,
+    flag_spec("--smooth-window-size", "smooth_window_size", "int", 500L,
       "Smoothing window size",
       validate = c(2, 10000), category = "Smoothing"
     ),
@@ -375,8 +375,8 @@ locus_specs <- function() {
       "Hide unmodified marks",
       category = "Smoothing"
     ),
-    flag_spec("--ambiguous", "show_ambiguous", "flag", TRUE,
-      "Keep between-threshold calls; draw them as gray dots (never counted in statistics)",
+    flag_spec("--ambiguous", "show_ambiguous", "flag", FALSE,
+      "Draw between-threshold calls as gray dots (display-only, never counted in statistics)",
       category = "Smoothing"
     ),
     flag_spec("--no-ambiguous", "show_ambiguous", "neg_flag", FALSE,
@@ -439,8 +439,16 @@ locus_specs <- function() {
       "Hide mod-space link panel",
       category = "Panels"
     ),
-    flag_spec("--skip-align-plot", "skip_align_plot", "flag", FALSE,
-      "Hide read alignment panel",
+    flag_spec("--show-mod-align", "show_mod_align", "flag", TRUE,
+      "Show the read alignment panel",
+      category = "Panels"
+    ),
+    flag_spec("--no-mod-align", "show_mod_align", "neg_flag", FALSE,
+      "Hide the read alignment panel",
+      category = "Panels"
+    ),
+    flag_spec("--skip-align-plot", "skip_align_plot", "flag", NULL,
+      "[deprecated] Hide the read alignment panel; use --no-mod-align",
       category = "Panels"
     ),
     flag_spec("--plot-coverage", "plot_coverage", "str", NULL,
@@ -1084,6 +1092,12 @@ parse_locus_args <- function(args) {
   params$ctbam_files <- ctbam_files
   params$region <- sprintf("%s:%d-%d", chrom, r_start, r_end)
   params$show_gene <- !opt$no_gene
+  # --skip-align-plot (deprecated, inverted) folds into --show-mod-align
+  if (!is.null(params$skip_align_plot)) {
+    if (isTRUE(params$skip_align_plot) && is.null(opt$show_mod_align))
+      params$show_mod_align <- FALSE
+    params$skip_align_plot <- NULL
+  }
   # Remove CLI-only keys not in plot_locus() signature
   cli_only <- c("no_gene", "min_prob",
     "bw_files", "intervals_bed", "mark_region_str",
@@ -1299,7 +1313,7 @@ bigwig_specs <- function() {
       "X-axis label",
       category = "Display"
     ),
-    flag_spec("--bw-label-color", "bw_label_color", "str_list", "black",
+    flag_spec("--bw-label-colors", "bw_label_colors", "str_list", "black",
       "Track label colour (one per track, comma-separated)",
       category = "Display"
     ),
@@ -1578,7 +1592,7 @@ parse_bigwig_args <- function(args) {
     baseline_width    = opt$baseline_width %||% 0.3,
     bw_alpha          = opt$bw_alpha %||% 0.7,
     x_label           = opt$x_label,
-    bw_label_color    = opt$bw_label_color %||% "black",
+    bw_label_colors   = opt$bw_label_colors %||% "black",
     theme             = opt$theme %||% "classic",
     width             = opt$width %||% 10,
     height            = opt$height,

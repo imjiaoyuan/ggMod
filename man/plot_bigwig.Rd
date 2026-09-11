@@ -13,13 +13,13 @@ plot_bigwig(
   downstream = 1000,
   y_scale = c("free", "fixed"),
   ylim = NULL,
-  ylim_pos_ratio = c(0.01, 0.8),
+  ylim_pos_ratio = c(0.01, 0.5),
   bw_labels = NULL,
   bw_colors = NULL,
   bw_order = NULL,
   bw_space = 0.5,
   bw_label_pos = c("strip", "inside", "none"),
-  bw_label_color = "black",
+  bw_label_colors = "black",
   bw_label_pos_ratio = c(0.99, 0.8),
   bw_alpha = 0.7,
   back_color = FALSE,
@@ -80,6 +80,7 @@ plot_bigwig(
   bed_order = NULL,
   bed_height = 0.1,
   bed_space = 0.2,
+  bed_label_colors = NULL,
   link_files = NULL,
   link_labels = NULL,
   link_colors = NULL,
@@ -91,12 +92,14 @@ plot_bigwig(
   link_linewidth = 0.5,
   link_arc_orient = "down",
   link_arc_height = 0.5,
+  link_label_colors = NULL,
   motif_files = NULL,
   motif_labels = NULL,
   motif_colors = NULL,
   motif_height = 0.5,
   motif_space = 0.2,
   motif_strand_col = "strand",
+  motif_label_colors = NULL,
   grid = FALSE,
   theme = c("classic", "bw", "minimal", "gray", "dark", "light", "void", "nanopre",
     "track"),
@@ -157,8 +160,9 @@ order (top to bottom). Formerly \code{sample_order}.}
 text, default), \code{"inside"} (in-track text), or \code{"none"}.
 Formerly \code{label_pos}.}
 
-\item{bw_label_color}{Track label colour (default: \code{"black"}).
-Formerly \code{label_color}.}
+\item{bw_label_colors}{Track label colour(s) (default: \code{"black"}).
+Recycled over tracks when more than one is given. Formerly
+\code{label_color}.}
 
 \item{bw_label_pos_ratio}{X,Y position as fraction of panel for in-track
 labels (default: \code{c(0.99, 0.8)}). Only used when
@@ -361,6 +365,9 @@ track row (default: 0.1). Shared with \code{\link{plot_bed}}.}
 \item{bed_space}{Vertical gap between BED track rows (default: 0.2),
 analogous to \code{bw_space}.}
 
+\item{bed_label_colors}{Gutter label colour(s) for the BED tracks.
+Defaults to \code{bw_label_colors} (black).}
+
 \item{link_files}{Chromatin loops/links: file path(s), a data.frame with
 \code{start}/\code{end} columns, or a list of such data.frames. Each
 input becomes its own link track row. Plain BED5 files are supported —
@@ -397,6 +404,9 @@ arch/bead shape) or \code{"up"} (valley). See \code{\link{make_link_arcs}}.}
 \item{link_arc_height}{Link arc apex height as a fraction of a track row
 (default: 0.5). Clamped to stay visible.}
 
+\item{link_label_colors}{Gutter label colour(s) for the link tracks.
+Defaults to \code{bw_label_colors} (black).}
+
 \item{motif_files}{Motif site track(s): file path(s), a data.frame with
 \code{start}/\code{end} (and optionally a strand column), or a list of
 such data.frames. Each input becomes one motif row drawn as directional
@@ -422,6 +432,9 @@ analogous to \code{bw_space}.}
 \code{"strand"}); sites without this column are treated as \code{"+"}.
 Set to \code{NULL} to draw one single-colour row per file (no strand
 split).}
+
+\item{motif_label_colors}{Gutter label colour(s) for the motif tracks.
+Defaults to \code{bw_label_colors} (black).}
 
 \item{grid}{Show panel grid lines? Default \code{FALSE}, so every theme
 (including \code{"bw"}, \code{"gray"}, \code{"light"}) renders a clean

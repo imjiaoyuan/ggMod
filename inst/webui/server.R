@@ -981,7 +981,7 @@ server <- function(input, output, session) {
       shiny::updateTextInput(session, "gtf_file", value = d$gtf_file)
       shiny::updateSelectInput(session, "mods", selected = d$mods)
       shiny::updateCheckboxInput(session, "rna_mode", value = FALSE)
-      shiny::updateCheckboxInput(session, "show_ambiguous", value = TRUE)
+      shiny::updateCheckboxInput(session, "show_ambiguous", value = FALSE)
       shiny::updateCheckboxInput(session, "exon_filter", value = TRUE)
       shiny::updateNumericInput(session, "meth_thresh", value = d$meth_thresh)
       shiny::updateNumericInput(session, "can_thresh", value = d$can_thresh)

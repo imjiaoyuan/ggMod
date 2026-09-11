@@ -6,45 +6,64 @@
 \usage{
 plot_circos_bigwig(
   bw_files,
+  gtf_file = NULL,
   region,
+  ylim = NULL,
+  y_scale = c("free", "fixed"),
   bw_labels = NULL,
   bw_colors = NULL,
-  binSize = NULL,
-  circos_type = c("histogram", "line"),
-  circos_alpha = 0.9,
-  circos_linewidth = 0.5,
-  y_scale = c("free", "fixed"),
-  ylim = NULL,
   bw_order = NULL,
-  show_ylim = TRUE,
-  inner_radius = 2,
-  ring_width = 1.2,
-  ring_gap = 0.4,
-  show_genes = TRUE,
-  gtf_file = NULL,
-  genes = NULL,
-  gene_palette = "tab10",
-  gene_color = NULL,
-  gene_ring_width = 1.2,
-  gene_ring_gap = 0.5,
-  gene_label = TRUE,
-  label_position = c("center", "radial", "none"),
-  label_colors = NULL,
   back_color = NULL,
   back_alpha = 0.15,
-  base_size = 10,
+  bw_label_pos = c("center", "radial", "none"),
+  bw_label_colors = NULL,
+  binSize = NULL,
+  show_ylim = TRUE,
+  ring_type = c("histogram", "line"),
+  ring_gap = 0.4,
+  ring_width = 1.2,
+  inner_radius = 2,
+  ring_alpha = 0.9,
+  ring_linewidth = 0.5,
+  gene_name = NULL,
+  gene_label = TRUE,
+  gene_ring_color = NULL,
+  gene_ring_palette = "tab10",
+  gene_ring_gap = 0.5,
+  gene_ring_width = 1.2,
+  gene_ring_show = TRUE,
+  bed_files = NULL,
+  bed_labels = NULL,
+  bed_colors = NULL,
+  bed_order = NULL,
+  bed_linewidth = 0.3,
+  show_bed = TRUE,
+  bed_ring_width = 0.45,
+  bed_ring_gap = 0.35,
+  bed_ring_bg = "#F2F2F2",
   theme = c("void", "bw", "minimal"),
-  plot_width = 8,
-  plot_height = 8,
+  base_size = 10,
+  width = 8,
+  height = 8,
   ...
 )
 }
 \arguments{
 \item{bw_files}{Character vector of bigWig paths.}
 
+\item{gtf_file}{Path to GTF/GFF for the gene ring. UCSC/Ensembl mito naming
+is bridged automatically (\code{chrM} matches \code{MT} records).}
+
 \item{region}{Region in \code{"chr:start-end"} format. Use the true
 chromosome span — bigWig headers may over-declare mito lengths, and a
 query running past the data silently falls back to coarser zoom bins.}
+
+\item{ylim}{Y-axis window. A length-1 value caps scores; a length-2
+\code{c(lower, upper)} window is authoritative and the rings scale to it.}
+
+\item{y_scale}{\code{"free"} (default) normalises each ring to its own
+maximum; \code{"fixed"} scales all rings by the global maximum so heights
+compare across tracks. Formerly \code{shared_scale} (logical).}
 
 \item{bw_labels}{Track labels (default: file basenames without extension).
 Formerly \code{labels}.}
@@ -52,72 +71,88 @@ Formerly \code{labels}.}
 \item{bw_colors}{Track colours (default: Set1 palette, recycled). Formerly
 \code{colors}.}
 
+\item{bw_order}{Character vector of \code{bw_labels} in desired ring display
+order (first = outermost ring). Colours follow their label.}
+
+\item{back_color}{Background shading colour (\code{NULL} = no background,
+white). One band per signal ring, as in \code{\link{plot_bigwig}}.
+\code{back_alpha} is its transparency.}
+
+\item{back_alpha}{Background shading transparency.}
+
+\item{bw_label_pos}{\code{"center"} (stacked down the circle's centre,
+default), \code{"radial"} (at the ring start angle), or \code{"none"}.
+Formerly \code{label_position}.}
+
+\item{bw_label_colors}{Label colours (default: the track colours). Formerly
+\code{label_colors}.}
+
 \item{binSize}{Aggregate to bins of this many bases before drawing
 (default: reader's 100 bp binning).}
 
-\item{circos_type}{\code{"histogram"} (filled bars) or \code{"line"}.
-Formerly \code{track_type}.}
-
-\item{circos_alpha}{Bar/line transparency. Formerly \code{track_alpha}.}
-
-\item{circos_linewidth}{Line width in \code{"line"} mode. Formerly
-\code{track_linewidth}.}
-
-\item{y_scale}{\code{"free"} (default) normalises each ring to its own
-maximum; \code{"fixed"} scales all rings by the global maximum so heights
-compare across tracks. Formerly \code{shared_scale} (logical).}
-
-\item{ylim}{Cap scores at this value before scaling.}
-
-\item{bw_order}{Character vector of \code{bw_labels} in desired ring display
-order (first = outermost ring).}
-
-\item{show_ylim}{Show each ring's maximum value at the ring start angle
+\item{show_ylim}{Show each ring's visible y-range at the ring start angle
 (default TRUE), mirroring \code{\link{plot_bigwig}}.}
 
-\item{inner_radius}{Radius of the innermost ring's inner edge.}
-
-\item{ring_width}{Radial extent each signal ring may fill.}
+\item{ring_type}{\code{"histogram"} (filled bars) or \code{"line"}.
+Formerly \code{circos_type} / \code{track_type}.}
 
 \item{ring_gap}{Radial gap between consecutive signal rings.}
 
-\item{show_genes}{Draw the gene annotation ring.}
+\item{ring_width}{Radial extent each signal ring may fill.}
 
-\item{gtf_file}{Path to GTF/GFF. UCSC/Ensembl mito naming is bridged
-automatically (\code{chrM} matches \code{MT} records).}
+\item{inner_radius}{Radius of the innermost ring's inner edge.}
 
-\item{genes}{Gene names to keep (default: all in region).}
+\item{ring_alpha}{Bar/line transparency (default 0.9). Formerly
+\code{circos_alpha} / \code{track_alpha}.}
 
-\item{gene_palette}{Qualitative palette for per-gene fills.}
+\item{ring_linewidth}{Line width in \code{"line"} mode. Formerly
+\code{circos_linewidth} / \code{track_linewidth}.}
 
-\item{gene_color}{Single fill override for every gene.}
-
-\item{gene_ring_width}{Ring height; \code{gene_ring_gap} separates it from
-the signal stack. Formerly \code{gene_height} / \code{gene_gap}.}
-
-\item{gene_ring_gap}{Radial gap between the gene ring and the signal stack.}
+\item{gene_name}{Gene names to keep (default: all in region).}
 
 \item{gene_label}{Label gene names outside the ring; genes narrower than
 1.5 percent of the region skip their label.}
 
-\item{label_position}{\code{"center"} (stacked down the circle's centre,
-default), \code{"radial"} (at the ring start angle), or \code{"none"}.}
+\item{gene_ring_color}{Single fill override for every gene.}
 
-\item{label_colors}{Label colours (default: the track colours).}
+\item{gene_ring_palette}{Qualitative palette for per-gene fills.}
 
-\item{back_color}{Background shading colour (\code{NULL} = no background,
-white). \code{back_alpha} is its transparency.}
+\item{gene_ring_gap}{Radial gap between the gene ring and the signal stack.}
 
-\item{back_alpha}{Background shading transparency.}
+\item{gene_ring_width}{Ring height. Formerly \code{gene_height}.}
 
-\item{base_size}{Base font size for all text.}
+\item{gene_ring_show}{Draw the gene annotation ring (default TRUE).}
+
+\item{bed_files}{BED file(s) drawn as an innermost annotation ring, the
+usual way to mark motif sites (e.g. GATC) inside the signal stack.}
+
+\item{bed_labels}{Track labels (default: file basenames without extension).}
+
+\item{bed_colors}{Tick colours, one per BED file (default: amber).}
+
+\item{bed_order}{Character vector of \code{bed_labels} in desired display
+order (first = outermost tick lane). Colours follow their label.}
+
+\item{bed_linewidth}{Outline width of the tick rectangles (default 0.3).}
+
+\item{show_bed}{Draw the BED ring when \code{bed_files} is supplied.}
+
+\item{bed_ring_width}{Radial extent of the BED ring.}
+
+\item{bed_ring_gap}{Gap between the BED ring and the innermost signal ring.}
+
+\item{bed_ring_bg}{Band fill behind the ticks (\code{NULL} = no band).
+Intervals narrower than 0.4 percent of the region are widened to a
+minimum visible tick.}
 
 \item{theme}{ggplot2 theme name (\code{"void"}, \code{"bw"},
 \code{"minimal"}).}
 
-\item{plot_width}{Plot width in inches.}
+\item{base_size}{Base font size for all text.}
 
-\item{plot_height}{Plot height in inches.}
+\item{width}{Plot width in inches. Formerly \code{plot_width}.}
+
+\item{height}{Plot height in inches. Formerly \code{plot_height}.}
 }
 \value{
 A ggplot object with attributes \code{width} and \code{height}.
@@ -138,15 +173,11 @@ outside the signal stack. The per-read counterpart is
 
 }
 
-\section{Ring geometry}{
-
-}
-
 \section{Gene annotation ring}{
 
 }
 
-\section{Track labels}{
+\section{BED / motif ring}{
 
 }
 
@@ -155,5 +186,5 @@ outside the signal stack. The per-read counterpart is
 }
 
 \seealso{
-[plot_circos()], [plot_bigwig()]
+[plot_circos()], [plot_bigwig()], [read_bed_annotations()]
 }

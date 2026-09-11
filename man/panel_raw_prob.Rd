@@ -14,7 +14,8 @@ panel_raw_prob(
   hilites = NULL,
   highlight_alpha = 0.25,
   stat_name = "LLR/Prob",
-  no_text = FALSE
+  no_text = FALSE,
+  raw_color = "gradient"
 )
 }
 \arguments{
@@ -27,6 +28,10 @@ panel_raw_prob(
 \item{stat_name}{Y-axis label text.}
 
 \item{no_text}{If TRUE, suppress label.}
+
+\item{raw_color}{Colour for the probability dots, or `"gradient"` for a
+diverging blue (0) to red (1) ramp keyed to the probability value
+(ggMod >= 26-9-10; the single red used to read as one value).}
 }
 \value{
 A list of ggplot2 layers.

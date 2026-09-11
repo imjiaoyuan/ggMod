@@ -51,7 +51,12 @@ M <- list(
   chrm_nc_f = "test/mouse/chrm/NC_forward.bigwig",
   chrm_nc_r = "test/mouse/chrm/NC_reverse.bigwig",
   chrm_t1_f = "test/mouse/chrm/Treat1_forward.bigwig",
-  chrm_t1_r = "test/mouse/chrm/Treat1_reverse.bigwig"
+  chrm_t1_r = "test/mouse/chrm/Treat1_reverse.bigwig",
+  # Dam (GATC) chrM tracks + the BED of every GATC motif site on mm10 chrM:
+  # the circos BED-ring case (motif ticks inside the signal stack)
+  chrm_gatc_f = "test/mouse/chrm/Treat2_GATC_forward.bigwig",
+  chrm_gatc_r = "test/mouse/chrm/Treat2_GATC_reverse.bigwig",
+  chrm_gatc_bed = "test/mouse/bed/mm10_chrM_GATC_locate.bed"
 )
 # Zebrafish GRCz11 RNA/PacBio brain-testis pools (AB/TU strains). The RNA files
 # keep ~1800 sequences behind a multi-leaf chrom B+ tree (KZ alt scaffolds),
@@ -85,6 +90,7 @@ need <- c(H$bam, H$ct, H$gtf, H$bed, H$fa, H$rna_bam, H$rna_bm, H$rna_bw,
           M$nc, M$ptfe, M$gtf, M$gtf1, M$bw1, M$bw2, M$bw3, M$bm_nc, M$bm_t1,
           H2$atcc, H2$ecacc, M$ig_nc, M$ig_t1, M$ig_t2, M$gtf_full, M$ig_bed,
           M$chrm_nc_f, M$chrm_nc_r, M$chrm_t1_f, M$chrm_t1_r,
+          M$chrm_gatc_f, M$chrm_gatc_r, M$chrm_gatc_bed,
           Z$rna_ab, Z$rna_tu, Z$pb_ab, Z$pb_tu)
 if (!all(file.exists(need)))
   stop("missing test data: ", paste(basename(need[!file.exists(need)]), collapse = ", "))
@@ -227,7 +233,7 @@ save_plot(plot_locus(rep(H$bam, 2), H_REGION, mods = "5mC", labels = c("Rep1", "
 
 ## ---- HUMAN / DNA BAM : phasing + remaining locus params ----------------------
 save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", phased = TRUE, color_by_hp = TRUE, color_by_phase = TRUE, phase_labels = c("H1", "H2"), phasediff = 0, ignore_ps = FALSE, labels = "MCF7"), "output/human/locus_phasing.pdf")
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", min_mapq = 20, min_calls_per_read = 1, min_mods_frac = 0, max_mods_frac = 1, reads_mask = NULL, ylim = c(0, 1), show_gene = TRUE, stat_name = NULL, no_text = FALSE, skip_align_plot = FALSE, plot_width = 10, plot_height = 4, max_masked_frac = 0.5, labels = "MCF7"), "output/human/locus_misc_params.pdf")
+save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", min_mapq = 20, min_calls_per_read = 1, min_mods_frac = 0, max_mods_frac = 1, reads_mask = NULL, ylim = c(0, 1), show_gene = TRUE, stat_name = NULL, no_text = FALSE, show_mod_align = TRUE, plot_width = 10, plot_height = 4, max_masked_frac = 0.5, labels = "MCF7"), "output/human/locus_misc_params.pdf")
 save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", output_csv = "output/human/locus_calls.csv", labels = "MCF7"), "output/human/locus_output_csv.pdf")
 
 ## ---- HUMAN / MCF7 ATCC vs ECACC (lowercase Mm/Ml tag BAMs) -------------------
@@ -345,7 +351,7 @@ write.table(run_segmeth(H$rna_bam, H$bed, rna_mode = TRUE, mods = "m5C", gtf_fil
 write_wgmeth(H$rna_bam, chroms = "chr19", rna_mode = TRUE, mods = "m5C", output_path = "output/human/rna_wgmeth.tsv")
 
 ## ---- HUMAN / circos (polar, single region) -----------------------------------
-save_plot(plot_circos(H$bam, H_REGION, labels = "MCF7", mods = "5mC", show_genes = TRUE, gtf_file = H$gtf, read_marker_size = 0.8, marker_alpha = 0.7), "output/human/circos.pdf")
+save_plot(plot_circos(H$bam, H_REGION, labels = "MCF7", mods = "5mC", gene_ring_show = TRUE, gtf_file = H$gtf, read_marker_size = 0.8, marker_alpha = 0.7), "output/human/circos.pdf")
 
 # ###########################################################################
 ##  MOUSE  (mm10)
@@ -423,7 +429,7 @@ save_plot(plot_bigwig(M$bw1, region = BW_REGION, bw_labels = "RS2"), "output/mou
 save_plot(plot_bigwig(c(M$bw1, M$bw2), region = BW_REGION, bw_labels = c("RS2", "RS4"), bw_colors = c("#E41A1C", "#377EB8"), bw_alpha = 0.5, binSize = 200, baseline_width = 1.5), "output/mouse/bigwig_two_styled.pdf")
 save_plot(plot_bigwig(M$bw1, region = BW_REGION, bw_labels = "RS2", bw_ht = TRUE, bw_ht_low = "#FFFFFF", bw_ht_high = "#E41A1C"), "output/mouse/bigwig_heatmap.pdf")
 save_plot(plot_bigwig(c(M$bw1, M$bw2, M$bw3), region = BW_REGION, bw_labels = c("RS2", "RS4", "RS8"), back_color = TRUE, back_alpha = 0.4, y_scale = "free", bw_space = 0.3, base_size = 9), "output/mouse/bigwig_backcolor_free.pdf")
-save_plot(plot_bigwig(M$bw1, region = BW_REGION, bw_labels = "RS2", bw_label_pos = "inside", bw_label_color = "#E41A1C", show_ylim = TRUE, ylim_pos_ratio = 0.95), "output/mouse/bigwig_inside_label.pdf")
+save_plot(plot_bigwig(M$bw1, region = BW_REGION, bw_labels = "RS2", bw_label_pos = "inside", bw_label_colors = "#E41A1C", show_ylim = TRUE, ylim_pos_ratio = 0.95), "output/mouse/bigwig_inside_label.pdf")
 save_plot(plot_bigwig(c(M$bw1, M$bw2, M$bw3), region = BW_REGION, bw_labels = c("RS2", "RS4", "RS8"), y_scale = "fixed", ylim = c(-2, 20), bw_label_pos = "strip"), "output/mouse/bigwig_fixed_ylim.pdf")
 save_plot(plot_bigwig(c(M$bw1, M$bw2, M$bw3), region = BW_REGION, bw_labels = c("RS2", "RS4", "RS8"), ylim = list(RS2 = c(0, 10), RS4 = c(0, 10), RS8 = c(0, 100))), "output/mouse/bigwig_pertrack_ylim.pdf")
 save_plot(plot_bigwig(M$bw1, region = BW_REGION, bw_labels = "RS2", highlight_region = "85030000-85040000", highlight_color = "#FFE066", highlight_alpha = 0.3), "output/mouse/bigwig_highlight.pdf")
@@ -460,11 +466,11 @@ save_plot(plot_bigwig(c(M$bw1, M$bw2, M$bw3), region = BW_PEAK_REGION, bw_labels
 # theme variants + grid control (grid defaults off -> clean blank background, like classic)
 save_plot(plot_bigwig(c(M$bw1, M$bw2, M$bw3), region = BW_REGION, bw_labels = c("RS2", "RS4", "RS8"), theme = "bw"), "output/mouse/bigwig_theme_bw.pdf")
 save_plot(plot_bigwig(c(M$bw1, M$bw2, M$bw3), region = BW_REGION, bw_labels = c("RS2", "RS4", "RS8"), theme = "bw", grid = TRUE), "output/mouse/bigwig_theme_bw_grid.pdf")
-# multi-colour track labels (per-track bw_label_color; left margin auto-widens for strip)
-save_plot(plot_bigwig(c(M$bw1, M$bw2, M$bw3), region = BW_REGION, bw_labels = c("RS2", "RS4", "RS8"), bw_label_pos = "strip", bw_label_color = c("#E41A1C", "#377EB8", "#4DAF4A")), "output/mouse/bigwig_multicolor_strip.pdf")
-save_plot(plot_bigwig(c(M$bw1, M$bw2, M$bw3), region = BW_REGION, bw_labels = c("RS2", "RS4", "RS8"), bw_label_pos = "inside", bw_label_color = c("#E41A1C", "#377EB8", "#4DAF4A")), "output/mouse/bigwig_multicolor_inside.pdf")
+# multi-colour track labels (per-track bw_label_colors; left margin auto-widens for strip)
+save_plot(plot_bigwig(c(M$bw1, M$bw2, M$bw3), region = BW_REGION, bw_labels = c("RS2", "RS4", "RS8"), bw_label_pos = "strip", bw_label_colors = c("#E41A1C", "#377EB8", "#4DAF4A")), "output/mouse/bigwig_multicolor_strip.pdf")
+save_plot(plot_bigwig(c(M$bw1, M$bw2, M$bw3), region = BW_REGION, bw_labels = c("RS2", "RS4", "RS8"), bw_label_pos = "inside", bw_label_colors = c("#E41A1C", "#377EB8", "#4DAF4A")), "output/mouse/bigwig_multicolor_inside.pdf")
 # x_label_pos: "top" promotes x_label to a centred title and drops the region subtitle; "none" hides it
-save_plot(plot_bigwig(c(M$bw1, M$bw2, M$bw3), region = BW_REGION, bw_labels = c("RS2", "RS4", "RS8"), theme = "bw", x_label = paste0(BW_REGION, "  H3K4me3"), x_label_pos = "top", bw_label_color = c("#E41A1C", "#377EB8", "#4DAF4A")), "output/mouse/bigwig_xlabel_top.pdf")
+save_plot(plot_bigwig(c(M$bw1, M$bw2, M$bw3), region = BW_REGION, bw_labels = c("RS2", "RS4", "RS8"), theme = "bw", x_label = paste0(BW_REGION, "  H3K4me3"), x_label_pos = "top", bw_label_colors = c("#E41A1C", "#377EB8", "#4DAF4A")), "output/mouse/bigwig_xlabel_top.pdf")
 save_plot(plot_bigwig(M$bw1, region = BW_REGION, bw_labels = "RS2", theme = "bw", x_label_pos = "none"), "output/mouse/bigwig_xlabel_none.pdf")
 # grid (multi-region / multi-gene)
 save_plot(plot_bigwig_grid(regions = c("chr8:84200000-84400000", BW_REGION), bw_files = c(M$bw1, M$bw2), bw_labels = c("RS2", "RS4"), ncol = 2, facet_yscale = "free", region_colors = c("#E41A1C", "#377EB8")), "output/mouse/bigwig_grid_region.pdf")
@@ -481,13 +487,19 @@ save_plot(plot_bigwig(M$bw1, region = BW_REGION, bw_labels = "RS2",
 save_plot(plot_circos_bigwig(c(M$chrm_nc_f, M$chrm_nc_r, M$chrm_t1_f, M$chrm_t1_r),
   region = "chrM:1-16299", labels = c("NC fwd", "NC rev", "Treat1 fwd", "Treat1 rev"),
   colors = c("#3B6FB6", "#D64550", "#3B6FB6", "#D64550"),
-  gtf_file = M$gtf_full, label_position = "radial"), "output/mouse/circos_bigwig_chrm.pdf")
+  gtf_file = M$gtf_full, bw_label_pos = "radial"), "output/mouse/circos_bigwig_chrm.pdf")
 # line rings on a shared scale, labels stacked in the centre, wider gaps
 save_plot(plot_circos_bigwig(c(M$chrm_nc_f, M$chrm_nc_r, M$chrm_t1_f, M$chrm_t1_r),
   region = "chrM:1-16299", labels = c("NC fwd", "NC rev", "Treat1 fwd", "Treat1 rev"),
   colors = c("#3B6FB6", "#D64550", "#3B6FB6", "#D64550"),
   track_type = "line", shared_scale = TRUE, ring_gap = 0.8,
-  gtf_file = M$gtf_full, label_position = "center"), "output/mouse/circos_bigwig_line.pdf")
+  gtf_file = M$gtf_full, bw_label_pos = "center"), "output/mouse/circos_bigwig_line.pdf")
+# Dam/GATC: signal rings + the GATC motif BED as an innermost tick ring
+save_plot(plot_circos_bigwig(c(M$chrm_gatc_f, M$chrm_gatc_r),
+  region = "chrM:1-16299", bw_labels = c("GATC fwd", "GATC rev"),
+  bw_colors = c("#D64550", "#3B6FB6"),
+  gtf_file = M$gtf_full, bed_files = M$chrm_gatc_bed, bed_labels = "GATC",
+  bw_label_pos = "radial"), "output/mouse/circos_bigwig_gatc_bed.pdf")
 
 ## ---- MOUSE / bedMethyl (modkit pileup; NC/Treat1/Treat2 over Sox17) ----------
 save_plot(plot_locus(bedmethyl_files = M$bm_nc, region = BM_REGION, mods = "5mC", gtf_file = M$gtf1, labels = "NC"), "output/mouse/bedmethyl_single.pdf")

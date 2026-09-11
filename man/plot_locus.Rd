@@ -23,11 +23,11 @@ plot_locus(
   ylim = NULL,
   show_gene = TRUE,
   gtf_file = NULL,
-  smooth_window_size = 100,
+  smooth_window_size = 500,
   smooth_window_step = 1,
   smooth_func = c("hanning", "hamming", "bartlett", "blackman", "flat"),
   show_canonical = TRUE,
-  show_ambiguous = TRUE,
+  show_ambiguous = FALSE,
   amb_color = "#999999",
   amb_size = NULL,
   amb_alpha = 0.5,
@@ -35,7 +35,7 @@ plot_locus(
   show_raw_stat = FALSE,
   show_smoothed = NULL,
   show_heatmap = FALSE,
-  skip_align_plot = FALSE,
+  show_mod_align = TRUE,
   plot_coverage = NULL,
   log_coverage = FALSE,
   show_coverage = FALSE,
@@ -147,7 +147,8 @@ plot_locus(
   coverage_ymax = NULL,
   max_masked_frac = NULL,
   rna_mode = FALSE,
-  exon_filter = TRUE
+  exon_filter = TRUE,
+  ...
 )
 }
 \arguments{
@@ -229,7 +230,7 @@ Values outside the range are clamped flat.}
 
 \item{gtf_file}{Path to GTF/GFF annotation file (auto-indexed with tabix).}
 
-\item{smooth_window_size}{Smoothing window size (default 100): the main
+\item{smooth_window_size}{Smoothing window size (default 500): the main
 smoothing-strength knob. On the BAM/extract paths the unit is mod-space
 positions (called sites), on the bedMethyl path it is a bp bin width.
 Smoothing is skipped when the window reaches the data length. If the
@@ -254,8 +255,8 @@ with equal weights in a single stage, so curves differ slightly;
 \item{show_canonical}{Show canonical (unmodified) marks.}
 
 \item{show_ambiguous}{Show between-threshold ("ambiguous") marks as small
-gray dots in the reads panel. Display-only: ambiguous calls never enter
-smoothed statistics, mod-space layout, or masking.}
+gray dots in the reads panel (default FALSE). Display-only: ambiguous
+calls never enter smoothed statistics, mod-space layout, or masking.}
 
 \item{amb_color}{Color for ambiguous marks.}
 
@@ -278,7 +279,9 @@ meaningless and DNA-only).}
 \item{show_heatmap}{When \code{TRUE}, render smoothed panel as heatmap
 (geom_tile) instead of line plot. Each sample gets a horizontal strip.}
 
-\item{skip_align_plot}{Hide read alignment panel entirely.}
+\item{show_mod_align}{Show the read alignment panel (default TRUE).
+Formerly \code{skip_align_plot} ( naming, inverted logic).
+The old name still works via \code{...} with a deprecation warning.}
 
 \item{plot_coverage}{BAM path(s) for the coverage track. Defaults to the
 sample BAMs themselves, drawing one coverage line per sample (

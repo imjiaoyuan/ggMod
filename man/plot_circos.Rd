@@ -12,9 +12,9 @@ plot_circos(
   mods = NULL,
   meth_thresh = 0.8,
   can_thresh = 0.8,
-  show_genes = TRUE,
+  gene_ring_show = TRUE,
   gtf_file = NULL,
-  genes = NULL,
+  gene_name = NULL,
   read_marker_size = 1.5,
   marker_alpha = 1,
   read_alpha = 0.4,
@@ -23,8 +23,8 @@ plot_circos(
   back_color = NULL,
   back_alpha = 0.15,
   theme = c("bw", "minimal", "void"),
-  plot_width = 8,
-  plot_height = 8,
+  width = 8,
+  height = 8,
   ...
 )
 }
@@ -45,11 +45,11 @@ plot_circos(
 
 \item{can_thresh}{Canonical base probability threshold (0-1).}
 
-\item{show_genes}{Show gene annotation ring.}
+\item{gene_ring_show}{Show gene annotation ring.}
 
 \item{gtf_file}{Path to GTF/GFF annotation file.}
 
-\item{genes}{Character vector of gene names to filter the gene ring.}
+\item{gene_name}{Character vector of gene names to filter the gene ring.}
 
 \item{read_marker_size}{Size of modification markers.}
 
@@ -70,9 +70,9 @@ transparency.}
 \item{theme}{ggplot2 theme name (\code{"bw"}, \code{"minimal"},
 \code{"void"}).}
 
-\item{plot_width}{Plot width in inches.}
+\item{width}{Plot width in inches. Formerly \code{plot_width}.}
 
-\item{plot_height}{Plot height in inches.}
+\item{height}{Plot height in inches. Formerly \code{plot_height}.}
 
 \item{...}{Additional parameters (reserved).}
 }

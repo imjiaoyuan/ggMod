@@ -109,3 +109,34 @@ test_that("pack_bed_annotations packs overlapping intervals in different rows", 
   result <- pack_bed_annotations(bed_data, region_start = 100)
   expect_true(result$ypos[1] < result$ypos[2])
 })
+
+# ---- mm10 chrM GATC motif sites (real BED3 fixture, test/ is gitignored) ----
+gatc_bed_fixture <- function() {
+  root <- "."
+  if (!file.exists(file.path(root, "test"))) root <- "../.."
+  f <- file.path(root, "test/mouse/bed/mm10_chrM_GATC_locate.bed")
+  if (!file.exists(f)) return(NULL)
+  f
+}
+
+test_that("read_bed_annotations parses the mm10 chrM GATC BED3", {
+  bed <- gatc_bed_fixture()
+  skip_if(is.null(bed), "chrM GATC BED test data not available")
+  x <- read_bed_annotations(bed, "chrM", 1, 16299)
+  expect_equal(nrow(x), 35L)
+  expect_true(all(x$chrom == "chrM"))
+  # GATC is a 3 bp motif: every site is 3 bases wide on the 1-based scale
+  expect_true(all(x$end - x$start == 2L))
+  expect_equal(min(x$start), 1890L)
+  expect_equal(max(x$end), 16183L)
+})
+
+test_that("the GATC BED honours region filtering and stays sorted", {
+  bed <- gatc_bed_fixture()
+  skip_if(is.null(bed), "chrM GATC BED test data not available")
+  sub <- read_bed_annotations(bed, "chrM", 1, 6000)
+  full <- read_bed_annotations(bed, "chrM", 1, 16299)
+  expect_lt(nrow(sub), nrow(full))
+  expect_true(all(sub$end >= 1 & sub$start <= 6000))
+  expect_false(is.unsorted(full$start))
+})

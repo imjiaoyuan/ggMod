@@ -54,7 +54,7 @@ Rscript ggMod.R <bam1,bam2,...> --gene NAME --gtf annot.gtf [options]
 | `--variants` | str | — | VCF (`.vcf.gz` + `.tbi`) for variant markers |
 | `--splitvar` | str | — | Split reads by variant allele |
 | `--min-mapq` | int | 0 | Minimum mapping quality |
-| `--ambiguous` / `--no-ambiguous` | flag | on | Keep between-threshold calls; draw them as gray dots (never counted in statistics) |
+| `--ambiguous` / `--no-ambiguous` | flag | off | Draw between-threshold calls as gray dots (display-only, never counted in statistics) |
 | `--no-exon-filter` | neg_flag | off | Disable RNA exon-only mark filtering (`--rna` + `--gtf`; gene track unaffected) |
 
 Dual-threshold filtering:
@@ -73,7 +73,7 @@ otherwise               → "ambiguous"  (gray dots; --no-ambiguous drops them;
 | `--labels` | str_list | filename | Sample labels |
 | `--colors` | str_list | auto | Sample colours |
 | `--smooth-func` | str | hanning | `hanning`/`hamming`/`bartlett`/`blackman`/`flat` |
-| `--smooth-window-size` | int | 100 | Smoothing window (mod-space positions; 2–10000) |
+| `--smooth-window-size` | int | 500 | Smoothing window (mod-space positions; 2–10000) |
 | `--smooth-window-step` | int | 1 | Window-centre spacing (`size/2` = 50% overlap) |
 | `--raw-stat` / `--no-raw-stat` | flag | off | Per-read probability panel |
 | `--no-canonical` | neg_flag | — | Hide canonical marks |
@@ -81,6 +81,7 @@ otherwise               → "ambiguous"  (gray dots; --no-ambiguous drops them;
 | `--amb-size` | num | — | Ambiguous mark size |
 | `--amb-alpha` | num | 0.5 | Ambiguous mark transparency |
 | `--mod-link` / `--no-mod-link` | flag | on | Mod-space link panel |
+| `--show-mod-align` / `--no-mod-align` | flag | on | Read alignment panel (`--skip-align-plot` deprecated, inverted) |
 | `--heatmap` / `--no-heatmap` | flag | off | Smoothed heatmap mode |
 | `--plot-coverage` | str | — | BAM path for coverage track |
 | `--log-coverage` | flag | off | Log-scale coverage |
@@ -258,7 +259,7 @@ Rscript ggMod.R bigwig --bw bw1.bw --gene NAME --gtf annot.gtf [options]
 | `--bw-order` | str_list | — | Signal-track display order |
 | `--x-label` | str | auto | X-axis label |
 | `--bw-label-pos` | str | strip | `strip`/`inside`/`none` |
-| `--bw-label-color` | str_list | black | Track label colour(s) |
+| `--bw-label-colors` | str_list | black | Track label colour(s) |
 | `--show-ylim` / `--no-show-ylim` | flag | on | Y-range text inside tracks |
 | `--back-color` / `--no-back-color` | flag | off | Per-track background shading |
 | `--back-alpha` | num | 0.15 | Background transparency |

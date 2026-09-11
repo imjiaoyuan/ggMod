@@ -52,11 +52,13 @@
 #' @param max_mods_frac Maximum fraction of modified calls per read.
 #'
 #' @section Reads panel (`panel_reads`):
-#' @param skip_align_plot Hide read alignment panel entirely.
+#' @param show_mod_align Show the read alignment panel (default TRUE).
+#'   Formerly \code{skip_align_plot} ( naming, inverted logic).
+#'   The old name still works via \code{...} with a deprecation warning.
 #' @param show_canonical Show canonical (unmodified) marks.
 #' @param show_ambiguous Show between-threshold ("ambiguous") marks as small
-#'   gray dots in the reads panel. Display-only: ambiguous calls never enter
-#'   smoothed statistics, mod-space layout, or masking.
+#'   gray dots in the reads panel (default FALSE). Display-only: ambiguous
+#'   calls never enter smoothed statistics, mod-space layout, or masking.
 #' @param amb_color Color for ambiguous marks.
 #' @param amb_size Point size for ambiguous marks (`NULL` = canonical size).
 #' @param amb_alpha Transparency for ambiguous marks.
@@ -122,7 +124,7 @@
 #'   meaningless and DNA-only).
 #' @param show_heatmap When \code{TRUE}, render smoothed panel as heatmap
 #'   (geom_tile) instead of line plot. Each sample gets a horizontal strip.
-#' @param smooth_window_size Smoothing window size (default 100): the main
+#' @param smooth_window_size Smoothing window size (default 500): the main
 #'   smoothing-strength knob. On the BAM/extract paths the unit is mod-space
 #'   positions (called sites), on the bedMethyl path it is a bp bin width.
 #'   Smoothing is skipped when the window reaches the data length. If the
@@ -371,11 +373,11 @@ plot_locus <- function(
   ylim = NULL,
   show_gene = TRUE,
   gtf_file = NULL,
-  smooth_window_size = 100,
+  smooth_window_size = 500,
   smooth_window_step = 1,
   smooth_func = c("hanning", "hamming", "bartlett", "blackman", "flat"),
   show_canonical = TRUE,
-  show_ambiguous = TRUE,
+  show_ambiguous = FALSE,
   amb_color = "#999999",
   amb_size = NULL,
   amb_alpha = 0.5,
@@ -383,7 +385,7 @@ plot_locus <- function(
   show_raw_stat = FALSE,
   show_smoothed = NULL,
   show_heatmap = FALSE,
-  skip_align_plot = FALSE,
+  show_mod_align = TRUE,
   plot_coverage = NULL,
   log_coverage = FALSE,
   show_coverage = FALSE,
@@ -494,13 +496,29 @@ plot_locus <- function(
   coverage_ymax = NULL,
   max_masked_frac = NULL,
   rna_mode = FALSE,
-  exon_filter = TRUE
+  exon_filter = TRUE,
+  ...
 ) {
   shape <- match.arg(shape)
   smooth_func <- match.arg(smooth_func)
   theme <- match.arg(theme)
   x_axis_pos <- match.arg(x_axis_position)
   duplex <- match.arg(duplex)
+
+  # `skip_align_plot` ( naming, inverted logic) redirects into
+  # `show_mod_align`. It arrives through `...` (the formal was removed, and a
+  # stray name must not partial-match the highlight_* family either).
+  dots_locus <- list(...)
+  if ("skip_align_plot" %in% names(dots_locus)) {
+    warning("`skip_align_plot` is deprecated; use `show_mod_align` ",
+            "(inverted logic: show_mod_align = FALSE hides the reads panel).")
+    show_mod_align <- !isTRUE(dots_locus$skip_align_plot)
+  }
+  unknown_dots <- setdiff(names(dots_locus), "skip_align_plot")
+  if (length(unknown_dots) > 0L) {
+    warning("Ignoring unknown plot_locus argument(s): ",
+            paste(unknown_dots, collapse = ", "))
+  }
 
   # Deprecated `highlight` must stay a named formal argument: without it, R
   # partial-matches the name against highlight_regions/highlight_color/
@@ -570,7 +588,7 @@ plot_locus <- function(
     # No per-read data: disable read-level panels (smooth + coverage + gene
     # remain). Panel-ratio logic zeroes these when their flags are off.
     if (!use_extract) {
-      skip_align_plot <- TRUE
+      show_mod_align <- FALSE
       show_mod_link <- FALSE
       show_raw_stat <- FALSE
       show_heatmap <- FALSE
@@ -1466,7 +1484,7 @@ plot_locus <- function(
   # separate BAM (then that file's basename labels the line).
   if (!use_bedmethyl) {
     coverage_data <- NULL
-    if ((show_coverage || !is.null(plot_coverage)) && !skip_align_plot) {
+    if ((show_coverage || !is.null(plot_coverage)) && !show_mod_align) {
       cover_bams <- if (!is.null(plot_coverage)) plot_coverage else bam_paths
       if (length(cover_bams) > 0) {
         cov_list <- list()
@@ -1518,7 +1536,7 @@ plot_locus <- function(
 
   ratios <- rep(0, 6)
   ratios[1] <- if (n_gene_rows > 0) min(max(0.6, n_gene_rows * 0.5), 6) else 0
-  ratios[2] <- if (!skip_align_plot) min(max(4, n_read_rows * 0.08), 30) else 0
+  ratios[2] <- if (!show_mod_align) min(max(4, n_read_rows * 0.08), 30) else 0
   ratios[3] <- if (show_mod_link) 0.8 else 0
   ratios[4] <- if (show_raw_stat) 1.5 else 0
   ratios[5] <- if (show_smoothed) max(3, n_samples * 0.8) else 0
@@ -1532,7 +1550,23 @@ plot_locus <- function(
         ri <- ri + 1
       }
     }
+  } else if (!is.null(panel_ratios)) {
+    # A matched-length vector that still does nothing reads as a bug; say why.
+    warning("panel_ratios needs at least ", sum(ratios > 0),
+            " values for the panels shown (got ", length(panel_ratios),
+            "); keeping data-driven defaults.")
   }
+
+  # Smooth-curve panels flatten visually as thin ribbons (gxh 26-9-10: the
+  # frequency band rendered visibly shallower than the requested ratio).
+  # Doubling the shown values keeps every requested proportion, at twice the
+  # absolute height per unit; user-supplied vectors already reflect the true
+  # proportions and pass through untouched.
+  if (is.null(panel_ratios)) ratios <- ratios * 2
+
+  # Physical height per ratio unit. Declared before the gene-headroom block,
+  # which is its first consumer.
+  unit_h <- 0.25
 
   # Label headroom: gene-name labels have a fixed physical size (mm) while
   # transcript rows scale with the panel, so dense gene panels otherwise draw
@@ -1547,14 +1581,14 @@ plot_locus <- function(
   if (ratios[1] > 0) {
     label_sz <- gene_label_size %||% 2.2   # headroom follows the requested size
     n_active <- sum(ratios > 0)
-    prov_total <- sum(ratios[ratios > 0]) * 0.25 + 0.06 * (n_active - 1) + 0.4
+    prov_total <- sum(ratios[ratios > 0]) * unit_h + 0.06 * (n_active - 1) + 0.4
     in_per_unit <- max(3, prov_total + 0.5) / prov_total
     gene_headroom <- min((label_sz / 25.4) * 1.6 * in_per_unit,
-                         ratios[1] * 0.25 * 0.4)
+                         ratios[1] * unit_h * 0.4)
     if (is.null(panel_ratios)) {
       need <- gene_headroom + n_gene_rows * (0.10 * in_per_unit)
-      if (need > ratios[1] * 0.25)
-        ratios[1] <- min(need / 0.25, 8)
+      if (need > ratios[1] * unit_h)
+        ratios[1] <- min(need / unit_h, 8)
     }
   }
 
@@ -1566,7 +1600,7 @@ plot_locus <- function(
   gene_lbl_auto <- 2.2
   utr_eff_locus <- utr_height_ratio
   if (ratios[1] > 0 && n_gene_rows > 0) {
-    gene_row_in <- (ratios[1] * 0.25 / n_gene_rows) * in_per_unit
+    gene_row_in <- (ratios[1] * unit_h / n_gene_rows) * in_per_unit
     gene_lbl_auto <- min(max(gene_row_in * 25.4 * 0.9, 1.2), 2.2)
     utr_mm <- gene_row_in * 25.4 * exon_height * utr_height_ratio
     if (utr_mm < 0.3)
@@ -1646,6 +1680,17 @@ plot_locus <- function(
     }
   }
   if (is.na(smax) || smax <= y_lo) smax <- y_lo + 1
+  # Axis ticks span the FULL visible window inclusive of both ends
+  # (pretty() excludes the endpoints, which used to leave a c(0, 0.6) window
+  # with no 0.60 gridline). ymin/smax drive panel_smooth()'s tick + label
+  # loop; the endpoints are drawn there too.
+  smooth_ymin <- y_lo
+  smooth_ymax <- smax
+  if (!is.null(smooth_data) && nrow(smooth_data) > 0 && is.null(ylim)) {
+    # Data-max window: round the top up to a pretty value so the label reads
+    # as an axis bound rather than a data artefact.
+    smooth_ymax <- max(1, ceiling(smax * 10) / 10)
+  }
 
   y_rawstat_base <- y_offsets[4]
   if (show_raw_stat && nrow(combined_meth) > 0 && "probability" %in% names(combined_meth)) {
@@ -1717,7 +1762,7 @@ plot_locus <- function(
   if (show_smoothed) {
     sl <- panel_smooth(smooth_data, sample_order, labels, colors,
       r_start, r_end, y_smooth_base, y_smooth_base + smoothed_h,
-      y_lo, smax, smoothed_h,
+      y_lo, smooth_ymax, smoothed_h,
       frame_xlim = eff_xlim,
       hilites = smooth_hilites, highlight_alpha = highlight_alpha,
       show_heatmap = show_heatmap,
@@ -1742,7 +1787,7 @@ plot_locus <- function(
     for (ly in ll) L[[length(L) + 1]] <- ly
   }
 
-  if (!skip_align_plot) {
+  if (!show_mod_align) {
     rl <- panel_reads(all_data, sample_order, labels, colors,
       r_start, r_end, y_reads_base, y_reads_base + reads_h, reads_h,
       frame_xlim = eff_xlim,
@@ -1867,7 +1912,7 @@ plot_locus <- function(
     if (show_smoothed)      { left_texts <- c(left_texts, ""); left_sizes <- c(left_sizes, panel_label_size) }
     if (!is.null(gene_model) && show_gene) { left_texts <- c(left_texts, "Genes"); left_sizes <- c(left_sizes, panel_label_size) }
     if (!is.null(coverage_data)) { left_texts <- c(left_texts, "Coverage"); left_sizes <- c(left_sizes, panel_label_size) }
-    if (!skip_align_plot)   { left_texts <- c(left_texts, "Reads"); left_sizes <- c(left_sizes, panel_label_size) }
+    if (!show_mod_align)   { left_texts <- c(left_texts, "Reads"); left_sizes <- c(left_sizes, panel_label_size) }
     if (show_raw_stat)      { left_texts <- c(left_texts, ""); left_sizes <- c(left_sizes, panel_label_size) }
   }
   left_margin_pt <- 12L
@@ -1890,7 +1935,7 @@ plot_locus <- function(
   right_texts <- character(0)
   right_sizes <- numeric(0)
   # Estimate right-label width: longest sample label at sample_label_size
-  if (!no_text && !skip_align_plot) {
+  if (!no_text && !show_mod_align) {
     max_lab <- if (length(labels) > 0) labels[which.max(nchar(labels))] else ""
     if (nchar(max_lab) > 0) {
       right_texts <- c(right_texts, max_lab)
@@ -2190,10 +2235,14 @@ panel_smooth <- function(smooth_data, sample_order, labels, colors,
       hl <- layer_smoothed_heatmap(smooth_data, yb, yt, sample_order = sample_order)
       for (hlayer in hl) L[[length(L) + 1]] <- hlayer
     } else {
+      # Axis ticks from the FULL window inclusive of both endpoints (inner
+      # gridlines stay strict); the endpoint labels anchor the visible range
+      # so a c(0, 0.6) window reads 0.00 ... 0.60, as the bigwig panel does.
       f_ticks <- pretty(c(ymin, smax), n = 5)
-      f_ticks <- f_ticks[f_ticks > ymin + 0.001 & f_ticks < smax - 0.001]
+      f_ticks <- f_ticks[f_ticks >= ymin - 1e-9 & f_ticks <= smax + 1e-9]
       for (ft in f_ticks) {
         fy_pos <- yb + (ft - ymin) / (smax - ymin) * smoothed_h
+        fy_pos <- pmin(yt, pmax(yb, fy_pos))
         L[[length(L) + 1]] <- ggplot2::geom_hline(yintercept = fy_pos, color = "#EEEEEE", linewidth = 0.15)
         L[[length(L) + 1]] <- ggplot2::annotate("segment",
           x = r_start - (r_end - r_start) * 0.005, xend = r_start,
@@ -2262,13 +2311,17 @@ panel_smooth <- function(smooth_data, sample_order, labels, colors,
 #' @param yb,yt Panel y bounds.
 #' @param stat_name Y-axis label text.
 #' @param no_text If TRUE, suppress label.
+#' @param raw_color Colour for the probability dots, or `"gradient"` for a
+#'   diverging blue (0) to red (1) ramp keyed to the probability value
+#'   (ggMod >= 26-9-10; the single red used to read as one value).
 #' @return A list of ggplot2 layers.
 #' @export
 #' @keywords internal
 panel_raw_prob <- function(meth_data, r_start, r_end, yb, yt,
     frame_xlim = NULL,
     hilites = NULL, highlight_alpha = 0.25,
-    stat_name = "LLR/Prob", no_text = FALSE) {
+    stat_name = "LLR/Prob", no_text = FALSE,
+    raw_color = "gradient") {
   L <- list()
 
   for (h in hilites) {
@@ -2277,20 +2330,47 @@ panel_raw_prob <- function(meth_data, r_start, r_end, yb, yt,
       fill = h$color, alpha = highlight_alpha)
   }
 
-  # Faint probability reference lines: y_rawstat maps probability 0-1 onto
-  # the yb-yt band, so the line at p sits at yb + p * (yt - yb).
-  for (p in pretty(c(0, 1), n = 4)) {
+  # Probability reference lines with axis ticks: y_rawstat maps probability
+  # 0-1 onto the yb-yt band, so the line at p sits at yb + p * (yt - yb).
+  # Ticks + small numeric labels (outside the panel, in the left margin) make
+  # the band readable as an axis rather than bare gridlines.
+  p_ticks <- pretty(c(0, 1), n = 4)
+  for (p in p_ticks) {
     L[[length(L) + 1]] <- ggplot2::geom_hline(
       yintercept = yb + p * (yt - yb),
       color = if (p == 0) "#BBBBBB" else "#EEEEEE", linewidth = 0.15)
+    L[[length(L) + 1]] <- ggplot2::annotate("segment",
+      x = r_start - (r_end - r_start) * 0.005, xend = r_start,
+      y = yb + p * (yt - yb), yend = yb + p * (yt - yb),
+      color = "#666666", linewidth = 0.25)
+    L[[length(L) + 1]] <- ggplot2::annotate("text",
+      x = r_start - (r_end - r_start) * 0.008, y = yb + p * (yt - yb),
+      label = sprintf("%.2f", p), hjust = 1, size = 2.2, color = "#333333")
   }
 
   raw_data <- meth_data[!is.na(meth_data$y_rawstat), , drop = FALSE]
   if (nrow(raw_data) > 0) {
-    L[[length(L) + 1]] <- ggplot2::geom_point(
-      data = raw_data,
-      ggplot2::aes(x = .data$pos, y = .data$y_rawstat, alpha = .data$probability),
-      size = 0.6, shape = 19, color = "#D7301F")
+    if (identical(raw_color, "gradient")) {
+      # Diverging blue (canonical/0) - red (modified/1) ramp: strong contrast
+      # so the dot colour itself carries the probability, not just its height.
+      # Colours are baked per point via I() (identity scale) because the figure's
+      # single colour aesthetic belongs to the sample legend — a ggplot colour
+      # scale here would collide with it (and a continuous one aborts the draw
+      # against the discrete sample scale).
+      ramp <- grDevices::colorRampPalette(c("#2166AC", "#F4A582", "#D7301F"))(101)
+      raw_data$dot_col <- I(ramp[pmin(101, pmax(1,
+        round(raw_data$probability * 100 + 1)))])
+      L[[length(L) + 1]] <- ggplot2::geom_point(
+        data = raw_data,
+        ggplot2::aes(x = .data$pos, y = .data$y_rawstat,
+                     color = .data$dot_col, alpha = .data$probability),
+        size = 0.6, shape = 19, show.legend = FALSE)
+    } else {
+      L[[length(L) + 1]] <- ggplot2::geom_point(
+        data = raw_data,
+        ggplot2::aes(x = .data$pos, y = .data$y_rawstat, alpha = .data$probability),
+        size = 0.6, shape = 19, color = raw_color)
+    }
   }
   L[[length(L) + 1]] <- ggplot2::annotate("rect",
     xmin = frame_xlim[1] %||% r_start, xmax = frame_xlim[2] %||% r_end,
