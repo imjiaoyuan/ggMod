@@ -4,7 +4,6 @@
 #' via linear interpolation, then stacks and averages them. Produces a 3-panel
 #' figure: mean methylation, TE structure + motifs, wiggle profiles.
 #'
-#' @section Data input:
 #' @param bam_paths Character vector of BAM file paths
 #' @param segdata_bed Path to BED3+ file with TE intervals
 #' @param ref_fasta Path to indexed reference genome FASTA
@@ -15,13 +14,11 @@
 #' @param colors Sample colors (default: auto)
 #' @param lenfrac Minimum fraction of TE length that must align (default: 0.95)
 #'
-#' @section Thresholds & filtering:
 #' @param meth_thresh Modified threshold (default: 0.8)
 #' @param can_thresh Canonical threshold (default: 0.8)
 #' @param maxelts Max elements to plot per sample (default: 50)
 #' @param minelts Min elements required per sample (default: 5)
 #'
-#' @section Smoothing & display:
 #' @param smooth_window_size Window size for smoothing (auto if NULL)
 #' @param smooth_func Window function (default: "hanning")
 #' @param palette Color palette name (default: "tab10")
@@ -29,7 +26,6 @@
 #' @param alpha Transparency for wiggle plot (default: 0.25)
 #' @param blocks_path Optional BED file for block annotations on TE structure
 #'
-#' @section Layout:
 #' @param width Plot width in inches (default: 16)
 #' @param height Plot height in inches (default: 6)
 #'

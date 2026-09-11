@@ -52,18 +52,6 @@ Reads BAM MM/ML tags genome-wide and writes per-site methylation counts
 in bedMethyl or DSS format. Uses \code{C_aggregate_mod_counts} for
 high-performance aggregation.
 }
-\section{Input}{
-
-}
-
-\section{Thresholds & filtering}{
-
-}
-
-\section{Output format}{
-
-}
-
 \seealso{
 [run_segmeth()], [read_mod_bam()], [read_rna_bam()]
 }

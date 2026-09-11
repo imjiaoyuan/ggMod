@@ -5,7 +5,6 @@
 #' in bedMethyl or DSS format. Uses \code{C_aggregate_mod_counts} for
 #' high-performance aggregation.
 #'
-#' @section Input:
 #' @param bam_path Path to a BAM file with MM/ML tags
 #' @param mods Character vector of modification types to include (NULL = all)
 #' @param chroms Character vector of chromosomes to include (NULL = all)
@@ -15,12 +14,10 @@
 #' @param gtf_file Optional bgzip+tabix GTF; when \code{rna_mode = TRUE} and
 #'   supplied, calls are filtered to exon regions before aggregation.
 #'
-#' @section Thresholds & filtering:
 #' @param meth_thresh Modified base probability threshold (default: 0.8)
 #' @param can_thresh Canonical base probability threshold (default: 0.8)
 #' @param min_coverage Minimum total calls (modified + canonical) per site
 #'
-#' @section Output format:
 #' @param window Bin width in base pairs (default: 1 = per-base)
 #' @param format Output format: "bedmethyl" or "dss"
 #' @param output_path Optional file path for output TSV. If NULL, returns data.frame.

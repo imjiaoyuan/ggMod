@@ -71,7 +71,6 @@ merge_interval_ranges <- function(df, gap = 1000) {
 #' fractions for each sample x modification combination. Uses batch C processing
 #' (\code{C_process_segmeth_batch}) for performance.
 #'
-#' @section Data input:
 #' @param bam_paths Character vector of BAM file paths
 #' @param intervals_bed Path to a BED3+ file (chrom, start, end, name, strand)
 #' @param labels Optional sample labels
@@ -79,11 +78,9 @@ merge_interval_ranges <- function(df, gap = 1000) {
 #' @param max_reads Max reads per segment (NULL = all)
 #' @param verbose Print progress (default: TRUE)
 #'
-#' @section Thresholds:
 #' @param meth_thresh Modified threshold (default: 0.8)
 #' @param can_thresh Canonical threshold (default: 0.8)
 #'
-#' @section DMR prediction:
 #' @param predict_dmr If TRUE, predict DMR status per interval using GMM
 #' @param dmr_minreads Minimum reads per group for DMR (default: 8)
 #' @param dmr_minratio Minimum group size ratio for DMR (default: 0.05)

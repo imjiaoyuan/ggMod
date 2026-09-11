@@ -1,8 +1,6 @@
 Package: ggMod
 Title: ggplot2-Based Nanopore Modification Visualization
 Version: 0.1.0
-Author: Jiaoyuan
-Maintainer: Jiaoyuan <imjiaoyuan@gmail.com>
 Authors@R: person(family = "Jiaoyuan", email = "imjiaoyuan@gmail.com", role = c("aut", "cre"))
 Description: A ggplot2-based visualization toolkit for DNA methylation
     and RNA modification landscapes, with seamless support for nanopore
@@ -20,6 +18,14 @@ Imports:
     S4Vectors (>= 0.28.0),
     scales (>= 1.2.0)
 Suggests:
+    clusterProfiler,
+    curl,
+    DT,
+    httr,
+    httr2,
+    jsonlite,
+    rGREAT,
+    shiny,
     testthat (>= 3.0.0)
 Collate:
     const.R

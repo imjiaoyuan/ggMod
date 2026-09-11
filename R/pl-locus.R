@@ -6,7 +6,6 @@
 #' multi-sample comparison, gene annotation, mod-space coordinate
 #' transformation, sliding window smoothing, and motif filtering.
 #'
-#' @section Data input:
 #' @param bam_files Character vector of BAM file paths with MM/ML tags.
 #' @param region Genomic region in `"chr:start-end"` format
 #'   (e.g. `"chr8:105535000-105650000"`).
@@ -51,7 +50,6 @@
 #' @param min_mods_frac Minimum fraction of modified calls per read.
 #' @param max_mods_frac Maximum fraction of modified calls per read.
 #'
-#' @section Reads panel (`panel_reads`):
 #' @param show_mod_align Show the read alignment panel (default TRUE).
 #'   Formerly \code{skip_align_plot} ( naming, inverted logic).
 #'   The old name still works via \code{...} with a deprecation warning.
@@ -117,7 +115,6 @@
 #' @param sample_label_hjust Sample label horizontal justification.
 #' @param sample_label_vjust Sample label vertical justification.
 #'
-#' @section Smoothed frequency panel (`panel_smooth`):
 #' @param show_smoothed Show smoothed frequency panel. Defaults to
 #'   \code{TRUE} for DNA and \code{FALSE} in `rna_mode` (RNA modifications are
 #'   discrete sites, drawn directly as per-read marks; smoothing is
@@ -154,18 +151,15 @@
 #' @param max_masked_frac Maximum allowable masked fraction per window
 #'   (0-1). Windows exceeding this are hidden in the smoothed panel.
 #'
-#' @section Mod-link panel (`panel_mod_link`):
 #' @param show_mod_link Show mod-space link panel.
 #' @param min_calls Minimum modification calls per mod-space position.
 #'
-#' @section Raw probability panel (`panel_raw_prob`):
 #' @param show_raw_stat Show the raw probability panel: one small red dot per
 #'   mod call (dot height = the call's ML probability, dot alpha tracks it)
 #'   over faint reference lines at 0/0.25/0.5/0.75/1 — a per-call view of the
 #'   same data the dual thresholds classify.
 #' @param stat_name Label for the raw probability panel. `NULL` uses sample name.
 #'
-#' @section Coverage panel (`panel_coverage`):
 #' @param plot_coverage BAM path(s) for the coverage track. Defaults to the
 #'   sample BAMs themselves, drawing one coverage line per sample (
 #'   `--plot_coverage` style). Pass a vector to use separate BAMs (lines are
@@ -184,7 +178,6 @@
 #' @param coverage_ymin Coverage track y-axis minimum.
 #' @param coverage_ymax Coverage track y-axis maximum.
 #'
-#' @section Gene panel (`panel_genes`):
 #' @param show_gene Show gene annotation panel.
 #' @param gtf_file Path to GTF/GFF annotation file (auto-indexed with tabix).
 #' @param genes Character vector of gene names to filter the gene track.
@@ -235,7 +228,6 @@
 #'   (leftmost first); NULL draws all. Aggregate panels (smooth/coverage)
 #'   always use the full read set.
 #'
-#' @section Annotations:
 #' @param bed_file Path to BED annotation track.
 #' @param hide_bed_label Hide BED annotation labels.
 #' @param highlight_regions Highlight regions: a character vector of
@@ -251,13 +243,11 @@
 #'   `highlight_alpha` and fail with "argument matches multiple formal
 #'   arguments". Values are appended to `highlight_regions`.
 #'
-#' @section Motif filtering:
 #' @param ref_fasta Path to reference genome FASTA (indexed) for motif
 #'   verification.
 #' @param motif Expected motif sequence (e.g. `"CG"`). Requires `ref_fasta`.
 #' @param motif_size Motif length in bp (default: \code{nchar(motif)}).
 #'
-#' @section Phasing:
 #' @param phased Split reads by haplotype using the HP tag.
 #' @param color_by_hp Colour reads by haplotype.
 #' @param phasediff Highlight phase-switch positions (placeholder).
@@ -267,7 +257,6 @@
 #'   `c("HP1=Maternal","HP2=Paternal")`).
 #' @param include_unphased Include unphased (HP=0) reads when `phased = TRUE`.
 #'
-#' @section Variant highlighting:
 #' @param vcf_file Path to VCF file for variant highlighting; a vector of
 #'   length equal to the number of BAMs draws sample-specific markers (one
 #'   VCF per sample).
@@ -275,7 +264,6 @@
 #' @param variant_palette Variant marker colour palette name.
 #' @param variant_size Variant marker size.
 #'
-#' @section Layout & display:
 #' @param panel_ratios Relative panel heights in canonical panel order:
 #'   gene model, reads, mod-link, raw probability, smoothed frequency,
 #'   coverage — counting only the panels actually shown (a gene + reads +
@@ -319,6 +307,8 @@
 #' @param x_axis_line_width X-axis line width.
 #' @param x_axis_position X-axis position: `"bottom"` or `"top"`.
 #'
+#' @param ... Deprecated alias \code{skip_align_plot} (inverted logic for
+#'   \code{show_mod_align}); any other name is an error.
 #' @return A ggplot object with attributes `width` and `height`.
 #'
 #' @details

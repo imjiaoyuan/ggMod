@@ -135,7 +135,7 @@ is given (default: 1000). Ignored when a region is supplied via
 shared window for every track (the view is clamped to it; negative values
 supported). A list sets per-track windows instead: unnamed elements map
 positionally onto the tracks in display order, or name them by
-\code{bw_labels} — \code{list(RNA = c(0, 10), Pacbio = c(0, 100))} caps
+\code{bw_labels} - \code{list(RNA = c(0, 10), Pacbio = c(0, 100))} caps
 two tracks while unlisted ones keep their free data-driven scale.
 Per-track windows imply \code{y_scale = "free"} (a warning is issued when
 \code{"fixed"}); windowed tracks report their window in the
@@ -257,7 +257,7 @@ Ignored with a warning when the GTF lacks the attribute.}
 
 \item{exclude_genes}{Regular expression(s) matched against gene_name and
 gene_id; matching genes are dropped entirely (e.g. \code{"^Gm[0-9]+$"}
-hides mouse predicted Gm genes, which biotype filtering can't remove —
+hides mouse predicted Gm genes, which biotype filtering can't remove -
 many Gm genes are themselves protein_coding).}
 
 \item{show_gene_track}{Render the gene annotation panel (default: TRUE).}
@@ -295,7 +295,7 @@ fill).}
 
 \item{arrow_size}{Overall chevron scale (default 1).}
 
-\item{arrow_color}{Chevron colour (\code{NULL} = the genome browser behaviour — white on
+\item{arrow_color}{Chevron colour (\code{NULL} = the genome browser behaviour - white on
 coding blocks, gene colour on introns).}
 
 \item{arrow_type}{\code{"open"} (hollow, default) or \code{"closed"}.}
@@ -304,7 +304,7 @@ coding blocks, gene colour on introns).}
 height (default 0.1, small the genome browser-like marks).}
 
 \item{utr_height_ratio}{UTR height relative to CDS height (default 0.5,
-the the genome browser/ value — UTR is half the CDS height).}
+the the genome browser/ value - UTR is half the CDS height).}
 
 \item{gene_palette}{Named-gene fill palette (\code{"browser"} default) used
 only when \code{exon_color} is \code{NULL}: one colour per gene, in
@@ -340,7 +340,7 @@ values; otherwise the colours spread evenly over the range.}
 
 \item{ht_scale}{Row standardisation for \code{ht_matrix}: \code{"row"}
 (default, z-score per sample row) or \code{"none"} (raw values). With
-a single feature column the z-score is taken across samples instead —
+a single feature column the z-score is taken across samples instead -
 scaling each one-value row is undefined.}
 
 \item{ht_pos}{Heatmap panel placement: \code{"right"} (default) or
@@ -370,7 +370,7 @@ Defaults to \code{bw_label_colors} (black).}
 
 \item{link_files}{Chromatin loops/links: file path(s), a data.frame with
 \code{start}/\code{end} columns, or a list of such data.frames. Each
-input becomes its own link track row. Plain BED5 files are supported —
+input becomes its own link track row. Plain BED5 files are supported -
 column 5 (score) becomes the \code{value} signal for colour mapping.}
 
 \item{link_labels}{Track labels for the link inputs (default:
@@ -418,7 +418,7 @@ occupies two rows: \code{+} on top, \code{-} below, coloured by strand.}
 without extension, like \code{bw_labels}).}
 
 \item{motif_colors}{Fill colour(s) for the motif chevrons: one per track
-(default grey40), or a named vector \code{c("+"=…, "-"=…)} to colour by
+(default grey40), or a named vector \code{c("+"=..., "-"=...)} to colour by
 strand. With strand rows active and no named colours, defaults to
 \code{c("+"="#E41A1C", "-"="#377EB8")}.}
 
@@ -484,7 +484,7 @@ signal track with its own y-scale. Uses ggplot2 facet_wrap for clean
 per-track layout (inspired by  trackVis).
 }
 \details{
-Save with \code{\link{save_plot}} — \code{width}/\code{height} are
+Save with \code{\link{save_plot}} - \code{width}/\code{height} are
 attached to the returned plot as attributes, and \code{save_plot()}
 honours them; a bare \code{ggsave()} does not, which is the usual reason
 these two parameters appear to "have no effect".

@@ -44,7 +44,7 @@ list(targets, universe, params); each gene table has columns
 \description{
 Each region is linked to every gene whose strand-aware window
 \code{[TSS - upstream_kb, TES + downstream_kb]} (transcript orientation,
-gene body included) contains it — one region can claim several genes, and
+gene body included) contains it - one region can claim several genes, and
 one gene aggregates its regions, matching GREAT's basal-plus-extension
 semantics. The result is the gene list (targets) plus the background gene
 list (universe) that gene-set enrichment needs.

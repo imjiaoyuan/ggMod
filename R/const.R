@@ -200,7 +200,14 @@ mod_name_to_code <- function(name) {
 #' "21839") and registered synonyms ("PseU","inosine"), case-insensitively —
 #' a wrong-case token like "6ma" would otherwise filter out everything and
 #' render an empty plot. Unknown tokens warn (listing the valid names) and
-#' pass through unchanged. @keywords internal
+#' pass through unchanged.
+#'
+#' @param mods Modification names or raw SAM/MM codes (vectorised).
+#' @param rna_mode Logical; resolve shared letter codes to their RNA display
+#'   names (`m6A`, `m5C`) instead of the DNA names (`6mA`, `5mC`).
+#' @return Character vector of canonical display names; unknown tokens are
+#'   returned unchanged.
+#' @keywords internal
 canonical_mod_names <- function(mods, rna_mode = FALSE) {
   if (is.null(mods)) return(NULL)
   lut <- MOD_CONSTANTS$NAME_TO_CODE

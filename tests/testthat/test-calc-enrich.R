@@ -167,7 +167,7 @@ test_that("org db resolution errors are informative", {
 
 test_that("need_packages stops with a manual install hint", {
   expect_error(.need_packages("definitelyNotAPackage"),
-               "not ggMod dependencies")
+               "optional Suggests")
   # nothing installed locally -> the real wrappers stop with the hint
   if (!requireNamespace("clusterProfiler", quietly = TRUE)) {
     expect_error(enrich_go(c("Agrp"), species = "mouse"),
@@ -180,7 +180,7 @@ test_that("need_packages stops with a manual install hint", {
   }
 })
 
-# Live tests run only where the optional packages are actually installed
+# Local computation test: runs only where the optional packages are installed
 test_that("enrich_go runs when clusterProfiler is available", {
   skip_if_not_installed("clusterProfiler")
   skip_if_not_installed("org.Mm.eg.db")
@@ -189,7 +189,9 @@ test_that("enrich_go runs when clusterProfiler is available", {
   expect_identical(attr(res, "org_db"), "org.Mm.eg.db")
 })
 
+# Live network smoke: opt-in only (GREAT submits the regions to a web service)
 test_that("enrich_great runs when rGREAT is available", {
+  skip_if_not(identical(Sys.getenv("GG_MOD_GREAT_TEST"), "1"))
   skip_if_not_installed("rGREAT")
   regs <- data.frame(chrom = "chr16", start = 23884573L, end = 23895958L)
   res <- enrich_great(regs, species = "mm10")

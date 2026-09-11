@@ -80,10 +80,16 @@ test_that("build_interpretation_prompt assembles capped blocks offline", {
 })
 
 test_that("ai client detection reports a usable client or a clear error", {
-  # this machine has httr2; a client-less environment is simulated by the
-  # error path in the function being reachable (message content check)
-  cl <- .need_ai_client()
-  expect_true(cl %in% c("httr2", "httr", "curl"))
+  # httr2/httr/curl are optional Suggests probed at runtime, so a client-less
+  # machine is still a valid outcome: only then must the failure carry the
+  # install hint rather than something opaque.
+  cl <- tryCatch(.need_ai_client(), error = function(e) e)
+  if (inherits(cl, "error")) {
+    expect_match(conditionMessage(cl), "HTTP client", fixed = TRUE)
+    expect_match(conditionMessage(cl), "install.packages", fixed = TRUE)
+  } else {
+    expect_true(cl %in% c("httr2", "httr", "curl"))
+  }
 })
 
 test_that("interpret_enrichment requires at least one table", {

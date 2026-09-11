@@ -85,22 +85,6 @@ plasmids) using \code{coord_polar}.  Reads are arranged as concentric
 arcs; modification marks are drawn as points on those arcs.  An optional
 outer gene annotation ring uses \code{load_gtf_genes()}.
 }
-\section{Data input}{
-
-}
-
-\section{Read track styling}{
-
-}
-
-\section{Gene annotation ring}{
-
-}
-
-\section{Layout}{
-
-}
-
 \seealso{
 [plot_locus()], [plot_bigwig()]
 }

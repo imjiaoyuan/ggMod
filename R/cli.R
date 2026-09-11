@@ -66,7 +66,7 @@ parse_flag_args <- function(args, specs, start_idx = 1L) {
   # pre-seeded for EVERY dest even when the default is NULL: [[<- drops
   # NULL-valued entries, and once "gene" is gone opt$gene partial-matches
   # "gene_track_pos" and silently picks up "bottom" (list $ access does
-  # partial matching). unique() keeps one key per dest — flag/neg_flag pairs
+  # partial matching). unique() keeps one key per dest - flag/neg_flag pairs
   # share a dest and a duplicated name would make do.call() see multiple
   # actual arguments for one formal.
   dests <- vapply(specs, function(s) s$dest, character(1))
@@ -125,7 +125,7 @@ parse_flag_args <- function(args, specs, start_idx = 1L) {
     }
   }
 
-  # Validate — invalid values produce a warning followed by stop().
+  # Validate - invalid values produce a warning followed by stop().
   # This prevents silent propagation of illegal arguments to downstream code.
   for (s in specs) {
     val <- result[[s$dest]]
@@ -953,7 +953,7 @@ parse_locus_args <- function(args) {
     if (grepl("^--", args[i])) { opt_idx <- i; break }
   }
 
-  # Scan only the positional prefix for chr:start-end — scanning flag VALUES
+  # Scan only the positional prefix for chr:start-end - scanning flag VALUES
   # too let e.g. --highlight-region chr1:100-200 hijack the main region
   if (opt_idx > 1L) {
     for (i in seq_len(opt_idx - 1L)) {
@@ -1085,7 +1085,7 @@ parse_locus_args <- function(args) {
     }
   }
 
-  # Build parameter list — opt already has most plot_locus() params
+  # Build parameter list - opt already has most plot_locus() params
   params <- opt
   # Override the few special mappings
   params$bam_files <- bam_files
@@ -1488,7 +1488,7 @@ print_bigwig_help <- function() {
 #' \code{min,max} stays a length-2 numeric (the historical form); entries
 #' shaped \code{label:min-max} become a named list of per-track windows for
 #' \code{\link{plot_bigwig}} (labels must match \code{bw_labels}; tracks left
-#' out keep their free data-driven scale). Mixing the two forms is rejected —
+#' out keep their free data-driven scale). Mixing the two forms is rejected -
 #' one or the other.
 #' @param x Character vector (comma-split flag value) or NULL.
 #' @return NULL, a numeric length 2, or a named list of length-2 numerics.
@@ -1502,7 +1502,7 @@ parse_ylim_flag <- function(x) {
     bad <- vapply(m, length, integer(1)) != 4L
     if (any(bad))
       stop("Invalid --ylim entry: ", paste(x[bad], collapse = ", "),
-           " — use label:min-max (e.g. RS2:0-10)", call. = FALSE)
+           " - use label:min-max (e.g. RS2:0-10)", call. = FALSE)
     out <- lapply(m, function(g) as.numeric(g[3:4]))
     names(out) <- vapply(m, function(g) g[2], character(1))
     return(out)

@@ -51,18 +51,6 @@ A ggplot object with attributes \code{width} and \code{height}
 Density plot of per-read modification probabilities across samples,
 with vertical threshold lines for modified/canonical classification.
 }
-\section{Data input}{
-
-}
-
-\section{Thresholds}{
-
-}
-
-\section{Display}{
-
-}
-
 \seealso{
 [plot_locus()], [read_mod_bam()]
 }

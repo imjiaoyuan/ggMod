@@ -6,10 +6,21 @@
 \usage{
 canonical_mod_names(mods, rna_mode = FALSE)
 }
+\arguments{
+\item{mods}{Modification names or raw SAM/MM codes (vectorised).}
+
+\item{rna_mode}{Logical; resolve shared letter codes to their RNA display
+names (`m6A`, `m5C`) instead of the DNA names (`6mA`, `5mC`).}
+}
+\value{
+Character vector of canonical display names; unknown tokens are
+  returned unchanged.
+}
 \description{
 Accepts canonical names ("5mC","6mA","m6A"), raw SAM/MM codes ("m","a",
 "21839") and registered synonyms ("PseU","inosine"), case-insensitively —
 a wrong-case token like "6ma" would otherwise filter out everything and
 render an empty plot. Unknown tokens warn (listing the valid names) and
-pass through unchanged. @keywords internal
+pass through unchanged.
 }
+\keyword{internal}

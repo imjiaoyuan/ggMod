@@ -5,13 +5,11 @@
 #' intensity represents methylation level. Reveals block-level methylation
 #' patterns across conditions.
 #'
-#' @section Data & filtering:
 #' @param segmeth_data data.frame from `run_segmeth()`.
 #' @param samples Sample filter. `NULL` for all.
 #' @param mods Mod filter. `NULL` uses the first detected.
 #' @param min_calls Minimum total calls per interval-sample pair.
 #'
-#' @section Clustering & display:
 #' @param cluster_samples Cluster columns hierarchically.
 #' @param cluster_intervals Cluster rows hierarchically (instead of genomic order).
 #' @param palette Color palette name (default: `"Blues"`).

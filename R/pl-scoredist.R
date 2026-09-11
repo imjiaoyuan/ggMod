@@ -3,7 +3,6 @@
 #' Density plot of per-read modification probabilities across samples,
 #' with vertical threshold lines for modified/canonical classification.
 #'
-#' @section Data input:
 #' @param bam_paths Character vector of BAM file paths
 #' @param mods Character vector of modification types to include (e.g., "5mC")
 #' @param n_sample Approximate number of modification calls to sample per BAM
@@ -11,11 +10,9 @@
 #' @param colors Sample colors (default: automatic palette)
 #' @param palette Color palette name (default: "tab10")
 #'
-#' @section Thresholds:
 #' @param meth_thresh Modified base probability threshold (default: 0.8)
 #' @param can_thresh Canonical base probability threshold (default: 0.8)
 #'
-#' @section Display:
 #' @param xmin Optional x-axis lower limit
 #' @param xmax Optional x-axis upper limit
 #' @param width Plot width in inches (default: 8)

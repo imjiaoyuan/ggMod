@@ -38,7 +38,7 @@ cytoband_colors <- function(stains) {
 #' whose inner edges taper into inward-pointing centromere-red tips meeting
 #' at the centromere, with italic p/q letters on the side opposite the ticks
 #' so the viewed window's arm is readable at a glance (assemblies without
-#' acen rows, e.g. mm10, render as one q-arm block — the cytoband data simply
+#' acen rows, e.g. mm10, render as one q-arm block - the cytoband data simply
 #' carries no centromere). The axis spans the WHOLE chromosome and the viewed
 #' window is marked with a red frame (kept at a minimum visible width so
 #' narrow windows stay a box, not a hairline). Mb ticks with labels render
@@ -246,14 +246,14 @@ build_chr_axis_panel <- function(start, end,
 
 #' Normalise \code{ylim} into one window per track
 #'
-#' Accepts the three user forms — a global numeric \code{c(min, max)} applied
+#' Accepts the three user forms - a global numeric \code{c(min, max)} applied
 #' to every track, an unnamed list mapping positionally onto the tracks in
 #' display order, or a named list keyed by \code{bw_labels} (tracks left
-#' unnamed keep their free data-driven scale) — and returns a named list of
+#' unnamed keep their free data-driven scale) - and returns a named list of
 #' \code{length(bw_labels)} whose elements are either a length-2 numeric
 #' window or NULL.
 #'
-#' @param ylim Global pair, positional list, or named list (NULL → all free).
+#' @param ylim Global pair, positional list, or named list (NULL -> all free).
 #' @param bw_labels Track labels in display order.
 #' @param what Argument name for error messages.
 #' @return Named list (names = bw_labels) of NULL / c(min, max) windows.
@@ -273,7 +273,7 @@ normalize_ylim_windows <- function(ylim, bw_labels, what = "ylim") {
   }
   if (is.numeric(ylim)) {
     if (length(ylim) != 2L) {
-      stop(what, ": numeric form must be length 2, c(min, max) — ",
+      stop(what, ": numeric form must be length 2, c(min, max) - ",
            "use a list for per-track windows", call. = FALSE)
     }
     w <- check_window(ylim, 1L)
@@ -288,7 +288,7 @@ normalize_ylim_windows <- function(ylim, bw_labels, what = "ylim") {
     stop(what, ": every list element must be a numeric c(min, max)",
          call. = FALSE)
   }
-  # check_window() runs over indices (for error messages) — setNames keeps
+  # check_window() runs over indices (for error messages) - setNames keeps
   # the named-list form intact through the lapply
   ylim <- setNames(lapply(seq_along(ylim), function(i) check_window(ylim[[i]], i)),
                    names(ylim))
@@ -325,7 +325,7 @@ normalize_ylim_windows <- function(ylim, bw_labels, what = "ylim") {
 #' signal track with its own y-scale. Uses ggplot2 facet_wrap for clean
 #' per-track layout (inspired by  trackVis).
 #'
-#' Save with \code{\link{save_plot}} — \code{width}/\code{height} are
+#' Save with \code{\link{save_plot}} - \code{width}/\code{height} are
 #' attached to the returned plot as attributes, and \code{save_plot()}
 #' honours them; a bare \code{ggsave()} does not, which is the usual reason
 #' these two parameters appear to "have no effect".
@@ -346,7 +346,7 @@ normalize_ylim_windows <- function(ylim, bw_labels, what = "ylim") {
 #'   shared window for every track (the view is clamped to it; negative values
 #'   supported). A list sets per-track windows instead: unnamed elements map
 #'   positionally onto the tracks in display order, or name them by
-#'   \code{bw_labels} — \code{list(RNA = c(0, 10), Pacbio = c(0, 100))} caps
+#'   \code{bw_labels} - \code{list(RNA = c(0, 10), Pacbio = c(0, 100))} caps
 #'   two tracks while unlisted ones keep their free data-driven scale.
 #'   Per-track windows imply \code{y_scale = "free"} (a warning is issued when
 #'   \code{"fixed"}); windowed tracks report their window in the
@@ -432,7 +432,7 @@ normalize_ylim_windows <- function(ylim, bw_labels, what = "ylim") {
 #'   Ignored with a warning when the GTF lacks the attribute.
 #' @param exclude_genes Regular expression(s) matched against gene_name and
 #'   gene_id; matching genes are dropped entirely (e.g. \code{"^Gm[0-9]+$"}
-#'   hides mouse predicted Gm genes, which biotype filtering can't remove —
+#'   hides mouse predicted Gm genes, which biotype filtering can't remove -
 #'   many Gm genes are themselves protein_coding).
 #' @param show_gene_track Render the gene annotation panel (default: TRUE).
 #' @param gene_track_pos \code{"top"} (above signals) or \code{"bottom"}.
@@ -457,13 +457,13 @@ normalize_ylim_windows <- function(ylim, bw_labels, what = "ylim") {
 #' @param intron_linetype Intron backbone line type (\code{"solid"},
 #'   \code{"dashed"}, etc.).
 #' @param arrow_size Overall chevron scale (default 1).
-#' @param arrow_color Chevron colour (\code{NULL} = the genome browser behaviour — white on
+#' @param arrow_color Chevron colour (\code{NULL} = the genome browser behaviour - white on
 #'   coding blocks, gene colour on introns).
 #' @param arrow_type \code{"open"} (hollow, default) or \code{"closed"}.
 #' @param arrow_height_ratio Chevron height as a fraction of the CDS block
 #'   height (default 0.1, small the genome browser-like marks).
 #' @param utr_height_ratio UTR height relative to CDS height (default 0.5,
-#'   the the genome browser/ value — UTR is half the CDS height).
+#'   the the genome browser/ value - UTR is half the CDS height).
 #' @param gene_palette Named-gene fill palette (\code{"browser"} default) used
 #'   only when \code{exon_color} is \code{NULL}: one colour per gene, in
 #'   panel order. Set \code{exon_color} directly to override.
@@ -491,7 +491,7 @@ normalize_ylim_windows <- function(ylim, bw_labels, what = "ylim") {
 #'   values; otherwise the colours spread evenly over the range.
 #' @param ht_scale Row standardisation for \code{ht_matrix}: \code{"row"}
 #'   (default, z-score per sample row) or \code{"none"} (raw values). With
-#'   a single feature column the z-score is taken across samples instead —
+#'   a single feature column the z-score is taken across samples instead -
 #'   scaling each one-value row is undefined.
 #' @param ht_pos Heatmap panel placement: \code{"right"} (default) or
 #'   \code{"left"} of the track stack.
@@ -512,7 +512,7 @@ normalize_ylim_windows <- function(ylim, bw_labels, what = "ylim") {
 #'   analogous to \code{bw_space}.
 #' @param link_files Chromatin loops/links: file path(s), a data.frame with
 #'   \code{start}/\code{end} columns, or a list of such data.frames. Each
-#'   input becomes its own link track row. Plain BED5 files are supported —
+#'   input becomes its own link track row. Plain BED5 files are supported -
 #'   column 5 (score) becomes the \code{value} signal for colour mapping.
 #' @param link_labels Track labels for the link inputs (default:
 #'   \code{"link1"}, \code{"link2"}, ...).
@@ -546,7 +546,7 @@ normalize_ylim_windows <- function(ylim, bw_labels, what = "ylim") {
 #' @param motif_labels Track labels for the motif inputs (default: basenames
 #'   without extension, like \code{bw_labels}).
 #' @param motif_colors Fill colour(s) for the motif chevrons: one per track
-#'   (default grey40), or a named vector \code{c("+"=…, "-"=…)} to colour by
+#'   (default grey40), or a named vector \code{c("+"=..., "-"=...)} to colour by
 #'   strand. With strand rows active and no named colours, defaults to
 #'   \code{c("+"="#E41A1C", "-"="#377EB8")}.
 #' @param motif_height Directional marker height as a fraction of a track row
@@ -1099,7 +1099,7 @@ plot_bigwig <- function(bw_files,
         width = tile_w
       )
   } else {
-    # Ribbon mode — continuous filled polygon (pygenometracks-style smooth rendering)
+    # Ribbon mode - continuous filled polygon (pygenometracks-style smooth rendering)
     bw_combined$bin_mid <- (bw_combined$start + bw_combined$end) / 2
     p_signal <- p_signal +
       ggplot2::geom_ribbon(
@@ -1209,7 +1209,7 @@ plot_bigwig <- function(bw_files,
     } else {
       NULL
     }
-    # When a window clamps the view, anchor in-plot text to the clamp window —
+    # When a window clamps the view, anchor in-plot text to the clamp window -
     # per_max_free may exceed it and would otherwise render off-screen.
     # Per-track windows anchor their track, free tracks keep their data max.
     free_anchor_max <- if (global_ylim) {
@@ -1537,7 +1537,7 @@ plot_bigwig <- function(bw_files,
   # Panel ratios are computed once here, before the gene panel build (the
   # panel's physical row height drives auto label / UTR sizing) and reused by
   # the assembly below. Gene panel height scales with transcript rows (capped
-  # at 12 ratio units) but must not dwarf the signal tracks — over a
+  # at 12 ratio units) but must not dwarf the signal tracks - over a
   # multi-transcript gene the ribbon panel otherwise collapses to a sliver
   # where the peaks are easy to miss, so the signal ratio keeps >= ~55% of
   # the stacked height (bounded at 3x its track-count minimum).
@@ -1558,10 +1558,10 @@ plot_bigwig <- function(bw_files,
     # ~0.9 discount: axis/legend/margins eat into the stacked panel inches.
     row_in <- fig_h * (gene_ratio / tot_ratio) * 0.9 / max(n_tx, 1L)
     # Auto label size: labels are fixed-mm text over data-scaled rows; taller
-    # than the row they stack onto the label above (floor 1.2mm ≈ 3.4pt).
+    # than the row they stack onto the label above (floor 1.2mm ~ 3.4pt).
     lbl_auto <- min(max(row_in * 25.4 * 0.9, 1.2), base_size / ggplot2::.pt)
     # UTR rects at utr_height_ratio of the CDS: once the physical height drops
-    # under ~0.3mm they read as hairlines — raise the ratio (capped at CDS
+    # under ~0.3mm they read as hairlines - raise the ratio (capped at CDS
     # height, browser-style for tiny genes) to keep the shape visible.
     utr_eff <- utr_height_ratio
     utr_mm <- row_in * 25.4 * exon_height * utr_height_ratio
@@ -1683,7 +1683,7 @@ plot_bigwig <- function(bw_files,
       }
       link_colors <- rep(link_colors, length.out = length(link_items))
       # Name colours by label so link_order (which reorders rows inside the
-      # builder) can't scramble them — scale_color_manual matches by name.
+      # builder) can't scramble them - scale_color_manual matches by name.
       if (is.null(names(link_colors))) names(link_colors) <- link_labels
       link_tracks <- build_link_track_data(
         link_items, link_labels, link_color_col,
@@ -1833,7 +1833,7 @@ plot_bigwig <- function(bw_files,
   }
 
   # ============================================================
-  # Assemble panels (order: signal → BED → link → motif → gene)
+  # Assemble panels (order: signal -> BED -> link -> motif -> gene)
   # ============================================================
   # sig_ratio / gene_ratio were computed before the gene panel build above.
   auto_ratio <- c(
@@ -1861,7 +1861,7 @@ plot_bigwig <- function(bw_files,
     ))
   }
 
-  # Build panel list: signal → BED → link → motif → gene (gene at bottom)
+  # Build panel list: signal -> BED -> link -> motif -> gene (gene at bottom)
   panels <- list(signal = p_signal)
   panel_heights <- c(signal = if (!is.null(panel_ratio))
     panel_ratio[1] else auto_ratio["signal"])
@@ -1874,7 +1874,7 @@ plot_bigwig <- function(bw_files,
     panel_heights <- c(chr = 0.9, panel_heights)
   }
 
-  # Gene at top (rare) — insert before signal
+  # Gene at top (rare) - insert before signal
   if (!is.null(p_gene) && gene_track_pos == "top") {
     panels <- c(list(gene = p_gene), panels)
     gh <- if (!is.null(panel_ratio) && length(panel_ratio) >= ri)
@@ -1946,7 +1946,7 @@ plot_bigwig <- function(bw_files,
   }
 
   # Side expression heatmap: one row per sample, aligned with the signal
-  # panel's facet rows — NOT the whole stack (bed/link/gene panels below
+  # panel's facet rows - NOT the whole stack (bed/link/gene panels below
   # would stretch the rows off the tracks). The heatmap column mirrors the
   # signal panel's share of the stacked height, padded where the signal
   # panel itself carries the region subtitle (top) or the x-axis (bottom);
@@ -2173,7 +2173,7 @@ plot_bigwig_grid <- function(regions = NULL, genes = NULL,
     region_colors <- rep(region_colors, length.out = n_regions)
   }
 
-  # exon_color_by: each per-region panel builds its own value→colour map from
+  # exon_color_by: each per-region panel builds its own value->colour map from
   # the genes present IN that region, so a multi-region grid would hand
   # palette slot 1 to every column's (only) gene. Resolve one global map
   # across all regions instead and pass each region its genes' colours
@@ -2478,7 +2478,7 @@ build_bigwig_ht_panel <- function(ht_matrix, bw_labels, ht_color,
   }
 
   # Sample labels are deliberately omitted: rows align 1:1 with the signal
-  # tracks, which already carry their own labels — repeating them on the tiles
+  # tracks, which already carry their own labels - repeating them on the tiles
   # just clutters the gradient.
   ramp <- grDevices::colorRampPalette(ht_color)(max(length(ht_color), 2))
   p <- ggplot2::ggplot(df, ggplot2::aes(x = .data$feature, y = .data$sample,
@@ -2493,8 +2493,8 @@ build_bigwig_ht_panel <- function(ht_matrix, bw_labels, ht_color,
     ggplot2::theme_void(base_size = base_size) +
     ggplot2::theme(
       axis.text.y = ggplot2::element_blank(),
-      # the Expr colour bar sits beside the tiles (reviewer: "Expr 放在和热图
-      # 并排的地方"), vertical, title above the key
+      # the Expr colour bar sits beside the tiles (reviewer: "place Expr
+      # alongside the heatmap"), vertical, title above the key
       legend.position = "right",
       legend.direction = "vertical",
       legend.title = ggplot2::element_text(size = base_size * 0.8),
@@ -2598,10 +2598,10 @@ normalize_motif_input <- function(motif_files, chrom = NULL,
 }
 
 
-# Motif markers use the triangle glyphs (▶ right, ◀ left) so orientation stays
+# Motif markers use the triangle glyphs (> right, < left) so orientation stays
 # readable at any genomic scale; a bp-sized polygon would collapse to a sliver.
 # With a strand column present and both strands occurring (motif_strand_col
-# set), each file splits into two rows — "+" on top, "-" below — coloured by
+# set), each file splits into two rows - "+" on top, "-" below - coloured by
 # strand; motif_strand_col = NULL keeps one single-colour row per file.
 build_motif_track_data <- function(motif_items, motif_labels, strand_col,
                                    motif_height, motif_space,
@@ -2660,7 +2660,7 @@ build_motif_track_data <- function(motif_items, motif_labels, strand_col,
         col <- unname(strand_colors[[st]] %||% motif_colors[i])
         x0 <- (sub$start + sub$end) / 2
         # scalar strand: plain arithmetic (ifelse() with a length-1 test
-        # collapses the vectors to length 1 — the strand-split bug)
+        # collapses the vectors to length 1 - the strand-split bug)
         xs1 <- if (st == "+") x0 - w else x0 + w
         xs2 <- if (st == "+") x0 + w else x0 - w
         gid <- next_id + seq_along(x0) - 1L

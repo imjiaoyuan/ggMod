@@ -3,7 +3,6 @@
 #' Visualizes methylation fraction distributions across BED intervals from
 #' \code{\link{run_segmeth}()} output.
 #'
-#' @section Data & filtering:
 #' @param segmeth_data data.frame from run_segmeth()
 #' @param samples Sample filter (NULL = all)
 #' @param mods Mod filter (NULL = all)
@@ -11,7 +10,6 @@
 #' @param min_calls Min calls per site (default: 10)
 #' @param min_reads Min reads per site (default: 1)
 #'
-#' @section Display:
 #' @param type Plot type: "strip", "violin", or "ridge"
 #' @param group_by_annotation Group by seg_name instead of sample
 #' @param palette Color palette name (default: "tab10")
@@ -19,7 +17,6 @@
 #'   in the plot when provided. Must be same length as samples.
 #' @param y_label Y-axis label
 #'
-#' @section Layout:
 #' @param width Plot width in inches (auto if NULL)
 #' @param height Plot height in inches (default: 6)
 #'

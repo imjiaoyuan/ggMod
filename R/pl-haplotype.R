@@ -5,7 +5,6 @@
 #' marks no allele-specific methylation (ASM). Intervals with large differences
 #' are highlighted as candidate ASM sites.
 #'
-#' @section Data input:
 #' @param segmeth_a data.frame from `run_segmeth()` for haplotype 1.
 #' @param segmeth_b data.frame from `run_segmeth()` for haplotype 2.
 #' @param label_a X-axis label for haplotype 1 (default: `"Haplotype 1"`).
@@ -13,11 +12,9 @@
 #' @param mod Mod type to compare. `NULL` uses first mod found in both.
 #' @param min_calls Minimum total calls per interval in both haplotypes.
 #'
-#' @section ASM calling:
 #' @param highlight_asm Highlight intervals with |diff| > asm_threshold.
 #' @param asm_threshold Methylation difference threshold for ASM calling.
 #'
-#' @section Display:
 #' @param palette Color palette name.
 #' @param alpha Point transparency.
 #' @param size Point size.

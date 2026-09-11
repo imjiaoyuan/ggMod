@@ -582,6 +582,9 @@ override).}
 \item{exon_filter}{With `rna_mode` and a `gtf_file`, keep only modification
 calls inside annotated exons (default). `FALSE` disables the mark
 filter; the gene track is drawn from the GTF either way.}
+
+\item{...}{Deprecated alias \code{skip_align_plot} (inverted logic for
+\code{show_mod_align}); any other name is an error.}
 }
 \value{
 A ggplot object with attributes `width` and `height`.
@@ -609,54 +612,6 @@ Each panel function can also be used standalone for maximum control.
 Mod-space coordinates use dense-rank transform to compress non-modification
 regions. Canonical marks are shown as unfilled markers by default.
 }
-\section{Data input}{
-
-}
-
-\section{Reads panel (`panel_reads`)}{
-
-}
-
-\section{Smoothed frequency panel (`panel_smooth`)}{
-
-}
-
-\section{Mod-link panel (`panel_mod_link`)}{
-
-}
-
-\section{Raw probability panel (`panel_raw_prob`)}{
-
-}
-
-\section{Coverage panel (`panel_coverage`)}{
-
-}
-
-\section{Gene panel (`panel_genes`)}{
-
-}
-
-\section{Annotations}{
-
-}
-
-\section{Motif filtering}{
-
-}
-
-\section{Phasing}{
-
-}
-
-\section{Variant highlighting}{
-
-}
-
-\section{Layout & display}{
-
-}
-
 \examples{
 \dontrun{
 # Single sample

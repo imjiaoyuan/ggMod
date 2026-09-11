@@ -79,22 +79,6 @@ Stretches per-element methylation profiles to a uniform TE consensus length
 via linear interpolation, then stacks and averages them. Produces a 3-panel
 figure: mean methylation, TE structure + motifs, wiggle profiles.
 }
-\section{Data input}{
-
-}
-
-\section{Thresholds & filtering}{
-
-}
-
-\section{Smoothing & display}{
-
-}
-
-\section{Layout}{
-
-}
-
 \seealso{
 [plot_locus()], [run_segmeth()]
 }

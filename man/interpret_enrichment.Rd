@@ -56,12 +56,13 @@ optional \code{enrich_go()}/\code{enrich_kegg()}/\code{enrich_great()}
 wrappers into one capped prompt, sends a single non-streaming LLM call and
 returns the markdown interpretation. Works with the Anthropic Messages API
 or any OpenAI-compatible endpoint (see \code{\link[=interpret_enrichment]{ai_config()}} for
-the environment variables). Only summary statistics travel — no raw
-sequence data — and a privacy notice is printed before the call.
+the environment variables). Only summary statistics travel - no raw
+sequence data - and a privacy notice is printed before the call.
 }
 \details{
 The HTTP client (httr2, httr or curl + jsonlite) must already be
-installed; none of them is a ggMod dependency and nothing is auto-installed.
+installed; none is a hard dependency or installed by default (all are
+optional Suggests).
 }
 \section{API configuration}{
 

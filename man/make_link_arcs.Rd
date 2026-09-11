@@ -7,6 +7,17 @@
 make_link_arcs(start, end, apex = 0.5, n = 60L, extra = NULL, orient = "down")
 }
 \arguments{
+\item{start, end}{Numeric vectors of link start/end x positions (equal
+length).}
+
+\item{apex}{Apex height of each half-ellipse, as a fraction of the panel
+height; recycled to the number of links.}
+
+\item{n}{Number of points approximating each arc.}
+
+\item{extra}{Optional data.frame of per-link columns carried onto every arc
+point (e.g. group/colour).}
+
 \item{orient}{Arc opening direction: \code{"down"} (default) draws the arc
 as an arch that opens downward (apex above the baseline, the current
 behaviour); \code{"up"} draws a valley that opens upward (apex below the

@@ -65,7 +65,15 @@ read_link_annotations <- function(path, chrom = NULL, region_start = NULL,
 #' Normalize link inputs into a list of per-track data.frames
 #'
 #' Accepts file path(s), a data.frame, or a list of data.frames; each element
-#' becomes one link track. @keywords internal
+#' becomes one link track.
+#'
+#' @param link_files Link annotation file path(s), a data.frame, or a list of
+#'   per-track data.frames.
+#' @param chrom Optional chromosome name; data.frame inputs are filtered too.
+#' @param region_start,region_end Optional region bounds (used with `chrom`)
+#'   keeping only overlapping links.
+#' @return A list of non-empty per-track data.frames.
+#' @keywords internal
 normalize_link_input <- function(link_files, chrom = NULL,
                                  region_start = NULL, region_end = NULL) {
   items <- if (is.character(link_files)) {
@@ -109,6 +117,13 @@ normalize_link_input <- function(link_files, chrom = NULL,
 #' `extra` rows are carried per-link (e.g. group/color columns) so callers can
 #' facet/colour the resulting paths. Returns a data.frame with columns
 #' x, y, .id plus any `extra` columns.
+#' @param start,end Numeric vectors of link start/end x positions (equal
+#'   length).
+#' @param apex Apex height of each half-ellipse, as a fraction of the panel
+#'   height; recycled to the number of links.
+#' @param n Number of points approximating each arc.
+#' @param extra Optional data.frame of per-link columns carried onto every arc
+#'   point (e.g. group/colour).
 #' @param orient Arc opening direction: \code{"down"} (default) draws the arc
 #'   as an arch that opens downward (apex above the baseline, the current
 #'   behaviour); \code{"up"} draws a valley that opens upward (apex below the

@@ -11,7 +11,20 @@ normalize_link_input(
   region_end = NULL
 )
 }
+\arguments{
+\item{link_files}{Link annotation file path(s), a data.frame, or a list of
+per-track data.frames.}
+
+\item{chrom}{Optional chromosome name; data.frame inputs are filtered too.}
+
+\item{region_start, region_end}{Optional region bounds (used with `chrom`)
+keeping only overlapping links.}
+}
+\value{
+A list of non-empty per-track data.frames.
+}
 \description{
 Accepts file path(s), a data.frame, or a list of data.frames; each element
-becomes one link track. @keywords internal
+becomes one link track.
 }
+\keyword{internal}

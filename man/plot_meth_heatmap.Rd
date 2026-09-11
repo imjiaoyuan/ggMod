@@ -50,14 +50,6 @@ ordered by genomic position (or clustered), columns are samples, and fill
 intensity represents methylation level. Reveals block-level methylation
 patterns across conditions.
 }
-\section{Data & filtering}{
-
-}
-
-\section{Clustering & display}{
-
-}
-
 \seealso{
 [run_segmeth()], [plot_segplot()], [plot_scatter()]
 }

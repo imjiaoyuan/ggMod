@@ -1,10 +1,10 @@
 # AI interpretation of enrichment results ---------------------------------------
 
 # Single-shot LLM interpretation over the Anthropic Messages API or any
-# OpenAI-compatible /v1/chat/completions endpoint. Zero declared dependencies:
-# the HTTP client is probed at runtime in priority order (httr2, then
-# httr + jsonlite, then curl + jsonlite — all near-universal installs), and
-# the call stops with a manual install hint when none is present.
+# OpenAI-compatible /v1/chat/completions endpoint. No hard dependencies: the
+# HTTP clients are optional Suggests probed at runtime in priority order
+# (httr2, then httr + jsonlite, then curl + jsonlite), and the call stops with
+# a manual install hint when none is present.
 
 
 #' Resolve AI endpoint configuration
@@ -34,7 +34,7 @@ ai_config <- function(provider = NULL, api_key = NULL, base_url = NULL,
     }
   }
   if (is.null(key) || !nzchar(key)) {
-    stop("no AI API key found — set GG_MOD_AI_API_KEY (or ",
+    stop("no AI API key found - set GG_MOD_AI_API_KEY (or ",
          if (provider == "anthropic") "ANTHROPIC_API_KEY" else "OPENAI_API_KEY",
          "), or pass api_key = directly", call. = FALSE)
   }
@@ -68,7 +68,7 @@ ai_config <- function(provider = NULL, api_key = NULL, base_url = NULL,
       requireNamespace("jsonlite", quietly = TRUE)) return("curl")
   stop("AI interpretation needs an HTTP client already installed on this ",
        "system: httr2 (or httr + jsonlite, or curl + jsonlite).\n",
-       "none of these are ggMod dependencies and nothing is auto-installed; ",
+       "none is installed by default (all are optional Suggests); ",
        "e.g. install.packages(\"httr2\")", call. = FALSE)
 }
 
@@ -296,11 +296,12 @@ build_interpretation_prompt <- function(annotated          = NULL,
 #' wrappers into one capped prompt, sends a single non-streaming LLM call and
 #' returns the markdown interpretation. Works with the Anthropic Messages API
 #' or any OpenAI-compatible endpoint (see \code{\link[=interpret_enrichment]{ai_config()}} for
-#' the environment variables). Only summary statistics travel — no raw
-#' sequence data — and a privacy notice is printed before the call.
+#' the environment variables). Only summary statistics travel - no raw
+#' sequence data - and a privacy notice is printed before the call.
 #'
 #' The HTTP client (httr2, httr or curl + jsonlite) must already be
-#' installed; none of them is a ggMod dependency and nothing is auto-installed.
+#' installed; none is a hard dependency or installed by default (all are
+#' optional Suggests).
 #'
 #' @section API configuration:
 #' The key is read from environment variables only (never a CLI flag or webui

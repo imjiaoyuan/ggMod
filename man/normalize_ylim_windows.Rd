@@ -7,7 +7,7 @@
 normalize_ylim_windows(ylim, bw_labels, what = "ylim")
 }
 \arguments{
-\item{ylim}{Global pair, positional list, or named list (NULL → all free).}
+\item{ylim}{Global pair, positional list, or named list (NULL -> all free).}
 
 \item{bw_labels}{Track labels in display order.}
 
@@ -17,10 +17,10 @@ normalize_ylim_windows(ylim, bw_labels, what = "ylim")
 Named list (names = bw_labels) of NULL / c(min, max) windows.
 }
 \description{
-Accepts the three user forms — a global numeric \code{c(min, max)} applied
+Accepts the three user forms - a global numeric \code{c(min, max)} applied
 to every track, an unnamed list mapping positionally onto the tracks in
 display order, or a named list keyed by \code{bw_labels} (tracks left
-unnamed keep their free data-driven scale) — and returns a named list of
+unnamed keep their free data-driven scale) - and returns a named list of
 \code{length(bw_labels)} whose elements are either a length-2 numeric
 window or NULL.
 }

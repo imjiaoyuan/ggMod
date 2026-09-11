@@ -2,7 +2,7 @@
 
 # Native enrichment statistics on top of annotate_regions()/GTF: hypergeometric
 # feature-distribution tests (base R phyper) and GREAT-style region-to-gene
-# assignment. No annotation database required — the universe comes from the
+# assignment. No annotation database required - the universe comes from the
 # user's own background regions or GTF.
 
 
@@ -16,7 +16,7 @@
 #'
 #' The background matters: annotate the same assayed space the query was
 #' drawn from (e.g. all tested intervals, or all CpG-covered regions) with
-#' \code{\link{annotate_regions}} using identical parameters — enriching a
+#' \code{\link{annotate_regions}} using identical parameters - enriching a
 #' DMR subset against an arbitrary universe is how false biology gets made.
 #'
 #' @param annotated \code{annotate_regions()} result for the QUERY regions.
@@ -45,7 +45,7 @@ enrich_features <- function(annotated,
     stop("annotated must be a non-empty annotate_regions() result")
   }
   if (!is.data.frame(background) || nrow(background) == 0L) {
-    stop("background must be a non-empty annotate_regions() result — annotate ",
+    stop("background must be a non-empty annotate_regions() result - annotate ",
          "the assayed background regions with annotate_regions() using the ",
          "same parameters")
   }
@@ -59,7 +59,7 @@ enrich_features <- function(annotated,
   N <- nrow(background)
   if (n > N) {
     warning("query set (", n, " regions) is larger than its background (", N,
-            ") — is the background really the assayed space?")
+            ") - is the background really the assayed space?")
   }
 
   rows <- list()
@@ -94,7 +94,7 @@ enrich_features <- function(annotated,
   if (any(bad)) {
     warning("term(s) ", paste0(out$category[bad], ":", out$term[bad],
                                collapse = ", "),
-            " occur more often in the query than in the background — dropped")
+            " occur more often in the query than in the background - dropped")
     out <- out[!bad, , drop = FALSE]
   }
 
@@ -113,7 +113,7 @@ enrich_features <- function(annotated,
 #'
 #' Each region is linked to every gene whose strand-aware window
 #' \code{[TSS - upstream_kb, TES + downstream_kb]} (transcript orientation,
-#' gene body included) contains it — one region can claim several genes, and
+#' gene body included) contains it - one region can claim several genes, and
 #' one gene aggregates its regions, matching GREAT's basal-plus-extension
 #' semantics. The result is the gene list (targets) plus the background gene
 #' list (universe) that gene-set enrichment needs.
@@ -154,7 +154,7 @@ assign_region_genes <- function(regions,
                                verbose)
   if (is.null(background)) {
     warning("assign_region_genes: no background supplied; universe = target ",
-            "gene set — gene-set enrichment against it is uninformative")
+            "gene set - gene-set enrichment against it is uninformative")
     universe <- targets
   } else {
     universe <- .assign_genes_one(background, gtf_file, upstream_kb,
@@ -197,7 +197,7 @@ assign_region_genes <- function(regions,
     vapply(genes, function(g) g$chrom, character(1)),
     IRanges::IRanges(w_start, w_end))
 
-  # select = "all": GREAT semantics — one region claims every gene whose
+  # select = "all": GREAT semantics - one region claims every gene whose
   # window it falls in, not just the nearest.
   hits <- GenomicRanges::findOverlaps(region_gr, win_gr,
                                       ignore.strand = TRUE)
@@ -245,10 +245,10 @@ assign_region_genes <- function(regions,
 
 
 # Optional integrations ---------------------------------------------------------
-# clusterProfiler / rGREAT are NOT ggMod dependencies: DESCRIPTION declares
-# nothing and nothing is auto-installed. Each wrapper probes the system at
-# runtime and stops with the exact manual install command when the package is
-# absent — the "extension slot" pattern used by run_webui() for shiny/DT.
+# clusterProfiler / rGREAT are optional Suggests: not installed by default and
+# never auto-installed. Each wrapper probes the system at runtime and stops
+# with the exact manual install command when the package is absent - the
+# "extension slot" pattern used by run_webui() for shiny/DT.
 
 #' Require optional packages at runtime, with a manual install hint
 #' @keywords internal
@@ -260,7 +260,7 @@ assign_region_genes <- function(regions,
     'install.packages("BiocManager")\n',
     'BiocManager::install(c("', paste(missing, collapse = '", "'), '"))')
   stop("this feature needs: ", paste(missing, collapse = ", "),
-       "\nthese are optional extensions, not ggMod dependencies — install ",
+       "\nthese are optional Suggests, not installed by default - install ",
        "them yourself with:\n  ", install, call. = FALSE)
 }
 
@@ -292,7 +292,7 @@ assign_region_genes <- function(regions,
          ") or org_db = \"org.Xx.eg.db\"")
   }
   if (!species[1] %in% names(SPECIES_ORG_DB)) {
-    stop("unknown species '", species, "' — known: ",
+    stop("unknown species '", species, "' - known: ",
          paste(names(SPECIES_ORG_DB), collapse = ", "),
          "; or pass org_db = directly")
   }
@@ -311,7 +311,7 @@ assign_region_genes <- function(regions,
           key_type, " ids to ENTREZID via ", org_db)
   if (nrow(mapped) < 0.5 * length(ids)) {
     warning("only ", round(100 * nrow(mapped) / length(ids)), "% of ids ",
-            "mapped to ENTREZID — symbol aliases map worse than Ensembl ids; ",
+            "mapped to ENTREZID - symbol aliases map worse than Ensembl ids; ",
             "prefer gene_id-based tables")
   }
   mapped
@@ -322,8 +322,9 @@ assign_region_genes <- function(regions,
 #' Thin wrapper over \code{clusterProfiler::enrichGO()} for the gene lists
 #' produced by \code{\link{assign_region_genes}} (or any character ids).
 #' clusterProfiler and the species' org.*.eg.db package must already be
-#' installed — they are optional extensions, not ggMod dependencies; when
-#' absent the call stops with the manual install command.
+#' installed - they are optional Suggests, not hard dependencies, and are not
+#' installed by default; when absent the call stops with the manual install
+#' command.
 #'
 #' @param targets Character gene ids or a table with gene_id/gene_name (e.g.
 #'   \code{assign_region_genes()$targets}).
@@ -442,7 +443,7 @@ enrich_kegg <- function(targets,
 #' Submits regions to the GREAT web service via \code{rGREAT::submitGreatJob}
 #' and returns the per-ontology enrichment tables stacked with a
 #' \code{source} column. GREAT applies its own basalPlusExt gene rules
-#' (5 kb upstream / 1 kb downstream) — for custom windows use the native
+#' (5 kb upstream / 1 kb downstream) - for custom windows use the native
 #' \code{\link{assign_region_genes}} + \code{\link{enrich_go}} instead.
 #' rGREAT must already be installed and needs internet access; submission
 #' failures map to a friendly connectivity message.
@@ -451,6 +452,7 @@ enrich_kegg <- function(targets,
 #' @param species GREAT genome assembly name (e.g. \code{"mm10"},
 #'   \code{"hg38"}).
 #' @param rule GREAT association rule.
+#' @param verbose Print rGREAT submission progress.
 #' @return data.frame of stacked enrichment tables (columns normalised to
 #'   ID/description/fold/pvalue/padj where recognisable), with
 #'   \code{attr "tables_by_ontology"} holding the raw per-ontology list.
@@ -470,7 +472,7 @@ enrich_great <- function(regions,
     rGREAT::submitGreatJob(gr, species = species, rule = rule,
                            verbose = verbose),
     error = function(e) {
-      stop("GREAT submission failed — rGREAT needs internet access to the ",
+      stop("GREAT submission failed - rGREAT needs internet access to the ",
            "GREAT server (great.wehi.edu.au): ", conditionMessage(e),
            call. = FALSE)
     })

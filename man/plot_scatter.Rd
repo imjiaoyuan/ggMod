@@ -56,18 +56,6 @@ genomic intervals. Each point is one interval; the diagonal marks no
 difference. DMR intervals can be highlighted when `predict_dmr=TRUE`
 was used in `run_segmeth()`.
 }
-\section{Data input}{
-
-}
-
-\section{DMR highlighting}{
-
-}
-
-\section{Display}{
-
-}
-
 \seealso{
 [run_segmeth()], [plot_segplot()], [plot_meth_heatmap()]
 }

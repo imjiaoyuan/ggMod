@@ -76,18 +76,6 @@ Processes BAM files across BED intervals, computing per-interval methylation
 fractions for each sample x modification combination. Uses batch C processing
 (\code{C_process_segmeth_batch}) for performance.
 }
-\section{Data input}{
-
-}
-
-\section{Thresholds}{
-
-}
-
-\section{DMR prediction}{
-
-}
-
 \seealso{
 [write_segmeth()], [plot_segplot()], [write_wgmeth()]
 }

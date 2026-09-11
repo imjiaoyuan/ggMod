@@ -56,18 +56,6 @@ paternal) across genomic intervals. Each point is one interval; the diagonal
 marks no allele-specific methylation (ASM). Intervals with large differences
 are highlighted as candidate ASM sites.
 }
-\section{Data input}{
-
-}
-
-\section{ASM calling}{
-
-}
-
-\section{Display}{
-
-}
-
 \seealso{
 [run_segmeth()], [plot_scatter()]
 }

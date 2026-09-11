@@ -16,7 +16,7 @@ NULL, a numeric length 2, or a named list of length-2 numerics.
 \code{min,max} stays a length-2 numeric (the historical form); entries
 shaped \code{label:min-max} become a named list of per-track windows for
 \code{\link{plot_bigwig}} (labels must match \code{bw_labels}; tracks left
-out keep their free data-driven scale). Mixing the two forms is rejected —
+out keep their free data-driven scale). Mixing the two forms is rejected -
 one or the other.
 }
 \keyword{internal}

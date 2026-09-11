@@ -6,7 +6,6 @@
 #' arcs; modification marks are drawn as points on those arcs.  An optional
 #' outer gene annotation ring uses \code{load_gtf_genes()}.
 #'
-#' @section Data input:
 #' @param bam_files Character vector of BAM file paths with MM/ML tags.
 #' @param region Genomic region in \code{"chr:start-end"} format.
 #' @param bw_labels Sample display labels (default: file basenames). Formerly
@@ -17,19 +16,16 @@
 #' @param meth_thresh Modified base probability threshold (0-1).
 #' @param can_thresh Canonical base probability threshold (0-1).
 #'
-#' @section Read track styling:
 #' @param read_marker_size Size of modification markers.
 #' @param marker_alpha Marker transparency (0-1).
 #' @param read_alpha Read backbone transparency (0-1).
 #' @param read_linewidth Read backbone line width.
 #' @param show_read_lines Draw read backbone arcs.
 #'
-#' @section Gene annotation ring:
 #' @param gene_ring_show Show gene annotation ring.
 #' @param gtf_file Path to GTF/GFF annotation file.
 #' @param gene_name Character vector of gene names to filter the gene ring.
 #'
-#' @section Layout:
 #' @param back_color Background shading colour (\code{NULL} = no background,
 #'   white), drawn behind every read arc. \code{back_alpha} is its
 #'   transparency.
@@ -464,7 +460,6 @@ circos_gene_ring_layers <- function(gene_model, r_start, r_end,
 #' outside the signal stack. The per-read counterpart is
 #' \code{\link{plot_circos}}.
 #'
-#' @section Data input:
 #' @param bw_files Character vector of bigWig paths.
 #' @param gtf_file Path to GTF/GFF for the gene ring. UCSC/Ensembl mito naming
 #'   is bridged automatically (\code{chrM} matches \code{MT} records).
@@ -472,7 +467,6 @@ circos_gene_ring_layers <- function(gene_model, r_start, r_end,
 #'   chromosome span — bigWig headers may over-declare mito lengths, and a
 #'   query running past the data silently falls back to coarser zoom bins.
 #'
-#' @section Signal rings:
 #' @param ylim Y-axis window. A length-1 value caps scores; a length-2
 #'   \code{c(lower, upper)} window is authoritative and the rings scale to it.
 #' @param y_scale \code{"free"} (default) normalises each ring to its own
@@ -507,7 +501,6 @@ circos_gene_ring_layers <- function(gene_model, r_start, r_end,
 #' @param ring_linewidth Line width in \code{"line"} mode. Formerly
 #'   \code{circos_linewidth} / \code{track_linewidth}.
 #'
-#' @section Gene annotation ring:
 #' @param gene_name Gene names to keep (default: all in region).
 #' @param gene_label Label gene names outside the ring; genes narrower than
 #'   1.5 percent of the region skip their label.
@@ -517,7 +510,6 @@ circos_gene_ring_layers <- function(gene_model, r_start, r_end,
 #' @param gene_ring_width Ring height. Formerly \code{gene_height}.
 #' @param gene_ring_show Draw the gene annotation ring (default TRUE).
 #'
-#' @section BED / motif ring:
 #' @param bed_files BED file(s) drawn as an innermost annotation ring, the
 #'   usual way to mark motif sites (e.g. GATC) inside the signal stack.
 #' @param bed_labels Track labels (default: file basenames without extension).
@@ -532,13 +524,14 @@ circos_gene_ring_layers <- function(gene_model, r_start, r_end,
 #'   Intervals narrower than 0.4 percent of the region are widened to a
 #'   minimum visible tick.
 #'
-#' @section Layout:
 #' @param theme ggplot2 theme name (\code{"void"}, \code{"bw"},
 #'   \code{"minimal"}).
 #' @param base_size Base font size for all text.
 #' @param width Plot width in inches. Formerly \code{plot_width}.
 #' @param height Plot height in inches. Formerly \code{plot_height}.
 #'
+#' @param ... Deprecated parameter aliases (e.g. \code{labels},
+#'   \code{colors}, \code{circos_type}), resolved with a warning.
 #' @return A ggplot object with attributes \code{width} and \code{height}.
 #' @seealso [plot_circos()], [plot_bigwig()], [read_bed_annotations()]
 #' @export

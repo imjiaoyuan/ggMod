@@ -5,17 +5,14 @@
 #' difference. DMR intervals can be highlighted when `predict_dmr=TRUE`
 #' was used in `run_segmeth()`.
 #'
-#' @section Data input:
 #' @param segmeth_data data.frame from `run_segmeth()`.
 #' @param sampleA First sample name.
 #' @param sampleB Second sample name.
 #' @param mod Mod type to compare. `NULL` uses the first detected.
 #' @param min_calls Minimum total calls per interval in both samples.
 #'
-#' @section DMR highlighting:
 #' @param highlight_dmr Colour points by DMR status (requires `_dmr` columns).
 #'
-#' @section Display:
 #' @param palette Color palette name.
 #' @param alpha Point transparency.
 #' @param size Point size.

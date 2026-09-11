@@ -18,6 +18,8 @@ enrich_great(
 \code{"hg38"}).}
 
 \item{rule}{GREAT association rule.}
+
+\item{verbose}{Print rGREAT submission progress.}
 }
 \value{
 data.frame of stacked enrichment tables (columns normalised to
@@ -28,7 +30,7 @@ data.frame of stacked enrichment tables (columns normalised to
 Submits regions to the GREAT web service via \code{rGREAT::submitGreatJob}
 and returns the per-ontology enrichment tables stacked with a
 \code{source} column. GREAT applies its own basalPlusExt gene rules
-(5 kb upstream / 1 kb downstream) — for custom windows use the native
+(5 kb upstream / 1 kb downstream) - for custom windows use the native
 \code{\link{assign_region_genes}} + \code{\link{enrich_go}} instead.
 rGREAT must already be installed and needs internet access; submission
 failures map to a friendly connectivity message.

@@ -153,6 +153,9 @@ minimum visible tick.}
 \item{width}{Plot width in inches. Formerly \code{plot_width}.}
 
 \item{height}{Plot height in inches. Formerly \code{plot_height}.}
+
+\item{...}{Deprecated parameter aliases (e.g. \code{labels},
+\code{colors}, \code{circos_type}), resolved with a warning.}
 }
 \value{
 A ggplot object with attributes \code{width} and \code{height}.
@@ -165,26 +168,6 @@ each ring's outer edge. An optional per-gene-coloured annotation ring sits
 outside the signal stack. The per-read counterpart is
 \code{\link{plot_circos}}.
 }
-\section{Data input}{
-
-}
-
-\section{Signal rings}{
-
-}
-
-\section{Gene annotation ring}{
-
-}
-
-\section{BED / motif ring}{
-
-}
-
-\section{Layout}{
-
-}
-
 \seealso{
 [plot_circos()], [plot_bigwig()], [read_bed_annotations()]
 }

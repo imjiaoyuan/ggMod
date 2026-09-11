@@ -39,7 +39,7 @@ islands compared to the assayed background?".
 \details{
 The background matters: annotate the same assayed space the query was
 drawn from (e.g. all tested intervals, or all CpG-covered regions) with
-\code{\link{annotate_regions}} using identical parameters — enriching a
+\code{\link{annotate_regions}} using identical parameters - enriching a
 DMR subset against an arbitrary universe is how false biology gets made.
 }
 \examples{

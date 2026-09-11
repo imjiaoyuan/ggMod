@@ -55,18 +55,6 @@ A ggplot object
 Visualizes methylation fraction distributions across BED intervals from
 \code{\link{run_segmeth}()} output.
 }
-\section{Data & filtering}{
-
-}
-
-\section{Display}{
-
-}
-
-\section{Layout}{
-
-}
-
 \seealso{
 [run_segmeth()], [plot_scatter()], [plot_meth_heatmap()]
 }

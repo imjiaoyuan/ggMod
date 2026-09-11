@@ -48,8 +48,9 @@ The clusterProfiler result data.frame with \code{attr "org_db"}
 Thin wrapper over \code{clusterProfiler::enrichGO()} for the gene lists
 produced by \code{\link{assign_region_genes}} (or any character ids).
 clusterProfiler and the species' org.*.eg.db package must already be
-installed — they are optional extensions, not ggMod dependencies; when
-absent the call stops with the manual install command.
+installed - they are optional Suggests, not hard dependencies, and are not
+installed by default; when absent the call stops with the manual install
+command.
 }
 \examples{
 \dontrun{

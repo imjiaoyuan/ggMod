@@ -1,5 +1,6 @@
 ^\.agents$
 ^\.claude$
+^AGENTS\.md$
 ^\.github$
 ^\.git$
 ^\.gitignore$
@@ -8,6 +9,7 @@
 ^CLAUDE\.md$
 ^docs$
 ^ggmod_output\.pdf$
+^ggMod\.R$
 ^output$
 ^Rplots\.pdf$
 ^skills-lock\.json$
