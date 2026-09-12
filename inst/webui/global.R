@@ -26,6 +26,11 @@ UPLOAD_DIR <- file.path(OUT_ROOT, "webui_uploads") # browser fileInput uploads l
 # the resulting path is auto-filled into the (still editable) path field. Large
 # genomics files / index pairs are often better referenced by path, so the text
 # path field is kept alongside.
+# No upload size cap: Shiny's default is 5 MB per request, far below any BAM /
+# bigWig. This must live in global.R (not app.R) because run_webui() and
+# shiny::runApp() use the classic two-file loader, which never sources app.R.
+options(shiny.maxRequestSize = Inf)
+
 UPLOAD_FIELDS <- list(
   up_bam_files = list(text = "bam_files", state = "bam_files",    multiple = TRUE),
   up_gtf_file  = list(text = "gtf_file",  state = "gtf_file",     multiple = FALSE),

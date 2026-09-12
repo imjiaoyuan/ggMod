@@ -45,7 +45,9 @@ if (!file.exists(file.path(app_dir, "global.R")) ||
 }
 app_dir <- normalizePath(app_dir)
 
-options(shiny.maxRequestSize = 200 * 1024^2)
+# Note: shiny.maxRequestSize is set to Inf in global.R so the no-size-cap
+# setting applies to every launch path - including run_webui()/shiny::runApp(),
+# whose classic two-file loader never sources this file.
 
 # Headless-safe: runApp() defaults to launching a browser in interactive
 # sessions, and browseURL() aborts the whole app when the session has no
