@@ -1,5 +1,7 @@
 # Core plotting function
 export(plot_locus)
+export(plot_locus_dna)
+export(plot_locus_rna)
 export(plot_circos)
 export(plot_circos_bigwig)
 export(plot_motif)

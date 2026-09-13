@@ -753,6 +753,18 @@ locus_specs <- function() {
       "X-axis position",
       validate = c("bottom", "top"), category = "Output"
     ),
+    flag_spec("--chr-axis", "chr_axis", "str", "default",
+      "Chromosome axis strip on top",
+      validate = c("default", "ideogram"), category = "Output"
+    ),
+    flag_spec("--cytoband-file", "cytoband_file", "str", NULL,
+      "UCSC cytoBand.txt(.gz) for --chr-axis ideogram",
+      category = "Output"
+    ),
+    flag_spec("--chr-ticklabels-pos", "chr_ticklabels_pos", "str", "below",
+      "Ideogram tick-label position",
+      validate = c("below", "above", "none"), category = "Output"
+    ),
     flag_spec("--width", "width", "num", NULL,
       "Plot width in inches",
       validate = c(1, 200), category = "Output"

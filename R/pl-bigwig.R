@@ -1117,15 +1117,30 @@ plot_bigwig <- function(bw_files,
 
   p_signal <- ggplot2::ggplot(bw_combined)
 
-  # Optional per-track background shading
-  if (back_color) {
-    p_signal <- p_signal +
-      ggplot2::geom_rect(
-        data = dback,
-        ggplot2::aes(xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = Inf,
-                     fill = .data$file),
-        show.legend = FALSE, alpha = back_alpha
-      )
+  # Optional per-track background shading. FALSE/NULL = none; TRUE = the
+  # legacy per-track tint (each facet in its own sample colour); a colour
+  # string tints EVERY track in that colour (gxh 26-9-6: back_color = "pink"
+  # used to crash on `if (back_color)` — the circos panel already shades
+  # per-ring this way).
+  back_is_color <- is.character(back_color) && nzchar(back_color)
+  if (isTRUE(back_color) || back_is_color) {
+    if (back_is_color) {
+      p_signal <- p_signal +
+        ggplot2::geom_rect(
+          data = dback[1, , drop = FALSE],
+          ggplot2::aes(xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = Inf),
+          fill = back_color,
+          show.legend = FALSE, alpha = back_alpha
+        )
+    } else {
+      p_signal <- p_signal +
+        ggplot2::geom_rect(
+          data = dback,
+          ggplot2::aes(xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = Inf,
+                       fill = .data$file),
+          show.legend = FALSE, alpha = back_alpha
+        )
+    }
   }
 
   # Signal rendering

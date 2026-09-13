@@ -335,6 +335,12 @@
 #' @param x_axis_text_size X-axis tick label font size.
 #' @param x_axis_text_angle X-axis tick label rotation angle.
 #' @param x_axis_pos X-axis position: `"bottom"` or `"top"`.
+#' @param chr_axis Chromosome axis strip on top: `"default"` (none) or
+#'   `"ideogram"` (whole-chromosome cytoband bar with the viewed window in a
+#'   red frame; same strip as [plot_bigwig()], needs `cytoband_file`).
+#' @param cytoband_file UCSC `cytoBand.txt(.gz)` path for the ideogram strip.
+#' @param chr_ticklabels_pos Ideogram tick-label position: `"below"`,
+#'   `"above"`, or `"none".
 #'
 #' @param ... Deprecated alias \code{skip_align_plot} (inverted logic for
 #'   \code{show_mod_align}); any other name is an error.
@@ -497,6 +503,9 @@ plot_locus <- function(
   x_axis_text_size = 8,
   x_axis_text_angle = 0,
   x_axis_pos = c("top", "bottom"),
+  chr_axis = c("default", "ideogram"),
+  cytoband_file = NULL,
+  chr_ticklabels_pos = c("below", "above", "none"),
   theme = c("classic", "bw", "minimal", "dark", "light", "void", "nanopre", "track", "chrom"),
   coverage_nbins = 500L,
   coverage_ylim = NULL,
@@ -511,6 +520,8 @@ plot_locus <- function(
   smooth_func <- match.arg(smooth_func)
   theme <- match.arg(theme)
   x_axis_pos <- match.arg(x_axis_pos)
+  chr_axis <- match.arg(chr_axis)
+  chr_ticklabels_pos <- match.arg(chr_ticklabels_pos)
   strand_show <- match.arg(strand_show)
   duplex <- match.arg(duplex)
 
@@ -752,7 +763,10 @@ plot_locus <- function(
     mask_intervals <- mask_intervals[!vapply(mask_intervals, is.null, logical(1))]
   }
 
-  mod_colors <- .env_mod_colors
+  # User colours merge over the registry defaults (merge_mod_colors was added
+  # in the 26-9-10 review but never wired in, so a custom 5mC colour was
+  # silently dropped — gxh's multi-mod recolouring question).
+  mod_colors <- merge_mod_colors(.env_mod_colors, mod_colors)
 
   variants <- NULL
   allele_groups <- list()
@@ -2198,6 +2212,39 @@ plot_locus <- function(
 
   # Color legend — not shown (locus plot uses per-sample labels in reads panel)
 
+  # -- Chromosome axis strip (ideogram) on top, patchwork-stacked. Same panel
+  # builder as plot_bigwig; the whole-chromosome x-range deliberately differs
+  # from the locus window, so a separate patchwork plot (not a layer) is the
+  # only honest way to draw it.
+  if (chr_axis == "ideogram") {
+    cytoband <- NULL
+    if (is.null(cytoband_file) || !file.exists(cytoband_file)) {
+      warning("chr_axis = 'ideogram' needs a valid cytoband_file; ",
+              "no axis strip drawn.")
+    } else {
+      cytoband <- read_cytoband(cytoband_file, chrom)
+      if (is.null(cytoband)) {
+        warning("No cytobands for '", chrom, "' in ", cytoband_file,
+                "; no axis strip drawn.")
+      }
+    }
+    p_chr <- build_chr_axis_panel(
+      start = r_start, end = r_end,
+      cytoband = cytoband,
+      chr_ticklabels_pos = chr_ticklabels_pos,
+      base_size = 8)
+    if (!is.null(p_chr)) {
+      # Match the main plot's horizontal margins so the ideogram frame and
+      # the locus panel frames share edges.
+      p_chr <- p_chr + ggplot2::theme(
+        plot.margin = ggplot2::margin(t = 4, r = right_margin_pt, b = 2,
+                                      l = left_margin_pt))
+      p <- patchwork::wrap_plots(p_chr, p, ncol = 1,
+                                 heights = c(0.55, 14))
+      plot_h <- plot_h + 0.45
+    }
+  }
+
   attr(p, "width") <- plot_w
   attr(p, "height") <- plot_h
   p
@@ -3399,4 +3446,53 @@ merge_mod_colors <- function(defaults, mod_colors) {
   if (is.null(nm) || all(!nzchar(nm))) return(defaults)
   for (k in nm[nzchar(nm)]) out[[k]] <- mod_colors[[k]]
   out
+}
+
+
+#' DNA / RNA variants of [plot_locus()]
+#'
+#' gxh 26-9-10 review: split the DNA and RNA read-level viewers into named
+#' entry points instead of a boolean `rna_mode` flag. Both forward `...` to
+#' [plot_locus()] — the implementation, CLI flags and webui codegen all stay
+#' in the one function, so the wrappers can never drift from it.
+#'
+#' `plot_locus_dna()` is the default behaviour (CpG-style DNA
+#' modifications, smoothed-frequency panel on). `plot_locus_rna()` sets
+#' `rna_mode = TRUE`: mod codes rename to m6A/m5C/..., the RNA colour/shape
+#' registries apply, exon-only GTF filtering turns on, and the smoothed panel
+#' defaults OFF (RNA mods are discrete sites; pass `show_smoothed = TRUE` to
+#' force it back on).
+#'
+#' @param ... All [plot_locus()] arguments except `rna_mode`.
+#' @return A ggplot object with attributes `width` and `height` (see
+#'   [plot_locus()]).
+#' @seealso [plot_locus()]
+#' @examples
+#' \dontrun{
+#' plot_locus_dna("dna.bam", "chr19:56172382-56187168", mods = "5mC")
+#' plot_locus_rna("rna.bam", "chr8:75545000-75565000", mods = "m6A",
+#'   gtf_file = "genes.gtf.gz")
+#' }
+#' @rdname plot_locus_dna
+#' @export
+plot_locus_dna <- function(...) {
+  dots <- list(...)
+  if (!is.null(dots$rna_mode)) {
+    warning("`rna_mode` is ignored by plot_locus_dna(); ",
+            "use plot_locus_rna() for RNA input.")
+    dots$rna_mode <- NULL
+  }
+  do.call(plot_locus, dots)
+}
+
+#' @rdname plot_locus_dna
+#' @export
+plot_locus_rna <- function(...) {
+  dots <- list(...)
+  if (!is.null(dots$rna_mode) && !isTRUE(dots$rna_mode)) {
+    warning("`rna_mode = FALSE` is ignored by plot_locus_rna(); ",
+            "use plot_locus_dna() for DNA input.")
+  }
+  dots$rna_mode <- TRUE
+  do.call(plot_locus, dots)
 }

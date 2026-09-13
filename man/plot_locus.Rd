@@ -127,6 +127,9 @@ plot_locus(
   x_axis_text_size = 8,
   x_axis_text_angle = 0,
   x_axis_pos = c("top", "bottom"),
+  chr_axis = c("default", "ideogram"),
+  cytoband_file = NULL,
+  chr_ticklabels_pos = c("below", "above", "none"),
   theme = c("classic", "bw", "minimal", "dark", "light", "void", "nanopre", "track",
     "chrom"),
   coverage_nbins = 500L,
@@ -558,6 +561,15 @@ comma-separated string. `NULL` derives them from the window.}
 \item{x_axis_text_angle}{X-axis tick label rotation angle.}
 
 \item{x_axis_pos}{X-axis position: `"bottom"` or `"top"`.}
+
+\item{chr_axis}{Chromosome axis strip on top: `"default"` (none) or
+`"ideogram"` (whole-chromosome cytoband bar with the viewed window in a
+red frame; same strip as [plot_bigwig()], needs `cytoband_file`).}
+
+\item{cytoband_file}{UCSC `cytoBand.txt(.gz)` path for the ideogram strip.}
+
+\item{chr_ticklabels_pos}{Ideogram tick-label position: `"below"`,
+`"above"`, or `"none".}
 
 \item{theme}{ggplot2 theme: `"bw"`, `"classic"`, `"minimal"`, `"dark"`,
 `"light"`, `"void"`, `"nanopre"`, `"track"`, or `"chrom"`. The theme owns

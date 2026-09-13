@@ -231,3 +231,32 @@ test_that("strand split draws the minus track dashed", {
   expect_identical(strand_linetype("sample1"), "solid")
   expect_identical(strand_linetype(character(0)), "solid")
 })
+
+test_that("chr_axis = ideogram stacks the cytoband strip on top", {
+  cb <- "../../test/human/cytoband/hg38.cytoBand.txt.gz"
+  skip_if_not(file.exists(cb), "hg38 cytoband fixture not available")
+  bam <- "../../test/human/dna_bam/MCF7_ATCC.modification_tags.caps_MM_ML.bam"
+  skip_if_not(file.exists(bam), "human DNA BAM fixture not available")
+  p <- plot_locus(bam, "chr19:56172382-56187168", mods = "5mC",
+    max_reads = 20, chr_axis = "ideogram", cytoband_file = cb)
+  expect_s3_class(p, "patchwork")
+  # default (no cytoband file) stays a single ggplot with a warning
+  expect_warning({ p0 <- plot_locus(bam, "chr19:56172382-56187168",
+    mods = "5mC", max_reads = 20, chr_axis = "ideogram") }, "cytoband_file")
+  expect_s3_class(p0, "ggplot")
+  expect_false(inherits(p0, "patchwork"))
+})
+
+test_that("plot_locus_dna / plot_locus_rna forward to plot_locus", {
+  # gxh 26-9-10: named DNA/RNA entry points instead of the rna_mode boolean.
+  # Thin wrappers: the rna_mode folding warns before plot_locus() rejects the
+  # empty input, proving both wrappers route through the shared body.
+  expect_error(expect_warning(plot_locus_dna(rna_mode = TRUE), "rna_mode"),
+               "character vector")
+  expect_error(expect_warning(plot_locus_rna(rna_mode = FALSE), "rna_mode"),
+               "character vector")
+  # rna wrapper forces the RNA naming registry: m6A stays m6A instead of
+  # resolving to the DNA name 6mA
+  expect_identical(MOD_CONSTANTS$RNA_NAMES[["a"]], "m6A")
+  expect_identical(MOD_CONSTANTS$MOD_NAMES[["a"]], "6mA")
+})
