@@ -7,7 +7,8 @@
 flag_spec(
   flags,
   dest,
-  type = c("flag", "neg_flag", "str", "num", "int", "str_list", "num_list"),
+  type = c("flag", "neg_flag", "str", "num", "int", "str_list", "num_list",
+    "named_num_list"),
   default = NULL,
   help = "",
   validate = NULL,

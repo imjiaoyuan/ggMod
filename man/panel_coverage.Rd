@@ -14,10 +14,9 @@ panel_coverage(
   frame_xlim = NULL,
   hilites = NULL,
   highlight_alpha = 0.25,
-  coverage_color = NULL,
-  cover_palette = "mako",
-  coverage_ymin = NULL,
-  coverage_ymax = NULL,
+  coverage_ylim = NULL,
+  coverage_linetype = "solid",
+  coverage_linewidth = 0.4,
   no_text = FALSE,
   panel_label_size = 3.5,
   cov_colors = NULL
@@ -33,11 +32,10 @@ columns (a sample column switches the panel to per-sample lines).}
 
 \item{coverage_h}{Panel height.}
 
-\item{coverage_color}{Fill/line color override.}
+\item{coverage_ylim}{Coverage y-axis range `c(min, max)`; `NULL`/`NA` leaves
+an end automatic. Numeric tick labels are drawn in the left gutter.}
 
-\item{cover_palette}{Palette name for auto-color.}
-
-\item{coverage_ymin, coverage_ymax}{Y-axis range override.}
+\item{coverage_linetype, coverage_linewidth}{Per-sample coverage line styling.}
 
 \item{no_text}{If TRUE, suppress label.}
 }

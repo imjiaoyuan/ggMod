@@ -111,11 +111,8 @@ render("locus-heatmap",
              gtf_file = human_gtf, show_heatmap = TRUE))
 render("locus-coverage",
   plot_locus(human_bam, human_region, mods = "5mC", labels = "MCF7",
-             gtf_file = human_gtf, plot_coverage = human_bam,
+             gtf_file = human_gtf, coverage_bams = human_bam,
              show_coverage = TRUE, log_coverage = TRUE))
-render("locus-motif",
-  plot_locus(mouse_nc, mouse_region, mods = "5mC", labels = "NC",
-             ref_fasta = mouse_ref, motif = "CG"))
 render("locus-phased",
   plot_locus(human_bam, human_region, mods = "5mC", labels = "MCF7",
              gtf_file = human_gtf, phased = TRUE))

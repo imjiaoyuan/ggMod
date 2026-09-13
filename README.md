@@ -863,25 +863,20 @@ p <- plot_locus(bam, region, mods = "5mC", labels = "MCF7",
 
 ![locus-heatmap](docs/assets/locus-heatmap.webp)
 
-`plot_coverage` adds a coverage track (defaults to the sample BAMs;
+`coverage_bams` adds a coverage track at the bottom of the figure (it
+defaults to the sample BAMs, so `show_coverage = TRUE` alone is enough;
 `log_coverage = TRUE` log-scales it):
 
 ```r
 p <- plot_locus(bam, region, mods = "5mC", labels = "MCF7", gtf_file = gtf,
-                plot_coverage = bam, show_coverage = TRUE, log_coverage = TRUE)
+                coverage_bams = bam, show_coverage = TRUE, log_coverage = TRUE)
 ```
 
 ![locus-coverage](docs/assets/locus-coverage.webp)
 
-`ref_fasta` + `motif` verify each call against the reference before
-plotting — here a dorado all-context 5mC model filtered to CpG:
-
-```r
-p <- plot_locus(mouse_nc, "chr8:105535000-105650000", mods = "5mC",
-                labels = "NC", ref_fasta = "mm10_chr8.fa", motif = "CG")
-```
-
-![locus-motif](docs/assets/locus-motif.webp)
+The former motif-verification arguments (`ref_fasta`, `motif`, `motif_size`)
+were removed in 26-9-10: they only filtered calls by reference context, which
+`mods` + the per-mod thresholds already cover.
 
 `phased = TRUE` splits reads by the `HP` tag into haplotype groups
 (scanned by `scan_phased_bam()`; `include_unphased`, `phase_labels`,
@@ -950,14 +945,14 @@ plots). `region = "chr:start-end"` (1-based, inclusive).
 | Argument | Default | Meaning / implementation |
 |---|---|---|
 | `mods` | `NULL` | Mod types to display; `NULL` = all found |
-| `meth_thresh`, `can_thresh` | `0.8` | Dual-threshold classification at read time; calls between are ambiguous, drawn as gray reads-panel dots when `show_ambiguous = TRUE` and never counted in statistics |
+| `mod_colors` | `NULL` | Named per-modification colours, e.g. `c("5mC" = "#E69F00", "6mA" = "#0072B2")`; `NULL` = built-in palette (also colours the multi-mod read marks) |
+| `meth_thresh`, `can_thresh` | `0.8` | Dual-threshold classification; calls between them are ambiguous, drawn as gray reads-panel dots when `show_ambiguous = TRUE` and never counted in statistics. A single value applies to every mod; a case-insensitive **named** vector (`c("5mC" = 0.8, "6mA" = 0.3)`) gives each modification its own bar — the C classifier then runs at the loosest value and each call is re-labelled from its probability in R |
 | `exon_filter` | `TRUE` | With `rna_mode` + `gtf_file`, keep only calls inside annotated exons; `FALSE` keeps intronic calls too (gene track unaffected) |
 | `min_mapq` | `0` | Drop reads with MAPQ below this |
 | `min_calls_per_read` | `NULL` | Per-read call-count filter (`filter_by_read`) |
 | `min_mods_frac`, `max_mods_frac` | `NULL` | Per-read modified-fraction bounds |
 | `duplex` | `"all"` | Dorado `dx` tag selection: `"duplex"`/`"simplex"` |
-| `shuffle_samples` | `FALSE` | Randomize sample display order |
-| `x_limits` | `NULL` | X-window; all layers pre-filter to it **before packing** (never rely on `coord_cartesian` clipping) |
+| `x_axis_limits` | `NULL` | X-window `c(min, max)`; all layers pre-filter to it **before packing** (never rely on `coord_cartesian` clipping). Formerly `x_limits` |
 
 **Read panel**
 
@@ -976,12 +971,15 @@ plots). `region = "chr:start-end"` (1-based, inclusive).
 | `max_reads` | `NULL` | Cap reads drawn per sample, leftmost first; the smoothed/coverage panels always use the full read set |
 | `marker_alpha` | `1` | Mark transparency |
 | `meth_fill`, `meth_color` | `NULL`, `"#000000"` | Modified mark fill/colour; fill `NULL` follows `meth_color` |
-| `unmeth_fill`, `unmeth_size`, `unmeth_alpha` | `NA`, `NULL`, `0.45` | Canonical mark style (`NA` fill = hollow, sample-coloured edge) |
+| `meth_size`, `meth_alpha` | `NULL` | Modified mark size/transparency; `NULL` follows `read_marker_size`/`marker_alpha` |
+| `unmeth_fill`, `unmeth_size`, `unmeth_alpha` | `NA`, `NULL`, `0.45` | Canonical mark style (`NA` = hollow; `unmeth_size` `NULL` = 0.65 × the modified size) |
+| `unmeth_color` | `NULL` | Single colour for all canonical marks (overrides the per-sample edge colour) |
 | `reads_mask` | `NULL` | Comma intervals `"start-end,..."` to grey out |
 | `read_newstyle` | `FALSE` | Accessible two-colour mode (magenta/blue, colour-blind safe) |
 | `newstyle_*` | see signature | Colours/shapes/size for newstyle mode |
-| `sample_box` | `FALSE` | Translucent per-sample background rectangles |
-| `sample_label_*` | see signature | Sample label font/angle/position (size 7, plain, left) |
+
+Sample labels are not drawn: the `sample_box`/`sample_label_*` arguments are
+gone (26-9-10), and the sample legend under the figure carries the names.
 
 **Smoothed panel**
 
@@ -998,7 +996,7 @@ plots). `region = "chr:start-end"` (1-based, inclusive).
 | `min_calls` | `0` | Min calls per mod-space position |
 | `max_masked_frac` | `NULL` | Reject a sample window whose masked fraction exceeds this |
 | `ylim` | `NULL` | Frequency panel y-range `c(min, max)` like `plot_bigwig`; `NULL` = 0 to data max, negatives buy headroom. Ticks + labels span the full window including both endpoints (`c(0, 0.6)` prints 0.00 and 0.60); `NULL` rounds the top to 0.1 |
-| `output_csv` | `NULL` | Export the smoothed data as CSV |
+| `smooth_csv` | `NULL` | Export the smoothed data as CSV (formerly `output_csv`) |
 
 **Panels**
 
@@ -1007,12 +1005,12 @@ plots). `region = "chr:start-end"` (1-based, inclusive).
 | `show_mod_link` | `TRUE` | Mod-space link panel (diagonals from reads to smooth) |
 | `show_raw_stat` | `FALSE` | Raw probability panel: one dot per call (height = ML probability, alpha tracks it) over labelled 0/0.25/0.5/0.75/1 axis ticks; dot colour rides a diverging blue (0) → red (1) ramp so the value reads from colour too (`raw_color` on `panel_raw_prob()` reverts to a flat colour) |
 | `stat_name` | `NULL` | Raw panel y-label (`NULL` = sample name) |
-| `plot_coverage` | `NULL` | Coverage BAM(s); `NULL` = sample BAMs |
-| `show_coverage` | `FALSE` | Opt in to the coverage panel |
+| `coverage_bams` | `NULL` | Coverage BAM(s); `NULL` = the sample BAMs (so `show_coverage = TRUE` alone is enough). Formerly `plot_coverage` |
+| `show_coverage` | `FALSE` | Opt in to the coverage panel (drawn at the bottom of the figure since 26-9-10) |
 | `log_coverage` | `FALSE` | Log-transform coverage |
-| `coverage_binsize` | `500` | Coverage bins (`calculate_bam_coverage`) |
-| `cover_palette`, `coverage_color` | `"mako"`, `NULL` | Coverage fill |
-| `coverage_ymin`, `coverage_ymax` | `NULL` | Coverage y-bounds |
+| `coverage_nbins` | `500` | Number of coverage bins (`calculate_bam_coverage`); counts bins, not bases (formerly `coverage_binsize`) |
+| `coverage_ylim` | `NULL` | Coverage y-range `c(min, max)`; a single value sets the lower bound and the top follows the data (replaces `coverage_ymin`/`coverage_ymax`). The panel draws a left tick ladder (gridline + tick + label) over the visible range, like the frequency panel |
+| `coverage_linetype`, `coverage_linewidth` | `"solid"`, `0.4` | Coverage line style; colour always follows the sample |
 | `panel_ratios` | `NULL` | Relative panel heights in canonical order (gene, reads, mod-link, raw-stat, smooth, coverage) counting only the panels shown; 0.25 in per unit, gaps fixed. Fewer values than shown panels warns and keeps the defaults. Data-driven defaults render at double height (26-9-10: smooth bands read as thin ribbons at single height); explicit vectors pass through untouched |
 | `panel_label_size` | `3.5` | In-panel text size |
 
@@ -1030,9 +1028,9 @@ CDS, thin UTR — UTR = exon \ CDS via `IRanges::setdiff`)
 | `exclude_genes` | `NULL` | Drop genes whose name/id matches these regex patterns (e.g. `"^Gm[0-9]+$"` hides mouse predicted genes, which biotype filtering can't remove — many are `protein_coding`) |
 | `gene_label_size` | `NULL` | Auto-fits the gene-panel row height; set a mm size to override |
 | `gene_palette` | `"browser"` | Per-gene fill palette (blue browser-style default) |
-| `gene_color` | `NULL` | Named vector `c(Gene = "#RRGGBB", ...)` |
-| `exon_height`, `utr_height_ratio` | `0.3`, `0.5` | CDS height = `exon_height` × row height; UTR = `utr_height_ratio` × CDS |
-| `exon_width`, `exon_color` | `NULL` | Exon fill colour (`NULL` = gene palette; no outline is drawn) |
+| `gene_color` | `NULL` | Named vector `c(Gene = "#RRGGBB", ...)`; names match the GTF genes **and** the BED row labels (a `--bed` track labelled like a gene is recoloured too) |
+| `exon_height`, `utr_height_ratio` | `0.6`, `0.5` | CDS height = `exon_height` × row height; UTR = `utr_height_ratio` × CDS (auto-raised for hairline rows) |
+| `exon_color` | `NULL` | Exon fill colour (`NULL` = gene palette; no outline is drawn); `gene_color` wins over the palette for named genes |
 | `exon_color_by` | `NULL` | Map `gene_name`/`gene_id`/`transcript_name` to per-gene/transcript colours |
 | `intron_width`, `intron_color`, `intron_linetype` | `0.5`, `NULL`, `"solid"` | Backbone style |
 | `arrow_size`, `arrow_color`, `arrow_type` | `1`, `NULL`, `"open"` | Strand chevrons; `arrow_size` is the overall scale (height and depth, open stroke width follows); `"closed"` = filled; `arrow_color` overrides the the genome browser white-on-CDS behaviour |
@@ -1043,8 +1041,8 @@ CDS, thin UTR — UTR = exon \ CDS via `IRanges::setdiff`)
 
 | Argument | Default | Meaning / implementation |
 |---|---|---|
-| `bed_file` | `NULL` | BED3+ annotation track (`layer_bed_annotations`) |
-| `hide_bed_label` | `FALSE` | Hide BED labels |
+| `bed_file` | `NULL` | BED3+ annotation track (`layer_bed_annotations`), drawn as extra rows inside the gene/BED panel |
+| `bed_label` | `TRUE` | Draw the BED row labels (formerly the inverted `hide_bed_label`) |
 | `highlight_regions` | `NULL` | Regions to shade: a character vector of `"chr:start-end"`/`"start-end"` (or comma-separated in one string), a BED path, or `list(c(s,e),...)` |
 | `highlight_color`, `highlight_alpha` | `"#FFE066"`, `0.25` | Highlight style (colour vector recycled across regions) |
 | `highlight` | `NULL` | Deprecated alias for `highlight_regions` (appended with a warning); named formal only so old scripts do not die on R prefix-matching |
@@ -1064,19 +1062,18 @@ CDS, thin UTR — UTR = exon \ CDS via `IRanges::setdiff`)
 | `phasediff` | `FALSE` | Phase-difference curve |
 | `ignore_ps` | `FALSE` | Ignore `PS` blocks when grouping |
 | `split_strand` | `FALSE` | Split reads/frequency by strand |
-| `ref_fasta`, `motif`, `motif_size` | `NULL` | Motif verification (`check_motif`; `motif_size` defaults to `nchar(motif)`) |
+| `strand_show` | `"both"` | `"positive"`/`"negative"` shows one strand only (implies `split_strand = TRUE`) |
+| `strand_colors` | `NULL` | Strand palette for split mode: two colours (positive, negative), or one to tint only the negative strand |
 
 **Figure output**
 
 | Argument | Default | Meaning / implementation |
 |---|---|---|
-| `plot_width`, `plot_height` | `NULL` | Inches; auto from rows/panels, attached as attributes for `save_plot()` |
-| `base_size` | `10` | Base font size |
-| `theme` | `"classic"` | `bw`/`minimal`/`dark`/`light`/`void`/`nanopre`/`track`/`chrom` |
-| `no_text` | `FALSE` | Strip all text |
+| `width`, `height` | `NULL` | Inches; `NULL` = auto from the region size and panel count (width capped at 16 in so labels keep their size), attached as attributes for `save_plot()` |
+| `theme` | `"classic"` | `bw`/`minimal`/`dark`/`light`/`void`/`nanopre`/`track`/`chrom`; the theme owns the axis line (the locus plot no longer draws its own) |
 | `x_axis_label*`, `x_axis_text*` | see signature | Axis title/tick styling |
-| `x_breaks` | `NULL` | Tick positions |
-| `x_axis_position` | `"top"` | -style top axis |
+| `x_axis_breaks` | `NULL` | Tick positions (formerly `x_breaks`) |
+| `x_axis_pos` | `"top"` | -style top axis (formerly `x_axis_position`) |
 | `rna_mode` | `FALSE` | RNA naming + exon filtering |
 
 ## bigWig browser — `plot_bigwig()`

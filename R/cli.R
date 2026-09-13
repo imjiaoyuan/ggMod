@@ -12,7 +12,7 @@
 flag_spec <- function(
   flags, dest, type = c(
     "flag", "neg_flag", "str",
-    "num", "int", "str_list", "num_list"
+    "num", "int", "str_list", "num_list", "named_num_list"
   ), default = NULL,
   help = "", validate = NULL, category = ""
 ) {
@@ -112,6 +112,22 @@ parse_flag_args <- function(args, specs, start_idx = 1L) {
           int      = as.integer(val),
           str_list = strsplit(val, ",")[[1]],
           num_list = as.numeric(strsplit(val, ",")[[1]]),
+          # "5mC=0.8,6mA=0.3" -> named numeric (per-mod thresholds); a plain
+          # "0.8" stays an unnamed numeric, which plot_locus() reads as global.
+          named_num_list = {
+            parts <- strsplit(val, ",")[[1]]
+            if (all(grepl("=", parts, fixed = TRUE))) {
+              keys <- sub("=.*$", "", parts)
+              vals <- suppressWarnings(
+                as.numeric(sub("^[^=]*=", "", parts))
+              )
+              if (anyNA(vals))
+                stop("Expected NAME=VALUE pairs, got: ", val, call. = FALSE)
+              stats::setNames(vals, keys)
+            } else {
+              as.numeric(parts)
+            }
+          },
           val
         )
         result[[s$dest]] <- parsed
@@ -304,13 +320,15 @@ locus_specs <- function() {
       "Mod types: 5mC,6mA,...",
       category = "Basic"
     ),
-    flag_spec("--meth-thresh", "meth_thresh", "num", 0.8,
-      "Modified base threshold",
-      validate = c(0, 1), category = "Basic"
+    flag_spec("--meth-thresh", "meth_thresh", "named_num_list", 0.8,
+      "Modified base threshold; NAME=VALUE pairs give per-mod thresholds",
+      validate = function(v) all(is.finite(v) & v >= 0 & v <= 1),
+      category = "Basic"
     ),
-    flag_spec("--can-thresh", "can_thresh", "num", 0.8,
-      "Canonical base threshold",
-      validate = c(0, 1), category = "Basic"
+    flag_spec("--can-thresh", "can_thresh", "named_num_list", 0.8,
+      "Canonical base threshold; NAME=VALUE pairs give per-mod thresholds",
+      validate = function(v) all(is.finite(v) & v >= 0 & v <= 1),
+      category = "Basic"
     ),
     flag_spec("--colors", "colors", "str_list", NULL,
       "Sample colors (HEX,...)",
@@ -319,6 +337,10 @@ locus_specs <- function() {
     flag_spec("--labels", "labels", "str_list", NULL,
       "Sample labels",
       category = "Basic"
+    ),
+    flag_spec("--mod-colors", "mod_colors", "str_list", NULL,
+      "Per-modification colors, e.g. 5mC=#E69F00,6mA=#0072B2",
+      category = "Colors"
     ),
     flag_spec("--panel-ratios", "panel_ratios", "num_list", NULL,
       "Panel height ratios",
@@ -399,7 +421,7 @@ locus_specs <- function() {
       "Show smoothed meth as lines (default)",
       category = "Smoothing"
     ),
-    flag_spec("--smoothed-csv", "output_csv", "str", NULL,
+    flag_spec("--smooth-csv", "smooth_csv", "str", NULL,
       "Export smoothed data to CSV",
       category = "Smoothing"
     ),
@@ -451,7 +473,7 @@ locus_specs <- function() {
       "[deprecated] Hide the read alignment panel; use --no-mod-align",
       category = "Panels"
     ),
-    flag_spec("--plot-coverage", "plot_coverage", "str", NULL,
+    flag_spec("--coverage-bams", "coverage_bams", "str", NULL,
       "Coverage track BAM(s); omit to use the sample BAMs (one line per sample)",
       category = "Panels"
     ),
@@ -463,35 +485,36 @@ locus_specs <- function() {
       "Log-transform coverage",
       category = "Panels"
     ),
-    flag_spec("--cover-palette", "cover_palette", "str", "mako",
-      "Coverage palette name",
-      category = "Panels"
-    ),
     flag_spec("--raw-signal-label", "stat_name", "str", NULL,
       "Raw signal y-axis label",
       category = "Panels"
     ),
-    flag_spec("--coverage-binsize", "coverage_binsize", "int", 500L,
-      "Coverage bin size",
+    flag_spec("--coverage-nbins", "coverage_nbins", "int", 500L,
+      "Coverage bin count",
       validate = c(1, 10000), category = "Panels"
     ),
-    flag_spec("--coverage-color", "coverage_color", "str", NULL,
-      "Coverage fill color",
+    flag_spec("--coverage-ylim", "coverage_ylim", "num_list", NULL,
+      "Coverage y-axis range c(min, max); one value sets the minimum",
       category = "Panels"
     ),
-    flag_spec("--coverage-ymin", "coverage_ymin", "num", NULL,
-      "Coverage y-axis minimum",
-      category = "Panels"
+    flag_spec("--coverage-linetype", "coverage_linetype", "str", "solid",
+      "Coverage line type",
+      validate = c("solid", "dashed", "dotted", "dotdash", "longdash",
+                   "twodash"), category = "Panels"
     ),
-    flag_spec("--coverage-ymax", "coverage_ymax", "num", NULL,
-      "Coverage y-axis maximum",
-      category = "Panels"
+    flag_spec("--coverage-linewidth", "coverage_linewidth", "num", 0.4,
+      "Coverage line width",
+      validate = c(0, 10), category = "Panels"
     ),
     flag_spec("--bed", "bed_file", "str", NULL,
       "BED annotation track (BED3+)",
       category = "Annotations"
     ),
-    flag_spec("--hide-bed-label", "hide_bed_label", "flag", FALSE,
+    flag_spec("--bed-label", "bed_label", "flag", TRUE,
+      "Show BED labels",
+      category = "Annotations"
+    ),
+    flag_spec("--no-bed-label", "bed_label", "neg_flag", TRUE,
       "Hide BED labels",
       category = "Annotations"
     ),
@@ -517,10 +540,6 @@ locus_specs <- function() {
     ),
     flag_spec("--exon-height", "exon_height", "num", 0.6,
       "Exon/CDS rectangle height (fraction of row height)",
-      validate = c(0, 5), category = "Annotations"
-    ),
-    flag_spec("--exon-width", "exon_width", "num", NULL,
-      "Exon rectangle width",
       validate = c(0, 5), category = "Annotations"
     ),
     flag_spec("--exon-color", "exon_color", "str", NULL,
@@ -646,6 +665,18 @@ locus_specs <- function() {
       "Modified mark color",
       category = "Display"
     ),
+    flag_spec("--meth-size", "meth_size", "num", NULL,
+      "Modified mark size (NULL follows read_marker_size)",
+      validate = c(0, 20), category = "Display"
+    ),
+    flag_spec("--meth-alpha", "meth_alpha", "num", NULL,
+      "Modified mark transparency (NULL follows marker_alpha)",
+      validate = c(0, 1), category = "Display"
+    ),
+    flag_spec("--unmeth-color", "unmeth_color", "str", NULL,
+      "Uniform color for unmodified marks (NULL = per-sample color)",
+      category = "Display"
+    ),
     flag_spec("--unmeth-alpha", "unmeth_alpha", "num", 0.45,
       "Unmodified mark transparency",
       validate = c(0, 1), category = "Display"
@@ -694,53 +725,11 @@ locus_specs <- function() {
       "Smooth line width",
       validate = c(0, 10), category = "Display"
     ),
-    flag_spec("--shuffle", "shuffle_samples", "flag", FALSE,
-      "Shuffle sample display order",
-      category = "Display"
-    ),
-
-    flag_spec("--sample-box", "sample_box", "flag", FALSE,
-      "Draw per-sample grouping box behind reads",
-      category = "Labels"
-    ),
-    flag_spec("--sample-label-size", "sample_label_size", "num", 7,
-      "Sample label font size",
-      validate = c(1, 100), category = "Labels"
-    ),
-    flag_spec("--sample-label-family", "sample_label_family", "str", "",
-      "Sample label font family",
-      category = "Labels"
-    ),
-    flag_spec("--sample-label-face", "sample_label_face", "str", "plain",
-      "Sample label font face",
-      validate = c("plain", "bold", "italic", "bold.italic"), category = "Labels"
-    ),
-    flag_spec("--sample-label-angle", "sample_label_angle", "num", 0,
-      "Sample label angle",
-      validate = c(0, 360), category = "Labels"
-    ),
-    flag_spec("--sample-label-position", "sample_label_position", "str", "left",
-      "Sample label position",
-      validate = c("left", "none"), category = "Labels"
-    ),
-    flag_spec("--sample-label-hjust", "sample_label_hjust", "num", 1,
-      "Sample label hjust",
-      validate = c(0, 1), category = "Labels"
-    ),
-    flag_spec("--sample-label-vjust", "sample_label_vjust", "num", 0.5,
-      "Sample label vjust",
-      validate = c(0, 1), category = "Labels"
-    ),
-
-    flag_spec("--no-text", "no_text", "flag", FALSE,
-      "Remove all text",
-      category = "Output"
-    ),
-    flag_spec("--x-limits", "x_limits", "num_list", NULL,
+    flag_spec("--x-axis-limits", "x_axis_limits", "num_list", NULL,
       "X-axis limits (min,max)",
       category = "Output"
     ),
-    flag_spec("--x-breaks", "x_breaks", "str", NULL,
+    flag_spec("--x-axis-breaks", "x_axis_breaks", "str", NULL,
       "X-axis tick breaks",
       category = "Output"
     ),
@@ -760,30 +749,17 @@ locus_specs <- function() {
       "X-axis tick label angle",
       validate = c(0, 360), category = "Output"
     ),
-    flag_spec("--x-axis-line-type", "x_axis_line_type", "str", "solid",
-      "X-axis line type",
-      validate = c("solid", "dashed", "dotted", "dotdash", "longdash", "twodash", "blank"),
-      category = "Output"
-    ),
-    flag_spec("--x-axis-line-width", "x_axis_line_width", "num", 0.3,
-      "X-axis line width",
-      validate = c(0, 5), category = "Output"
-    ),
-    flag_spec("--x-axis-position", "x_axis_position", "str", "top",
+    flag_spec("--x-axis-pos", "x_axis_pos", "str", "top",
       "X-axis position",
       validate = c("bottom", "top"), category = "Output"
     ),
-    flag_spec("--width", "plot_width", "num", NULL,
+    flag_spec("--width", "width", "num", NULL,
       "Plot width in inches",
       validate = c(1, 200), category = "Output"
     ),
-    flag_spec("--height", "plot_height", "num", NULL,
+    flag_spec("--height", "height", "num", NULL,
       "Plot height in inches",
       validate = c(1, 200), category = "Output"
-    ),
-    flag_spec("--base-size", "base_size", "num", 10,
-      "Base font size for all text (raise for larger labels on wide regions)",
-      validate = c(4, 40), category = "Output"
     ),
     flag_spec("--svg", "svg_output", "flag", FALSE,
       "Output SVG format",
@@ -793,19 +769,6 @@ locus_specs <- function() {
       "ggplot2 theme",
       validate = c("bw", "classic", "minimal", "dark", "light", "void", "nanopre", "track", "chrom"),
       category = "Output"
-    ),
-
-    flag_spec("--ref", "ref_fasta", "str", NULL,
-      "Reference genome FASTA",
-      category = "Motif"
-    ),
-    flag_spec("--motif", "motif", "str", NULL,
-      "Expected motif (e.g. CG)",
-      category = "Motif"
-    ),
-    flag_spec("--motif-size", "motif_size", "int", NULL,
-      "Motif size",
-      validate = c(1, 10), category = "Motif"
     ),
 
     flag_spec("--gene", "gene_name", "str", NULL,
@@ -822,6 +785,14 @@ locus_specs <- function() {
     ),
     flag_spec("--split-strand", "split_strand", "flag", FALSE,
       "Split reads/frequency tracks by strand",
+      category = "Variants"
+    ),
+    flag_spec("--strand-show", "strand_show", "str", "both",
+      "Strand to draw when split: both/positive/negative",
+      validate = c("both", "positive", "negative"), category = "Variants"
+    ),
+    flag_spec("--strand-colors", "strand_colors", "str_list", NULL,
+      "Colors for + and - strands when split (one value tints the negative strand)",
       category = "Variants"
     ),
     flag_spec("--duplex", "duplex", "str", "all",
@@ -1092,6 +1063,17 @@ parse_locus_args <- function(args) {
   params$ctbam_files <- ctbam_files
   params$region <- sprintf("%s:%d-%d", chrom, r_start, r_end)
   params$show_gene <- !opt$no_gene
+  # Named colour lists (`--mod-colors 5mC=#E69F00,6mA=#0072B2`) arrive as
+  # "key=value" strings and must become a named vector for plot_locus().
+  if (!is.null(params$mod_colors) && length(params$mod_colors) > 0L &&
+      is.null(names(params$mod_colors))) {
+    kv <- strsplit(params$mod_colors, "=", fixed = TRUE)
+    if (all(lengths(kv) == 2L)) {
+      vals <- vapply(kv, `[`, character(1), 2L)
+      names(vals) <- vapply(kv, `[`, character(1), 1L)
+      params$mod_colors <- vals
+    }
+  }
   # --skip-align-plot (deprecated, inverted) folds into --show-mod-align
   if (!is.null(params$skip_align_plot)) {
     if (isTRUE(params$skip_align_plot) && is.null(opt$show_mod_align))

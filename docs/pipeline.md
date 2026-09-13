@@ -65,7 +65,7 @@ Common variations:
 plot_locus(c(bam1, bam2), region, mods = "5mC", labels = c("ctl","treat"))   # multi-sample
 plot_locus(bam, region, mods = "5mC", show_canonical = TRUE)                 # canonical marks
 plot_locus(bam, region, mods = "5mC", show_raw_stat = TRUE)                  # raw probability
-plot_locus(bam, region, mods = "5mC", plot_coverage = bam)                    # coverage track
+plot_locus(bam, region, mods = "5mC", coverage_bams = bam, show_coverage = TRUE)  # coverage track
 plot_locus(bam, region, mods = "5mC", gtf_file = "genes.gtf.gz", genes = "VAV1")
 ```
 

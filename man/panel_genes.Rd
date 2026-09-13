@@ -18,8 +18,7 @@ panel_genes(
   gene_palette = "browser",
   gene_color = NULL,
   exon_color = NULL,
-  exon_width = NULL,
-  exon_height = 0.3,
+  exon_height = 0.6,
   utr_height_ratio = 0.5,
   exon_color_by = NULL,
   intron_color = NULL,
@@ -37,7 +36,7 @@ panel_genes(
   transcript_style = "collapse",
   transcript_show = NULL,
   label_headroom = 0,
-  hide_bed_label = FALSE,
+  bed_label = TRUE,
   no_text = FALSE,
   panel_label_size = 3.5,
   panel_name = "Genes"
@@ -60,7 +59,7 @@ panel_genes(
 
 \item{exon_color}{Exon fill colour (NULL = gene palette).}
 
-\item{exon_width, exon_height}{Exon dimensions.}
+\item{exon_height}{Exon rectangle height (as a fraction of the row height).}
 
 \item{exon_color_by}{Color exons by "gene_name", "gene_id", "transcript_name".}
 
@@ -78,7 +77,7 @@ auto-fit value for dense panels.}
 \item{transcript_show}{Transcript names to keep in expand mode
 (NULL = all).}
 
-\item{hide_bed_label}{If TRUE, suppress BED labels.}
+\item{bed_label}{If FALSE, suppress BED labels.}
 
 \item{no_text}{If TRUE, suppress panel labels.}
 }

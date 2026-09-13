@@ -38,19 +38,17 @@ Rscript ggMod.R <bam1,bam2,...> --gene NAME --gtf annot.gtf [options]
 | `--rna` | flag | FALSE | RNA mode (m6A/m5C naming + exon filter) |
 | `--gene` | str | — | Gene name lookup (needs `--gtf`, auto-sets region) |
 | `--gtf` | str | auto | GTF/GFF annotation |
-| `--bed` | str | — | BED annotation track |
-| `--ref` | str | — | Reference FASTA (indexed; for `--motif`) |
+| `--bed` | str | — | BED annotation track (extra rows inside the gene panel) |
 
 ### Thresholds & filtering
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `--mods` | str_list | auto | Modification types (e.g. `5mC,5hmC,6mA`) |
-| `--meth-thresh` | num | 0.8 | `prob ≥` this → modified |
-| `--can-thresh` | num | 0.8 | `prob ≤ 1 − this` → canonical |
+| `--meth-thresh` | named_num_list | 0.8 | `prob ≥` this → modified; `5mC=0.8,6mA=0.3` sets a per-mod bar, a bare number is the global one |
+| `--can-thresh` | named_num_list | 0.8 | `prob ≤ 1 − this` → canonical (same named form as `--meth-thresh`) |
 | `--min-prob` | num | — | Legacy: sets `meth-thresh N, can-thresh 1.0` |
-| `--motif` | str | — | Motif filter (e.g. `CG`; needs `--ref`) |
-| `--motif-size` | int | 2 | Motif length |
+| `--mod-colors` | str_list | auto | Per-mod colours, `5mC=#E69F00,6mA=#0072B2` |
 | `--variants` | str | — | VCF (`.vcf.gz` + `.tbi`) for variant markers |
 | `--splitvar` | str | — | Split reads by variant allele |
 | `--min-mapq` | int | 0 | Minimum mapping quality |
@@ -83,17 +81,28 @@ otherwise               → "ambiguous"  (gray dots; --no-ambiguous drops them;
 | `--mod-link` / `--no-mod-link` | flag | on | Mod-space link panel |
 | `--show-mod-align` / `--no-mod-align` | flag | on | Read alignment panel (`--skip-align-plot` deprecated, inverted) |
 | `--heatmap` / `--no-heatmap` | flag | off | Smoothed heatmap mode |
-| `--plot-coverage` | str | — | BAM path for coverage track |
+| `--coverage-bams` | str | sample BAMs | BAM path(s) for the coverage track |
+| `--show-coverage` | flag | off | Draw the coverage panel (bottom of the figure) |
 | `--log-coverage` | flag | off | Log-scale coverage |
+| `--coverage-nbins` | int | 500 | Number of coverage bins |
+| `--coverage-ylim` | num_list | — | Coverage y range `min,max` (one value = lower bound) |
+| `--coverage-linetype` / `--coverage-linewidth` | str / num | solid / 0.4 | Coverage line style |
 | `--no-gene` | flag | — | Hide gene panel |
 | `--read-newstyle` | flag | off | Accessible-chromatin mark colours |
-| `--sample-box` | flag | off | Per-sample background box |
 | `--shape` | str | circle | Mark shape family (`circle`/`triangle`/`square`/`diamond`): modified = filled variant, canonical = hollow |
 | `--meth-shape` / `--unmeth-shape` | str | — | Exact pch override (name or 0–25) |
 | `--meth-fill` / `--meth-color` / `--unmeth-fill` | str | — / `#000000` / NA | Mark fill/colour overrides |
+| `--unmeth-color` | str | — | One colour for all canonical marks |
+| `--read-line-type` | str | solid | Read backbone line type (`solid`/`dashed`/`dotted`/`dotdash`/`longdash`/`twodash`) |
 | `--marker-alpha` / `--unmeth-alpha` | num | 1 / 0.45 | Modified / canonical mark transparency |
-| `--ylim` | num_list | — | Frequency panel y range `min,max` (negatives buy headroom) |
-| `--x-limits` | num_list | — | Zoom x-axis to `start,end` |
+| `--meth-size` / `--meth-alpha` | num | — | Modified mark size / transparency (unset follows `--read-marker-size` / `--marker-alpha`) |
+| `--unmeth-color` | str | — | One colour for all canonical marks |
+| `--strand-show` | str | both | `both`/`positive`/`negative` (implies `--split-strand`) |
+| `--strand-colors` | str_list | — | Strand palette for split mode |
+| `--ylim` | num_list | — | Frequency panel y range `min,max` (ticks include both endpoints; negatives buy headroom) |
+| `--x-axis-limits` | num_list | — | Zoom x-axis to `start,end` |
+| `--x-axis-breaks` / `--x-axis-pos` | str | — / top | Tick positions / axis side |
+| `--smooth-csv` | str | — | Export the smoothed data as CSV |
 
 ### Highlight, phasing, output
 
@@ -105,7 +114,8 @@ otherwise               → "ambiguous"  (gray dots; --no-ambiguous drops them;
 | `--phased` | flag | off | Split reads by haplotype (HP tag) |
 | `--color-by-hp` | flag | off | Colour reads by HP |
 | `--theme` | str | classic | `classic`/`bw`/`minimal`/`dark`/`light`/`void`/`nanopre`/`track`/`chrom` |
-| `--width` / `--height` | num | auto | Plot dimensions (inches) |
+| `--width` / `--height` | num | auto | Plot dimensions (inches; auto caps width at 16 in) |
+| `--bed-label` / `--no-bed-label` | flag | on | Draw BED row labels |
 | `--svg` | flag | off | SVG output |
 | `--output` | str | auto | Output file |
 
@@ -121,7 +131,7 @@ browser-style gene track: `arrow_size` scales the strand chevrons overall
 | `--transcript-show` | str_list | all | Isoform names to keep in expand mode (comma-separated) |
 | `--gene-label` | str | gene_name | `gene_id`/`transcript_name`/`none` (`none` also hides isoform labels) |
 | `--gene-biotype` | str_list | — | Keep only these GTF `gene_biotype` values |
-| `--exon-height` | num | 0.3 | CDS rectangle height (fraction of row height) |
+| `--exon-height` | num | 0.6 | CDS rectangle height (fraction of row height) |
 | `--exon-color` | str | — | Exon fill colour |
 | `--exon-color-by` | str | — | Colour exons by `gene_name`/`gene_id`/`transcript_name` |
 | `--utr-height-ratio` | num | 0.5 | UTR height relative to CDS height |
@@ -142,8 +152,13 @@ Rscript ggMod.R ctl.bam,treat.bam chr8:105535000-105650000 \
     --mods 5mC --no-canonical --raw-stat \
     --labels ctl,treat --colors '#1F77B4,#FF7F0E'
 
-# Gene lookup + CpG motif filter
-Rscript ggMod.R sample.bam --gene Agrp --mods 5mC --gtf mm10.gtf --ref mm10.fa --motif CG
+# Gene lookup
+Rscript ggMod.R sample.bam --gene Agrp --mods 5mC --gtf mm10.gtf
+
+# Per-modification thresholds + coverage track
+Rscript ggMod.R 6mA.bam chr8:105535000-105650000 --mods 5mC,6mA \
+    --meth-thresh 5mC=0.8,6mA=0.3 --mod-colors 5mC=#E69F00,6mA=#0072B2 \
+    --show-coverage --gtf mm10.gtf
 
 # RNA mode
 Rscript ggMod.R rna.bam chr1:1000-50000 --rna --mods m6A --gtf genes.gtf.gz

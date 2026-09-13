@@ -32,3 +32,202 @@ test_that("highlight_regions accepts comma-separated and chr-prefixed tokens", {
     "chromosome"
   )
 })
+
+test_that("per-modification thresholds re-derive calls from probability", {
+  skip_if_not(has_test_data, "Test BAM files not available")
+  region <- "chr8:105535000-105570000"
+  n_mod <- function(p) {
+    sum(vapply(p$layers, function(l)
+      if (is.null(l$data$call)) 0L else sum(l$data$call == "modified"),
+      numeric(1)))
+  }
+  base   <- plot_locus(NC_BAM, region = region, mods = c("5mC", "6mA"))
+  loose  <- plot_locus(NC_BAM, region = region, mods = c("5mC", "6mA"),
+                       meth_thresh = c("5mC" = 0.8, "6mA" = 0.3))
+  strict <- plot_locus(NC_BAM, region = region, mods = c("5mC", "6mA"),
+                       meth_thresh = c("5mC" = 0.95, "6mA" = 0.8))
+  expect_gt(n_mod(loose), n_mod(base))
+  expect_lt(n_mod(strict), n_mod(base))
+})
+
+test_that("unnamed multi-value thresholds and out-of-range values stop()", {
+  skip_if_not(has_test_data, "Test BAM files not available")
+  expect_error(
+    plot_locus(NC_BAM, region = "chr8:105535000-105570000", mods = "5mC",
+               meth_thresh = c(0.8, 0.5)),
+    "named value per modification"
+  )
+  expect_error(
+    plot_locus(NC_BAM, region = "chr8:105535000-105570000", mods = "5mC",
+               can_thresh = 2),
+    "must be numeric in \\[0, 1\\]"
+  )
+})
+
+test_that("BED annotation rows are drawn inside the gene panel", {
+  bed <- data.frame(chrom = "chr8", start = c(105540000, 105550000),
+                    end = c(105541000, 105551000), label = c("A", "B"),
+                    color = c("#4A90D9", "#4A90D9"), stringsAsFactors = FALSE)
+  gene_model <- list(list(gene_name = "G1", start = 105539000, end = 105552000,
+                          strand = "+",
+                          exons = data.frame(start = 105540000, end = 105542000)))
+  layers <- panel_genes(gene_model, bed_data = cbind(bed, ypos = c(0L, 1L)),
+                        r_start = 105535000, r_end = 105570000,
+                        yb = 10, yt = 12, gene_h = 2)
+  ys <- unlist(lapply(layers, function(l) {
+    d <- l$data
+    if (is.data.frame(d) && all(c("ymin", "ymax") %in% names(d)) &&
+        !is.null(d$color) && any(!is.na(d$color))) d$ymin else NULL
+  }))
+  expect_true(length(ys) > 0)
+  # The lowest BED row must sit at the panel base (yb), not at y = 0
+  expect_gte(min(ys), 10)
+  expect_lt(min(ys), 10.5)
+})
+
+test_that("show_mod_align controls the reads panel and skip_align_plot still maps", {
+  skip_if_not(has_test_data, "Test BAM files not available")
+  region <- "chr8:105535000-105570000"
+  has_reads <- function(p) {
+    any(vapply(p$layers, function(l)
+      is.data.frame(l$data) && all(c("start", "end") %in% names(l$data)) &&
+        nrow(l$data) > 0, logical(1)))
+  }
+  expect_true(has_reads(plot_locus(NC_BAM, region = region, mods = "5mC")))
+  expect_false(has_reads(plot_locus(NC_BAM, region = region, mods = "5mC",
+                                    show_mod_align = FALSE)))
+  expect_warning(
+    p <- plot_locus(NC_BAM, region = region, mods = "5mC", skip_align_plot = TRUE),
+    "skip_align_plot.*deprecated"
+  )
+  expect_false(has_reads(p))
+})
+
+test_that("coverage panel is drawn below the frequency panel", {
+  skip_if_not(has_test_data, "Test BAM files not available")
+  p <- plot_locus(NC_BAM, region = "chr8:105535000-105570000", mods = "5mC",
+                  show_coverage = TRUE, coverage_linetype = "dashed")
+  cov <- Filter(function(l)
+    is.data.frame(l$data) && all(c("pos", "count", "yplot") %in% names(l$data)),
+    p$layers)
+  expect_gt(length(cov), 0)
+  # coverage_linetype reaches the line layer (the area stays solid)
+  lts <- unlist(lapply(cov, function(l) as.character(l$aes_params$linetype)))
+  expect_true(any(lts %in% "dashed", na.rm = TRUE))
+  # and its y band sits below the smoothed panel's y band
+  cov_y <- unlist(lapply(cov, function(l) l$data$yplot))
+  smooth_y <- unlist(lapply(Filter(function(l)
+    is.data.frame(l$data) && all(c("genomic_pos", "yplot") %in% names(l$data)),
+    p$layers), function(l) l$data$yplot))
+  expect_lt(max(cov_y), min(smooth_y))
+})
+
+test_that("read_line_type reaches the read backbones", {
+  skip_if_not(has_test_data, "Test BAM files not available")
+  backbone_lt <- function(p) {
+    unique(unlist(lapply(p$layers, function(l) {
+      if (is.data.frame(l$data) && all(c("start", "end", "yplot") %in% names(l$data)))
+        as.character(l$aes_params$linetype) else NULL
+    })))
+  }
+  region <- "chr8:105535000-105570000"
+  expect_setequal(
+    backbone_lt(plot_locus(NC_BAM, region = region, mods = "5mC",
+                           read_line_type = "dotted")),
+    "dotted"
+  )
+  expect_setequal(
+    backbone_lt(plot_locus(NC_BAM, region = region, mods = "5mC",
+                           read_line_type = "dashed")),
+    "dashed"
+  )
+})
+
+test_that("coverage ticks form a ladder over coverage_ylim", {
+  cov <- data.frame(pos = 105535000 + seq(0, 30000, by = 10), count = rep(c(5, 20), length.out = 3001))
+  layers <- panel_coverage(cov, 105535000, 105570000, 0, 1, 1,
+                           coverage_ylim = c(0, 20), coverage_linetype = "solid")
+  ticks <- unlist(lapply(layers, function(l) {
+    if (inherits(l$geom, "GeomText")) as.character(l$aes_params$label) else NULL
+  }))
+  ticks <- ticks[grepl("^[0-9,]+$", ticks)]
+  expect_true(length(ticks) >= 3)
+  expect_true(any(ticks == "0"))
+  expect_true(any(ticks == "20"))
+})
+
+test_that("panel gutter labels anchor on the drawn frame, not the region", {
+  cov <- data.frame(pos = 105535000 + seq(0, 30000, by = 10), count = 5)
+  # region is inside a wider x_axis_limits window: the tick marks and the
+  # panel name must sit left of the FRAME edge (gxh 26-9-10).
+  frame <- c(105520000, 105585000)
+  layers <- panel_coverage(cov, 105535000, 105570000, 0, 1, 1,
+                           frame_xlim = frame, coverage_ylim = c(0, 10))
+  xs <- unlist(lapply(layers, function(l) {
+    if (inherits(l$geom, "GeomText") && !is.null(l$data$x)) l$data$x else NULL
+  }))
+  xs <- xs[!is.na(xs)]
+  expect_true(length(xs) > 0)
+  expect_true(all(xs < frame[1]))
+})
+
+test_that("gene_color also recolours matching BED row labels", {
+  skip_if_not(has_test_data, "Test BAM files not available")
+  bed <- data.frame(chrom = "chr8", start = 105539000, end = 105541000,
+                    label = "Agrp", color = "#4A90D9", stringsAsFactors = FALSE)
+  gene_model <- list(list(gene_name = "Atp6v0d1", start = 105539000,
+                          end = 105552000, strand = "+",
+                          exons = data.frame(start = 105540000, end = 105542000)))
+  bed_plot <- cbind(bed, ypos = 0L)
+  cols <- function(L) unique(unlist(lapply(L, function(l) {
+    if (is.data.frame(l$data) && "color" %in% names(l$data)) l$data$color else NULL
+  })))
+  plain <- panel_genes(gene_model, bed_plot, 105535000, 105570000, 10, 12, 2)
+  tinted <- panel_genes(gene_model, bed_plot, 105535000, 105570000, 10, 12, 2,
+                        gene_color = c("Agrp" = "red"))
+  expect_false(any(grepl("red", cols(plain))))
+  expect_true(any(grepl("red", cols(tinted))))
+})
+
+test_that("plot_locus argument order follows the 26-9-10 revision", {
+  # gxh 26-9-10: the reviewer asked for the parameters in the order they
+  # reviewed them; `...` stays last (and `highlight` is a deprecated formal
+  # kept only because R cannot partial-match it out of `...`).
+  expected_head <- c(
+    "bam_files", "region", "modcalls", "bedmethyl_files", "extract_files",
+    "ctbam_files", "mods", "meth_thresh", "can_thresh", "mod_colors",
+    "panel_ratios", "read_linewidth", "read_alpha", "shape", "colors",
+    "labels", "ylim", "show_gene", "gtf_file", "smooth_window_size",
+    "smooth_window_step", "smooth_func", "show_canonical", "show_ambiguous",
+    "amb_color", "amb_size", "amb_alpha", "show_mod_link", "show_raw_stat",
+    "show_smoothed", "show_heatmap", "show_mod_align", "show_coverage",
+    "coverage_bams", "log_coverage", "panel_label_size", "bed_file",
+    "bed_label", "highlight_regions", "highlight_color", "highlight_alpha",
+    "highlight", "genes", "hide_gene_labels", "exon_height",
+    "utr_height_ratio", "gene_palette", "exon_color", "exon_color_by",
+    "intron_width", "intron_color", "intron_linetype", "arrow_size",
+    "arrow_color", "arrow_type", "arrow_height_ratio", "gene_label",
+    "transcript_style", "transcript_show", "gene_biotype", "exclude_genes",
+    "gene_label_size", "max_reads", "gene_color", "read_marker_size",
+    "marker_alpha", "meth_shape", "unmeth_shape", "meth_fill", "unmeth_fill",
+    "meth_color", "unmeth_color", "meth_alpha", "unmeth_alpha", "meth_size",
+    "unmeth_size", "show_read_lines", "read_line_type", "read_line_color",
+    "read_newstyle"
+  )
+  nm <- names(formals(plot_locus))
+  expect_identical(nm[seq_along(expected_head)], expected_head)
+  expect_identical(tail(nm, 8),
+                   c("coverage_nbins", "coverage_ylim", "coverage_linetype",
+                     "coverage_linewidth", "max_masked_frac", "rna_mode",
+                     "exon_filter", "..."))
+})
+
+test_that("strand split draws the minus track dashed", {
+  # gxh 26-9-10: a lighter shade of the same hue was not readable, so the
+  # '-' strand is dashed in every panel.
+  expect_identical(strand_linetype("NC_+"), "solid")
+  expect_identical(strand_linetype("NC_-"), "dashed")
+  expect_identical(strand_linetype("NC_-", base = "dotted"), "dashed")
+  expect_identical(strand_linetype("sample1"), "solid")
+  expect_identical(strand_linetype(character(0)), "solid")
+})

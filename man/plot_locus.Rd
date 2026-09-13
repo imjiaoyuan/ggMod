@@ -14,6 +14,7 @@ plot_locus(
   mods = NULL,
   meth_thresh = 0.8,
   can_thresh = 0.8,
+  mod_colors = NULL,
   panel_ratios = NULL,
   read_linewidth = 0.7,
   read_alpha = 0.55,
@@ -36,23 +37,21 @@ plot_locus(
   show_smoothed = NULL,
   show_heatmap = FALSE,
   show_mod_align = TRUE,
-  plot_coverage = NULL,
-  log_coverage = FALSE,
   show_coverage = FALSE,
+  coverage_bams = NULL,
+  log_coverage = FALSE,
   panel_label_size = 3.5,
-  cover_palette = "mako",
   bed_file = NULL,
-  hide_bed_label = FALSE,
+  bed_label = TRUE,
   highlight_regions = NULL,
   highlight_color = "#FFE066",
   highlight_alpha = 0.25,
   highlight = NULL,
   genes = NULL,
   hide_gene_labels = FALSE,
-  exon_height = 0.3,
+  exon_height = 0.6,
   utr_height_ratio = 0.5,
   gene_palette = "browser",
-  exon_width = NULL,
   exon_color = NULL,
   exon_color_by = NULL,
   intron_width = 0.5,
@@ -77,12 +76,14 @@ plot_locus(
   meth_fill = NULL,
   unmeth_fill = NA,
   meth_color = "#000000",
+  unmeth_color = NULL,
+  meth_alpha = NULL,
   unmeth_alpha = 0.45,
+  meth_size = NULL,
   unmeth_size = NULL,
   show_read_lines = TRUE,
   read_line_type = "solid",
   read_line_color = NULL,
-  sample_box = FALSE,
   read_newstyle = FALSE,
   newstyle_meth_fill = "#DC267F",
   newstyle_unmeth_fill = "#648FFF",
@@ -91,24 +92,15 @@ plot_locus(
   newstyle_size = NULL,
   newstyle_alpha = 0.8,
   reads_mask = NULL,
-  sample_label_size = 7,
-  sample_label_family = "",
-  sample_label_face = "plain",
-  sample_label_angle = 0,
-  sample_label_position = "none",
-  sample_label_hjust = 1,
-  sample_label_vjust = 0.5,
   smooth_alpha = 1,
   smooth_linewidth = 1,
   mask_cutoff = 1,
   nomask = FALSE,
   min_calls = 0,
-  shuffle_samples = FALSE,
   split_strand = FALSE,
+  strand_show = c("both", "positive", "negative"),
+  strand_colors = NULL,
   duplex = c("all", "duplex", "simplex"),
-  ref_fasta = NULL,
-  motif = NULL,
-  motif_size = NULL,
   phased = FALSE,
   color_by_hp = FALSE,
   phasediff = FALSE,
@@ -125,26 +117,22 @@ plot_locus(
   min_mods_frac = NULL,
   max_mods_frac = NULL,
   stat_name = NULL,
-  no_text = FALSE,
-  plot_width = NULL,
-  plot_height = NULL,
-  base_size = 10,
-  output_csv = NULL,
-  x_limits = NULL,
-  x_breaks = NULL,
+  width = NULL,
+  height = NULL,
+  smooth_csv = NULL,
+  x_axis_limits = NULL,
+  x_axis_breaks = NULL,
   x_axis_label = NULL,
   x_axis_label_size = 10,
   x_axis_text_size = 8,
   x_axis_text_angle = 0,
-  x_axis_line_type = "solid",
-  x_axis_line_width = 0.3,
-  x_axis_position = c("top", "bottom"),
+  x_axis_pos = c("top", "bottom"),
   theme = c("classic", "bw", "minimal", "dark", "light", "void", "nanopre", "track",
     "chrom"),
-  coverage_binsize = 500L,
-  coverage_color = NULL,
-  coverage_ymin = NULL,
-  coverage_ymax = NULL,
+  coverage_nbins = 500L,
+  coverage_ylim = NULL,
+  coverage_linetype = "solid",
+  coverage_linewidth = 0.4,
   max_masked_frac = NULL,
   rna_mode = FALSE,
   exon_filter = TRUE,
@@ -191,12 +179,25 @@ case-insensitively against the registry, so `"6mA"`, `"6ma"`, `"m6A"`
 2OmeG, 2OmeU; with `rna_mode = TRUE` ambiguous codes display as RNA
 names (m6A, m5C).}
 
-\item{meth_thresh}{Probability threshold for modified calls (0-1).}
+\item{meth_thresh}{Probability threshold for modified calls (0-1). Either a
+single value applied to every modification, or a named vector keyed by
+modification name when one BAM carries several types that need different
+bars — dense 5mC wants a high threshold, a scarce mark such as 6mA a much
+lower one (`c("5mC" = 0.8, "6mA" = 0.2)`). Names are matched
+case-insensitively; unlisted mods fall back to the first value.}
 
-\item{can_thresh}{Probability threshold for canonical calls (0-1).
-Calls between `1 - can_thresh` and `meth_thresh` are classed as
-ambiguous: drawn as small gray reads-panel marks when
-`show_ambiguous = TRUE` (default) and always excluded from statistics.}
+\item{can_thresh}{Probability threshold for canonical calls (0-1); the same
+single-value / named-per-mod forms as `meth_thresh`. Calls between
+`1 - can_thresh` and `meth_thresh` are classed as ambiguous: drawn as
+small gray reads-panel marks when `show_ambiguous = TRUE` and always
+excluded from statistics.}
+
+\item{mod_colors}{Named colour vector overriding the modification registry
+colours (`R/const.R`), e.g. `c("5mC" = "#F0E442", "6mA" = "#D55E00")`.
+Drives the read lanes/backbones when several mods share one BAM (each mod
+becomes its own lane and legend entry) and the multi-mod frequency scale.
+A single unnamed value colours every displayed mod; unknown names are
+reported. Names are matched case-insensitively.}
 
 \item{panel_ratios}{Relative panel heights in canonical panel order:
 gene model, reads, mod-link, raw probability, smoothed frequency,
@@ -266,10 +267,12 @@ calls never enter smoothed statistics, mod-space layout, or masking.}
 
 \item{show_mod_link}{Show mod-space link panel.}
 
-\item{show_raw_stat}{Show the raw probability panel: one small red dot per
-mod call (dot height = the call's ML probability, dot alpha tracks it)
-over faint reference lines at 0/0.25/0.5/0.75/1 — a per-call view of the
-same data the dual thresholds classify.}
+\item{show_raw_stat}{Show the raw probability panel: one dot per mod call
+(dot height = the call's ML probability) over faint reference lines at
+0/0.25/0.5/0.75/1 — a per-call view of the same data the dual thresholds
+classify. Dots sit on a diverging blue (0) to red (1) ramp by default, so
+the colour reads as the value; `panel_raw_prob(raw_color = <colour>)`
+uses one flat colour instead.}
 
 \item{show_smoothed}{Show smoothed frequency panel. Defaults to
 \code{TRUE} for DNA and \code{FALSE} in `rna_mode` (RNA modifications are
@@ -283,28 +286,24 @@ meaningless and DNA-only).}
 Formerly \code{skip_align_plot} ( naming, inverted logic).
 The old name still works via \code{...} with a deprecation warning.}
 
-\item{plot_coverage}{BAM path(s) for the coverage track. Defaults to the
-sample BAMs themselves, drawing one coverage line per sample (
-`--plot_coverage` style). Pass a vector to use separate BAMs (lines are
-then labelled by file basename).}
-
-\item{log_coverage}{Log-transform coverage.}
-
 \item{show_coverage}{Draw the coverage panel (default FALSE — opt in, like
  `-c`). With BAM input, coverage defaults to one line per
 sample BAM; for bedMethyl input it derives per-sample coverage from the
-pileup counts.
-panel (off by default — bedMethyl is already a per-position aggregate, so
-coverage is redundant). Set `TRUE` to show it. No effect on BAM-path plots
-(use `plot_coverage` there).}
+pileup counts. The panel is always the bottom track of the stack.}
+
+\item{coverage_bams}{BAM path(s) for the coverage track. Defaults to the
+sample BAMs themselves, drawing one coverage line per sample (
+`--plot_coverage` style). Pass a vector to use separate BAMs (lines are
+then labelled by file basename). Lines reuse the sample colours.}
+
+\item{log_coverage}{Log-transform coverage.}
 
 \item{panel_label_size}{Panel label text size (default 3.5).}
 
-\item{cover_palette}{Coverage colour palette name.}
-
 \item{bed_file}{Path to BED annotation track.}
 
-\item{hide_bed_label}{Hide BED annotation labels.}
+\item{bed_label}{Show BED annotation labels (default `TRUE`). The BED rows
+sit at the TOP of the shared gene panel, above the gene/transcript rows.}
 
 \item{highlight_regions}{Highlight regions: a character vector of
 `"chr:start-end"` / `"start-end"` strings (or comma-separated within one
@@ -328,16 +327,13 @@ arguments". Values are appended to `highlight_regions`.}
 \item{hide_gene_labels}{Hide gene name labels.}
 
 \item{exon_height}{Exon/CDS rectangle height as a fraction of the row
-height (default 0.3, the genome browser-like thin exons). UTR = `utr_height_ratio` ×
-this height.}
+height (default 0.6). UTR = `utr_height_ratio` × this height.}
 
 \item{utr_height_ratio}{UTR height relative to CDS height (default 0.5,
 the the genome browser/ value — UTR is half the CDS height).}
 
 \item{gene_palette}{Gene colour palette name (default `"browser"`, a
 blue browser-style family). One colour per gene.}
-
-\item{exon_width}{Exon rectangle line width. `NULL` uses auto.}
 
 \item{exon_color}{Exon fill colour. `NULL` uses gene_palette; a colour
 fills all exons (browser-style single colour). No outline is drawn.}
@@ -385,16 +381,22 @@ genes are themselves protein_coding).}
 \item{gene_label_size}{Gene name font size in mm; NULL (default) auto-fits
 the gene panel's row height so dense panels don't stack label on label.}
 
-\item{max_reads}{Cap on reads drawn in the reads panel per sample
-(leftmost first); NULL draws all. Aggregate panels (smooth/coverage)
-always use the full read set.}
+\item{max_reads}{Cap on reads drawn in the reads panel per sample. `NULL`
+(default) draws all. Subsampling is uniform at random over the sample's
+reads (the old rule took the first N in alignment order, so a re-plot
+always showed the same left-hand block and looked like a rendering bug).
+The reads panel height follows the drawn count; aggregate panels
+(smooth/coverage/mod-space) always use the full read set.}
 
 \item{gene_color}{Named colour vector for gene-level colour mapping
-(e.g. `c("BRCA1" = "red", "TP53" = "blue")`).}
+(e.g. `c("BRCA1" = "red", "TP53" = "blue")`). Names are matched against
+the GTF gene names *and* the BED row labels, so a `--bed` track labelled
+"Pomc" is recoloured by the same argument.}
 
 \item{read_marker_size}{Modification marker size. Auto if `NULL`.}
 
-\item{marker_alpha}{Marker transparency.}
+\item{marker_alpha}{Marker transparency, applied to modified and canonical
+marks alike; `meth_alpha`/`unmeth_alpha` override per group.}
 
 \item{meth_shape}{Shape for modified marks: a pch integer (0-25) or a name
 (`"circle"`, `"triangle"`, `"square"`, `"diamond"`). `NULL` uses the
@@ -414,20 +416,30 @@ them hollow with the sample edge colour.}
 
 \item{meth_color}{Colour for modified marks (default black).}
 
+\item{unmeth_color}{Colour for the canonical (unmodified) mark edge. `NULL`
+(default) uses each sample's own colour, matching the frequency panel; a
+single colour makes every sample's canonical marks identical.}
+
+\item{meth_alpha}{Transparency for modified marks. `NULL` follows
+`marker_alpha`.}
+
 \item{unmeth_alpha}{Transparency for unmodified marks.}
+
+\item{meth_size}{Size for modified marks. `NULL` uses `read_marker_size`
+(scaled by 0.55, the -style dot). In `read_newstyle` mode
+`newstyle_size` governs instead.}
 
 \item{unmeth_size}{Size for unmodified marks. `NULL` uses `read_marker_size`.}
 
 \item{show_read_lines}{Draw read backbone lines.}
 
-\item{read_line_type}{Read backbone line type (`"solid"`, `"dashed"`, etc.).}
+\item{read_line_type}{Read backbone line type: `"solid"`, `"dashed"`,
+`"dotted"`, `"dotdash"`, `"longdash"` or `"twodash"` (applied to the
+backbone segments; the modification marks on top stay unaffected).}
 
 \item{read_line_color}{Read backbone colour (default `NULL` = per-sample
 colours, matching the frequency panel). Pass a single colour (e.g.
 `"#555555"`) for uniform gray backbones.}
-
-\item{sample_box}{Logical; draw translucent per-sample background rectangles
-behind each sample's read group ( `--samplebox` equivalent).}
 
 \item{read_newstyle}{Logical; accessible-chromatin colouring mode — modified
 marks red filled, canonical marks blue hollow (see `newstyle_*` params).}
@@ -452,21 +464,6 @@ mode (default 1, hollow circle).}
 \item{reads_mask}{Comma-separated intervals to mask reads (e.g.
 `"1000-2000,3000-4000"`).}
 
-\item{sample_label_size}{Sample label font size.}
-
-\item{sample_label_family}{Sample label font family.}
-
-\item{sample_label_face}{Sample label font face (`"plain"`, `"bold"`,
-`"italic"`, `"bold.italic"`).}
-
-\item{sample_label_angle}{Sample label rotation angle.}
-
-\item{sample_label_position}{`"left"` or `"none"`.}
-
-\item{sample_label_hjust}{Sample label horizontal justification.}
-
-\item{sample_label_vjust}{Sample label vertical justification.}
-
 \item{smooth_alpha}{Smoothed line transparency.}
 
 \item{smooth_linewidth}{Smoothed line width.}
@@ -477,20 +474,24 @@ mode (default 1, hollow circle).}
 
 \item{min_calls}{Minimum modification calls per mod-space position.}
 
-\item{shuffle_samples}{Shuffle sample display order.}
+\item{split_strand}{Split each sample into \code{+}/\code{-} strand virtual
+samples: separate read blocks and frequency tracks per strand. The `-`
+track is drawn dashed in every panel (reads, smoothed, coverage) so the two
+strands of a sample are told apart by line style as well as colour.}
 
-\item{split_strand}{Split each sample into \code{+_}/\code{-_} strand
-virtual samples: separate read blocks and frequency tracks per strand.}
+\item{strand_show}{Which strands to draw once `split_strand` is on:
+`"both"` (default), `"positive"` (the `+` track only) or `"negative"`
+(the `-` track only). Setting anything else implies `split_strand = TRUE`.}
+
+\item{strand_colors}{Named colours for the two strand tracks, e.g.
+`c("+" = "#2166AC", "-" = "#B2182B")`. Default `NULL`: a single sample
+gets a high-contrast blue/red pair (the strand tracks used to differ only
+by a 15% darker shade of the sample colour, which was not readable), and
+with several samples each keeps its own colour for `+` and a clearly
+darker shade for `-` so samples stay identifiable.}
 
 \item{duplex}{Dorado duplex read selection via the \code{dx} tag:
 "all" (default), "duplex" or "simplex". No effect without the tag.}
-
-\item{ref_fasta}{Path to reference genome FASTA (indexed) for motif
-verification.}
-
-\item{motif}{Expected motif sequence (e.g. `"CG"`). Requires `ref_fasta`.}
-
-\item{motif_size}{Motif length in bp (default: \code{nchar(motif)}).}
 
 \item{phased}{Split reads by haplotype using the HP tag.}
 
@@ -527,21 +528,20 @@ VCF per sample).}
 
 \item{stat_name}{Label for the raw probability panel. `NULL` uses sample name.}
 
-\item{no_text}{Remove all text labels from the plot.}
+\item{width}{Plot width in inches. Auto if `NULL`.}
 
-\item{plot_width}{Plot width in inches. Auto if `NULL`.}
+\item{height}{Plot height in inches. Auto if `NULL`.}
 
-\item{plot_height}{Plot height in inches. Auto if `NULL`.}
+\item{smooth_csv}{Export smoothed data to CSV at this path (`"auto"`
+derives the file name from the region).}
 
-\item{base_size}{Base font size for all text (axis ticks, legend, titles).
-Auto-sizes the whole plot — raise it (e.g. 12–14) for larger, more legible
-labels on wide/long regions. Default 10.}
+\item{x_axis_limits}{X-axis window `c(min, max)`. `NULL` uses the queried
+region bounds. A window wider than the region leaves blank margins on
+both sides (-style); the panel labels and frequency ticks stay
+outside the frame because they anchor to the window, not the region.}
 
-\item{output_csv}{Export smoothed data to CSV at this path.}
-
-\item{x_limits}{X-axis limits. `NULL` uses the queried region bounds.}
-
-\item{x_breaks}{Numeric vector of x-axis tick positions.}
+\item{x_axis_breaks}{Numeric vector of x-axis tick positions, or a
+comma-separated string. `NULL` derives them from the window.}
 
 \item{x_axis_label}{X-axis title. `NULL` uses default.}
 
@@ -551,24 +551,26 @@ labels on wide/long regions. Default 10.}
 
 \item{x_axis_text_angle}{X-axis tick label rotation angle.}
 
-\item{x_axis_line_type}{X-axis line type:
-`"solid"`, `"dashed"`, `"dotted"`, `"dotdash"`, `"longdash"`,
-`"twodash"`, or `"blank"`.}
-
-\item{x_axis_line_width}{X-axis line width.}
-
-\item{x_axis_position}{X-axis position: `"bottom"` or `"top"`.}
+\item{x_axis_pos}{X-axis position: `"bottom"` or `"top"`.}
 
 \item{theme}{ggplot2 theme: `"bw"`, `"classic"`, `"minimal"`, `"dark"`,
-`"light"`, `"void"`, `"nanopre"`, `"track"`, or `"chrom"`.}
+`"light"`, `"void"`, `"nanopre"`, `"track"`, or `"chrom"`. The theme owns
+the axis line and the panel border — locus no longer draws an axis line of
+its own, so `"bw"`'s frame sits on the panel frames instead of beside
+them.}
 
-\item{coverage_binsize}{Coverage track number of bins (default: 500).}
+\item{coverage_nbins}{Coverage track number of bins (default 500). This is a
+bin COUNT, not a bin width: raise it for a finer (noisier) polyline, lower
+it to smooth the shape.}
 
-\item{coverage_color}{Coverage track fill colour.}
+\item{coverage_ylim}{Coverage track y-axis range `c(min, max)`, like `ylim`
+(replaces the old `coverage_ymin`/`coverage_ymax`). `NULL` spans 0 to the
+data maximum; `NA` in either slot leaves that end automatic. Tick lines
+with numeric labels are drawn in the left gutter.}
 
-\item{coverage_ymin}{Coverage track y-axis minimum.}
+\item{coverage_linetype}{Coverage line type (`"solid"`, `"dashed"`, ...).}
 
-\item{coverage_ymax}{Coverage track y-axis maximum.}
+\item{coverage_linewidth}{Coverage line width.}
 
 \item{max_masked_frac}{Maximum allowable masked fraction per window
 (0-1). Windows exceeding this are hidden in the smoothed panel.}
@@ -593,18 +595,18 @@ A ggplot object with attributes `width` and `height`.
 Renders per-read methylation data from nanopore BAM files as a multi-panel
 locus plot, replicating its locus command. Supports
 multi-sample comparison, gene annotation, mod-space coordinate
-transformation, sliding window smoothing, and motif filtering.
+transformation and sliding window smoothing.
 }
 \details{
 `plot_locus()` is a convenience wrapper that stacks six panel functions
-in a vertical layout:
+in a vertical layout (top to bottom):
 \enumerate{
   \item \code{\link{panel_genes}} — gene models + BED annotations
   \item \code{\link{panel_reads}} — per-read alignments with modification marks
   \item \code{\link{panel_mod_link}} — genomic to mod-space tick mapping
   \item \code{\link{panel_raw_prob}} — per-read raw modification probabilities (optional)
   \item \code{\link{panel_smooth}} — smoothed methylation fraction (line or heatmap)
-  \item \code{\link{panel_coverage}} — read coverage track (optional)
+  \item \code{\link{panel_coverage}} — read coverage track (optional, bottom)
 }
 Use \code{\link{custom_mod_plot}()} + layer functions for custom compositions.
 Each panel function can also be used standalone for maximum control.

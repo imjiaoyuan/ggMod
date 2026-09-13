@@ -4,7 +4,13 @@
 \alias{layer_read_segments}
 \title{Add read segment layer}
 \usage{
-layer_read_segments(data, color = "#374151", linewidth = 0.6, alpha = 0.4)
+layer_read_segments(
+  data,
+  color = "#374151",
+  linewidth = 0.6,
+  alpha = 0.4,
+  linetype = "solid"
+)
 }
 \arguments{
 \item{data}{Read data with columns: id, start, end, ypos, sample}
@@ -14,6 +20,9 @@ layer_read_segments(data, color = "#374151", linewidth = 0.6, alpha = 0.4)
 \item{linewidth}{Line width}
 
 \item{alpha}{Transparency}
+
+\item{linetype}{Read backbone line type (`"solid"`, `"dashed"`, `"dotted"`,
+`"dotdash"`, `"longdash"`, `"twodash"`).}
 }
 \value{
 A ggplot2 layer object

@@ -536,9 +536,8 @@ run_locus <- function(s, cache) {
         exon_filter = isTRUE(s$exon_filter),
         show_mod_link = isTRUE(s$show_link),
         show_coverage = isTRUE(s$show_coverage),
-        plot_coverage = if (isTRUE(s$show_coverage)) bams else NULL,
+        coverage_bams = if (isTRUE(s$show_coverage)) bams else NULL,
         min_mapq = s$min_mapq,
-        motif = if (nzchar(s$motif %||% "")) s$motif else NULL,
         colors = resolve_sample_colors(s)
       )
     })
@@ -566,9 +565,8 @@ run_locus <- function(s, cache) {
         exon_filter = isTRUE(s$exon_filter),
         show_mod_link = isTRUE(s$show_link),
         show_coverage = isTRUE(s$show_coverage),
-        plot_coverage = if (isTRUE(s$show_coverage)) bams else NULL,
+        coverage_bams = if (isTRUE(s$show_coverage)) bams else NULL,
         min_mapq = s$min_mapq,
-        motif = if (nzchar(s$motif %||% "")) s$motif else NULL,
         colors = resolve_sample_colors(s)
       )
     })
@@ -889,7 +887,6 @@ build_locus_code <- function(s) {
     paste0("meth_thresh = ", s$meth_thresh),
     paste0("can_thresh = ", s$can_thresh),
     paste0("min_mapq = ", s$min_mapq),
-    if (nzchar(s$motif %||% "")) paste0("motif = ", qq(s$motif)),
     paste0("smooth_func = ", qq(s$smooth_func)),
     paste0("smooth_window_size = ", s$smooth_window_size),
     if (!identical(s$utr_height_ratio %||% 0.5, 0.5))
@@ -1058,7 +1055,7 @@ default_state <- function() {
       bam_files = "", gtf_file = "",
       mods = "5mC", rna_mode = FALSE,
       meth_thresh = 0.8, can_thresh = 0.8, min_mapq = 0L,
-      motif = "", smooth_func = "hanning", smooth_window_size = 500,
+      smooth_func = "hanning", smooth_window_size = 500,
       utr_height_ratio = 0.5,
       theme = "classic", color_preset = "default",
       show_gene = TRUE, show_smoothed = TRUE, show_read = TRUE,

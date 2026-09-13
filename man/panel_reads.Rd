@@ -22,7 +22,6 @@ panel_reads(
   read_line_color = NULL,
   read_line_type = "solid",
   show_read_lines = TRUE,
-  sample_box = FALSE,
   read_newstyle = FALSE,
   multi_mod = FALSE,
   mod_colors = MOD_COLORS,
@@ -41,7 +40,10 @@ panel_reads(
   unmeth_shape = NULL,
   meth_color = "#000000",
   meth_fill = NULL,
+  meth_size = NULL,
+  meth_alpha = NULL,
   unmeth_fill = NA,
+  unmeth_color = NULL,
   unmeth_alpha = 0.45,
   unmeth_size = NULL,
   show_canonical = TRUE,
@@ -89,7 +91,11 @@ marks: pch integer or name; `NULL` uses the shape family variant.}
 
 \item{meth_color, meth_fill}{Uniform color/fill overrides for modified marks.}
 
-\item{unmeth_fill, unmeth_alpha, unmeth_size}{Canonical mark styling.}
+\item{meth_size, meth_alpha}{Modified mark size/alpha; `NULL` follows
+`read_marker_size` (scaled by 0.55) and `marker_alpha`.}
+
+\item{unmeth_fill, unmeth_color, unmeth_alpha, unmeth_size}{Canonical mark
+styling (`unmeth_color` overrides the per-sample edge colour).}
 
 \item{show_canonical}{If FALSE, hide canonical marks.}
 

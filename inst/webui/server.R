@@ -77,9 +77,6 @@ build_inspector <- function(mode, s) {
               shiny::numericInput("min_mapq", NULL,
                 value = s$min_mapq %||% d$min_mapq, min = 0, max = 255, step = 1,
                 width = "90px")),
-            shiny::tags$span("motif",
-              shiny::textInput("motif", NULL, value = s$motif %||% "", width = "120px"))),
-          shiny::div(class = "dual",
             shiny::tags$span("smooth span",
               shiny::numericInput("smooth_window_size", NULL,
                 value = s$smooth_window_size %||% d$smooth_window_size,
@@ -709,7 +706,6 @@ server <- function(input, output, session) {
         meth_thresh = num("meth_thresh", s$meth_thresh %||% d$meth_thresh),
         can_thresh  = num("can_thresh", s$can_thresh %||% d$can_thresh),
         min_mapq    = num("min_mapq", s$min_mapq %||% d$min_mapq),
-        motif = pick("motif", s$motif %||% ""),
         smooth_func = pick("smooth_func", s$smooth_func %||% d$smooth_func),
         smooth_window_size = num("smooth_window_size", s$smooth_window_size %||% d$smooth_window_size),
         utr_height_ratio = num("utr_ratio", s$utr_height_ratio %||% d$utr_height_ratio),
@@ -986,7 +982,6 @@ server <- function(input, output, session) {
       shiny::updateNumericInput(session, "meth_thresh", value = d$meth_thresh)
       shiny::updateNumericInput(session, "can_thresh", value = d$can_thresh)
       shiny::updateNumericInput(session, "min_mapq", value = d$min_mapq)
-      shiny::updateTextInput(session, "motif", value = "")
       shiny::updateSelectInput(session, "smooth_func", selected = d$smooth_func)
       shiny::updateNumericInput(session, "smooth_window_size", value = d$smooth_window_size)
       shiny::updateSelectInput(session, "theme", selected = d$theme)

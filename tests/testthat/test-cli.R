@@ -103,6 +103,19 @@ test_that("parse_flag_args handles numeric arguments", {
   expect_equal(result$meth_thresh, 0.7)
 })
 
+test_that("parse_flag_args handles named numeric lists (per-mod thresholds)", {
+  specs <- list(
+    flag_spec("--meth-thresh", "meth_thresh", type = "named_num_list",
+              default = 0.8, help = "Thresholds")
+  )
+  named <- parse_flag_args(c("--meth-thresh", "5mC=0.8,6mA=0.3"), specs)
+  expect_equal(named$meth_thresh, c("5mC" = 0.8, "6mA" = 0.3))
+  plain <- parse_flag_args(c("--meth-thresh", "0.9"), specs)
+  expect_equal(plain$meth_thresh, 0.9)
+  expect_error(parse_flag_args(c("--meth-thresh", "5mC=x"), specs),
+               "NAME=VALUE")
+})
+
 test_that("parse_flag_args handles integer arguments", {
   specs <- list(
     flag_spec("--threads", "n_threads", type = "int", default = 1L,

@@ -146,10 +146,13 @@ layer_mod_marks <- function(data, x = aes(x = pos), y = aes(y = yplot),
 #' @param color Color for read segments
 #' @param linewidth Line width
 #' @param alpha Transparency
+#' @param linetype Read backbone line type (`"solid"`, `"dashed"`, `"dotted"`,
+#'   `"dotdash"`, `"longdash"`, `"twodash"`).
 #' @return A ggplot2 layer object
 #' @export
 layer_read_segments <- function(data, color = "#374151",
-                                linewidth = 0.6, alpha = 0.4) {
+                                linewidth = 0.6, alpha = 0.4,
+                                linetype = "solid") {
   if (!all(c("start", "end", "yplot") %in% names(data))) {
     stop("Data must contain 'start', 'end', 'yplot' columns")
   }
@@ -157,7 +160,8 @@ layer_read_segments <- function(data, color = "#374151",
   ggplot2::geom_segment(
     data = data,
     mapping = aes(x = start, xend = end, y = yplot, yend = yplot),
-    color = color, linewidth = linewidth, alpha = alpha
+    color = color, linewidth = linewidth, alpha = alpha,
+    linetype = linetype
   )
 }
 

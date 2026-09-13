@@ -57,10 +57,10 @@ test_that("plot_locus split_strand doubles samples and separates strands", {
   csv_norm <- tempfile(fileext = ".csv")
   csv_split <- tempfile(fileext = ".csv")
   p_norm <- plot_locus(ATCC_BAM, "chr19:56172382-56187168",
-    mods = "5mC", show_gene = FALSE, output_csv = csv_norm)
+    mods = "5mC", show_gene = FALSE, smooth_csv = csv_norm)
   p_split <- plot_locus(ATCC_BAM, "chr19:56172382-56187168",
     mods = "5mC", show_gene = FALSE, split_strand = TRUE,
-    output_csv = csv_split)
+    smooth_csv = csv_split)
 
   expect_s3_class(p_split, "ggplot")
 
@@ -80,7 +80,7 @@ test_that("plot_locus without split_strand keeps single-strand samples", {
   skip_if_not(has_test_data, "Test BAM files not available")
   csv <- tempfile(fileext = ".csv")
   p <- plot_locus(ATCC_BAM, "chr19:56172382-56187168",
-    mods = "5mC", show_gene = FALSE, output_csv = csv)
+    mods = "5mC", show_gene = FALSE, smooth_csv = csv)
   expect_s3_class(p, "ggplot")
   sm <- read.csv(csv)
   expect_false(any(grepl("_[+-]$", sm$sample)))
