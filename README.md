@@ -876,9 +876,15 @@ p <- plot_locus(bam, region, mods = "5mC", labels = "MCF7", gtf_file = gtf,
 
 ![locus-coverage](docs/assets/locus-coverage.webp)
 
-The former motif-verification arguments (`ref_fasta`, `motif`, `motif_size`)
-were removed in 26-9-10: they only filtered calls by reference context, which
-`mods` + the per-mod thresholds already cover.
+`ref_fasta` + `motif` verify each call against the reference before
+plotting — here a dorado all-context 5mC model filtered to CpG:
+
+```r
+p <- plot_locus(mouse_nc, "chr8:105535000-105650000", mods = "5mC",
+                labels = "NC", ref_fasta = "mm10_chr8.fa", motif = "CG")
+```
+
+![locus-motif](docs/assets/locus-motif.webp)
 
 `phased = TRUE` splits reads by the `HP` tag into haplotype groups
 (scanned by `scan_phased_bam()`; `include_unphased`, `phase_labels`,
@@ -1066,6 +1072,7 @@ CDS, thin UTR — UTR = exon \ CDS via `IRanges::setdiff`)
 | `split_strand` | `FALSE` | Split reads/frequency by strand |
 | `strand_show` | `"both"` | `"positive"`/`"negative"` shows one strand only (implies `split_strand = TRUE`) |
 | `strand_colors` | `NULL` | Strand palette for split mode: two colours (positive, negative), or one to tint only the negative strand |
+| `ref_fasta`, `motif`, `motif_size` | `NULL` | Motif verification (`check_motif`; `motif_size` defaults to `nchar(motif)`) |
 
 **Figure output**
 

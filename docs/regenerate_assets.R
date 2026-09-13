@@ -116,6 +116,9 @@ render("locus-coverage",
 render("locus-phased",
   plot_locus(human_bam, human_region, mods = "5mC", labels = "MCF7",
              gtf_file = human_gtf, phased = TRUE))
+render("locus-motif",
+  plot_locus(human_bam, human_region, mods = "5mC", labels = "MCF7",
+             gtf_file = human_gtf, ref_fasta = human_ref, motif = "CG"))
 render("locus-ct",
   plot_locus(ctbam_files = human_ct, region = gapdh_region, mods = "5mC",
              labels = "NA12878 EM-seq", gtf_file = human_gtf))
@@ -209,12 +212,13 @@ render("layers-custom",
     layer_gene_model(genes_df, y_position = -2) +
     theme_nanopre())
 render("bed-track",
-  plot_bed(human_bed, "chr19", 56172382, 56187168))
+  plot_bed(human_bed, region = human_region))
 render("link-arcs",
   plot_link(data.frame(
+    chrom = "chr19",
     start = c(56172500, 56175000, 56179000),
     end   = c(56184000, 56187000, 56186000)),
-    curvature = 0.6))
+    region = human_region, link_arc_height = 0.6))
 
 # ---- Console-output snippets (README text blocks) ---------------------------
 cap("read_mod_bam", {

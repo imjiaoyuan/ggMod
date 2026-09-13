@@ -81,6 +81,20 @@ build_inspector <- function(mode, s) {
               shiny::numericInput("smooth_window_size", NULL,
                 value = s$smooth_window_size %||% d$smooth_window_size,
                 min = 1, step = 50, width = "90px")))
+        ),
+        fieldset("MOTIF FILTER (optional)",
+          inp_label("Reference FASTA (indexed; with motif)"),
+          upload_field("up_ref_fasta", "Upload reference FASTA", multiple = FALSE),
+          shiny::textInput("ref_fasta", NULL,
+            value = s$ref_fasta %||% "", width = "100%"),
+          shiny::div(class = "dual",
+            shiny::tags$span("motif",
+              shiny::textInput("motif", NULL, value = s$motif %||% "", width = "120px")),
+            shiny::tags$span("motif size",
+              shiny::numericInput("motif_size", NULL,
+                value = suppressWarnings(as.numeric(s$motif_size %||% NA)),
+                min = 1, max = 10, step = 1,
+                width = "90px")))
         )
       ),
       ipane("appearance",
@@ -706,6 +720,9 @@ server <- function(input, output, session) {
         meth_thresh = num("meth_thresh", s$meth_thresh %||% d$meth_thresh),
         can_thresh  = num("can_thresh", s$can_thresh %||% d$can_thresh),
         min_mapq    = num("min_mapq", s$min_mapq %||% d$min_mapq),
+        ref_fasta   = pick("ref_fasta", s$ref_fasta %||% ""),
+        motif       = pick("motif", s$motif %||% ""),
+        motif_size  = pick("motif_size", s$motif_size %||% NA),
         smooth_func = pick("smooth_func", s$smooth_func %||% d$smooth_func),
         smooth_window_size = num("smooth_window_size", s$smooth_window_size %||% d$smooth_window_size),
         utr_height_ratio = num("utr_ratio", s$utr_height_ratio %||% d$utr_height_ratio),
@@ -982,6 +999,9 @@ server <- function(input, output, session) {
       shiny::updateNumericInput(session, "meth_thresh", value = d$meth_thresh)
       shiny::updateNumericInput(session, "can_thresh", value = d$can_thresh)
       shiny::updateNumericInput(session, "min_mapq", value = d$min_mapq)
+      shiny::updateTextInput(session, "ref_fasta", value = "")
+      shiny::updateTextInput(session, "motif", value = "")
+      shiny::updateNumericInput(session, "motif_size", value = NA)
       shiny::updateSelectInput(session, "smooth_func", selected = d$smooth_func)
       shiny::updateNumericInput(session, "smooth_window_size", value = d$smooth_window_size)
       shiny::updateSelectInput(session, "theme", selected = d$theme)

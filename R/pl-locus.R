@@ -4,7 +4,7 @@
 #' Renders per-read methylation data from nanopore BAM files as a multi-panel
 #' locus plot, replicating its locus command. Supports
 #' multi-sample comparison, gene annotation, mod-space coordinate
-#' transformation and sliding window smoothing.
+#' transformation, sliding window smoothing, and motif filtering.
 #'
 #' @param bam_files Character vector of BAM file paths with MM/ML tags.
 #' @param region Genomic region in `"chr:start-end"` format
@@ -267,6 +267,11 @@
 #'   partial-match `highlight` against `highlight_regions`/`highlight_color`/
 #'   `highlight_alpha` and fail with "argument matches multiple formal
 #'   arguments". Values are appended to `highlight_regions`.
+#'
+#' @param ref_fasta Path to reference genome FASTA (indexed) for motif
+#'   verification.
+#' @param motif Expected motif sequence (e.g. `"CG"`). Requires `ref_fasta`.
+#' @param motif_size Motif length in bp (default: \code{nchar(motif)}).
 #' @param phased Split reads by haplotype using the HP tag.
 #' @param color_by_hp Colour reads by haplotype.
 #' @param phasediff Highlight phase-switch positions (placeholder).
@@ -477,6 +482,9 @@ plot_locus <- function(
   strand_show = c("both", "positive", "negative"),
   strand_colors = NULL,
   duplex = c("all", "duplex", "simplex"),
+  ref_fasta = NULL,
+  motif = NULL,
+  motif_size = NULL,
   phased = FALSE,
   color_by_hp = FALSE,
   phasediff = FALSE,
@@ -583,7 +591,7 @@ plot_locus <- function(
     "sample_label_size", "sample_label_family", "sample_label_face",
     "sample_label_angle", "sample_label_position", "sample_label_hjust",
     "sample_label_vjust", "no_text", "base_size", "shuffle_samples",
-    "ref_fasta", "motif", "motif_size", "x_axis_line_type",
+    "x_axis_line_type",
     "x_axis_line_width"
   )
   gone_locus <- intersect(names(dots_locus), removed_locus)
@@ -768,6 +776,25 @@ plot_locus <- function(
   # silently dropped — gxh's multi-mod recolouring question).
   mod_colors <- merge_mod_colors(.env_mod_colors, mod_colors)
 
+  # Motif verification: keep only calls whose reference context matches
+  # `motif` (dorado all-context models call every C, so a CpG-only view needs
+  # this). The FaFile stays open for the whole plot; scanFa reads lazily.
+  ref_fa <- NULL
+  if (!is.null(ref_fasta) && !is.null(motif) && file.exists(ref_fasta)) {
+    if (!file.exists(paste0(ref_fasta, ".fai"))) Rsamtools::indexFa(ref_fasta)
+    ref_fa <- Rsamtools::FaFile(ref_fasta)
+    open(ref_fa)
+    on.exit(close(ref_fa), add = TRUE)
+    message(sprintf("Motif filtering: %s (motif=%s)", basename(ref_fasta), motif))
+  }
+  use_motif_filter <- !is.null(ref_fa) && !is.null(motif)
+  # bedMethyl-only input is a per-position aggregate: it carries no reads and
+  # no strand, so the filter cannot run. Say so instead of plotting unfiltered.
+  if (use_motif_filter && use_bedmethyl && !use_extract && is.null(modcalls)) {
+    warning("`motif` filtering needs per-read input (BAM/extract/modcalls); ",
+            "ignored for bedMethyl-only tracks.", call. = FALSE)
+  }
+
   variants <- NULL
   allele_groups <- list()
   use_splitvar <- !is.null(vcf_file) && !is.null(splitvar)
@@ -860,6 +887,13 @@ plot_locus <- function(
     bam_paths <- groups$bam_paths
     labels <- groups$labels
     colors <- groups$colors
+    # Per-BAM metadata must follow the group expansion: a single phased sample
+    # that yields an unphased + HP1 group used to leave is_ct / extract_files
+    # at length 1, so group 2 read NA and `if (ct_bam)` errored.
+    if (length(groups$orig_index) > 0L) {
+      is_ct <- is_ct[groups$orig_index]
+      if (use_extract) extract_files <- extract_files[groups$orig_index]
+    }
     n_samples <- length(bam_paths)
     hp_label_map <- groups$hp_label_map
     message(sprintf(
@@ -1054,7 +1088,11 @@ plot_locus <- function(
       message(sprintf("[%d/%d] %s", s, n_samples, labels[s]))
       reads <- modcalls_data$reads
       meth_df <- modcalls_data$meth
-      meth_df <- meth_df[, c("id", "pos", "call", "mod_name", "probability")]
+      keep_cols <- c("id", "pos", "call", "mod_name", "probability")
+      # `strand` rides along only for the motif filter below; the BAM path
+      # takes the same information from the read flag.
+      if (use_motif_filter && !is.null(meth_df$strand)) keep_cols <- c(keep_cols, "strand")
+      meth_df <- meth_df[, intersect(keep_cols, names(meth_df)), drop = FALSE]
       # Stored call values pass through verbatim; a cache written with
       # keep_ambiguous = TRUE must still honor show_ambiguous = FALSE here.
       if (!show_ambiguous && nrow(meth_df) > 0)
@@ -1199,6 +1237,27 @@ plot_locus <- function(
       }
     }
     }  # end of BAM path
+
+    # Motif (reference-context) filter, applied once every per-call source has
+    # produced meth_df — BAM MM/ML, modkit extract and .modcalls inputs all
+    # filter identically. Per-call strand comes from meth_df$strand when the
+    # source stores it (.modcalls) and from the read flag otherwise (BAM reads
+    # carry `flag`); the helper column is dropped again so the panels below
+    # keep consuming the same 5-column frame.
+    if (use_motif_filter && nrow(meth_df) > 0) {
+      is_rev <- if (!is.null(meth_df$strand)) {
+        meth_df$strand == "-"
+      } else if (!is.null(reads$flag)) {
+        fl <- reads$flag[match(meth_df$id, reads$id)]
+        !is.na(fl) & bitwAnd(fl, 0x10L) != 0L
+      } else {
+        rep(FALSE, nrow(meth_df))
+      }
+      meth_df <- meth_df[check_motif(ref_fa, chrom, meth_df$pos, motif,
+        motif_size = motif_size, is_reverse = is_rev), , drop = FALSE]
+    }
+    if (!is.null(meth_df$strand))
+      meth_df <- meth_df[, setdiff(names(meth_df), "strand"), drop = FALSE]
 
     # RNA post-processing: rename mod codes, filter on RNA names, filter to exons
     if (rna_mode && nrow(meth_df) > 0) {

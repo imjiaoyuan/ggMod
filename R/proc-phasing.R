@@ -62,6 +62,8 @@ scan_phased_bam <- function(bam_path, chrom, start, end,
 #'   (e.g., \code{c(HP1 = "Maternal", HP2 = "Paternal")}).
 #' @return A list with \code{bam_paths}, \code{labels}, \code{colors}
 #'   (all character vectors for the expanded virtual samples),
+#'   \code{orig_index} (source sample index per virtual sample, so per-BAM
+#'   metadata like \code{is_ct} can follow the expansion),
 #'   \code{hp_by_read} (the input, passed through),
 #'   and \code{hp_label_map} (resolved label lookup).
 #' @keywords internal
@@ -80,6 +82,7 @@ build_haplotype_groups <- function(hp_by_read, labels, colors, bam_paths,
   phased_bams   <- character(0)
   phased_labels <- character(0)
   phased_colors <- character(0)
+  orig_index    <- integer(0)   # source sample per emitted group
 
   for (s in seq_along(bam_paths)) {
     hp_map <- hp_by_read[[bam_paths[s]]]
@@ -92,6 +95,7 @@ build_haplotype_groups <- function(hp_by_read, labels, colors, bam_paths,
       phased_bams   <- c(phased_bams, bam_paths[s])
       phased_labels <- c(phased_labels, labels[s])
       phased_colors <- c(phased_colors, colors[s])
+      orig_index    <- c(orig_index, s)
       next
     }
 
@@ -102,6 +106,7 @@ build_haplotype_groups <- function(hp_by_read, labels, colors, bam_paths,
       phased_bams   <- c(phased_bams, bam_paths[s])
       phased_labels <- c(phased_labels, paste(labels[s], hp_name, sep = "_"))
       phased_colors <- c(phased_colors, colors[s])
+      orig_index    <- c(orig_index, s)
     }
   }
 
@@ -109,6 +114,7 @@ build_haplotype_groups <- function(hp_by_read, labels, colors, bam_paths,
     bam_paths     = phased_bams,
     labels        = phased_labels,
     colors        = phased_colors,
+    orig_index    = orig_index,
     hp_by_read    = hp_by_read,
     hp_label_map  = hp_label_map
   )

@@ -34,6 +34,7 @@ options(shiny.maxRequestSize = Inf)
 UPLOAD_FIELDS <- list(
   up_bam_files = list(text = "bam_files", state = "bam_files",    multiple = TRUE),
   up_gtf_file  = list(text = "gtf_file",  state = "gtf_file",     multiple = FALSE),
+  up_ref_fasta = list(text = "ref_fasta", state = "ref_fasta",    multiple = FALSE),
   up_bw_files  = list(text = "bw_files",  state = "bw_files",     multiple = TRUE),
   up_bw_gtf    = list(text = "bw_gtf",    state = "gtf_file",     multiple = FALSE),
   up_bw_bed    = list(text = "bw_bed_files", state = "bed_files", multiple = TRUE),
@@ -437,6 +438,13 @@ run_locus <- function(s, cache) {
   mods <- if (nzchar(s$mods %||% "")) strsplit(s$mods, ",")[[1]] else NULL
   labels <- if (length(bams) == 1) basename(bams) else basename(bams)
 
+  # Motif (reference-context) filter: only sent when both a reference and a
+  # motif are set, exactly like the CLI's --ref/--motif pair.
+  ref_fa  <- if (nzchar(s$ref_fasta %||% "")) s$ref_fasta else NULL
+  motif_s <- if (nzchar(s$motif %||% "")) s$motif else NULL
+  motif_n <- suppressWarnings(as.integer(s$motif_size %||% NA))
+  if (is.na(motif_n)) motif_n <- NULL
+
   # ---- Layer 1: parse from BAM (only when the data key actually changed) ----
   dkey <- cache$data_key("locus", s, parsed)
   entry <- cache$get(dkey)
@@ -537,6 +545,7 @@ run_locus <- function(s, cache) {
         show_mod_link = isTRUE(s$show_link),
         show_coverage = isTRUE(s$show_coverage),
         coverage_bams = if (isTRUE(s$show_coverage)) bams else NULL,
+        ref_fasta = ref_fa, motif = motif_s, motif_size = motif_n,
         min_mapq = s$min_mapq,
         colors = resolve_sample_colors(s)
       )
@@ -566,6 +575,7 @@ run_locus <- function(s, cache) {
         show_mod_link = isTRUE(s$show_link),
         show_coverage = isTRUE(s$show_coverage),
         coverage_bams = if (isTRUE(s$show_coverage)) bams else NULL,
+        ref_fasta = ref_fa, motif = motif_s, motif_size = motif_n,
         min_mapq = s$min_mapq,
         colors = resolve_sample_colors(s)
       )
@@ -887,6 +897,10 @@ build_locus_code <- function(s) {
     paste0("meth_thresh = ", s$meth_thresh),
     paste0("can_thresh = ", s$can_thresh),
     paste0("min_mapq = ", s$min_mapq),
+    if (nzchar(s$ref_fasta %||% "")) paste0("ref_fasta = ", qq(s$ref_fasta)),
+    if (nzchar(s$motif %||% "")) paste0("motif = ", qq(s$motif)),
+    if (!is.null(s$motif_size) && nzchar(as.character(s$motif_size)))
+      paste0("motif_size = ", as.integer(s$motif_size)),
     paste0("smooth_func = ", qq(s$smooth_func)),
     paste0("smooth_window_size = ", s$smooth_window_size),
     if (!identical(s$utr_height_ratio %||% 0.5, 0.5))
@@ -1053,6 +1067,7 @@ default_state <- function() {
   list(
     locus = list(
       bam_files = "", gtf_file = "",
+      ref_fasta = "", motif = "", motif_size = "",
       mods = "5mC", rna_mode = FALSE,
       meth_thresh = 0.8, can_thresh = 0.8, min_mapq = 0L,
       smooth_func = "hanning", smooth_window_size = 500,

@@ -169,7 +169,9 @@ read_modcalls_region <- function(path, chrom, start, end, mods = NULL) {
   reads <- reads[order(reads$start), ]
   rownames(reads) <- NULL
 
-  # Build meth data.frame matching plot_locus expectations
+  # Build meth data.frame matching plot_locus expectations. `strand` is kept
+  # so the reference-context (motif) filter works on .modcalls input too; the
+  # readers that do not need it drop it again.
   meth <- data.frame(
     id          = md$read_id,
     pos         = md$pos,
@@ -177,6 +179,7 @@ read_modcalls_region <- function(path, chrom, start, end, mods = NULL) {
     mod_name    = md$mod_name,
     probability = md$probability,
     mod_code    = md$mod_code,
+    strand      = md$strand,
     stringsAsFactors = FALSE
   )
 

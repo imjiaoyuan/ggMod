@@ -56,6 +56,11 @@ warning). Default locus-mode inputs are mutually exclusive read-level sources: o
 `--ctbams`, `--modcalls`, `--extractCalls` (combining `--extractCalls` with any of the first
 three `stop()`s), plus optional `--bedMethyl` aggregate tracks (`--extractCalls` + `--bedMethyl`
 pairs reads with pileup-derived smooth/coverage; `--bedMethyl` alone drops the reads panel).
+`--ref` + `--motif` (+ `--motif-size`) filter locus calls by reference context: strand comes from
+the read flag (BAM) or the `.modcalls` `strand` column (extract reads too), so the filter applies
+on the BAM, `--extractCalls` and `--modcalls` paths alike — `--bedMethyl`-only input is a
+per-position aggregate with no strand and warns instead. The webui wires the same three
+parameters (Reference FASTA upload/text + motif/motif size in the locus inspector).
 
 `enrich --ai` (and the webui AI report, same code path) resolves its provider in `ai_config()`
 (`calc-interpret.R`): `GG_MOD_AI_PROVIDER` = `anthropic`|`openai` (default anthropic), key from
@@ -321,6 +326,10 @@ limitsize = FALSE)`. Multi-panel composition via `patchwork`; QC composites via
 
 - **`on.exit()` needs `add = TRUE`** — otherwise a later `on.exit` (including in called
   functions) silently replaces it. Has caused file-handle leaks.
+- **Sample expansions must expand per-BAM metadata** — `split_strand` and the haplotype groups
+  (`build_haplotype_groups()`, which returns `orig_index`) both widen the sample list, so
+  `is_ct`/`extract_files` have to follow them; a partially phased single BAM yielding an
+  `unphased` + `HP1` group used to read `is_ct[2] == NA` and die in `if (ct_bam)`.
 - **R copy-on-write with `[[<-`**: `store <- dmr_store[[s]][[m]]; store$field[i] <- ...` writes
   to a copy — you must write back `dmr_store[[s]][[m]] <- store`. Once caused DMR prediction to
   silently return all-"N".

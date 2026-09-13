@@ -260,3 +260,56 @@ test_that("plot_locus_dna / plot_locus_rna forward to plot_locus", {
   expect_identical(MOD_CONSTANTS$RNA_NAMES[["a"]], "m6A")
   expect_identical(MOD_CONSTANTS$MOD_NAMES[["a"]], "6mA")
 })
+
+test_that("ref_fasta + motif keep only calls matching the reference context", {
+  fa <- "../../test/mouse/ref/mm10_chr8.fa"
+  skip_if_not(has_test_data && file.exists(fa), "Test BAM/FASTA fixtures not available")
+  region <- "chr8:105535000-105570000"
+  n_mod <- function(p) {
+    sum(vapply(p$layers, function(l)
+      if (is.null(l$data$call)) 0L else sum(l$data$call == "modified"),
+      numeric(1)))
+  }
+  base <- plot_locus(NC_BAM, region = region, mods = "5mC")
+  # CHG (H = A/C/T) is a strict subset of the dorado all-context calls, so the
+  # filter must drop marks; CpG matches every call on this sample.
+  chg  <- plot_locus(NC_BAM, region = region, mods = "5mC",
+                     ref_fasta = fa, motif = "CHG")
+  expect_lt(n_mod(chg), n_mod(base))
+  # motif_size is the  reverse-strand shift; accepting it must not
+  # error and must not change a forward-strand-only subset.
+  expect_s3_class(plot_locus(NC_BAM, region = region, mods = "5mC",
+                             ref_fasta = fa, motif = "CHG", motif_size = 3),
+                  "ggplot")
+  # .modcalls replays per-call strand, so the same filter applies there (the
+  # webui's cached window path relies on this).
+  dir <- file.path(tempdir(), "motif_modcalls")
+  suppressWarnings(write_modcalls(read_mod_bam(NC_BAM, chroms = "chr8", verbose = FALSE), dir))
+  expect_lt(n_mod(plot_locus(modcalls = dir, region = region, mods = "5mC",
+                             ref_fasta = fa, motif = "CHG")),
+            n_mod(plot_locus(modcalls = dir, region = region, mods = "5mC")))
+  # bedMethyl-only input is a per-position aggregate with no strand: warn
+  bm <- "../../test/mouse/bedmethyl/Mouse_NC_dorado_1.0.2_5mC_5hmC_6mA_model_chr1_modkit_pileup_bedMethyl.gz"
+  skip_if_not(file.exists(bm), "bedMethyl fixture not available")
+  expect_warning(plot_locus(bedmethyl_files = bm, region = "chr1:4485000-4500000",
+                            mods = "5mC", ref_fasta = fa, motif = "CG"),
+                 "bedMethyl-only")
+})
+
+test_that("phased + include_unphased keeps per-BAM metadata aligned", {
+  bam <- "../../test/human/dna_bam/MCF7_ATCC.modification_tags.caps_MM_ML.bam"
+  skip_if_not(file.exists(bam), "HP-tagged test BAM not available")
+  # A partially phased BAM yields an unphased + HP1 group; is_ct/extract_files
+  # must expand with them (group 2 used to read NA and fail in `if (ct_bam)`).
+  expect_s3_class(
+    plot_locus(bam, "chr19:56172382-56187168", mods = "5mC", phased = TRUE,
+               include_unphased = TRUE, labels = "MCF7"),
+    "ggplot"
+  )
+  g <- build_haplotype_groups(
+    hp_by_read = list("a.bam" = c(r1 = 0L, r2 = 1L, r3 = 1L), "b.bam" = c(r4 = 2L)),
+    labels = c("A", "B"), colors = c("blue", "red"),
+    bam_paths = c("a.bam", "b.bam"), include_unphased = TRUE)
+  expect_identical(g$orig_index, c(1L, 1L, 2L))
+  expect_identical(g$labels, c("A_unphased", "A_HP1", "B_HP2"))
+})

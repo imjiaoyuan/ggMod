@@ -39,6 +39,7 @@ Rscript ggMod.R <bam1,bam2,...> --gene NAME --gtf annot.gtf [options]
 | `--gene` | str | — | Gene name lookup (needs `--gtf`, auto-sets region) |
 | `--gtf` | str | auto | GTF/GFF annotation |
 | `--bed` | str | — | BED annotation track (extra rows inside the gene panel) |
+| `--ref` | str | — | Reference FASTA (indexed; for `--motif`) |
 
 ### Thresholds & filtering
 
@@ -49,6 +50,8 @@ Rscript ggMod.R <bam1,bam2,...> --gene NAME --gtf annot.gtf [options]
 | `--can-thresh` | named_num_list | 0.8 | `prob ≤ 1 − this` → canonical (same named form as `--meth-thresh`) |
 | `--min-prob` | num | — | Legacy: sets `meth-thresh N, can-thresh 1.0` |
 | `--mod-colors` | str_list | auto | Per-mod colours, `5mC=#E69F00,6mA=#0072B2` |
+| `--motif` | str | — | Reference-context filter, e.g. `CG` (locus mode only, needs `--ref`) |
+| `--motif-size` | int | auto | Motif length (default `nchar(motif)`) |
 | `--variants` | str | — | VCF (`.vcf.gz` + `.tbi`) for variant markers |
 | `--splitvar` | str | — | Split reads by variant allele |
 | `--min-mapq` | int | 0 | Minimum mapping quality |
@@ -155,6 +158,9 @@ Rscript ggMod.R ctl.bam,treat.bam chr8:105535000-105650000 \
 # Gene lookup
 Rscript ggMod.R sample.bam --gene Agrp --mods 5mC --gtf mm10.gtf
 
+# Gene lookup + CpG motif filter
+Rscript ggMod.R sample.bam --gene Agrp --mods 5mC --gtf mm10.gtf --ref mm10.fa --motif CG
+
 # Per-modification thresholds + coverage track
 Rscript ggMod.R 6mA.bam chr8:105535000-105650000 --mods 5mC,6mA \
     --meth-thresh 5mC=0.8,6mA=0.3 --mod-colors 5mC=#E69F00,6mA=#0072B2 \
@@ -254,7 +260,7 @@ Rscript ggMod.R bigwig --bw bw1.bw --gene NAME --gtf annot.gtf [options]
 | `--links` | str_list | — | Chromatin link/loop tracks (BED5 score → colour) |
 | `--link-order` | str_list | — | Link labels in top-to-bottom display order |
 | `--link-arc-orient` | str | down | Arc opening: `down` (arch) or `up` (valley) |
-| `--motif` | str_list | — | Directional motif track(s) (BED-like with a strand column) |
+| `--motif` | str_list | — | Directional motif track(s) (BED-like with a strand column; this is the bigwig-mode track, not the locus `--motif` context filter) |
 | `--motif-label` | str_list | — | Motif track labels |
 | `--motif-strand-col` | str | strand | Column holding motif strand (`+`/`-`) |
 | `--motif-height` | num | 0.5 | Motif marker size |

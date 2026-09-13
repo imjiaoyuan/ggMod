@@ -101,6 +101,9 @@ plot_locus(
   strand_show = c("both", "positive", "negative"),
   strand_colors = NULL,
   duplex = c("all", "duplex", "simplex"),
+  ref_fasta = NULL,
+  motif = NULL,
+  motif_size = NULL,
   phased = FALSE,
   color_by_hp = FALSE,
   phasediff = FALSE,
@@ -502,6 +505,13 @@ darker shade for `-` so samples stay identifiable.}
 \item{duplex}{Dorado duplex read selection via the \code{dx} tag:
 "all" (default), "duplex" or "simplex". No effect without the tag.}
 
+\item{ref_fasta}{Path to reference genome FASTA (indexed) for motif
+verification.}
+
+\item{motif}{Expected motif sequence (e.g. `"CG"`). Requires `ref_fasta`.}
+
+\item{motif_size}{Motif length in bp (default: \code{nchar(motif)}).}
+
 \item{phased}{Split reads by haplotype using the HP tag.}
 
 \item{color_by_hp}{Colour reads by haplotype.}
@@ -613,7 +623,7 @@ A ggplot object with attributes `width` and `height`.
 Renders per-read methylation data from nanopore BAM files as a multi-panel
 locus plot, replicating its locus command. Supports
 multi-sample comparison, gene annotation, mod-space coordinate
-transformation and sliding window smoothing.
+transformation, sliding window smoothing, and motif filtering.
 }
 \details{
 `plot_locus()` is a convenience wrapper that stacks six panel functions

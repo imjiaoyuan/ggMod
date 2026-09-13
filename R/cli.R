@@ -783,6 +783,19 @@ locus_specs <- function() {
       category = "Output"
     ),
 
+    flag_spec("--ref", "ref_fasta", "str", NULL,
+      "Reference genome FASTA",
+      category = "Motif"
+    ),
+    flag_spec("--motif", "motif", "str", NULL,
+      "Expected motif (e.g. CG); keeps only calls matching the reference context",
+      category = "Motif"
+    ),
+    flag_spec("--motif-size", "motif_size", "int", NULL,
+      "Motif size",
+      validate = c(1, 10), category = "Motif"
+    ),
+
     flag_spec("--gene", "gene_name", "str", NULL,
       "Auto-query gene coordinates",
       category = "Gene/CT"
@@ -1355,7 +1368,7 @@ bigwig_specs <- function() {
       validate = c(0, 1), category = "Annotations"
     ),
     flag_spec("--motif", "motif_files", "str_list", NULL,
-      "Directional motif track files (comma-separated; BED-like with a strand column)",
+      "Directional motif track files (bigwig mode; comma-separated BED-like with a strand column)",
       category = "Annotations"
     ),
     flag_spec("--motif-label", "motif_labels", "str_list", NULL,

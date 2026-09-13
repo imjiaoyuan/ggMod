@@ -30,6 +30,8 @@ build_haplotype_groups(
 \value{
 A list with \code{bam_paths}, \code{labels}, \code{colors}
   (all character vectors for the expanded virtual samples),
+  \code{orig_index} (source sample index per virtual sample, so per-BAM
+  metadata like \code{is_ct} can follow the expansion),
   \code{hp_by_read} (the input, passed through),
   and \code{hp_label_map} (resolved label lookup).
 }
