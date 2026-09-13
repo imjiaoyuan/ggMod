@@ -18,7 +18,15 @@ bedmethyl_mod_codes <- function(mods) {
     stop("Unknown modification type: ", paste(mods[bad], collapse = ", "),
          ". Known: ", paste(known, collapse = ", "))
   }
-  unname(codes)
+  # A modification can appear in bedMethyl column 4 either as its letter code
+  # (`m`) or as its ChEBI ID (`27551`). Accept both spellings for the same mod
+  # so `mods = "5mC"` also keeps CHEBI-coded rows (gxh 26-9-10).
+  syn <- lapply(unname(codes), function(cd) {
+    chebi <- unname(MOD_CONSTANTS$MOD_CHEBI[cd])
+    letter <- names(MOD_CONSTANTS$MOD_CHEBI)[MOD_CONSTANTS$MOD_CHEBI == cd]
+    unique(stats::na.omit(c(cd, chebi, letter)))
+  })
+  unname(unlist(syn))
 }
 
 # Has the chunk's last line moved past the target region?

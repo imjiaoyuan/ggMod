@@ -60,6 +60,11 @@ MOD_CONSTANTS$NAME_TO_CODE <- c(
   `5hmU` = "g", `5fU` = "e", `5caU` = "b", `6mA` = "a",
   `8oxoG` = "o", `Xao` = "n", `4mC` = "21839",
   `m5C` = "m", `m6A` = "a",
+  # Numeric ChEBI forms of the DNA codes: modkit writes letters for DNA by
+  # default, but files exported from other tools carry the ChEBI IDs, and
+  # users copy those IDs into `mods` (gxh 26-9-10).
+  `27551` = "m", `76792` = "h", `76794` = "f", `76793` = "c",
+  `28871` = "a",
   `Inosine` = "17596", `inosine` = "17596",
   `pseU` = "17802", `PseU` = "17802",
   `2OmeC` = "19228", `2OmeA` = "69426", `2OmeG` = "19229", `2OmeU` = "19227"

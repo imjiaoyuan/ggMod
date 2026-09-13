@@ -156,7 +156,7 @@ test_that("plot_locus renders bedMethyl input without a reads panel", {
   on.exit(unlink(tmp), add = TRUE)
 
   p <- plot_locus(bedmethyl_files = tmp, region = "chr1:10001-18001",
-                  mods = "5mC", output = NULL)
+                  mods = "5mC")
   expect_s3_class(p, "ggplot")
   expect_true(is.numeric(attr(p, "width")))
   expect_true(is.numeric(attr(p, "height")))
@@ -173,7 +173,7 @@ test_that("plot_locus bedMethyl multi-file comparison builds", {
   on.exit(unlink(tmp), add = TRUE)
 
   p <- plot_locus(bedmethyl_files = c(tmp, tmp), labels = c("A", "B"),
-                  region = "chr1:10001-15001", mods = "5mC", output = NULL)
+                  region = "chr1:10001-15001", mods = "5mC")
   expect_s3_class(p, "ggplot")
 })
 
@@ -186,4 +186,14 @@ test_that("plot_locus rejects bedMethyl combined with BAM input", {
                region = "chr1:1000-2000"),
     "cannot be combined"
   )
+})
+
+test_that("a mod can be requested by name, letter code or ChEBI ID", {
+  # gxh 26-9-10: bedMethyl column 4 carries either the letter code or the
+  # ChEBI ID for the same modification.
+  expect_true(all(c("m", "27551") %in% bedmethyl_mod_codes("5mC")))
+  expect_true(all(c("h", "76792") %in% bedmethyl_mod_codes("5hmC")))
+  expect_identical(sort(bedmethyl_mod_codes("27551")),
+                   sort(bedmethyl_mod_codes("5mC")))
+  expect_error(bedmethyl_mod_codes("not-a-mod"), "Unknown modification")
 })

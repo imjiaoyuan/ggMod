@@ -158,7 +158,13 @@ When set, skips BAM reading and uses tabix random access instead.}
 per-position aggregate methylation (no per-read data). Each file is one
 sample; reads/mod-link/raw-prob panels are disabled, smooth + coverage +
 gene panels render. Mutually exclusive with `bam_files`/`ctbam_files`/
-`modcalls`. See also [read_bedmethyl()].}
+`modcalls`. See also [read_bedmethyl()].
+Binned values are coverage-weighted (`sum(N_mod) / sum(N_valid)` per bin,
+the convention), so a file whose per-position percentages are
+mostly `0.00` plots near zero however many positions it holds — check
+`awk '$1=="chr1" {s+=$11; n++} END {print s/n}'` on the file if a curve
+looks lower than expected. Codes may be letters (`m`/`h`/`a`) or numeric
+ChEBI IDs (`27551` = 5mC, `76792` = 5hmC); `mods = "5mC"` matches both.}
 
 \item{extract_files}{Optional modkit `extract calls` `.txt.gz` file(s) —
 per-read modification calls with true alignment spans. Alone, a complete

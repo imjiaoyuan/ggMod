@@ -51,13 +51,15 @@ SEXP C_parse_bedmethyl_lines(
   }
 
   // Pre-extract the allowed mod codes (tiny set -> linear scan per line).
+  // 64 slots: R expands each requested mod to both its letter code and its
+  // ChEBI ID, so a multi-mod request can exceed the old 16-entry cap.
   int has_mods = (mod_codes_ != R_NilValue);
-  const char *codes[16];
-  int code_lens[16];
+  const char *codes[64];
+  int code_lens[64];
   int n_codes = 0;
   if (has_mods) {
     n_codes = LENGTH(mod_codes_);
-    if (n_codes > 16) n_codes = 16;
+    if (n_codes > 64) n_codes = 64;
     for (int k = 0; k < n_codes; k++) {
       codes[k] = CHAR(STRING_ELT(mod_codes_, k));
       code_lens[k] = (int)strlen(codes[k]);

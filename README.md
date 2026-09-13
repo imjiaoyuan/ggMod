@@ -534,7 +534,7 @@ cols: seg_id, seg_chrom, seg_start, seg_end, seg_name, seg_strand,
 | `bam_paths` | — | BAM files, one per sample |
 | `intervals_bed` | — | BED3+ (chrom, start, end, name, strand) |
 | `labels` | `NULL` | Sample labels (default: file basenames) |
-| `mods` | `NULL` | Modification types to include |
+| `mods` | `NULL` | Modification types to include (names like `"5mC"`, letter codes like `"m"`, or ChEBI IDs like `"27551"` — all spellings of the same mod match, including in bedMethyl column 4) |
 | `meth_thresh`, `can_thresh` | `0.8` | Dual-threshold classification at read time |
 | `max_reads` | `NULL` | Cap reads per BAM |
 | `predict_dmr` | `FALSE` | GMM bimodality DMR prediction per interval (see below) |

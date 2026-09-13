@@ -44,7 +44,7 @@ Rscript ggMod.R <bam1,bam2,...> --gene NAME --gtf annot.gtf [options]
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `--mods` | str_list | auto | Modification types (e.g. `5mC,5hmC,6mA`) |
+| `--mods` | str_list | auto | Modification types (e.g. `5mC,5hmC,6mA`); letter codes (`m`,`h`,`a`) and ChEBI IDs (`27551` = 5mC) both resolve, in `--mods` and in bedMethyl column 4 |
 | `--meth-thresh` | named_num_list | 0.8 | `prob ≥` this → modified; `5mC=0.8,6mA=0.3` sets a per-mod bar, a bare number is the global one |
 | `--can-thresh` | named_num_list | 0.8 | `prob ≤ 1 − this` → canonical (same named form as `--meth-thresh`) |
 | `--min-prob` | num | — | Legacy: sets `meth-thresh N, can-thresh 1.0` |
