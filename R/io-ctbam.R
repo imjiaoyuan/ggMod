@@ -1,13 +1,23 @@
 #' Parse C/T substitution methylation from a scanBam chunk
 #'
+#' The cytosine is located from the **reference** — the aligned reference base
+#' must be `C` with a reference `G` immediately 3' of it (an MD tag is decoded
+#' against the CIGAR for this, exactly as its `bs_parse_mm()` uses
+#' pysam's `get_aligned_pairs(with_seq = TRUE)`) — and the methylation state is
+#' read off the query base: `C` = modified, `T` = canonical, anything else
+#' (SNP or error) is skipped. Reads without an MD tag yield no calls, matching
+#' .
+#'
 #' @param chunk A list from Rsamtools::scanBam()
 #' @param meth_thresh Modified base probability threshold (default: 0.8)
 #' @param can_thresh Canonical base probability threshold (default: 0.8)
 #' @param min_qual Minimum base quality score (default: 0, no filter)
+#' @param mds Optional character vector of MD tags, one per read. `NULL` (the
+#'   default) takes `chunk$tag$MD`.
 #' @return A data.frame with columns: id, pos, call, mod_name, probability,
 #' @keywords internal
 parse_ct_bam_chunk <- function(chunk, meth_thresh = 0.8, can_thresh = 0.8,
-                               min_qual = 0) {
+                               min_qual = 0, mds = NULL) {
   n <- length(chunk$qname)
   if (n == 0) {
     return(data.frame(
@@ -24,6 +34,13 @@ parse_ct_bam_chunk <- function(chunk, meth_thresh = 0.8, can_thresh = 0.8,
     if (is.raw(q)) as.integer(q) else if (isS4(q)) as.integer(q) else q
   })
 
+  if (is.null(mds)) mds <- chunk$tag$MD
+  if (is.null(mds)) {
+    warning("CT BAM: no MD tag available; reads cannot be placed on the ",
+            "reference and yield no C/T calls", call. = FALSE)
+    mds <- rep(NA_character_, n)
+  }
+
   result <- parse_ct_read_chunk_cpp(
     qnames      = as.character(chunk$qname),
     seqs        = as.character(chunk$seq),
@@ -31,6 +48,7 @@ parse_ct_bam_chunk <- function(chunk, meth_thresh = 0.8, can_thresh = 0.8,
     cigars      = as.character(chunk$cigar),
     ref_starts  = chunk$pos,
     flags       = chunk$flag,
+    mds         = as.character(mds),
     meth_thresh = meth_thresh,
     can_thresh  = can_thresh,
     min_qual    = min_qual
@@ -59,8 +77,12 @@ parse_ct_bam_chunk <- function(chunk, meth_thresh = 0.8, can_thresh = 0.8,
 #'
 #' Reads a BAM file generated from bisulfite-converted sequencing (WGBS,
 #' EM-seq, etc.) and infers 5mC methylation status from C-to-T conversion
-#' patterns. No MM/ML tags are required - methylation is determined by
-#' comparing read bases to the reference at CpG dinucleotides.
+#' patterns. No MM/ML tags are required — methylated and unmethylated cytosines
+#' are told apart by the query base at **reference** CpG dinucleotides (located
+#' via the MD tag against the CIGAR, as  does). Reads without an MD
+#' tag are skipped: without it a reference CpG cannot be identified, and
+#' treating any read C-followed-by-G as a CpG would count the (common)
+#' unmethylated TpG context as data.
 #'
 #' @param bam_path Path to the indexed BAM file (.bam + .bai required).
 #' @param chroms Chromosomes to include (NULL = all).
@@ -83,8 +105,9 @@ read_ct_bam <- function(bam_path, chroms = NULL, max_reads = NULL,
 
   assert_bam_index(bam_path)
 
+  # MD carries the reference bases a C/T read needs to find its CpGs.
   what_fields <- c("qname", "flag", "rname", "pos", "cigar", "seq", "qual")
-  sbp <- Rsamtools::ScanBamParam(what = what_fields)
+  sbp <- Rsamtools::ScanBamParam(what = what_fields, tag = "MD")
 
   if (!is.null(chroms)) {
     which_gr <- GenomicRanges::GRanges(

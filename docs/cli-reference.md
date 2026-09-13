@@ -31,7 +31,7 @@ Rscript ggMod.R <bam1,bam2,...> --gene NAME --gtf annot.gtf [options]
 |--------|------|---------|-------------|
 | `<bams>` | str_list | — | BAM file(s), comma-separated (positional) |
 | `<region>` | str | — | `chr:start-end` (positional) |
-| `--ctbams` | str_list | — | C/T substitution BAM(s) (WGBS/EM-seq) |
+| `--ctbams` | str_list | — | C/T substitution BAM(s) (WGBS/EM-seq); CpG cytosines are located from the MD tag, so reads without MD are skipped |
 | `--modcalls` | str | — | Pre-extracted `.modcalls` directory (tabix access, skips BAM read) |
 | `--bedMethyl` | str_list | — | modkit pileup `bedMethyl.gz` (per-position aggregate; smooth/coverage tracks, no reads panel) |
 | `--extractCalls` | str_list | — | modkit `extract calls` `.txt.gz` (per-read; alone = full read-level plot, with `--bedMethyl` = adds reads panel over aggregate tracks) |

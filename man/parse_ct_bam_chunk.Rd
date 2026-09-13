@@ -4,7 +4,13 @@
 \alias{parse_ct_bam_chunk}
 \title{Parse C/T substitution methylation from a scanBam chunk}
 \usage{
-parse_ct_bam_chunk(chunk, meth_thresh = 0.8, can_thresh = 0.8, min_qual = 0)
+parse_ct_bam_chunk(
+  chunk,
+  meth_thresh = 0.8,
+  can_thresh = 0.8,
+  min_qual = 0,
+  mds = NULL
+)
 }
 \arguments{
 \item{chunk}{A list from Rsamtools::scanBam()}
@@ -14,11 +20,20 @@ parse_ct_bam_chunk(chunk, meth_thresh = 0.8, can_thresh = 0.8, min_qual = 0)
 \item{can_thresh}{Canonical base probability threshold (default: 0.8)}
 
 \item{min_qual}{Minimum base quality score (default: 0, no filter)}
+
+\item{mds}{Optional character vector of MD tags, one per read. `NULL` (the
+default) takes `chunk$tag$MD`.}
 }
 \value{
 A data.frame with columns: id, pos, call, mod_name, probability,
 }
 \description{
-Parse C/T substitution methylation from a scanBam chunk
+The cytosine is located from the **reference** — the aligned reference base
+must be `C` with a reference `G` immediately 3' of it (an MD tag is decoded
+against the CIGAR for this, exactly as its `bs_parse_mm()` uses
+pysam's `get_aligned_pairs(with_seq = TRUE)`) — and the methylation state is
+read off the query base: `C` = modified, `T` = canonical, anything else
+(SNP or error) is skipped. Reads without an MD tag yield no calls, matching
+.
 }
 \keyword{internal}

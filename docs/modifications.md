@@ -110,9 +110,9 @@ set, each source filters as follows:
   codes contribute calls; the filter runs in the C batch parser, so
   unselected types never cross the R/C boundary.
 - **`ctbam_files`** (`read_ct_bam()`, C/T-substitution mode): bisulfite- or
-  EM-seq-style data has no MM tags; methylation status is inferred from
-  C-to-T conversion and always reported as `5mC`, so there is no other type
-  for `mods` to select.
+  EM-seq-style data has no MM tags; methylation status is inferred from the
+  query base at reference CpG dinucleotides (located via the MD tag) and
+  always reported as `5mC`, so there is no other type for `mods` to select.
 - **`extract_files`** (`read_modkit_extract()`, modkit extract text): the
   per-read text is streamed in C and rows are filtered by canonical
   `mod_name` before assembly.

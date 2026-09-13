@@ -114,10 +114,11 @@ slide_window_cpp <- function(locs, is_mod_cum, is_can_cum, centers, width, step)
 }
 
 parse_ct_read_chunk_cpp <- function(qnames, seqs, quals, cigars, ref_starts,
-                                     flags, meth_thresh, can_thresh, min_qual) {
+                                     flags, mds, meth_thresh, can_thresh, min_qual) {
   .Call("C_parse_ct_read_chunk",
         as.character(qnames), as.character(seqs), quals,
         as.character(cigars), as.integer(ref_starts), as.integer(flags),
+        as.character(mds),
         as.numeric(meth_thresh), as.numeric(can_thresh),
         as.integer(min_qual), PACKAGE = "ggMod")
 }

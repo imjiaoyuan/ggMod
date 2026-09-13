@@ -1051,14 +1051,14 @@ plot_locus <- function(
 
     hp_filter <- if (phased) resolve_hp_filter(labels[s], hp_label_map) else NULL
     ct_bam <- is_ct[s]
-    if (ct_bam) message("  C/T substitution mode: inferring methylation from C/T ratio")
+    if (ct_bam) message("  C/T substitution mode: reference CpGs, query base gives the state")
 
     # scanBam
     if (phased && !is.null(phased_chunks[[bam]])) {
       chunk <- phased_chunks[[bam]]
     } else {
       what_fields <- c("qname", "flag", "pos", "cigar", "seq")
-      tag_fields <- if (ct_bam) character(0) else c(mod_tag_fields(), "HP")
+      tag_fields <- if (ct_bam) "MD" else c(mod_tag_fields(), "HP")
       if (duplex != "all") tag_fields <- c(tag_fields, "dx")
       if (ct_bam) what_fields <- c(what_fields, "qual")
       if (min_mapq > 0L) what_fields <- c(what_fields, "mapq")

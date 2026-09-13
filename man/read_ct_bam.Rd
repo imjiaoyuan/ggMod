@@ -39,6 +39,10 @@ A data.frame with columns: read_id, chr, pos, strand, mod_code,
 \description{
 Reads a BAM file generated from bisulfite-converted sequencing (WGBS,
 EM-seq, etc.) and infers 5mC methylation status from C-to-T conversion
-patterns. No MM/ML tags are required - methylation is determined by
-comparing read bases to the reference at CpG dinucleotides.
+patterns. No MM/ML tags are required — methylated and unmethylated cytosines
+are told apart by the query base at **reference** CpG dinucleotides (located
+via the MD tag against the CIGAR, as  does). Reads without an MD
+tag are skipped: without it a reference CpG cannot be identified, and
+treating any read C-followed-by-G as a CpG would count the (common)
+unmethylated TpG context as data.
 }

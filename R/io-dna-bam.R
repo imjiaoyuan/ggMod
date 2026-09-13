@@ -40,7 +40,7 @@ read_mod_bam <- function(bam_path, chroms = NULL, max_reads = NULL,
   what_fields <- c("qname", "flag", "rname", "pos", "cigar", "seq")
   # Include quality scores for CT substitution mode
   if (ct_bam) what_fields <- c(what_fields, "qual")
-  tag_fields <- if (ct_bam) character(0) else mod_tag_fields()
+  tag_fields <- if (ct_bam) "MD" else mod_tag_fields()
   if (duplex != "all") tag_fields <- c(tag_fields, "dx")
   sbp <- Rsamtools::ScanBamParam(
     what = what_fields,

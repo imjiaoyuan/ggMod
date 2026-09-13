@@ -1,14 +1,64 @@
 #include "utils.h"
 
-// Inline CIGAR to reference position mapping for a single read
-static void cigar_to_ref_map(const char* cigar, int ref_start, int seq_len,
-                              int* mapping) {
-  for (int i = 0; i < seq_len; i++) mapping[i] = NA_INTEGER;
+// Reference base for one read position, advancing the MD cursor. MD is
+// `<n>matches [refbase] ...` with runs of matching bases as counts, each
+// mismatch as the reference base itself, and deletions as "^" + their bases.
+// Match runs are consumed lazily here (zero-length runs and the leading count
+// are both handled by the loop).
+static char md_ref_base(const char* md, int* md_i, long* matches_left,
+                        char query_base) {
+  int guard = 0;
+  while (guard++ < 64) {
+    if (*matches_left > 0) {
+      (*matches_left)--;
+      return query_base;                    // match: ref == query
+    }
+    char c = md[*md_i];
+    if (c >= '0' && c <= '9') {
+      long v = 0;
+      while (md[*md_i] >= '0' && md[*md_i] <= '9')
+        v = v * 10 + (md[(*md_i)++] - '0');
+      *matches_left = v;
+      continue;
+    }
+    if (c == '^') {                         // deletion: no ref base of its own
+      (*md_i)++;
+      while (md[*md_i] != '\0' &&
+             !(md[*md_i] >= '0' && md[*md_i] <= '9')) (*md_i)++;
+      continue;
+    }
+    if (c == '\0') return query_base;        // MD exhausted: assume match
+    (*md_i)++;
+    return (char)toupper((unsigned char)c);  // mismatched reference base
+  }
+  return query_base;
+}
 
-  if (strcmp(cigar, "*") == 0) return;
+// Inline CIGAR (+MD) to reference mapping for a single read: for every read
+// position, its reference position and the reference base sitting there (upper
+// case), i.e. the equivalent of pysam's get_aligned_pairs(with_seq=True) that
+// its bs_parse_mm() relies on. Positions not aligned to the
+// reference (insertions, clips) get NA_INTEGER / 0.
+//
+// Bisulfite conversion appears as an MD mismatch (the read carries T where the
+// reference has C), which is exactly the signal being read, so mismatched
+// positions must take their base from MD rather than from the query.
+static void cigar_md_to_ref(const char* cigar, const char* md, const char* seq,
+                            int seq_len, int ref_start,
+                            int* ref_pos, char* ref_base) {
+  for (int i = 0; i < seq_len; i++) { ref_pos[i] = NA_INTEGER; ref_base[i] = 0; }
+
+  if (cigar == NULL || strcmp(cigar, "*") == 0) return;
+
+  // Without a usable MD tag no reference base can be established, so the read
+  // yields no calls ( skips these reads too).
+  int has_md = (md != NULL && md[0] != '\0' && strcmp(md, "*") != 0 &&
+                strcmp(md, "NA") != 0);
+  int md_i = 0;
+  long matches_left = 0;
 
   int read_pos = 0;
-  int ref_pos  = ref_start;
+  int ref_pos_cur = ref_start;
   int n = (int)strlen(cigar);
   int i = 0;
 
@@ -27,16 +77,34 @@ static void cigar_to_ref_map(const char* cigar, int ref_start, int seq_len,
     switch (op) {
     case 'M': case '=': case 'X':
       for (int j = 0; j < op_len; j++) {
-        if (read_pos < seq_len) mapping[read_pos] = ref_pos;
+        if (read_pos < seq_len) {
+          ref_pos[read_pos] = ref_pos_cur;
+          char qb = (char)toupper((unsigned char)seq[read_pos]);
+          ref_base[read_pos] = has_md
+            ? md_ref_base(md, &md_i, &matches_left, qb) : 0;
+        }
         read_pos++;
-        ref_pos++;
+        ref_pos_cur++;
       }
       break;
     case 'I': case 'S':
       read_pos += op_len;
       break;
     case 'D': case 'N':
-      ref_pos += op_len;
+      // Consume this deletion's reference bases from the MD "^" block.
+      if (has_md) {
+        while (md[md_i] >= '0' && md[md_i] <= '9') {  // safety net
+          long v = 0;
+          while (md[md_i] >= '0' && md[md_i] <= '9')
+            v = v * 10 + (md[md_i++] - '0');
+          matches_left = v;
+        }
+        if (md[md_i] == '^') {
+          md_i++;
+          for (int j = 0; j < op_len && md[md_i] != '\0'; j++) md_i++;
+        }
+      }
+      ref_pos_cur += op_len;
       break;
     default:
       break;
@@ -47,10 +115,13 @@ static void cigar_to_ref_map(const char* cigar, int ref_start, int seq_len,
 
 SEXP C_parse_ct_read_chunk(
     SEXP qnames_, SEXP seqs_, SEXP quals_, SEXP cigars_,
-    SEXP ref_starts_, SEXP flags_,
+    SEXP ref_starts_, SEXP flags_, SEXP mds_,
     SEXP meth_thresh_, SEXP can_thresh_, SEXP min_qual_
 ) {
   int N = LENGTH(seqs_);
+  int has_mds = (mds_ != R_NilValue);
+  // The reference side is required: every call must sit on a reference CpG
+  if (TYPEOF(mds_) != STRSXP) has_mds = 0;
   double meth_thresh = REAL(meth_thresh_)[0];
   double can_thresh = REAL(can_thresh_)[0];
   double can_limit  = 1.0 - can_thresh;
@@ -85,24 +156,38 @@ SEXP C_parse_ct_read_chunk(
     int* qual = INTEGER(qual_el);
     int n_qual = LENGTH(qual_el);
 
-    // Build CIGAR → reference position map
+    const char* md_str = NULL;
+    if (has_mds) {
+      SEXP md_el = STRING_ELT(mds_, i);
+      if (md_el != NA_STRING) md_str = CHAR(md_el);
+    }
+
+    // Build CIGAR + MD → reference position/base arrays
     int* ref_map = (int*)malloc((size_t)seq_len * sizeof(int));
-    if (!ref_map) continue;
-    cigar_to_ref_map(cigar_str, ref_start, seq_len, ref_map);
+    char* ref_base = (char*)malloc((size_t)seq_len * sizeof(char));
+    if (!ref_map || !ref_base) { free(ref_map); free(ref_base); continue; }
+    cigar_md_to_ref(cigar_str, md_str, read_seq, seq_len, ref_start,
+                    ref_map, ref_base);
 
     // Determine strand from BAM flag (bit 4)
     int is_reverse = (flag % 32) >= 16;
     const char* strand = is_reverse ? "-" : "+";
 
-    // Scan for CpG dinucleotides
+    // Scan for reference CpG dinucleotides. Mirrors its
+    // bs_parse_mm(): the cytosine is identified from the REFERENCE
+    // (base_qp must be ref 'C', its reference neighbour must be 'G' and
+    // adjacent in the alignment), and the bisulfite state is read off the
+    // query base — 'C' = methylated (within sequencing error), 'T' =
+    // unmethylated, anything else (SNP/error) is skipped.
     for (int qp = 0; qp < seq_len - 1; qp++) {
-      char base_qp  = (char)toupper((unsigned char)read_seq[qp]);
-      char base_nxt = (char)toupper((unsigned char)read_seq[qp + 1]);
-
-      if ((base_qp != 'C' && base_qp != 'T') || base_nxt != 'G') continue;
+      if (ref_base[qp] != 'C' || ref_base[qp + 1] != 'G') continue;
 
       int rp = ref_map[qp];
       if (rp == NA_INTEGER) continue;
+      if (ref_map[qp + 1] != rp + 1) continue;  // indel between the two bases
+
+      char base_qp = (char)toupper((unsigned char)read_seq[qp]);
+      if (base_qp != 'C' && base_qp != 'T') continue;
 
       int qual_score = (qp < n_qual) ? qual[qp] : 0;
       if (qual_score < min_qual) continue;
@@ -137,6 +222,7 @@ SEXP C_parse_ct_read_chunk(
     }
 
     free(ref_map);
+    free(ref_base);
   }
 
   int nrow = out_id.len;

@@ -114,10 +114,12 @@ dropped before plotting).
 
 ### C/T substitution BAMs (WGBS / EM-seq)
 
-Bisulfite/EM-seq alignments without MM/ML: every C→T substitution on a read
-is a canonical call, every retained C a modified call. `read_ct_bam()`
-derives calls from MD/sequence mismatches with `min_qual` base-quality
-filtering.
+Bisulfite/EM-seq alignments without MM/ML: cytosines are located on the
+**reference** — the read position must align to a reference C with a reference
+G immediately 3' of it (the MD tag is decoded against the CIGAR, as
+ does) — and the query base then gives the state: T = canonical,
+C = modified. Reads without an MD tag are skipped. `read_ct_bam()` applies
+`min_qual` base-quality filtering.
 
 ### modkit bedMethyl (pileup)
 
