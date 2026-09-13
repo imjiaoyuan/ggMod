@@ -34,8 +34,9 @@ independent of the signal panels' x-range. Shades the cytobands from
 whose inner edges taper into inward-pointing centromere-red tips meeting
 at the centromere, with italic p/q letters on the side opposite the ticks
 so the viewed window's arm is readable at a glance (assemblies without
-acen rows, e.g. mm10, render as one q-arm block - the cytoband data simply
-carries no centromere). The axis spans the WHOLE chromosome and the viewed
+acen rows, e.g. mm10 and zebrafish, are acrocentric and render as a single
+flat-capped q-arm block with the centromere as a solid band at its left
+tip). The axis spans the WHOLE chromosome and the viewed
 window is marked with a red frame (kept at a minimum visible width so
 narrow windows stay a box, not a hairline). Mb ticks with labels render
 below or above the bar per \code{chr_ticklabels_pos}; \code{"none"} draws

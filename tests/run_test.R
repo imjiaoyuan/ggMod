@@ -472,12 +472,13 @@ save_plot(plot_bigwig(M$bw1, region = BW_REGION, bw_labels = "RS2", theme = "bw"
 # grid (multi-region / multi-gene)
 save_plot(plot_bigwig_grid(regions = c("chr8:84200000-84400000", BW_REGION), bw_files = c(M$bw1, M$bw2), bw_labels = c("RS2", "RS4"), ncol = 2, facet_yscale = "free", region_colors = c("#E41A1C", "#377EB8")), "output/mouse/bigwig_grid_region.pdf")
 save_plot(plot_bigwig_grid(genes = c("Itfg1", "Phkb", "Trir"), gtf_file = M$gtf, bw_files = c(M$bw1, M$bw2, M$bw3), bw_labels = c("RS2", "RS4", "RS8"), ncol = 3, upstream = 5000, downstream = 5000), "output/mouse/bigwig_grid_gene.pdf")
-# chr_axis: ideogram (whole-chromosome cytoband strip, red window frame) and arrow
+# chr_axis: ideogram (whole-chromosome cytoband strip, red window frame), ticks above
 save_plot(plot_bigwig(c(M$bw1, M$bw2), region = BW_REGION, bw_labels = c("RS2", "RS4"),
   gtf_file = M$gtf,
   chr_axis = "ideogram", cytoband_file = M$cytoband), "output/mouse/bigwig_chr_axis_ideogram.pdf")
 save_plot(plot_bigwig(M$bw1, region = BW_REGION, bw_labels = "RS2",
-  chr_axis = "ideogram", chr_ticklabels_pos = "above"), "output/mouse/bigwig_chr_axis_arrow.pdf")
+  chr_axis = "ideogram", cytoband_file = M$cytoband,
+  chr_ticklabels_pos = "above"), "output/mouse/bigwig_chr_axis_ticks_above.pdf")
 
 ## ---- MOUSE / circos bigwig (chrM rings; UCSC chrM vs Ensembl MT bridged) ----
 # strand-specific coverage: forward blue, reverse red; per-ring scale

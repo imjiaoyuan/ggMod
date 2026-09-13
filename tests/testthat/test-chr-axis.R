@@ -91,6 +91,39 @@ test_that("ideogram splits p/q arms at the centromere with a red frame", {
   expect_false(acen_drawn)
 })
 
+test_that("acrocentric cytobands cap the left tip with a solid centromere", {
+  # mm10/zebrafish style table: q-only names, no acen row -> the chromosome is
+  # one flat-capped arm with the centromere band at its left tip, and every
+  # band rect stays inside the outline
+  path <- file.path(tempdir(), "cytoBand_acro.txt.gz")
+  con <- gzfile(path, "wt")
+  writeLines(c(
+    "#chrom\tchromStart\tchromEnd\tname\tgieStain",
+    "chr1\t0\t2000000\tqA1\tgpos100",
+    "chr1\t2000000\t5000000\tqA2\tgneg",
+    "chr1\t5000000\t8000000\tqA3\tgpos50"
+  ), con)
+  close(con)
+  cb <- read_cytoband(path, "chr1")
+  p <- build_chr_axis_panel(start = 6e6, end = 7e6, cytoband = cb)
+  # no p/q tip polygons, and exactly one acen-coloured band rect layer
+  expect_false(any(vapply(p$layers, function(l)
+    inherits(l$geom, "GeomPolygon"), logical(1))))
+  rects <- Filter(function(l) inherits(l$geom, "GeomRect"), p$layers)
+  acen_rect <- vapply(rects, function(l)
+    identical(l$aes_params$fill, cytoband_colors("acen")), logical(1))
+  expect_equal(sum(acen_rect), 1L)
+  # band rects never start left of the centromere band
+  band_data <- Filter(function(l) "gieStain" %in% names(l$data), rects)[[1]]$data
+  axis_end <- max(cb$end)
+  expect_true(all(band_data$xmin >= 0.006 * axis_end))
+  # q letter only
+  labels <- unlist(lapply(ggplot2::ggplot_build(p)$data,
+                          function(d) if ("label" %in% names(d)) d$label else NULL))
+  expect_true("q" %in% labels)
+  expect_false("p" %in% labels)
+})
+
 test_that("plot_bigwig wires the chr panel with guards", {
   bw <- file.path(
     if (dir.exists("test/mouse/bigwig")) "test/mouse/bigwig"

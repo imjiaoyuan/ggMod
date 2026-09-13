@@ -280,8 +280,8 @@ Rscript ggMod.R bigwig --bw bw1.bw --gene NAME --gtf annot.gtf [options]
 | `--back-alpha` | num | 0.15 | Background transparency |
 | `--baseline-width` | num | 0.3 | y=0 baseline width |
 | `--bw-space` | num | 0.5 | Vertical spacing between tracks (cm) |
-| `--chr-axis` | str | default | Chromosome axis strip: `default` or `ideogram` (needs `--cytoband`) |
-| `--cytoband` | str | — | UCSC cytoBand.txt(.gz) for the ideogram |
+| `--chr-axis` | str | default | Chromosome axis strip: `default` or `ideogram` (whole chromosome + red frame around the region; needs `--cytoband`) |
+| `--cytoband` | str | — | UCSC cytoBand.txt(.gz) for the ideogram (acrocentric assemblies without `acen` rows get a solid centromere band at the left tip) |
 | `--chr-ticklabels-pos` | str | below | Ideogram tick labels: `below`/`above`/`none` |
 | `--panel-ratio` | num_list | — | Panel height ratios |
 

@@ -50,7 +50,7 @@ Rscript ggMod.R bigwig sample1.bw,sample2.bw chr1:1000000-2000000
 | ○ | GTF | `.gtf.gz` + `.tbi` | Gene track (`--gtf`) |
 | ○ | BED | BED3+ | Peak track (`--bed`) |
 | ○ | link data | BED-like / data.frame | Chromatin loops (R API: `link_files=` in `plot_bigwig`; BED5 score column maps to the `value` signal) |
-| ○ | cytoBand | `cytoBand.txt.gz` | UCSC cytoband table for `--chr-axis ideogram`; a few KB per assembly from `https://hgdownload.soe.ucsc.edu/goldenPath/<assembly>/database/cytoBand.txt.gz`. Acen bands drive the p/q arm split (flat-ended blocks, centromere tips meeting tip-to-tip); acrocentric assemblies (mm10) render one q-arm block. `--chr-axis arrow` needs no file; mitochondria carry no bands and fall back to arrow |
+| ○ | cytoBand | `cytoBand.txt.gz` | UCSC cytoband table for `--chr-axis ideogram`; a few KB per assembly from `https://hgdownload.soe.ucsc.edu/goldenPath/<assembly>/database/cytoBand.txt.gz`. Acen bands drive the p/q arm split (flat-ended blocks, centromere tips meeting tip-to-tip); acrocentric assemblies whose table has no `acen` rows (mm10, zebrafish) render one flat-capped q-arm block with a solid centromere band at the left tip. `--chr-axis arrow` was removed; a file-less or bandless chromosome (chrM) draws no strip |
 
 ## Library-only functions
 

@@ -311,8 +311,10 @@ only when \code{exon_color} is \code{NULL}: one colour per gene, in
 panel order. Set \code{exon_color} directly to override.}
 
 \item{chr_axis}{Chromosome axis strip on top of the stack:
-\code{"default"} (none) or \code{"ideogram"} (cytoband-shaded whole
-chromosome with the viewed window highlighted; requires
+\code{"default"} (none) or \code{"ideogram"} (whole-chromosome strip
+with the viewed window highlighted in a red frame; acrocentric
+assemblies without acen bands get a solid centromere band at the left
+tip; requires
 \code{cytoband_file}). Not supported in grid mode.}
 
 \item{cytoband_file}{UCSC \code{cytoBand.txt(.gz)} path for
