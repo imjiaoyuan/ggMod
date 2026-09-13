@@ -6,7 +6,6 @@
 ^\.gitignore$
 ^\.references$
 ^\.vscode$
-^CLAUDE\.md$
 ^docs$
 ^ggmod_output\.pdf$
 ^ggMod\.R$

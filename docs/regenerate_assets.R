@@ -51,7 +51,7 @@ pdf_to_webp <- function(src, dst) {
   ok
 }
 
-# ---- Test data (see CLAUDE.md "Test Data") --------------------------------
+# ---- Test data (see AGENTS.md "Test Data") --------------------------------
 human_bam    <- "test/human/dna_bam/MCF7_ATCC.modification_tags.caps_MM_ML.bam"
 human_bam2   <- "test/human/dna_bam/MCF7_ECACC.modification_tags.bam"
 human_ct     <- "test/human/dna_bam/NA12878.EMSEQ.GAPDH.bam"

@@ -1,43 +1,421 @@
 # Repository Guidelines
 
+ggMod is an R package (pure R C API + zlib backend, no Rcpp despite the `RcppExports.R`
+filename) for per-read nanopore methylation and RNA-modification visualization from BAM files,
+built on ggplot2 — an R/ggplot2 toolkit for modification landscapes. `inst/webui/` is a standalone
+Shiny app shipped inside the installed package and driving the **installed** library in-process
+(no CLI round-trips, no subprocesses): launch with `ggMod::run_webui()` (`shiny`/`DT` are
+optional Suggests, not hard deps). `AGENTS.md`, `docs/`, `test/` and `output/` are excluded
+from the package.
+
+⚠️ `docs/` is partially stale — `pipeline.md` and `modules.md` predate the CLI/API refactor;
+`cli-reference.md`, `data-requirements.md` and `modifications.md` (the full mod-registry
+reference) are current. `README.md` and the function help pages (`?plot_locus`, `?plot_bigwig`)
+are authoritative for the live API.
+
 ## Project Structure
 
-ggMod is an R package with a C backend (pure R C API + zlib, no Rcpp despite the `RcppExports.R` filename) for nanopore methylation and RNA-modification visualization. `R/` modules are prefix-named: `const.R` (mod registry, loads first), `io-*`, `mod-*`, `proc-*`, `calc-*`, `xfm-*`, `pl-*` (plotting/themes), `RcppExports.R` (C bridge), `cli.R` (last). C lives in `src/`. The Shiny app in `inst/webui/` ships inside the installed package and drives the **installed** library in-process (`ggMod::run_webui()`).
+`R/` modules are prefix-named (`const.R` loads first, `cli.R` last): 49 source files.
+
+| Prefix | Role | Files | Key contents |
+|--------|------|-------|--------------|
+| `const` | Constants, S3 constructors | 1 | unified mod registry (`MOD_NAMES`/`MOD_BASE`/`MOD_CHEBI`/`MOD_COLORS`/`MOD_SHAPES`), `mod_name()`, `new_modcalls()` |
+| `io-*` | I/O | 13 | `read_mod_bam()` (dna), `read_rna_bam()`, `read_ct_bam()`, `read_bedmethyl()`, `read_modkit_extract()` (per-read text), `load_gtf_genes()`, `read_bigwig()`, VCF/BED readers |
+| `mod-*` | Detection | 3 | `classify_calls()`, `check_motif()`, `auto_threshold()` |
+| `proc-*` | Pipelines | 2 | phasing (`scan_phased_bam`); `run_pipeline()` is deprecated — call `read_mod_bam()` → `write_modcalls()` → `summarize_mod_positions()` explicitly |
+| `calc-*` | Computation | 6 | `run_segmeth()`, `write_wgmeth()`, stats (`calc-stats.R`: `ks_test_meth()`/`ks_test_segmeth()`, `summarize_read_mods()`, `methylation_entropy()`; `calc-annotate.R`/`calc-enrich.R`/`calc-interpret.R`: region-annotation region annotation, native hypergeometric/GREAT-style enrichment + runtime-detected clusterProfiler/rGREAT wrappers, and the dual-protocol AI interpretation (`interpret_enrichment()`, HTTP clients are optional Suggests) |
+| `pl-*` | Plotting | 20 | `plot_locus()`, `plot_bigwig()`, standalone motif track (`plot_motif()`, `pl-motif.R`), gene-body metagene (`pl-metagene.R`), QC plots (`pl-qc.R`), themes, `layer_*()`/`panel_*()` composable API |
+| `xfm-*` | Transforms | 2 | mod-space transforms, `smooth_np()`, window functions |
+| `cli` | CLI framework | 1 | `flag_spec()`, per-mode `parse_<mode>_args()`, `ggMod_cli()` |
+
+C lives in `src/` (21 `.c` files + 3 headers). Dependency layering: `const.R` →
+`io-*`/`xfm-*` (independent utilities) → `mod-*` → `proc-*` → `.modcalls`/`.modpos`
+intermediate formats → `calc-*`/`pl-*` → `RcppExports.R` (C bridge) → `src/*.c`; `cli.R`
+sits on top. `layer_bed_annotations()` in `io-bed.R` is the deliberate exception — a ggplot
+layer kept near its reader; it draws in **genomic coordinates** (region-relative `rel_start`
+only as fallback) so it composes with absolute-coordinate panels.
+
+### CLI (7 modes, all parsing centralized in `cli.R`)
+
+| Mode | Core function | Purpose |
+|------|---------------|---------|
+| *(default)* | `plot_locus()` | per-read 6-panel locus plot |
+| `segmeth` | `run_segmeth()` | aggregate over BED intervals → TSV |
+| `wgmeth` | `write_wgmeth()` | genome-wide bedMethyl/DSS |
+| `bigwig` | `plot_bigwig()` | multi-track bigWig browser |
+| `annotate` | `annotate_regions()` | region-annotation region annotation → TSV |
+| `enrich` | `enrich_features()` + friends | feature/gene/GO/KEGG/GREAT enrichment (+ `--ai`) |
+| `metagene` | `plot_metagene_heatmap()` | per-gene gene-body heatmap from `.modcalls` |
+
+Removed-from-CLI modes (region, segplot, composite, scoredist, scatter, heatmap, haplotype,
+circos) remain library functions — some library functions have no CLI mode. CLI flags are
+`--` + kebab-case and map 1:1 to function parameter names (`--bams` ↔ `bam_files`); a new
+flag's `flag_spec()` dest must match the signature parameter exactly — the only camelCase
+flags are `--bedMethyl` and `--extractCalls`. Unknown flags and invalid values `stop()` (not
+warning). Default locus-mode inputs are mutually exclusive read-level sources: one of `--bams`,
+`--ctbams`, `--modcalls`, `--extractCalls` (combining `--extractCalls` with any of the first
+three `stop()`s), plus optional `--bedMethyl` aggregate tracks (`--extractCalls` + `--bedMethyl`
+pairs reads with pileup-derived smooth/coverage; `--bedMethyl` alone drops the reads panel).
+
+`enrich --ai` (and the webui AI report, same code path) resolves its provider in `ai_config()`
+(`calc-interpret.R`): `GG_MOD_AI_PROVIDER` = `anthropic`|`openai` (default anthropic), key from
+explicit `api_key =` > `GG_MOD_AI_API_KEY` > `ANTHROPIC_API_KEY`/`OPENAI_API_KEY`, plus optional
+`GG_MOD_AI_BASE_URL` (proxies/gateways) and `GG_MOD_AI_MODEL`. Without a key it `stop()`s with
+"no AI API key found".
 
 ## Critical Build Rules
 
-- After editing **C**, `devtools::load_all()` does NOT recompile — you must `R CMD INSTALL .` (use `--clean` after C changes). This is the top cause of "my change didn't take effect".
-- Any bare `Rscript` run (CLI, webui, `tests/run_test.R`, `testthat::test_local()`) loads the **installed** library, not `R/` sources. After R edits, reinstall before Rscript-based verification; use `load_all()` + `test_file()` for fast iteration.
-- Adding a **C function** touches 3 files: implementation in `src/`, registration in `src/init.c` (`CallEntries[]`), R wrapper in `R/RcppExports.R` (or beside its reader). New C functions use `C_*` naming.
-- Adding/renaming an **R file** requires updating the `Collate` field in DESCRIPTION (R CMD check fails on mismatch). `NAMESPACE` is hand-maintained (`Config/roxygen2/namespace: false`): new exports need both `@export` and an `export()` line; some internals stay exported only because tests use them via `library(ggMod)`.
+- After editing **C** (`.c`/`.h`), `devtools::load_all()` does NOT recompile — you must
+  `R CMD INSTALL .` (use `--clean` after C changes). This is the top cause of "my change
+  didn't take effect".
+- **R-only edits also need a reinstall for `Rscript`**: `load_all()` + `test_file()` see the
+  source, but any bare `Rscript` run (CLI, webui, `tests/run_test.R`, `testthat::test_local()`)
+  loads the **installed** library. After R edits, reinstall before Rscript-based verification.
+- Adding/renaming an **R file** requires updating the `Collate` field in DESCRIPTION (controls
+  source order, `const.R` first, `cli.R` last); R CMD check fails on a mismatch. `load_all()`
+  only tracks files it already knows.
+- Adding a **C function** touches 3 files: implementation in `src/`, registration in
+  `src/init.c` (`extern SEXP` + `CallEntries[]`), R wrapper in `R/RcppExports.R` (or beside its
+  reader). New C functions use `C_*` naming without the legacy `_cpp` suffix.
+- **Before build/check**: `rm -f src/*.o src/*.so src/symbols.rds` — leftover compiled objects
+  cause a WARNING. They are gitignored but persist after `R CMD INSTALL .`.
+- **`R CMD check` needs a roomy `TMPDIR` and must check the tarball**: `test/` is ~43 GB and
+  `/tmp` may be a small tmpfs — `export TMPDIR=/home/jiaoyuan/.cache/tmp` (any roomy disk),
+  then build and check the **tarball**, not the source dir (a source-dir check runs
+  `tests/run_test.R`, which fails without `test/` in cwd).
+- `NAMESPACE` is hand-maintained (`Config/roxygen2/namespace: false`): new exports need both
+  `@export` and an `export()` line; some internals stay exported only because tests use them
+  via `library(ggMod)`. Adding/renaming/removing an argument also keeps `R/cli.R`,
+  `inst/webui/global.R`, `inst/webui/server.R`, `tests/run_test.R` and `tests/testthat/*` in
+  sync.
+
+## Commands
 
 ```sh
-R CMD INSTALL .                     # after C changes or file additions/renames
-Rscript -e 'devtools::load_all(); testthat::test_dir("tests/testthat/")'
+# Build & install (REQUIRED after C changes or R file renames/additions)
+R CMD INSTALL .
+R CMD INSTALL --clean .   # safer after C changes (removes stale .o files)
+
+# Dev iteration (R-only changes to existing files, no reinstall needed)
+R -e 'devtools::load_all()'
+
+# Regenerate man/ .Rd files (NAMESPACE is NOT regenerated — see above)
+R -e 'roxygen2::roxygenize()'
+
+# Tests
+Rscript -e 'testthat::test_local()'                                              # all tests (needs install)
+Rscript -e 'devtools::load_all(); testthat::test_dir("tests/testthat/")'         # all tests, no install
 Rscript -e 'devtools::load_all(); testthat::test_file("tests/testthat/test-io-bed.R")'
-R -e 'roxygen2::roxygenize()'       # regenerates man/ only, never NAMESPACE
-Rscript ggMod.R --help              # CLI smoke test (needs installed pkg)
-Rscript tests/run_test.R            # standalone declarative driver, writes output/
+Rscript -e 'devtools::load_all(); testthat::test_file("tests/testthat/test-utils.R", filter = "test name")'
+
+# Full package check (from the parent dir; clean artifacts + TMPDIR, see above)
+rm -f src/*.o src/*.so src/symbols.rds && cd .. && \
+  export TMPDIR=/home/jiaoyuan/.cache/tmp && \
+  R CMD build ggMod && R CMD check ggMod_0.1.0.tar.gz --no-manual
+
+# Regenerate every README figure into docs/assets/ (rerun after changing plot appearance)
+Rscript docs/regenerate_assets.R
+
+# CLI help / smoke test (convenience vars under Test Data)
+Rscript ggMod.R --help
+Rscript ggMod.R "$BAM" "$REGION" --mods 5mC --smooth-func hanning --output output/locus.pdf
+Rscript ggMod.R bigwig "$BW1,$BW2" "$REGION" --gtf "$GTF" --output output/bigwig.pdf
+
+# Shiny WebUI (port 8790; GG_MOD_WEBUI_PORT / GG_MOD_WEBUI_HOST to override)
+Rscript -e 'ggMod::run_webui()'   # from the installed package (RStudio: Addins menu)
+Rscript inst/webui/app.R          # from a source checkout
 ```
 
-Full check (as CI does via `rcmdcheck --no-manual --as-cran`, Linux×3 R versions/macOS/Windows): first `rm -f src/*.o src/*.so src/symbols.rds` (leftover artifacts cause a WARNING; they are gitignored but persist locally), set `TMPDIR` to a roomy disk (`/tmp` may be a small tmpfs), then build and check the **tarball**, not the source dir (a source-dir check runs `tests/run_test.R`, which fails without `test/` in cwd).
+`tests/run_test.R` is a standalone declarative driver (not testthat): it calls every plot
+function with representative parameters against `test/` data, saving to `output/`. It `stop()`s
+if data is missing. CI (`.github/workflows/R-CMD-check.yaml`) runs the check matrix
+(Linux × R release/devel/oldrel-1, macOS, Windows) on pushes to main and PRs, via
+`rcmdcheck --no-manual --as-cran`.
+
+## WebUI (`inst/webui/`)
+
+Five modes (locus/bigwig/segmeth/qc/enrich); the enrich mode runs the annotation/enrichment
+chain and returns `kind = "table"` views or `kind = "md"` (AI report, rendered verbatim) — the
+only non-plot result kind. `ggMod::run_webui()` (in `R/cli.R`; RStudio Addins entry via
+`inst/rstudio/addins.dcf`) is the package-level launcher: port walk-forward + browser auto-open,
+then `shiny::runApp`. `app.R` is the source-checkout launcher (fixed port 8790, auto-falls
+forward to a free port); it locates the app dir across entry points (`Rscript --file=` argv,
+`runApp()`'s `appDir` option, `source()`'s `ofile` frames) — the standard two-file loader used by
+`runApp("inst/webui")`/RStudio **ignores `app.R`** and serves `www/` at the app root
+(`/style.css`, `/app.js`; bump the `?v=N` cache-buster in `ui.R` when editing those). `global.R`
+holds all shared logic — `validate_mode_inputs()` pre-flight checks, `map_error()` diagnostics,
+the `run_<mode>()` execution engine, cache manager, `build_<mode>_code()` live R-codegen,
+`default_state()` per-mode defaults (fields start EMPTY; `example_state()` seeds `test/` fixtures
+only when the Examples modal loads one); `server.R`/`ui.R` build the genome-browser workbench:
+navbar (mode tabs + Examples/Session/Settings modals + Export), View-by-Region/Gene toolbar (gene
+jump via `query_gene_coords`, span dropdown recentring), left DATA & TRACKS panel (checkbox track
+toggles, per-file include/exclude via `state$s$*_off` lists, drag-reorderable track order that
+rewrites the file vectors), center canvas, right column (4-tab Track Inspector + Figure Settings
+card that feed the export), bottom console (R Code with JS line-numbered syntax highlighting from
+the hidden `#code_raw` node / Logs / Data Summary).
+
+- **Two-layer cache**: layer 1 keeps `read_mod_bam()` output in memory keyed by `data_key()` =
+  (mode, bams, rna/ct, mods, thresholds, chrom), LRU-capped at 4; layer 2 writes the current
+  window once via `write_modcalls()` under `output/webui_cache/` and replays it through
+  `plot_locus(modcalls = <dir>)` — aesthetic-only changes never touch the BAM. Single-sample
+  only; multi-sample calls `plot_locus(bam_files = ...)` directly on every run.
+- **Adding a parameter touches 3–4 places**: the inspector UI (`build_inspector()`), the `cfg`
+  collector (`collect_cfg()` in `server.R`), the mirrored `build_<mode>_code()` in `global.R`, and
+  the `run_<mode>()` dispatch if the native call changes. A control that changes *what data is
+  parsed* must also enter `data_key()`, or the cache silently serves stale results.
+- **State model**: `state$s` is the per-mode config fallback (seeded from `default_state()` at
+  mode entry) that keeps values alive when inspector inputs re-render (e.g. mod choices flip with
+  the RNA toggle); track pills write their toggles directly into `state$s`.
+- **Browser file upload**: every data-source path field pairs a `fileInput` with the (still
+  editable) text path — uploads are copied to `output/webui_uploads/<session-token>/<field-id>/`
+  by `store_uploaded()` and auto-fill the path. `UPLOAD_FIELDS` in `global.R` maps upload id →
+  (text input, `state$s` field, `multiple`); adding one means an `upload_field()` row in
+  `build_inspector()` plus an `UPLOAD_FIELDS` entry. `global.R` sets
+  `options(shiny.maxRequestSize = Inf)` (no upload size cap; Shiny's 5 MB default would reject
+  every BAM) — it must stay in `global.R`, because `run_webui()`/`shiny::runApp()` use the classic
+  two-file loader and never source `app.R`. Webui file changes only reach `run_webui()` after
+  `R CMD INSTALL .` — same trap as R/C changes.
+- **runApp cwd trap**: `shiny::runApp()` serves with wd = the app dir (inside the R library for an
+  installed package) — never resolve paths from `getwd()` in `global.R`. Everything goes through
+  `launch_dir()` (env `GG_MOD_WEBUI_WD`, set by `run_webui()`; source launches keep cwd): the
+  `output/webui*` dirs and the `test/`-fixture seeding of `default_state()`. The UI is one 100vh
+  flex frame (`app-root`: topbar + layout row + console) — panels scroll internally, and `app.js`
+  reports the canvas element's own `clientWidth/clientHeight` as `vw_w/vw_h` so plot devices are
+  sized to the visible canvas.
+
+## C Integration
+
+Native R C API (`<Rinternals.h>` + `.Call`, no Rcpp), zero external deps except zlib
+(`Makevars`: `PKG_LIBS = -lz`, needed by `bigwig.c`'s direct bigWig binary parser — replaces
+rtracklayer entirely). Hot paths: `modparse.c` (MM/ML batch parse), `transform.c`
+(mod-space/classify), `pack.c` (interval packing), `aggregate.c` (replaces R
+`table()`+`split()`), `bigwig.c`, `gtf.c`, `extract.c` (modkit extract streaming via zlib).
+Currently 54 registered C functions / 50 R `.Call()` wrappers (4 wrappers sit inline next to
+their readers: `io-bigwig.R`, `io-gtf.R`, `io-parse.R`).
+
+**Batch `.Call()` pattern** (preferred for anything looping over reads/intervals): build
+per-element input lists in R, pass to ONE C call that runs the loop — e.g.
+`C_process_locus_chunk_full` (MM/ML parse + classify + CIGAR→genomic in one call, the
+`plot_locus()` fast path), `C_process_segmeth_batch`, `C_parse_bed_lines`/`C_parse_gtf_lines`/
+`C_parse_vcf_lines`, `C_aggregate_mod_counts`. For CIGAR logic in C, build the
+`read_pos → ref_pos` array once per read and do O(1) lookups — never traverse CIGAR ops per
+modification. Implementations PROTECT/UNPROTECT everything allocated and use `Rf_error()` for
+fatal errors.
+
+## NAMESPACE and mods
+
+- `NAMESPACE` is manually maintained (102 exports). Check tests before removing an export.
+- **New mod types** must be registered in the unified registry in `R/const.R`
+  (`MOD_NAMES`/`MOD_BASE`/`MOD_CHEBI`/`MOD_COLORS`/`MOD_SHAPES`, keyed by the full SAM code token
+  — single-letter `m`/`a` OR numeric ChEBI such as `17596`), plus `RNA_NAMES`/`NAME_TO_CODE` for
+  RNA or ambiguous mods; `.onLoad` pushes the mapping to C via `C_set_mod_mapping`. Unregistered
+  codes are **silently dropped** on the C path. Letter codes `a`/`m` are DNA/RNA-shared;
+  `rna_mode = TRUE` selects RNA names (`m6A`/`m5C`).
+- **GTF columns**: `C_parse_gtf_lines` appends `transcript_id` (index 8) and `gene_biotype`
+  (index 9) as trailing columns; `C_merge_gtf_exons` reads columns positionally 0–7
+  (`C_group_gtf_transcripts` reads 0–8). Keep appended columns after the 0–7 core.
+
+## Intermediate formats
+
+`.modcalls` (per-call) and `.modpos` (per-position) are S3-tagged
+(`c("modcalls","data.frame")`) bgzip+tabix directories — per-chromosome `chrN.tsv.gz` + `.tbi`,
+written by `write_modcalls()`/`write_modpos()`, read via `scanTabix`. This is the "extract once,
+use many times" path.
+
+## Code Style
+
+2-space indent, ≤100 cols, `snake_case`, `<-` assignment, spaces around operators/after commas.
+Comments explain why, not what; no `# ====` decorative boxes. Long signatures: one argument per
+line with aligned defaults and trailing comma; same for named lists. No lintr/styler — match
+surrounding code. Plot functions attach `width`/`height` attributes — save via
+`save_plot(p, file)` or `ggsave(..., width = attr(p, "width"), height = attr(p, "height"),
+limitsize = FALSE)`. Multi-panel composition via `patchwork`; QC composites via
+`arrange_plots()`.
+
+## Plot Behavior Rules (verify when touching `pl-*`)
+
+- Default theme `"classic"` with dark `panel.border` on all panels; no `axis.line`. Legends at
+  the BOTTOM of the whole figure, never hidden.
+- Pre-filter data to the zoom range **before packing** (reads, meth, smooth, link, coverage,
+  gene model) — don't rely on `coord_cartesian(xlim=...)` with `clip="off"`.
+- bigwig: signal = filled `geom_ribbon`, the ONLY colour scale is
+  `scale_fill_manual(values = bw_colors)`; apply `back_color` shading BEFORE the ribbon so it
+  can't break the fill scale. Heatmap mode (`geom_tile` + gradient) diverges entirely from ribbon
+  mode. Links render as normalized half-ellipse arcs (fixed apex independent of span —
+  `geom_curve` was removed for span-dependent clipping); a per-track `.id` offset keeps arc ids
+  globally unique so a non-solid `link_linetype` can coexist with a `link_color_col` value
+  gradient (id collisions used to merge arcs across rows, drawing diagonal connectors and
+  aborting on a non-solid linetype). Motif tracks render directional glyph markers (`▶` for `+`,
+  `◀` for `-`, scale-independent); with `motif_strand_col` set and both strands present each file
+  splits into two rows (`+` above `-`) coloured by strand (`motif_colors` named `+`/`-`, red/blue
+  default); `motif_strand_col = NULL` = one single-colour row per file. bed/link/motif panels
+  share the one `region` (overlap-keep + edge-clip; no per-panel region params — standalone
+  `plot_link()`/`plot_bed()` take their own `region`). The chromosome axis strip
+  (`chr_axis = "ideogram"`, topmost panel; `"arrow"` was removed with the 26-9-5 revision) is the
+  deliberate exception: with cytoband data its x-range is the WHOLE chromosome (patchwork panels
+  keep independent scales); acen bands split it into flat-ended p/q blocks whose inner edges
+  taper into centromere-red tips meeting at the centromere, with italic p/q letters opposite the
+  ticks (`chr_ticklabels_pos` below/above/none), a 4-6-tick Mb axis, and the viewed window in a
+  red frame with a minimum visible width (mm10's cytoBand ships no acen rows → one flat-capped q
+  block capped by a solid centromere band at the left tip, no p/q tips). Without a cytoband file
+  / bandless chrom it draws nothing with a warning; grid mode ignores the axis. Track stacking is
+  bottom-up by default: `bw_order` (was `sample_order`), `bed_order` and `link_order` each take a
+  label vector to set top-to-bottom display order — colours are matched to labels by NAME before
+  reordering (positional matching used to scramble `link_colors`/`bed_colors`). The 26-9-5
+  revision renamed the signal-label family to
+  `bw_label_pos`/`bw_label_colors`/`bw_label_pos_ratio`, `track_space`→`bw_space`,
+  `heatmap(_low/_high)`→`bw_ht(_low/_high)`, and folded `chrom`/`start`/`end` into `region` (old
+  names redirect via `...` with a warning); `gene_label_size` was dropped from `plot_bigwig()`
+  (labels auto-fit). `bed`/`link`/`motif` panels draw their labels in the shared left gutter
+  (bold, right-aligned at `start - strip_gap_x`) inside a black frame, and their plot margins
+  reproduce the signal panel's `margin_l + strip_w` so the track boxes align with the bigwig
+  panels. The side expression heatmap (`ht_matrix`, CLI `--ht-matrix` file via
+  `read_expr_matrix()`) aligns its rows with the signal panel only — never the full stack —
+  through a spacer gutter column; the column is narrow (0.115 vs the stack) with its `Expr`
+  colour bar vertical beside the tiles; `ht_scale = "row"` falls back to scaling the single
+  feature column across samples (a 1-gene matrix used to be left raw and clipped flat), and
+  `ht_color` places evenly across `ht_color_range` unless the counts match.
+- circos: `plot_circos_bigwig()`/`plot_circos()` follow the bigwig naming family (`bw_labels`/
+  `bw_colors`, `binSize`, `y_scale` = `"free"|"fixed"`, `bw_order` first = outermost ring,
+  `ring_type`/`ring_alpha`/`ring_linewidth` (was `circos_type`/`circos_alpha`/`circos_linewidth`),
+  `gene_ring_show`/`gene_ring_color`/`gene_ring_palette`/`gene_ring_width`/`gene_ring_gap`,
+  `gene_name` (was `genes`), `bw_label_pos`/`bw_label_colors` (was `label_position`/
+  `label_colors`), `width`/`height` (was `plot_width`/`plot_height`), `show_ylim`,
+  `back_color`/`back_alpha`, `base_size`; `gene_label_size`/`label_size` removed). Signal bars are
+  anchored at each ring's INNER edge and grow OUTWARD (away from the centre); a non-solid-gap
+  style needs no opening — sample labels stack in the centre and the `show_ylim` range prints
+  left of the spoke. `ylim` is a length-1 cap or a length-2 authoritative window (the old
+  `pmin(score, ylim)` recycled the lower bound into every other bin and printed it back as the
+  maximum). The BED ring (`bed_files`/`bed_labels`/`bed_colors`/`bed_order`/`bed_linewidth`, plus
+  `bed_ring_width`/`bed_ring_gap`/`bed_ring_bg`/`show_bed`) sits innermost and widens sub-0.4%-of-
+  region intervals to a visible tick — the GATC motif case. Deprecated aliases (`labels`,
+  `colors`, `shared_scale`, `track_type`, `circos_*`, `gene_height`, `gene_palette`/`gene_color`,
+  `show_genes`, `genes`, `label_position`/`label_colors`, `plot_width`/`plot_height`, …) resolve
+  via `...`.
+- `plot_motif()` is a standalone LINEAR directional motif track (reuses the bigwig motif
+  readers); `motif_style` = `"arrow"` (▶/◀) or `"rect"`, `motif_strand` = `"both"` splits into
+  `+` (top) / `-` (bottom) rows, and `motif_colors` named `c("+"=…,"-"=…)` colours by strand.
+- locus: modified marks = filled, canonical = same-size hollow; read backbones default per-sample
+  colours; mod-link diagonals span the full reads→smooth gap.
+- Gene models: browser-style — continuous backbone, directional arrows, thick CDS rects, short UTR
+  rects (UTR = exon \ CDS via `IRanges::setdiff`); multi-transcript `expand` stacks one row per
+  isoform (all isoforms; `transcript_show` selects by `transcript_name`, falling back to
+  `transcript_id` so UCSC RefSeq GTFs work), panel height auto-scales. Gene labels need headroom
+  (fixed mm size vs scaled rows); `plot_locus(gene_label_size=)` overrides the auto-fit; it was
+  removed from `plot_bigwig()`. CDS/UTR rects smaller than 0.25% of the view are widened to stay
+  visible (tiny internal exons used to render as hairlines). UTR `utr_height_ratio` auto-rises
+  toward 1 when rows fall below ~0.3 mm. `arrow_size` is the overall chevron scale (both `open`
+  and `closed` types); `gene_label = "none"` hides gene AND isoform labels; gene filtering is two
+  orthogonal params: `gene_biotype` (keep-list) and `exclude_genes` (drop by name/id regex, e.g.
+  `"^Gm[0-9]+$"` — needed because ~1300 mm10 Gm genes are themselves protein_coding).
+  `plot_locus()`/`plot_bigwig()` expose the same gene-model styling params (locus reuses
+  `gene_palette` as the `exon_color_by` palette; grid mode resolves `exon_color_by` gene→colour
+  maps globally across regions). `plot_locus(max_reads=)` caps the reads panel only (leftmost
+  first); smooth/coverage keep the full set.
+- QC functions output TWO composite figures only ("composition", "genomic"); never individual
+  plots.
+- Use centralized `palette_colors()` (`pl-themes.R`); colour constants (`MOD_COLORS` etc.) are in
+  `const.R`.
+
+## Common Pitfalls
+
+- **`on.exit()` needs `add = TRUE`** — otherwise a later `on.exit` (including in called
+  functions) silently replaces it. Has caused file-handle leaks.
+- **R copy-on-write with `[[<-`**: `store <- dmr_store[[s]][[m]]; store$field[i] <- ...` writes
+  to a copy — you must write back `dmr_store[[s]][[m]] <- store`. Once caused DMR prediction to
+  silently return all-"N".
+- **`parse_read_mods()`** (low-level single-read MM/ML parser, `io-bam-core.R`) vs
+  **`read_mod_bam()`** (full BAM reader driving the batch C path, `io-dna-bam.R`) — don't
+  confuse. `extract_read_mods()`/`proc-extract.R` no longer exist.
+- **`theme_classic` adds `axis.line.y`** — conflicts with `panel.border` framing. Always blank
+  `axis.line` in plot functions; `plot_locus()`/`plot_bigwig()` do this centrally — follow their
+  pattern.
+- **`x_limits` / zooming**: pre-filter all data before packing (see Plot Behavior Rules).
+- **`%||%`** is internal-only (Rd can't export `%` names). `save_plot()` lives in `cli.R`, not
+  `pl-*.R`. `Rplots.pdf` is auto-generated clutter — `rm -f` it.
+- **Mixing coordinate systems**: layer data must stay in genomic coordinates; feeding
+  region-relative x into an absolute panel once expanded the locus x-scale to full-chromosome and
+  squeezed every layer off-screen.
+- **bigWig chrom B+ tree** (`bpt_find`/`bpt_list_chroms` in `src/bigwig.c`): interior nodes
+  interleave each separator key (the FIRST key of its child) with that child's file offset —
+  never a contiguous offset array at the node end — plus one trailing slot that may be zero
+  padding; leaf items are `key_size + val_size` bytes with names NUL-padded (a name exactly
+  `key_size` long has no terminator). pyBigWig-written files keep all chromosomes in one leaf;
+  Kent-written files (blockSize 256) go multi-leaf once the assembly has many scaffolds (GRCz11:
+  1800+). `test/zebrafish/bigwig/` covers both layouts; run `test-io-bigwig.R` after touching the
+  tree walk.
+- **Segmeth counting is per-call, not per-read**: each modification call counts only in the
+  interval containing its genomic position (reads still overlap-assign to every interval they
+  span). Breaking this inflates counts ~N×.
+- **`--rna`** changes naming (`m6A` vs `6mA`), color schemes, and enables exon-only GTF filtering;
+  DNA-only paths like CpG motif filtering don't apply. It also flips the smooth panel default OFF
+  (RNA mods are discrete sites, drawn directly; `--smoothed` forces it back). `plot_locus()`
+  normalizes `mods` case-insensitively via `canonical_mod_names()` (synonyms + raw SAM codes
+  accepted; unknown names warn with the valid list) — the io readers themselves match canonical
+  display names exactly. `--min-prob` sets `meth_thresh=N, can_thresh=1.0` (no ambiguous class);
+  mutually exclusive with `--meth-thresh`/`--can-thresh`.
 
 ## Testing & Fixtures
 
-Tests are `tests/testthat/test-<module>.R`, mirroring `R/` prefixes; self-contained with `skip()` when data is absent. Large fixtures are gitignored and may not exist on a given machine: `test/` (~44 GB, human/mouse/zebrafish) and `inst/extdata/` (must be created locally; without it 7 unit tests skip). Internal, non-exported C wrappers are only visible via `load_all()`. `tests/run_test.R` is not testthat — it `stop()`s if `test/` data is missing.
+Tests are `tests/testthat/test-<module>.R`, mirroring `R/` prefixes; self-contained with `skip()`
+when data is absent. Large fixtures are gitignored and may not exist on a given machine: `test/`
+(~43 GB, human/mouse/zebrafish) and `inst/extdata/` (must be created locally; without it 7 unit
+tests skip). Internal, non-exported C wrappers are only visible via `devtools::load_all()` +
+`test_file()` — `library(ggMod)` can't see them. `tests/run_test.R` is not testthat — it
+`stop()`s if `test/` data is missing. Known non-blocking noise: the full `test_dir()` reports a
+handful of WARN/SKIP for missing clusterProfiler, `GG_MOD_AI_TEST`/`GG_MOD_GREAT_TEST` env vars,
+and absent GTF/VCF/BAM fixtures.
 
-## Conventions
+## Test Data
 
-- 2-space indent, ≤100 cols, `snake_case`, `<-`. Long signatures: one arg per line, aligned defaults. No lintr/styler — match surrounding code.
-- CLI flags are kebab-case and map 1:1 to function parameters (`--bams` ↔ `bam_files`); unknown flags/invalid values `stop()`. 7 modes routed in `cli.R`; some library functions have no CLI mode.
-- New mod types must be registered in the `MOD_*` registry in `R/const.R` — unregistered SAM codes are silently dropped in the C path.
-- Prefer the batch `.Call()` pattern (loop in C over one call, not per-read R loops) for read/interval hot paths.
-- Plots: save via `save_plot(p, file)` (functions attach width/height attrs); legends bottom of the whole figure, no `axis.line`; pre-filter data to the zoom range before packing. Full invariants in CLAUDE.md — verify them when touching `pl-*`.
+`test/` is gitignored (~43 GB), organised by species → type: `test/human/` (GRCh38: dna_bam,
+rna_bam, bedmethyl, bigwig, gtf, ref, bed), `test/mouse/` (mm10: dna_bam, bigwig, bedmethyl,
+modkit_pileup, modkit_extract_calls, gtf, ref, chrm, cytoband) and `test/zebrafish/` (GRCz11:
+bigwig — RNA + PacBio brain/testis pools of the AB and TU strains; the genome's ~1800 KZ alt/KN
+unplaced scaffolds make the RNA files' chrom B+ tree multi-leaf, exercising the interior-node
+path). Mouse bigWigs are all mm10 (ChIP-seq H3K4me3), used over mouse chr8 loci.
+`test/{mouse,human}/cytoband/` hold UCSC `cytoBand.txt.gz` (mm10/hg38) for
+`chr_axis = "ideogram"` — mm10 uses gpos33/66 stain values (not human's 25/50/75), so colour
+mapping interpolates the gpos number rather than hardcoding four greys. `test/mouse/chrm/` holds
+six strand-specific chrM coverage bigWigs (NC/Treat1/Treat2 × fwd/rev, UCSC `chrM` naming, real
+signal `chrM:1-16299` although headers over-declare the length) for `plot_circos_bigwig()`; the
+Treat2 pair is Dam/GATC signal, paired with `test/mouse/bed/mm10_chrM_GATC_locate.bed` (every
+GATC site on mm10 chrM, BED3, 0-based) as the `bed_files` motif-ring case. The Ensembl GTF calls
+the chromosome `MT`, bridged internally. `test/mouse/modkit_*/` hold the hypothalamus 25-gene
+interest set (3 samples × pileup + extract calls, from `Mouse_hypothalamus_modkit.zip`), used
+over chr16 Sst (`chr16:23884573-23895958`); extract files are ~300 MB gz, streamed in C
+(`C_scan_extract_file`), never `readLines`.
+
+```bash
+# Human DNA convenience vars
+TD="test/human/dna_bam"
+GTF="test/human/gtf/Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz"
+BAM="$TD/MCF7_ATCC.modification_tags.caps_MM_ML.bam"   # only caps_MM_ML has usable MM/ML tags
+CT="$TD/NA12878.EMSEQ.GAPDH.bam"                       # C/T-substitution sample (calls at ref CpGs; region chr12:6517169-6555718, ~78% methylated)
+BED="test/human/bed/MCF7.example.segments.bed"
+REGION="chr19:56172382-56187168"
+```
+
+`inst/extdata/` is not tracked and must be created locally (`genes.gtf.gz`,
+`variants.vcf.gz`, `test.bam` + `.bai`).
+
+## Extension Points
+
+- **New layers/panels**: follow `layer_*()`/`panel_*()` in `R/pl-track-*.R`; compose via
+  `custom_mod_plot(data, ...) + layer_*(...) + theme_nanopre()`.
+- **New QC plots**: `R/pl-qc.R` (extract → ggplot → theme), export in NAMESPACE.
+- **New subcommands**: `*_specs()` + `parse_<mode>_args()` + `print_<mode>_help()` in `cli.R`,
+  routing case in `ggMod_cli()`.
+- **New webui modes/params**: see the WebUI section — inspector UI + `collect_cfg()` +
+  `build_<mode>_code()` + `run_<mode>()`, plus `data_key()` when data-affecting.
+- **New analysis modes**: `R/calc-*.R`; use the batch `.Call()` pattern for read/interval loops.
+- **New file readers/writers**: `R/io-*.R`.
+
+
+
 
 ## Commit & PR
 
-Conventional Commits, single line, module scope: `feat(bigwig): ...`, `fix(locus): ...`. Commit/push only when asked. Regenerate README figures after changing plot appearance: `Rscript docs/regenerate_assets.R`.
-
-## Deeper References
-
-`CLAUDE.md` is the authoritative deep-dive: build pitfalls, C integration, webui state/cache model, intermediate `.modcalls`/`.modpos` formats, per-plot invariants, and test-data paths. In `docs/`, only `cli-reference.md`, `data-requirements.md`, and `modifications.md` are current — `pipeline.md` and `modules.md` predate the CLI/API refactor. README and function help pages (`?plot_locus`) are authoritative for the live API.
+Conventional Commits, single line, module scope: `feat(bigwig): ...`, `fix(locus): ...`,
+`docs(build): ...`. Commit/push only when asked. Regenerate README figures after changing plot
+appearance: `Rscript docs/regenerate_assets.R`.
