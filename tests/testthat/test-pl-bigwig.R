@@ -275,6 +275,62 @@ test_that("ht colours with fewer breaks than the range spread evenly", {
   expect_equal(rgb0(mapped[2]), rgb0("pink"))
 })
 
+test_that("motif labels fall back to motifN for unnamed or filtered inputs", {
+  fx <- bigwig_bedlink_fixtures()
+  skip_if(is.null(fx), "bigwig/bed test data not available")
+
+  # a data.frame carries no filename: basename() used to error out here
+  panels <- plot_bigwig(
+    fx$bw[1], region = fx$region, show_gene_track = FALSE,
+    .return_panels = TRUE,
+    motif_files = data.frame(start = 4410000, end = 4410004))
+  labs <- ggplot2::ggplot_build(panels$motif)$data[[2]]$label
+  expect_true(all(grepl("^motif[0-9]+$", labs)))
+
+  # one of two files has no site in the region and is dropped: the default
+  # labels must follow the SURVIVING tracks, not the input count
+  tf <- tempfile(fileext = ".bed")
+  writeLines("chr1\t1\t2", tf)
+  on.exit(unlink(tf), add = TRUE)
+  panels <- plot_bigwig(
+    fx$bw[1], region = fx$region, show_gene_track = FALSE,
+    .return_panels = TRUE,
+    motif_files = c(tf, fx$bed[1]))
+  labs <- ggplot2::ggplot_build(panels$motif)$data[[2]]$label
+  expect_length(unique(labs), 1L)
+})
+
+test_that("plot_motif labels unnamed data.frame input", {
+  m <- data.frame(start = c(10, 30), end = c(14, 34),
+                  strand = c("+", "-"), stringsAsFactors = FALSE)
+  p <- plot_motif(m, region = "chr1:1-100")
+  # motif_strand = "both" splits into a "+"/"-" row pair, both labelled!
+  # from the same placeholder track name
+  labs <- unique(ggplot2::ggplot_build(p)$data[[2]]$label)
+  expect_length(labs, 2L)
+  expect_true(all(grepl("^motif1", labs)))
+})
+
+test_that("plot_bigwig bed_colors accepts a palette name and rejects junk", {
+  fx <- bigwig_bedlink_fixtures()
+  skip_if(is.null(fx), "bigwig/bed test data not available")
+  panels <- plot_bigwig(
+    fx$bw[1], region = fx$region, show_gene_track = FALSE,
+    .return_panels = TRUE, bed_files = fx$bed, bed_colors = "Set1")
+  rects <- ggplot2::ggplot_build(panels$bed)$data[[1]]
+  # the palette must expand to its real colours; ggplot used to accept "Set1"
+  # as a literal colour and only fail at draw time ("Problem while converting
+  # geom to grob")
+  expect_true(all(unique(rects$fill) %in% palette_colors("Set1", 3)))
+  expect_silent(grDevices::col2rgb(unique(rects$fill)))
+  expect_error(
+    plot_bigwig(fx$bw[1], region = fx$region, show_gene_track = FALSE,
+                bed_files = fx$bed, bed_colors = "notacolour"),
+    "Invalid bed_colors")
+  expect_error(plot_bed(fx$bed, bed_colors = "notacolour"),
+               "Invalid bed_colors")
+})
+
 test_that("motif strand split yields two rows and two colours", {
   items <- list(data.frame(
     start = c(10, 20, 30), end = c(12, 22, 32),

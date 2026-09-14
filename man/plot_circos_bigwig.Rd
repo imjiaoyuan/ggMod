@@ -63,13 +63,11 @@ query running past the data silently falls back to coarser zoom bins.}
 
 \item{y_scale}{\code{"free"} (default) normalises each ring to its own
 maximum; \code{"fixed"} scales all rings by the global maximum so heights
-compare across tracks. Formerly \code{shared_scale} (logical).}
+compare across tracks.}
 
-\item{bw_labels}{Track labels (default: file basenames without extension).
-Formerly \code{labels}.}
+\item{bw_labels}{Track labels (default: file basenames without extension).}
 
-\item{bw_colors}{Track colours (default: Set1 palette, recycled). Formerly
-\code{colors}.}
+\item{bw_colors}{Track colours (default: Set1 palette, recycled).}
 
 \item{bw_order}{Character vector of \code{bw_labels} in desired ring display
 order (first = outermost ring). Colours follow their label.}
@@ -81,11 +79,9 @@ white). One band per signal ring, as in \code{\link{plot_bigwig}}.
 \item{back_alpha}{Background shading transparency.}
 
 \item{bw_label_pos}{\code{"center"} (stacked down the circle's centre,
-default), \code{"radial"} (at the ring start angle), or \code{"none"}.
-Formerly \code{label_position}.}
+default), \code{"radial"} (at the ring start angle), or \code{"none"}.}
 
-\item{bw_label_colors}{Label colours (default: the track colours). Formerly
-\code{label_colors}.}
+\item{bw_label_colors}{Label colours (default: the track colours).}
 
 \item{binSize}{Aggregate to bins of this many bases before drawing
 (default: reader's 100 bp binning).}
@@ -93,8 +89,7 @@ Formerly \code{label_position}.}
 \item{show_ylim}{Show each ring's visible y-range at the ring start angle
 (default TRUE), mirroring \code{\link{plot_bigwig}}.}
 
-\item{ring_type}{\code{"histogram"} (filled bars) or \code{"line"}.
-Formerly \code{circos_type} / \code{track_type}.}
+\item{ring_type}{\code{"histogram"} (filled bars) or \code{"line"}.}
 
 \item{ring_gap}{Radial gap between consecutive signal rings.}
 
@@ -102,11 +97,9 @@ Formerly \code{circos_type} / \code{track_type}.}
 
 \item{inner_radius}{Radius of the innermost ring's inner edge.}
 
-\item{ring_alpha}{Bar/line transparency (default 0.9). Formerly
-\code{circos_alpha} / \code{track_alpha}.}
+\item{ring_alpha}{Bar/line transparency (default 0.9).}
 
-\item{ring_linewidth}{Line width in \code{"line"} mode. Formerly
-\code{circos_linewidth} / \code{track_linewidth}.}
+\item{ring_linewidth}{Line width in \code{"line"} mode.}
 
 \item{gene_name}{Gene names to keep (default: all in region).}
 
@@ -119,7 +112,7 @@ Formerly \code{circos_type} / \code{track_type}.}
 
 \item{gene_ring_gap}{Radial gap between the gene ring and the signal stack.}
 
-\item{gene_ring_width}{Ring height. Formerly \code{gene_height}.}
+\item{gene_ring_width}{Ring height.}
 
 \item{gene_ring_show}{Draw the gene annotation ring (default TRUE).}
 
@@ -150,12 +143,11 @@ minimum visible tick.}
 
 \item{base_size}{Base font size for all text.}
 
-\item{width}{Plot width in inches. Formerly \code{plot_width}.}
+\item{width}{Plot width in inches.}
 
-\item{height}{Plot height in inches. Formerly \code{plot_height}.}
+\item{height}{Plot height in inches.}
 
-\item{...}{Deprecated parameter aliases (e.g. \code{labels},
-\code{colors}, \code{circos_type}), resolved with a warning.}
+\item{...}{Deprecated parameter aliases, resolved with a warning.}
 }
 \value{
 A ggplot object with attributes \code{width} and \code{height}.

@@ -33,11 +33,9 @@ plot_circos(
 
 \item{region}{Genomic region in \code{"chr:start-end"} format.}
 
-\item{bw_labels}{Sample display labels (default: file basenames). Formerly
-\code{labels}.}
+\item{bw_labels}{Sample display labels (default: file basenames).}
 
-\item{bw_colors}{Sample colour vector (default: Set1 palette). Formerly
-\code{colors}.}
+\item{bw_colors}{Sample colour vector (default: Set1 palette).}
 
 \item{mods}{Modification types to display (e.g. \code{"5mC"}).}
 
@@ -70,9 +68,9 @@ transparency.}
 \item{theme}{ggplot2 theme name (\code{"bw"}, \code{"minimal"},
 \code{"void"}).}
 
-\item{width}{Plot width in inches. Formerly \code{plot_width}.}
+\item{width}{Plot width in inches.}
 
-\item{height}{Plot height in inches. Formerly \code{plot_height}.}
+\item{height}{Plot height in inches.}
 
 \item{...}{Additional parameters (reserved).}
 }

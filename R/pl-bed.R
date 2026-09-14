@@ -51,6 +51,57 @@ build_bed_track_data <- function(bed_files, bed_labels, bed_height,
 }
 
 
+# Palette names accepted as a single-value `bed_colors`. `palette_colors()`
+# silently falls back to tab10 for an unknown name, so membership has to be
+# tested explicitly to keep a typo from masquerading as a valid palette.
+bed_palette_names <- function() {
+  c("viridis", "magma", "mako", "Blues", "tab10", "Set1", "browser")
+}
+
+
+# Resolve `bed_colors` into one fill per track, shared by plot_bed() and the
+# plot_bigwig() BED panel so a palette name behaves identically in both. A
+# single palette name expands through palette_colors(); any other vector is
+# recycled. Colours are validated here because ggplot only checks them at draw
+# time, where a misspelt colour or palette name surfaces as the opaque
+# "Problem while converting geom to grob" instead of a usable message.
+resolve_bed_colors <- function(bed_colors, n, default = "black") {
+  if (is.null(bed_colors)) return(rep(default, length.out = n))
+  cols <- if (length(bed_colors) == 1 && bed_colors %in% bed_palette_names()) {
+    palette_colors(bed_colors, n)
+  } else {
+    rep(bed_colors, length.out = n)
+  }
+  bad <- is.na(cols) | !vapply(cols, function(cc) {
+    tryCatch({ grDevices::col2rgb(cc); TRUE }, error = function(e) FALSE)
+  }, logical(1))
+  if (any(bad)) {
+    stop("Invalid bed_colors value(s): ", paste(unique(cols[bad]), collapse = ", "),
+         ". Use colour names/hex, or a palette name (",
+         paste(bed_palette_names(), collapse = ", "), ").")
+  }
+  cols
+}
+
+
+# Default labels for tracks that take one input each (the motif tracks, which
+# accept file paths, data.frames or lists). File paths label their basenames
+# with the extension stripped; a data.frame/list input carries no filename, and
+# a set of files partially dropped by the chrom/region filter no longer lines
+# up with the surviving tracks - either way a generic "<prefix>N" series keeps
+# the label count in step with the tracks the builders actually draw, instead
+# of tripping their length check.
+default_track_labels <- function(inputs, n, prefix, pattern = NULL) {
+  labs <- NULL
+  if (is.character(inputs)) {
+    labs <- basename(inputs)
+    if (!is.null(pattern)) labs <- sub(pattern, "", labs)
+  }
+  if (is.null(labs) || length(labs) != n) labs <- paste0(prefix, seq_len(n))
+  labs
+}
+
+
 #' Visualize BED intervals as stacked tracks
 #'
 #' Reads one or more BED files and renders each file as a horizontal track row.
@@ -105,14 +156,8 @@ plot_bed <- function(bed_files = NULL, bed_height = 0.1,
   d <- tracks$data
 
   # bed_colors: palette name or per-file colour vector (default: Set1)
-  bed_pals <- c("viridis", "magma", "mako", "Blues", "tab10", "Set1", "browser")
-  bed_fill <- if (is.null(bed_colors)) {
-    palette_colors("Set1", length(bed_files))
-  } else if (length(bed_colors) == 1 && bed_colors %in% bed_pals) {
-    palette_colors(bed_colors, length(bed_files))
-  } else {
-    rep(bed_colors, length.out = length(bed_files))
-  }
+  bed_fill <- resolve_bed_colors(bed_colors, length(bed_files),
+                                 default = palette_colors("Set1", length(bed_files)))
   d$fill <- bed_fill[as.integer(d$track)]
 
   # Track labels are right-aligned just left of the data and spill into the

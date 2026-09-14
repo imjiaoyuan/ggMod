@@ -9,8 +9,10 @@
 #'   \code{start}/\code{end} (and a strand column), or a list of such
 #'   data.frames. 4-column BED files (\code{chr start end strand}) are read
 #'   directly.
-#' @param motif_labels Track labels for the motif inputs (default: basenames
-#'   without extension, like \code{plot_bigwig}).
+#' @param motif_labels Track labels for the motif inputs (default: file
+#'   basenames without extension, like \code{plot_bigwig}; inputs carrying no
+#'   filename, or dropped by the region filter, fall back to \code{"motif1"},
+#'   \code{"motif2"}, ...).
 #' @param motif_colors Marker colours: a named vector like
 #'   \code{c("+"="red","-"="blue")} colours by strand, otherwise one colour per
 #'   file (default: Set1 palette).
@@ -54,8 +56,8 @@ plot_motif <- function(motif_files,
                                  strand_col = "strand")
   n_files <- length(items)
   if (is.null(motif_labels)) {
-    motif_labels <- sub("\\.(bed|txt|tsv|csv|motif)$", "",
-                        basename(motif_files))
+    motif_labels <- default_track_labels(
+      motif_files, n_files, "motif", "\\.(bed|txt|tsv|csv|motif)$")
   }
   if (length(motif_labels) != n_files) {
     stop("Length of motif_labels must match the number of motif tracks.")

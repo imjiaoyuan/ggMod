@@ -344,18 +344,16 @@ normalize_ylim_windows <- function(ylim, bw_labels, what = "ylim") {
 #'   without extension).
 #' @param bw_colors Character vector of fill colours (default: Set1 palette).
 #' @param bw_order Character vector of signal-track labels in desired display
-#'   order (top to bottom). Formerly \code{sample_order}.
+#'   order (top to bottom).
 #' @param bw_space Vertical spacing between signal tracks in cm (default:
-#'   0.5). Formerly \code{track_space}.
+#'   0.5).
 #' @param bw_label_pos Track label display mode: \code{"strip"} (facet strip
 #'   text, default), \code{"inside"} (in-track text), or \code{"none"}.
-#'   Formerly \code{label_pos}.
 #' @param bw_label_colors Track label colour(s) (default: \code{"black"}).
-#'   Recycled over tracks when more than one is given. Formerly
-#'   \code{label_color}.
+#'   Recycled over tracks when more than one is given.
 #' @param bw_label_pos_ratio X,Y position as fraction of panel for in-track
 #'   labels (default: \code{c(0.99, 0.8)}). Only used when
-#'   \code{bw_label_pos = "inside"}. Formerly \code{label_pos_ratio}.
+#'   \code{bw_label_pos = "inside"}.
 #' @param bw_alpha Fill transparency (default: 0.7).
 #' @param back_color Add alternating per-track background shading
 #'   (default: FALSE).
@@ -370,11 +368,9 @@ normalize_ylim_windows <- function(ylim, bw_labels, what = "ylim") {
 #' @param highlight_alpha Alpha transparency for highlight regions
 #'   (default: 0.25).
 #' @param bw_ht Render bigwig signal as heatmap tiles instead of filled bars.
-#'   Formerly \code{heatmap}.
-#' @param bw_ht_low Low colour for heatmap gradient (formerly
-#'   \code{heatmap_low}).
-#' @param bw_ht_high High colour for heatmap gradient (formerly
-#'   \code{heatmap_high}).
+#' @param bw_ht_low Low colour for heatmap gradient (default: \code{"#FFF7EC"}).
+#' @param bw_ht_high High colour for heatmap gradient (default:
+#'   \code{"#1A1A6B"}).
 #' @param x_label X-axis label (default: chromosome coordinates). When
 #'   \code{x_label_pos = "top"}, promoted to a centred plot title and the
 #'   auto region subtitle (\code{chr:start-end}) is dropped. A bottom
@@ -464,8 +460,7 @@ normalize_ylim_windows <- function(ylim, bw_labels, what = "ylim") {
 #'   chromosomes render as one flat band block without a centromere; human
 #'   hg38/hg19 cytobands carry full centromere data.
 #' @param chr_ticklabels_pos Chromosome-axis tick label position:
-#'   \code{"below"} (default), \code{"above"}, or \code{"none"}. Formerly
-#'   \code{ticklabels_pos}.
+#'   \code{"below"} (default), \code{"above"}, or \code{"none"}.
 #' @param ht_matrix Gene expression matrix for a heatmap panel beside the
 #'   signal tracks. Rows (or, failing that, columns) must match
 #'   \code{bw_labels}; each row is one sample aligned with its bigwig track.
@@ -487,14 +482,16 @@ normalize_ylim_windows <- function(ylim, bw_labels, what = "ylim") {
 #' @param bed_labels Track labels for the BED files (default: basenames
 #'   without extension, like \code{bw_labels}).
 #' @param bed_colors Fill colour(s) for the BED track rectangles, one per BED
-#'   file (default red). Formerly \code{bed_color}.
+#'   file (default: \code{"black"}), or a single palette name resolved
+#'   through \code{palette_colors()} (\code{"Set1"}, \code{"tab10"},
+#'   \code{"viridis"}, \code{"browser"}, ...) as in \code{\link{plot_bed}}.
 #' @param bed_order Character vector of \code{bed_labels} in desired
 #'   top-to-bottom display order. \code{NULL} (default) keeps the input order.
 #'   Colours/labels follow their track through the reordering.
 #' @param bed_height Rectangle height of each BED track as a fraction of a
 #'   track row (default: 0.1). Shared with \code{\link{plot_bed}}.
-#' @param bed_label_colors Gutter label colour(s) for the BED tracks.
-#'   Defaults to \code{bw_label_colors} (black).
+#' @param bed_label_colors Gutter label colour(s) for the BED tracks
+#'   (default: \code{"black"}).
 #' @param bed_space Vertical gap between BED track rows (default: 0.2),
 #'   analogous to \code{bw_space}.
 #' @param link_files Chromatin loops/links: file path(s), a data.frame with
@@ -520,8 +517,8 @@ normalize_ylim_windows <- function(ylim, bw_labels, what = "ylim") {
 #' @param link_linewidth Link line width (default: 0.5).
 #' @param link_arc_orient Arc opening direction: \code{"down"} (default,
 #'   arch/bead shape) or \code{"up"} (valley). See \code{\link{make_link_arcs}}.
-#' @param link_label_colors Gutter label colour(s) for the link tracks.
-#'   Defaults to \code{bw_label_colors} (black).
+#' @param link_label_colors Gutter label colour(s) for the link tracks
+#'   (default: \code{"black"}).
 #' @param link_arc_height Link arc apex height as a fraction of a track row
 #'   (default: 0.5). Clamped to stay visible.
 #' @param motif_files Motif site track(s): file path(s), a data.frame with
@@ -530,8 +527,10 @@ normalize_ylim_windows <- function(ylim, bw_labels, what = "ylim") {
 #'   chevrons (\code{+} points right, \code{-} points left). When
 #'   \code{motif_strand_col} is set and both strands occur, each file
 #'   occupies two rows: \code{+} on top, \code{-} below, coloured by strand.
-#' @param motif_labels Track labels for the motif inputs (default: basenames
-#'   without extension, like \code{bw_labels}).
+#' @param motif_labels Track labels for the motif inputs (default: file
+#'   basenames without extension, like \code{bw_labels}; inputs carrying no
+#'   filename, or dropped by the region filter, fall back to \code{"motif1"},
+#'   \code{"motif2"}, ...).
 #' @param motif_colors Fill colour(s) for the motif chevrons: one per track
 #'   (default grey40), or a named vector \code{c("+"=..., "-"=...)} to colour by
 #'   strand. With strand rows active and no named colours, defaults to
@@ -540,8 +539,8 @@ normalize_ylim_windows <- function(ylim, bw_labels, what = "ylim") {
 #'   (default: 0.5).
 #' @param motif_space Vertical gap between motif track rows (default: 0.2),
 #'   analogous to \code{bw_space}.
-#' @param motif_label_colors Gutter label colour(s) for the motif tracks.
-#'   Defaults to \code{bw_label_colors} (black).
+#' @param motif_label_colors Gutter label colour(s) for the motif tracks
+#'   (default: \code{"black"}).
 #' @param motif_strand_col Column name holding the strand (default:
 #'   \code{"strand"}); sites without this column are treated as \code{"+"}.
 #'   Set to \code{NULL} to draw one single-colour row per file (no strand
@@ -588,7 +587,7 @@ plot_bigwig <- function(bw_files,
                         downstream = 1000,
                         y_scale = c("free", "fixed"),
                         ylim = NULL,
-                        ylim_pos_ratio = c(0.01, 0.5),
+                        ylim_pos_ratio = c(0.01, 0.8),
                         bw_labels = NULL,
                         bw_colors = NULL,
                         bw_order = NULL,
@@ -651,11 +650,11 @@ plot_bigwig <- function(bw_files,
                         ht_pos = c("right", "left"),
                         bed_files = NULL,
                         bed_labels = NULL,
-                        bed_colors = NULL,
+                        bed_colors = "black",
                         bed_order = NULL,
                         bed_height = 0.1,
                         bed_space = 0.2,
-                        bed_label_colors = NULL,
+                        bed_label_colors = "black",
                         link_files = NULL,
                         link_labels = NULL,
                         link_colors = NULL,
@@ -667,14 +666,14 @@ plot_bigwig <- function(bw_files,
                         link_linewidth = 0.5,
                         link_arc_orient = "down",
                         link_arc_height = 0.5,
-                        link_label_colors = NULL,
+                        link_label_colors = "black",
                         motif_files = NULL,
                         motif_labels = NULL,
                         motif_colors = NULL,
                         motif_height = 0.5,
                         motif_space = 0.2,
                         motif_strand_col = "strand",
-                        motif_label_colors = NULL,
+                        motif_label_colors = "black",
                         grid = FALSE,
                         theme = c("classic", "bw", "minimal", "gray",
                                   "dark", "light", "void", "nanopre", "track"),
@@ -990,9 +989,10 @@ plot_bigwig <- function(bw_files,
   label_colors <- rep(bw_label_colors, length.out = length(bw_files))
   names(label_colors) <- bw_labels
 
-  # Gutter label colours for the annotation tracks (bed / link / motif). Each
-  # defaults to bw_label_colors (black) so the three tracks match the signal
-  # tracks unless explicitly overridden.
+  # Gutter label colours for the annotation tracks (bed / link / motif). They
+  # are black by default, independently of the signal-track label colours; an
+  # explicit NULL (the CLI/webui pass their unset flags straight through) falls
+  # back to bw_label_colors so the tracks can still be recoloured together.
   bed_label_colors   <- if (is.null(bed_label_colors)) bw_label_colors[1]
                         else rep(bed_label_colors, length.out = max(length(bed_files), 1L))[1]
   link_label_colors  <- if (is.null(link_label_colors)) bw_label_colors[1]
@@ -1610,12 +1610,9 @@ plot_bigwig <- function(bw_files,
       stop("Length of bed_labels must match length of bed_files.")
     }
     # Anchor colours to labels BEFORE reordering so bed_order can't scramble
-    # them (same rule as bw_colors following bw_order).
-    bcols <- if (!is.null(bed_colors)) {
-      rep(bed_colors, length.out = n_bed)
-    } else {
-      rep("#E41A1C", n_bed)
-    }
+    # them (same rule as bw_colors following bw_order). A single palette name
+    # expands here too, matching plot_bed().
+    bcols <- resolve_bed_colors(bed_colors, n_bed)
     names(bcols) <- bed_labels
     # Top-to-bottom display order override (bed_order lists bed_labels).
     if (!is.null(bed_order)) {
@@ -1754,10 +1751,9 @@ plot_bigwig <- function(bw_files,
       strand_col = motif_strand_col)
     if (length(motif_items) > 0) {
       if (is.null(motif_labels)) {
-        motif_labels <- sub("\\.(bed|txt|tsv|csv|motif)$", "",
-                            basename(motif_files))
-        if (length(motif_labels) == 0L)
-          motif_labels <- paste0("motif", seq_along(motif_items))
+        motif_labels <- default_track_labels(
+          motif_files, length(motif_items), "motif",
+          "\\.(bed|txt|tsv|csv|motif)$")
       }
       if (length(motif_labels) != length(motif_items)) {
         stop("Length of motif_labels must match the number of motif tracks.")

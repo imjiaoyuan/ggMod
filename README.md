@@ -960,13 +960,13 @@ plots). `region = "chr:start-end"` (1-based, inclusive).
 | `min_calls_per_read` | `NULL` | Per-read call-count filter (`filter_by_read`) |
 | `min_mods_frac`, `max_mods_frac` | `NULL` | Per-read modified-fraction bounds |
 | `duplex` | `"all"` | Dorado `dx` tag selection: `"duplex"`/`"simplex"` |
-| `x_axis_limits` | `NULL` | X-window `c(min, max)`; all layers pre-filter to it **before packing** (never rely on `coord_cartesian` clipping). Formerly `x_limits` |
+| `x_axis_limits` | `NULL` | X-window `c(min, max)`; all layers pre-filter to it **before packing** (never rely on `coord_cartesian` clipping) |
 
 **Read panel**
 
 | Argument | Default | Meaning / implementation |
 |---|---|---|
-| `show_mod_align` | `TRUE` | Show the reads panel (`FALSE` hides it entirely; formerly `skip_align_plot`, inverted logic — the old name still works via `...` with a warning) |
+| `show_mod_align` | `TRUE` | Show the reads panel (`FALSE` hides it entirely) |
 | `show_read_lines` | `TRUE` | Read backbone lines (`geom_segment` per read) |
 | `read_linewidth`, `read_alpha`, `read_line_type` | `0.7`, `0.55`, `"solid"` | Backbone style |
 | `read_line_color` | `NULL` | Backbone colour override; `NULL` = per-sample palette |
@@ -1004,7 +1004,7 @@ gone (26-9-10), and the sample legend under the figure carries the names.
 | `min_calls` | `0` | Min calls per mod-space position |
 | `max_masked_frac` | `NULL` | Reject a sample window whose masked fraction exceeds this |
 | `ylim` | `NULL` | Frequency panel y-range `c(min, max)` like `plot_bigwig`; `NULL` = 0 to data max, negatives buy headroom. Ticks + labels span the full window including both endpoints (`c(0, 0.6)` prints 0.00 and 0.60); `NULL` rounds the top to 0.1 |
-| `smooth_csv` | `NULL` | Export the smoothed data as CSV (formerly `output_csv`) |
+| `smooth_csv` | `NULL` | Export the smoothed data as CSV |
 
 **Panels**
 
@@ -1013,10 +1013,10 @@ gone (26-9-10), and the sample legend under the figure carries the names.
 | `show_mod_link` | `TRUE` | Mod-space link panel (diagonals from reads to smooth) |
 | `show_raw_stat` | `FALSE` | Raw probability panel: one dot per call (height = ML probability, alpha tracks it) over labelled 0/0.25/0.5/0.75/1 axis ticks; dot colour rides a diverging blue (0) → red (1) ramp so the value reads from colour too (`raw_color` on `panel_raw_prob()` reverts to a flat colour) |
 | `stat_name` | `NULL` | Raw panel y-label (`NULL` = sample name) |
-| `coverage_bams` | `NULL` | Coverage BAM(s); `NULL` = the sample BAMs (so `show_coverage = TRUE` alone is enough). Formerly `plot_coverage` |
+| `coverage_bams` | `NULL` | Coverage BAM(s); `NULL` = the sample BAMs (so `show_coverage = TRUE` alone is enough) |
 | `show_coverage` | `FALSE` | Opt in to the coverage panel (drawn at the bottom of the figure since 26-9-10) |
 | `log_coverage` | `FALSE` | Log-transform coverage |
-| `coverage_nbins` | `500` | Number of coverage bins (`calculate_bam_coverage`); counts bins, not bases (formerly `coverage_binsize`) |
+| `coverage_nbins` | `500` | Number of coverage bins (`calculate_bam_coverage`); counts bins, not bases |
 | `coverage_ylim` | `NULL` | Coverage y-range `c(min, max)`; a single value sets the lower bound and the top follows the data (replaces `coverage_ymin`/`coverage_ymax`). The panel draws a left tick ladder (gridline + tick + label) over the visible range, like the frequency panel |
 | `coverage_linetype`, `coverage_linewidth` | `"solid"`, `0.4` | Coverage line style; colour always follows the sample |
 | `panel_ratios` | `NULL` | Relative panel heights in canonical order (gene, reads, mod-link, raw-stat, smooth, coverage) counting only the panels shown; 0.25 in per unit, gaps fixed. Fewer values than shown panels warns and keeps the defaults. Data-driven defaults render at double height (26-9-10: smooth bands read as thin ribbons at single height); explicit vectors pass through untouched |
@@ -1050,7 +1050,7 @@ CDS, thin UTR — UTR = exon \ CDS via `IRanges::setdiff`)
 | Argument | Default | Meaning / implementation |
 |---|---|---|
 | `bed_file` | `NULL` | BED3+ annotation track (`layer_bed_annotations`), drawn as extra rows inside the gene/BED panel |
-| `bed_label` | `TRUE` | Draw the BED row labels (formerly the inverted `hide_bed_label`) |
+| `bed_label` | `TRUE` | Draw the BED row labels |
 | `highlight_regions` | `NULL` | Regions to shade: a character vector of `"chr:start-end"`/`"start-end"` (or comma-separated in one string), a BED path, or `list(c(s,e),...)` |
 | `highlight_color`, `highlight_alpha` | `"#FFE066"`, `0.25` | Highlight style (colour vector recycled across regions) |
 | `highlight` | `NULL` | Deprecated alias for `highlight_regions` (appended with a warning); named formal only so old scripts do not die on R prefix-matching |
@@ -1081,8 +1081,8 @@ CDS, thin UTR — UTR = exon \ CDS via `IRanges::setdiff`)
 | `width`, `height` | `NULL` | Inches; `NULL` = auto from the region size and panel count (width capped at 16 in so labels keep their size), attached as attributes for `save_plot()` |
 | `theme` | `"classic"` | `bw`/`minimal`/`dark`/`light`/`void`/`nanopre`/`track`/`chrom`; the theme owns the axis line (the locus plot no longer draws its own) |
 | `x_axis_label*`, `x_axis_text*` | see signature | Axis title/tick styling |
-| `x_axis_breaks` | `NULL` | Tick positions (formerly `x_breaks`) |
-| `x_axis_pos` | `"top"` | -style top axis (formerly `x_axis_position`) |
+| `x_axis_breaks` | `NULL` | Tick positions |
+| `x_axis_pos` | `"top"` | -style top axis |
 | `rna_mode` | `FALSE` | RNA naming + exon filtering |
 
 ## bigWig browser — `plot_bigwig()`
@@ -1219,7 +1219,7 @@ p <- plot_bigwig(mouse_bw, region = "chr8:105535000-105650000",
 | `chrom/start/end` or `region` | `NULL` | Region as parts or `"chr:start-end"`; positional string wins |
 | `gene` + `gtf_file` | `NULL` | Resolve region by gene name (`gtf_tag`); `upstream`/`downstream` extend it (ignored when a region is given) |
 | `bw_labels`, `bw_colors` | basenames, Set1 | Track labels/fills |
-| `bw_order` | `NULL` | Signal-track display order by label (top to bottom); formerly `sample_order` |
+| `bw_order` | `NULL` | Signal-track display order by label (top to bottom) |
 | `binSize` | `NULL` | Aggregate to this bin width; `NULL` = finest zoom level |
 | `bw_alpha` | `0.7` | Ribbon transparency |
 | `ylim`, `y_scale` | `NULL`, `"free"` | Y-window clamp; `"fixed"` shares scale |
@@ -1233,7 +1233,7 @@ p <- plot_bigwig(mouse_bw, region = "chr8:105535000-105650000",
 | `show_gene_track`, `gene_track_pos` | `TRUE`, `"bottom"` | Panel on/off and position |
 | `transcript_style`, `transcript_show`, `gene_biotype`, `exclude_genes` | as `plot_locus` | Same gene-model engine; `transcript_show` accepts `transcript_id` too (UCSC RefSeq GTFs carry no `transcript_name`); gene labels auto-fit the row height |
 | `exon_height`, `exon_color`, `exon_color_by`, `exon_color_palette`, `intron_width`, `intron_color`, `intron_linetype`, `arrow_size`, `arrow_color`, `arrow_type`, `arrow_height_ratio`, `utr_height_ratio`, `gene_palette` | as `plot_locus` | Full gene-model styling; `exon_color = NULL` falls back to the `gene_palette` colours |
-| `bed_files`, `bed_labels`, `bed_colors`, `bed_order`, `bed_height`, `bed_space` | `NULL`, basenames, Set1, `NULL`, `0.1`, `0.2` | BED peak tracks below the signals, one slim row per file; `bed_order` lists labels top-to-bottom and colours follow their track; rows sit in a black-framed panel aligned to the signal tracks with labels in the shared left gutter (formerly `bed_color`) |
+| `bed_files`, `bed_labels`, `bed_colors`, `bed_order`, `bed_height`, `bed_space`, `bed_label_colors` | `NULL`, basenames, `"black"`, `NULL`, `0.1`, `0.2`, `"black"` | BED peak tracks below the signals, one slim row per file; `bed_order` lists labels top-to-bottom and colours follow their track; rows sit in a black-framed panel aligned to the signal tracks with labels in the shared left gutter |
 | `link_files`, `link_labels`, `link_colors`, `link_color_col`, `link_palette`, `link_linewidth`, `link_linetype`, `link_arc_height`, `link_space`, `link_order`, `link_arc_orient` | `NULL`, `link1...`, Set1, `"value"`, green-orange, `0.5`, `"solid"`, `0.5`, `0.2`, `NULL`, `"down"` | Chromatin links: file path(s) / data.frame(s), one arc row per input; arcs are normalized half-ellipses with a fixed apex; `link_order` lists labels top-to-bottom and `link_arc_orient` = `"down"` (arch) or `"up"` (valley); a numeric `link_color_col` (BED5 score aliases to `value`) maps arcs onto the `link_palette` gradient |
 | `motif_files`, `motif_labels`, `motif_strand_col`, `motif_height`, `motif_space`, `motif_colors` | `NULL`, basenames, `"strand"`, `0.5`, `0.2`, grey40 | Directional motif tracks: `+` points right and `-` points left; with `motif_strand_col` set and both strands present each file splits into two rows (`+` above `-`, coloured by strand; a named `motif_colors = c("+"=…, "-"=…)` overrides the red/blue default); `motif_strand_col = NULL` keeps one single-colour row per file |
 | `ht_matrix`, `ht_color`, `ht_color_range`, `ht_scale`, `ht_pos` | `NULL`, blue-red, `c(-2,0,2)`, `"row"`, `"right"` | RNA-seq expression heatmap beside the tracks; rows align with `bw_labels`; `read_expr_matrix()` loads tsv/csv |
@@ -1243,11 +1243,11 @@ p <- plot_bigwig(mouse_bw, region = "chr8:105535000-105650000",
 
 | Argument | Default | Meaning / implementation |
 |---|---|---|
-| `bw_ht`, `bw_ht_low`, `bw_ht_high` | `FALSE`, `"#FFF7EC"`, `"#1A1A6B"` | Tile mode (diverges entirely from ribbon mode; formerly `heatmap`/`heatmap_low`/`heatmap_high`) |
+| `bw_ht`, `bw_ht_low`, `bw_ht_high` | `FALSE`, `"#FFF7EC"`, `"#1A1A6B"` | Tile mode (diverges entirely from ribbon mode) |
 | `chr_axis`, `cytoband_file`, `chr_ticklabels_pos` | `"default"`, `NULL`, `"below"` | Chromosome axis strip on top: `"ideogram"` (whole-chromosome cytoband shading, flat-ended p/q arm blocks with centromere tips meeting tip-to-tip, 4-6 Mb ticks, the viewed window in a red frame; needs UCSC cytoBand via `cytoband_file` — the centromere is drawn only when the table carries `acen` rows, so mm10/zebrafish (no `acen`) render as one flat band block with no centromere; `chr_ticklabels_pos` `"above"`/`"below"`/`"none"`). Ignored in grid mode |
 | `back_color`, `back_alpha` | `FALSE`, `0.15` | Alternating per-track shading |
 | `bw_label_pos` | `"strip"` | `"inside"` (in-track, positioned by `bw_label_pos_ratio`) or `"none"`; `bw_label_colors` colours labels (per-track vectors supported) |
-| `show_ylim`, `ylim_pos_ratio` | `TRUE` | Y-range text inside tracks |
+| `show_ylim`, `ylim_pos_ratio` | `TRUE`, `c(0.01, 0.8)` | Y-range text inside tracks |
 | `x_label`, `x_label_pos`, `x_axis_pos`, `x_axis_angle`, `x_axis_breaks` | see signature | Axis chrome; `x_label_pos = "top"` promotes the label to a centred title |
 | `grid` | `FALSE` | Panel grid lines |
 | `bw_space`, `panel_ratio` | `0.5`, `NULL` | Track spacing (cm) and panel heights |
@@ -1373,7 +1373,7 @@ plot_circos_bigwig(c(nc_fwd, nc_rev, treat_fwd, treat_rev),
   gtf_file = mm10_gtf)
 ```
 
-Track labels stack down the centre of the circle in the track colours by default (`bw_label_pos = "center"`); `bw_label_pos = "radial"` moves them to the ring's start angle instead, `"none"` drops them, and `bw_label_colors` decouples label colour from track colour. Gene names stay horizontal and upright outside the ring, each docked at the smallest radius where its whole text box clears the figure: horizontal text near the 3 and 9 o'clock spokes is pushed outward by half its width (a leader tick ties it back to the gene block), while labels near the top and bottom sit close to the ring. Rings normalise to their own maximum so each fills its width, which makes shape comparisons easy but hides absolute differences; `y_scale = "fixed"` rescales every ring by the global maximum instead, and `ylim` caps or windows scores before either (`c(0, 1)` is an authoritative window). For smoother rings switch `ring_type` to `"line"`, and when a track is finer than the plot needs, `binSize` re-aggregates it in bases. The geometry is fully exposed: `inner_radius` anchors the innermost ring, `ring_width` is how far bars may grow outward from each ring's inner edge, and `ring_gap` separates consecutive rings, so a dense stack can be spread with `ring_gap = 0.8` without touching the data. `bw_order` lists ring labels in display order (first = outermost), `show_ylim` (default TRUE) prints each ring's visible y-range left of the spoke, `back_color`/`back_alpha` shade each signal ring's band (off by default), and `base_size` scales all text (the former `gene_label_size`/`label_size` are removed). A ring's geometry is set with `ring_type`/`ring_alpha`/`ring_linewidth` (formerly `circos_*`), and the gene ring with `gene_name`/`gene_ring_show`/`gene_ring_color`/`gene_ring_palette`. Gene fills come from `gene_ring_palette` per gene (or a single `gene_ring_color`), genes narrower than 1.5 percent of the region skip their labels to keep a 37-gene mito genome readable, and UCSC `chrM` coordinates pick up Ensembl `MT` records automatically. Region strings should use the true chromosome span, because bigWig headers can over-declare mito lengths and a query running past the data silently drops to coarser zoom bins.
+Track labels stack down the centre of the circle in the track colours by default (`bw_label_pos = "center"`); `bw_label_pos = "radial"` moves them to the ring's start angle instead, `"none"` drops them, and `bw_label_colors` decouples label colour from track colour. Gene names stay horizontal and upright outside the ring, each docked at the smallest radius where its whole text box clears the figure: horizontal text near the 3 and 9 o'clock spokes is pushed outward by half its width (a leader tick ties it back to the gene block), while labels near the top and bottom sit close to the ring. Rings normalise to their own maximum so each fills its width, which makes shape comparisons easy but hides absolute differences; `y_scale = "fixed"` rescales every ring by the global maximum instead, and `ylim` caps or windows scores before either (`c(0, 1)` is an authoritative window). For smoother rings switch `ring_type` to `"line"`, and when a track is finer than the plot needs, `binSize` re-aggregates it in bases. The geometry is fully exposed: `inner_radius` anchors the innermost ring, `ring_width` is how far bars may grow outward from each ring's inner edge, and `ring_gap` separates consecutive rings, so a dense stack can be spread with `ring_gap = 0.8` without touching the data. `bw_order` lists ring labels in display order (first = outermost), `show_ylim` (default TRUE) prints each ring's visible y-range left of the spoke, `back_color`/`back_alpha` shade each signal ring's band (off by default), and `base_size` scales all text. A ring's geometry is set with `ring_type`/`ring_alpha`/`ring_linewidth`, and the gene ring with `gene_name`/`gene_ring_show`/`gene_ring_color`/`gene_ring_palette`. Gene fills come from `gene_ring_palette` per gene (or a single `gene_ring_color`), genes narrower than 1.5 percent of the region skip their labels to keep a 37-gene mito genome readable, and UCSC `chrM` coordinates pick up Ensembl `MT` records automatically. Region strings should use the true chromosome span, because bigWig headers can over-declare mito lengths and a query running past the data silently drops to coarser zoom bins.
 
 Motif sites marked in a BED file get their own ring innermost, inside every signal ring, which is how a Dam/GATC experiment reads at a glance — the amber ticks sit under the signal and show where the enzyme could act:
 

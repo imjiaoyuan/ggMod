@@ -13,7 +13,7 @@ plot_bigwig(
   downstream = 1000,
   y_scale = c("free", "fixed"),
   ylim = NULL,
-  ylim_pos_ratio = c(0.01, 0.5),
+  ylim_pos_ratio = c(0.01, 0.8),
   bw_labels = NULL,
   bw_colors = NULL,
   bw_order = NULL,
@@ -76,11 +76,11 @@ plot_bigwig(
   ht_pos = c("right", "left"),
   bed_files = NULL,
   bed_labels = NULL,
-  bed_colors = NULL,
+  bed_colors = "black",
   bed_order = NULL,
   bed_height = 0.1,
   bed_space = 0.2,
-  bed_label_colors = NULL,
+  bed_label_colors = "black",
   link_files = NULL,
   link_labels = NULL,
   link_colors = NULL,
@@ -92,14 +92,14 @@ plot_bigwig(
   link_linewidth = 0.5,
   link_arc_orient = "down",
   link_arc_height = 0.5,
-  link_label_colors = NULL,
+  link_label_colors = "black",
   motif_files = NULL,
   motif_labels = NULL,
   motif_colors = NULL,
   motif_height = 0.5,
   motif_space = 0.2,
   motif_strand_col = "strand",
-  motif_label_colors = NULL,
+  motif_label_colors = "black",
   grid = FALSE,
   theme = c("classic", "bw", "minimal", "gray", "dark", "light", "void", "nanopre",
     "track"),
@@ -151,22 +151,20 @@ without extension).}
 \item{bw_colors}{Character vector of fill colours (default: Set1 palette).}
 
 \item{bw_order}{Character vector of signal-track labels in desired display
-order (top to bottom). Formerly \code{sample_order}.}
+order (top to bottom).}
 
 \item{bw_space}{Vertical spacing between signal tracks in cm (default:
-0.5). Formerly \code{track_space}.}
+0.5).}
 
 \item{bw_label_pos}{Track label display mode: \code{"strip"} (facet strip
-text, default), \code{"inside"} (in-track text), or \code{"none"}.
-Formerly \code{label_pos}.}
+text, default), \code{"inside"} (in-track text), or \code{"none"}.}
 
 \item{bw_label_colors}{Track label colour(s) (default: \code{"black"}).
-Recycled over tracks when more than one is given. Formerly
-\code{label_color}.}
+Recycled over tracks when more than one is given.}
 
 \item{bw_label_pos_ratio}{X,Y position as fraction of panel for in-track
 labels (default: \code{c(0.99, 0.8)}). Only used when
-\code{bw_label_pos = "inside"}. Formerly \code{label_pos_ratio}.}
+\code{bw_label_pos = "inside"}.}
 
 \item{bw_alpha}{Fill transparency (default: 0.7).}
 
@@ -187,14 +185,12 @@ or a data.frame with \code{xmin}, \code{xmax} columns (and optional
 \item{highlight_alpha}{Alpha transparency for highlight regions
 (default: 0.25).}
 
-\item{bw_ht}{Render bigwig signal as heatmap tiles instead of filled bars.
-Formerly \code{heatmap}.}
+\item{bw_ht}{Render bigwig signal as heatmap tiles instead of filled bars.}
 
-\item{bw_ht_low}{Low colour for heatmap gradient (formerly
-\code{heatmap_low}).}
+\item{bw_ht_low}{Low colour for heatmap gradient (default: \code{"#FFF7EC"}).}
 
-\item{bw_ht_high}{High colour for heatmap gradient (formerly
-\code{heatmap_high}).}
+\item{bw_ht_high}{High colour for heatmap gradient (default:
+\code{"#1A1A6B"}).}
 
 \item{x_label}{X-axis label (default: chromosome coordinates). When
 \code{x_label_pos = "top"}, promoted to a centred plot title and the
@@ -323,8 +319,7 @@ chromosomes render as one flat band block without a centromere; human
 hg38/hg19 cytobands carry full centromere data.}
 
 \item{chr_ticklabels_pos}{Chromosome-axis tick label position:
-\code{"below"} (default), \code{"above"}, or \code{"none"}. Formerly
-\code{ticklabels_pos}.}
+\code{"below"} (default), \code{"above"}, or \code{"none"}.}
 
 \item{ht_matrix}{Gene expression matrix for a heatmap panel beside the
 signal tracks. Rows (or, failing that, columns) must match
@@ -354,7 +349,9 @@ signal. Each file becomes its own track row.}
 without extension, like \code{bw_labels}).}
 
 \item{bed_colors}{Fill colour(s) for the BED track rectangles, one per BED
-file (default red). Formerly \code{bed_color}.}
+file (default: \code{"black"}), or a single palette name resolved
+through \code{palette_colors()} (\code{"Set1"}, \code{"tab10"},
+\code{"viridis"}, \code{"browser"}, ...) as in \code{\link{plot_bed}}.}
 
 \item{bed_order}{Character vector of \code{bed_labels} in desired
 top-to-bottom display order. \code{NULL} (default) keeps the input order.
@@ -366,8 +363,8 @@ track row (default: 0.1). Shared with \code{\link{plot_bed}}.}
 \item{bed_space}{Vertical gap between BED track rows (default: 0.2),
 analogous to \code{bw_space}.}
 
-\item{bed_label_colors}{Gutter label colour(s) for the BED tracks.
-Defaults to \code{bw_label_colors} (black).}
+\item{bed_label_colors}{Gutter label colour(s) for the BED tracks
+(default: \code{"black"}).}
 
 \item{link_files}{Chromatin loops/links: file path(s), a data.frame with
 \code{start}/\code{end} columns, or a list of such data.frames. Each
@@ -405,8 +402,8 @@ arch/bead shape) or \code{"up"} (valley). See \code{\link{make_link_arcs}}.}
 \item{link_arc_height}{Link arc apex height as a fraction of a track row
 (default: 0.5). Clamped to stay visible.}
 
-\item{link_label_colors}{Gutter label colour(s) for the link tracks.
-Defaults to \code{bw_label_colors} (black).}
+\item{link_label_colors}{Gutter label colour(s) for the link tracks
+(default: \code{"black"}).}
 
 \item{motif_files}{Motif site track(s): file path(s), a data.frame with
 \code{start}/\code{end} (and optionally a strand column), or a list of
@@ -415,8 +412,10 @@ chevrons (\code{+} points right, \code{-} points left). When
 \code{motif_strand_col} is set and both strands occur, each file
 occupies two rows: \code{+} on top, \code{-} below, coloured by strand.}
 
-\item{motif_labels}{Track labels for the motif inputs (default: basenames
-without extension, like \code{bw_labels}).}
+\item{motif_labels}{Track labels for the motif inputs (default: file
+basenames without extension, like \code{bw_labels}; inputs carrying no
+filename, or dropped by the region filter, fall back to \code{"motif1"},
+\code{"motif2"}, ...).}
 
 \item{motif_colors}{Fill colour(s) for the motif chevrons: one per track
 (default grey40), or a named vector \code{c("+"=..., "-"=...)} to colour by
@@ -434,8 +433,8 @@ analogous to \code{bw_space}.}
 Set to \code{NULL} to draw one single-colour row per file (no strand
 split).}
 
-\item{motif_label_colors}{Gutter label colour(s) for the motif tracks.
-Defaults to \code{bw_label_colors} (black).}
+\item{motif_label_colors}{Gutter label colour(s) for the motif tracks
+(default: \code{"black"}).}
 
 \item{grid}{Show panel grid lines? Default \code{FALSE}, so every theme
 (including \code{"bw"}, \code{"gray"}, \code{"light"}) renders a clean

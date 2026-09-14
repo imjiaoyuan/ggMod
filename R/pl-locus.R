@@ -69,8 +69,6 @@
 #' @param max_mods_frac Maximum fraction of modified calls per read.
 #'
 #' @param show_mod_align Show the read alignment panel (default TRUE).
-#'   Formerly \code{skip_align_plot} ( naming, inverted logic).
-#'   The old name still works via \code{...} with a deprecation warning.
 #' @param show_canonical Show canonical (unmodified) marks.
 #' @param show_ambiguous Show between-threshold ("ambiguous") marks as small
 #'   gray dots in the reads panel (default FALSE). Display-only: ambiguous
@@ -347,8 +345,8 @@
 #' @param chr_ticklabels_pos Ideogram tick-label position: `"below"`,
 #'   `"above"`, or `"none".
 #'
-#' @param ... Deprecated alias \code{skip_align_plot} (inverted logic for
-#'   \code{show_mod_align}); any other name is an error.
+#' @param ... Deprecated parameter aliases, resolved with a warning; any
+#'   other name is an error.
 #' @return A ggplot object with attributes `width` and `height`.
 #'
 #' @details

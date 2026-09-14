@@ -8,10 +8,8 @@
 #'
 #' @param bam_files Character vector of BAM file paths with MM/ML tags.
 #' @param region Genomic region in \code{"chr:start-end"} format.
-#' @param bw_labels Sample display labels (default: file basenames). Formerly
-#'   \code{labels}.
-#' @param bw_colors Sample colour vector (default: Set1 palette). Formerly
-#'   \code{colors}.
+#' @param bw_labels Sample display labels (default: file basenames).
+#' @param bw_colors Sample colour vector (default: Set1 palette).
 #' @param mods Modification types to display (e.g. \code{"5mC"}).
 #' @param meth_thresh Modified base probability threshold (0-1).
 #' @param can_thresh Canonical base probability threshold (0-1).
@@ -32,8 +30,8 @@
 #' @param back_alpha Background shading transparency.
 #' @param theme ggplot2 theme name (\code{"bw"}, \code{"minimal"},
 #'   \code{"void"}).
-#' @param width Plot width in inches. Formerly \code{plot_width}.
-#' @param height Plot height in inches. Formerly \code{plot_height}.
+#' @param width Plot width in inches.
+#' @param height Plot height in inches.
 #' @param ... Additional parameters (reserved).
 #'
 #' @return A ggplot object with attributes \code{width} and \code{height}.
@@ -471,11 +469,9 @@ circos_gene_ring_layers <- function(gene_model, r_start, r_end,
 #'   \code{c(lower, upper)} window is authoritative and the rings scale to it.
 #' @param y_scale \code{"free"} (default) normalises each ring to its own
 #'   maximum; \code{"fixed"} scales all rings by the global maximum so heights
-#'   compare across tracks. Formerly \code{shared_scale} (logical).
+#'   compare across tracks.
 #' @param bw_labels Track labels (default: file basenames without extension).
-#'   Formerly \code{labels}.
-#' @param bw_colors Track colours (default: Set1 palette, recycled). Formerly
-#'   \code{colors}.
+#' @param bw_colors Track colours (default: Set1 palette, recycled).
 #' @param bw_order Character vector of \code{bw_labels} in desired ring display
 #'   order (first = outermost ring). Colours follow their label.
 #' @param back_color Background shading colour (\code{NULL} = no background,
@@ -484,22 +480,17 @@ circos_gene_ring_layers <- function(gene_model, r_start, r_end,
 #' @param back_alpha Background shading transparency.
 #' @param bw_label_pos \code{"center"} (stacked down the circle's centre,
 #'   default), \code{"radial"} (at the ring start angle), or \code{"none"}.
-#'   Formerly \code{label_position}.
-#' @param bw_label_colors Label colours (default: the track colours). Formerly
-#'   \code{label_colors}.
+#' @param bw_label_colors Label colours (default: the track colours).
 #' @param binSize Aggregate to bins of this many bases before drawing
 #'   (default: reader's 100 bp binning).
 #' @param show_ylim Show each ring's visible y-range at the ring start angle
 #'   (default TRUE), mirroring \code{\link{plot_bigwig}}.
 #' @param ring_type \code{"histogram"} (filled bars) or \code{"line"}.
-#'   Formerly \code{circos_type} / \code{track_type}.
 #' @param ring_width Radial extent each signal ring may fill.
 #' @param ring_gap Radial gap between consecutive signal rings.
 #' @param inner_radius Radius of the innermost ring's inner edge.
-#' @param ring_alpha Bar/line transparency (default 0.9). Formerly
-#'   \code{circos_alpha} / \code{track_alpha}.
-#' @param ring_linewidth Line width in \code{"line"} mode. Formerly
-#'   \code{circos_linewidth} / \code{track_linewidth}.
+#' @param ring_alpha Bar/line transparency (default 0.9).
+#' @param ring_linewidth Line width in \code{"line"} mode.
 #'
 #' @param gene_name Gene names to keep (default: all in region).
 #' @param gene_label Label gene names outside the ring; genes narrower than
@@ -507,7 +498,7 @@ circos_gene_ring_layers <- function(gene_model, r_start, r_end,
 #' @param gene_ring_color Single fill override for every gene.
 #' @param gene_ring_palette Qualitative palette for per-gene fills.
 #' @param gene_ring_gap Radial gap between the gene ring and the signal stack.
-#' @param gene_ring_width Ring height. Formerly \code{gene_height}.
+#' @param gene_ring_width Ring height.
 #' @param gene_ring_show Draw the gene annotation ring (default TRUE).
 #'
 #' @param bed_files BED file(s) drawn as an innermost annotation ring, the
@@ -527,11 +518,10 @@ circos_gene_ring_layers <- function(gene_model, r_start, r_end,
 #' @param theme ggplot2 theme name (\code{"void"}, \code{"bw"},
 #'   \code{"minimal"}).
 #' @param base_size Base font size for all text.
-#' @param width Plot width in inches. Formerly \code{plot_width}.
-#' @param height Plot height in inches. Formerly \code{plot_height}.
+#' @param width Plot width in inches.
+#' @param height Plot height in inches.
 #'
-#' @param ... Deprecated parameter aliases (e.g. \code{labels},
-#'   \code{colors}, \code{circos_type}), resolved with a warning.
+#' @param ... Deprecated parameter aliases, resolved with a warning.
 #' @return A ggplot object with attributes \code{width} and \code{height}.
 #' @seealso [plot_circos()], [plot_bigwig()], [read_bed_annotations()]
 #' @export

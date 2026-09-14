@@ -82,7 +82,7 @@ otherwise               → "ambiguous"  (gray dots; --no-ambiguous drops them;
 | `--amb-size` | num | — | Ambiguous mark size |
 | `--amb-alpha` | num | 0.5 | Ambiguous mark transparency |
 | `--mod-link` / `--no-mod-link` | flag | on | Mod-space link panel |
-| `--show-mod-align` / `--no-mod-align` | flag | on | Read alignment panel (`--skip-align-plot` deprecated, inverted) |
+| `--show-mod-align` / `--no-mod-align` | flag | on | Read alignment panel |
 | `--heatmap` / `--no-heatmap` | flag | off | Smoothed heatmap mode |
 | `--coverage-bams` | str | sample BAMs | BAM path(s) for the coverage track |
 | `--show-coverage` | flag | off | Draw the coverage panel (bottom of the figure) |

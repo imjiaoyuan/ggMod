@@ -23,8 +23,10 @@ plot_motif(
 data.frames. 4-column BED files (\code{chr start end strand}) are read
 directly.}
 
-\item{motif_labels}{Track labels for the motif inputs (default: basenames
-without extension, like \code{plot_bigwig}).}
+\item{motif_labels}{Track labels for the motif inputs (default: file
+basenames without extension, like \code{plot_bigwig}; inputs carrying no
+filename, or dropped by the region filter, fall back to \code{"motif1"},
+\code{"motif2"}, ...).}
 
 \item{motif_colors}{Marker colours: a named vector like
 \code{c("+"="red","-"="blue")} colours by strand, otherwise one colour per
