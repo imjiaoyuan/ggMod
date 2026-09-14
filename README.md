@@ -1178,9 +1178,9 @@ inward-pointing centromere-red tips meeting tip-to-tip at the centromere,
 and italic p/q letters on the side opposite the Mb tick labels make the
 viewed window's arm readable at a glance; the window itself is marked by a
 red frame, kept at a minimum visible width so even a few-kb view stays a
-box on a 100+ Mb chromosome. Acrocentric assemblies whose cytoband table
-carries no `acen` rows (mm10, zebrafish) render as a single flat-capped
-q-arm block with the centromere as a solid band at its left tip. An
+box on a 100+ Mb chromosome. The centromere comes from the assembly's own
+`acen` bands; a table without them (mm10, zebrafish) simply has none to
+place and renders as one flat band block. An
 ideogram without a cytoband file, or for a chromosome that has no bands
 (chrM), draws no strip and warns; grid mode ignores the axis entirely:
 
@@ -1244,7 +1244,7 @@ p <- plot_bigwig(mouse_bw, region = "chr8:105535000-105650000",
 | Argument | Default | Meaning / implementation |
 |---|---|---|
 | `bw_ht`, `bw_ht_low`, `bw_ht_high` | `FALSE`, `"#FFF7EC"`, `"#1A1A6B"` | Tile mode (diverges entirely from ribbon mode; formerly `heatmap`/`heatmap_low`/`heatmap_high`) |
-| `chr_axis`, `cytoband_file`, `chr_ticklabels_pos` | `"default"`, `NULL`, `"below"` | Chromosome axis strip on top: `"ideogram"` (whole-chromosome cytoband shading, flat-ended p/q arm blocks with centromere tips meeting tip-to-tip, 4-6 Mb ticks, the viewed window in a red frame; needs UCSC cytoBand via `cytoband_file` — mm10/zebrafish ship no `acen` rows, so those chromosomes render as one flat-capped q-arm block with a solid centromere band at the left tip; `chr_ticklabels_pos` `"above"`/`"below"`/`"none"`). Ignored in grid mode |
+| `chr_axis`, `cytoband_file`, `chr_ticklabels_pos` | `"default"`, `NULL`, `"below"` | Chromosome axis strip on top: `"ideogram"` (whole-chromosome cytoband shading, flat-ended p/q arm blocks with centromere tips meeting tip-to-tip, 4-6 Mb ticks, the viewed window in a red frame; needs UCSC cytoBand via `cytoband_file` — the centromere is drawn only when the table carries `acen` rows, so mm10/zebrafish (no `acen`) render as one flat band block with no centromere; `chr_ticklabels_pos` `"above"`/`"below"`/`"none"`). Ignored in grid mode |
 | `back_color`, `back_alpha` | `FALSE`, `0.15` | Alternating per-track shading |
 | `bw_label_pos` | `"strip"` | `"inside"` (in-track, positioned by `bw_label_pos_ratio`) or `"none"`; `bw_label_colors` colours labels (per-track vectors supported) |
 | `show_ylim`, `ylim_pos_ratio` | `TRUE` | Y-range text inside tracks |

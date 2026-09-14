@@ -37,10 +37,9 @@ cytoband_colors <- function(stains) {
 #' (\code{acen}) bands, renders the p and q arms as two flat-ended blocks
 #' whose inner edges taper into inward-pointing centromere-red tips meeting
 #' at the centromere, with italic p/q letters on the side opposite the ticks
-#' so the viewed window's arm is readable at a glance (assemblies without
-#' acen rows, e.g. mm10 and zebrafish, are acrocentric and render as a single
-#' flat-capped q-arm block with the centromere as a solid band at its left
-#' tip). The axis spans the WHOLE chromosome and the viewed
+#' so the viewed window's arm is readable at a glance. Assemblies whose
+#' cytoBand table carries no \code{acen} rows (mm10, zebrafish) have no
+#' centromere to place and render as one flat block. The axis spans the WHOLE chromosome and the viewed
 #' window is marked with a red frame (kept at a minimum visible width so
 #' narrow windows stay a box, not a hairline). Mb ticks with labels render
 #' below or above the bar per \code{chr_ticklabels_pos}; \code{"none"} draws
@@ -82,61 +81,7 @@ build_chr_axis_panel <- function(start, end,
                     cytoband$end > axis_start & cytoband$start <= axis_end, ,
                     drop = FALSE]
   if (nrow(bands) == 0L && !has_cen) return(NULL)
-  # Acrocentric / telocentric assemblies (mouse mm10, zebrafish) ship a
-  # q-arm-only cytoband table with no acen rows, because their centromere sits
-  # flush against the chromosome start. Synthesise a narrow band there so the
-  # centromere is still drawn instead of silently vanishing (mm10 cytoBand has
-  # 403 bands, all q*, and zero acen - UCSC simply omits it).
-  acrocentric <- FALSE
-  if (!has_cen && nrow(bands) > 0L && all(substr(bands$name, 1, 1) == "q")) {
-    acrocentric <- TRUE
-    cen_w <- max(0.006 * axis_span, min(bands$end[1] - bands$start[1],
-                                        0.02 * axis_span))
-    cen <- data.frame(chrom = bands$chrom[1], start = axis_start,
-                      end = axis_start + cen_w, name = "acen",
-                      gieStain = "acen", stringsAsFactors = FALSE)
-    has_cen <- TRUE
-  }
-  if (acrocentric) {
-    # Acrocentric assembly (mm10, zebrafish): no acen rows, one q arm. The
-    # chromosome is a single flat-capped bar whose centromere sits at its left
-    # tip, drawn as a solid band there. The inward p/q tips used for two-arm
-    # chromosomes would land *inside* the arm and leave the first cytoband
-    # hanging outside the outline.
-    acen_x1 <- axis_start + cen_w
-    if (nrow(bands) > 0L) {
-      bands$xmin <- pmax(bands$start, acen_x1)
-      bands$xmax <- pmin(bands$end, axis_end)
-      bands <- bands[bands$xmax > bands$xmin, , drop = FALSE]
-      if (nrow(bands) > 0L) {
-        bands$fill <- cytoband_colors(bands$gieStain)
-        p <- p +
-          ggplot2::geom_rect(
-            data = bands,
-            ggplot2::aes(xmin = .data$xmin, xmax = .data$xmax,
-                         ymin = bar_b, ymax = bar_t),
-            fill = bands$fill, color = NA)
-      }
-    }
-    p <- p +
-      ggplot2::annotate("rect",
-        xmin = axis_start, xmax = axis_end,
-        ymin = bar_b, ymax = bar_t,
-        fill = NA, color = "#555555", linewidth = 0.4) +
-      ggplot2::annotate("rect",
-        xmin = axis_start, xmax = acen_x1,
-        ymin = bar_b, ymax = bar_t,
-        fill = cytoband_colors("acen"), color = "#555555", linewidth = 0.4)
-    # Only the q letter: there is no short arm to label
-    if (chr_ticklabels_pos != "none") {
-      lab_y <- if (chr_ticklabels_pos == "below") bar_t + 0.16 else bar_b - 0.16
-      lab_sz <- base_size / ggplot2::.pt * 0.9
-      if (axis_end - acen_x1 > 0.06 * axis_span)
-        p <- p + ggplot2::annotate("text", x = (acen_x1 + axis_end) / 2,
-          y = lab_y, label = "q", size = lab_sz, color = "#666666",
-          fontface = "italic")
-    }
-  } else if (has_cen) {
+  if (has_cen) {
     cs <- min(cen$start); ce <- max(cen$end)
     cen_x <- (cs + ce) / 2
     # Two-block chromosome: flat telomere ends, inner edges tapering into
@@ -206,8 +151,10 @@ build_chr_axis_panel <- function(start, end,
           fontface = "italic")
     }
   } else {
-    # No centromere data at all (cytoBand without acen and without a clean
-    # q-only naming): a single flat block
+    # No acen rows in the table at all (mm10 and zebrafish cytoBand tables are
+    # q-only, UCSC simply omits the centromere): one flat block, no centromere.
+    # Nothing is synthesised - an invented band would put a structure on the
+    # axis that the assembly data does not actually have.
     if (nrow(bands) > 0L) {
       bands$xmin <- pmax(bands$start, axis_start)
       bands$xmax <- pmin(bands$end, axis_end)
@@ -508,14 +455,13 @@ normalize_ylim_windows <- function(ylim, bw_labels, what = "ylim") {
 #'   panel order. Set \code{exon_color} directly to override.
 #' @param chr_axis Chromosome axis strip on top of the stack:
 #'   \code{"default"} (none) or \code{"ideogram"} (whole-chromosome strip
-#'   with the viewed window highlighted in a red frame; acrocentric
-#'   assemblies without acen bands get a solid centromere band at the left
-#'   tip; requires
+#'   with the viewed window highlighted in a red frame, and a centromere
+#'   when the assembly's \code{acen} bands provide one; requires
 #'   \code{cytoband_file}). Not supported in grid mode.
 #' @param cytoband_file UCSC \code{cytoBand.txt(.gz)} path for
 #'   \code{chr_axis = "ideogram"} (see \code{\link{read_cytoband}}).
 #'   Note: the mouse mm10 cytoBand ships no \code{acen} rows, so its
-#'   chromosomes render as one q-arm block without a centromere; human
+#'   chromosomes render as one flat band block without a centromere; human
 #'   hg38/hg19 cytobands carry full centromere data.
 #' @param chr_ticklabels_pos Chromosome-axis tick label position:
 #'   \code{"below"} (default), \code{"above"}, or \code{"none"}. Formerly

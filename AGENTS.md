@@ -261,8 +261,8 @@ limitsize = FALSE)`. Multi-panel composition via `patchwork`; QC composites via
   keep independent scales); acen bands split it into flat-ended p/q blocks whose inner edges
   taper into centromere-red tips meeting at the centromere, with italic p/q letters opposite the
   ticks (`chr_ticklabels_pos` below/above/none), a 4-6-tick Mb axis, and the viewed window in a
-  red frame with a minimum visible width (mm10's cytoBand ships no acen rows → one flat-capped q
-  block capped by a solid centromere band at the left tip, no p/q tips). Without a cytoband file
+  red frame with a minimum visible width (mm10's cytoBand ships no acen rows, so nothing is drawn
+  there — no synthesised centromere). Without a cytoband file
   / bandless chrom it draws nothing with a warning; grid mode ignores the axis. Track stacking is
   bottom-up by default: `bw_order` (was `sample_order`), `bed_order` and `link_order` each take a
   label vector to set top-to-bottom display order — colours are matched to labels by NAME before

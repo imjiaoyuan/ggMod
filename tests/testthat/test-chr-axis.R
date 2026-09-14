@@ -91,10 +91,11 @@ test_that("ideogram splits p/q arms at the centromere with a red frame", {
   expect_false(acen_drawn)
 })
 
-test_that("acrocentric cytobands cap the left tip with a solid centromere", {
-  # mm10/zebrafish style table: q-only names, no acen row -> the chromosome is
-  # one flat-capped arm with the centromere band at its left tip, and every
-  # band rect stays inside the outline
+test_that("tables without acen rows draw no centromere at all", {
+  # mm10/zebrafish style table: q-only names, no acen row. UCSC simply omits
+  # the centromere there, so the strip must stay one flat block - no invented
+  # acen band, and no p/q arm letters (there is no acen boundary to label
+  # against).
   path <- file.path(tempdir(), "cytoBand_acro.txt.gz")
   con <- gzfile(path, "wt")
   writeLines(c(
@@ -106,22 +107,22 @@ test_that("acrocentric cytobands cap the left tip with a solid centromere", {
   close(con)
   cb <- read_cytoband(path, "chr1")
   p <- build_chr_axis_panel(start = 6e6, end = 7e6, cytoband = cb)
-  # no p/q tip polygons, and exactly one acen-coloured band rect layer
+  # no p/q tip polygons and no acen-coloured rect: only the band fills plus
+  # the outline and window frame
   expect_false(any(vapply(p$layers, function(l)
     inherits(l$geom, "GeomPolygon"), logical(1))))
   rects <- Filter(function(l) inherits(l$geom, "GeomRect"), p$layers)
   acen_rect <- vapply(rects, function(l)
     identical(l$aes_params$fill, cytoband_colors("acen")), logical(1))
-  expect_equal(sum(acen_rect), 1L)
-  # band rects never start left of the centromere band
+  expect_false(any(acen_rect))
+  # every band keeps its full data extent, none gets clipped away
   band_data <- Filter(function(l) "gieStain" %in% names(l$data), rects)[[1]]$data
-  axis_end <- max(cb$end)
-  expect_true(all(band_data$xmin >= 0.006 * axis_end))
-  # q letter only
+  expect_equal(nrow(band_data), nrow(cb))
+  expect_equal(min(band_data$xmin), min(cb$start))
+  # no arm letters
   labels <- unlist(lapply(ggplot2::ggplot_build(p)$data,
                           function(d) if ("label" %in% names(d)) d$label else NULL))
-  expect_true("q" %in% labels)
-  expect_false("p" %in% labels)
+  expect_false(any(c("p", "q") %in% labels))
 })
 
 test_that("plot_bigwig wires the chr panel with guards", {

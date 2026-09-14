@@ -312,15 +312,14 @@ panel order. Set \code{exon_color} directly to override.}
 
 \item{chr_axis}{Chromosome axis strip on top of the stack:
 \code{"default"} (none) or \code{"ideogram"} (whole-chromosome strip
-with the viewed window highlighted in a red frame; acrocentric
-assemblies without acen bands get a solid centromere band at the left
-tip; requires
+with the viewed window highlighted in a red frame, and a centromere
+when the assembly's \code{acen} bands provide one; requires
 \code{cytoband_file}). Not supported in grid mode.}
 
 \item{cytoband_file}{UCSC \code{cytoBand.txt(.gz)} path for
 \code{chr_axis = "ideogram"} (see \code{\link{read_cytoband}}).
 Note: the mouse mm10 cytoBand ships no \code{acen} rows, so its
-chromosomes render as one q-arm block without a centromere; human
+chromosomes render as one flat band block without a centromere; human
 hg38/hg19 cytobands carry full centromere data.}
 
 \item{chr_ticklabels_pos}{Chromosome-axis tick label position:
