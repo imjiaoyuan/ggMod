@@ -46,7 +46,9 @@ make_ct_chunk <- function(seqs, mds, starts = rep(100L, length(seqs)),
 test_that("CT calls are restricted to reference CpG dinucleotides", {
   # perfect-match read: C at the CpG -> modified
   # T at the CpG (MD \"2C2\", i.e. the reference there is C) -> canonical
-  # G at the CpG (SNP/error, MD \"2C2\") -> not a bisulfite signal, skipped
+  # G at the CpG (SNP/error, MD \"2C2\") -> not a bisulfite signal, skipped.
+  # The reverse-flag read carries no conversion either way, so it is read as
+  # top-strand (the flag says nothing about bisulfite strand).
   chunk <- make_ct_chunk(
     seqs  = c("TACGC", "TATGC", "TAGGC"),
     mds   = c("5", "2C2", "2C2"),
@@ -59,6 +61,28 @@ test_that("CT calls are restricted to reference CpG dinucleotides", {
   expect_equal(res$probability[res$call == "modified"], 1, tolerance = 1e-3)
   expect_lt(res$probability[res$call == "canonical"], 0.01)
   expect_equal(res$read_pos[res$call == "modified"], 3L)
+  expect_true(all(res$strand == "+"))
+})
+
+test_that("bottom-strand molecules are called on their own CpG cytosine", {
+  # ref T A C G C: a molecule whose conversions run G -> A carries the
+  # bottom-strand cytosine paired with the reference G at 103. Reading A there
+  # means that cytosine is unmethylated, so the call is canonical and lands on
+  # 103 (strand "-") — not on the reference C at 102, which this molecule never
+  # converts.
+  chunk <- make_ct_chunk(seqs = "TACAC", mds = "3G1")
+  res <- parse_ct_bam_chunk(chunk)
+  expect_equal(nrow(res), 1)
+  expect_equal(res$pos, 103L)
+  expect_equal(res$strand, "-")
+  expect_equal(res$call, "canonical")
+  expect_equal(res$read_pos, 4L)
+
+  # The same molecule read G at 103 (methylated bottom-strand cytosine) has no
+  # conversion at all, so it is indistinguishable from a top-strand read: the
+  # call is modified either way, only its coordinate follows the tie-break.
+  res_m <- parse_ct_bam_chunk(make_ct_chunk(seqs = "TACGC", mds = "5"))
+  expect_equal(res_m$call, "modified")
 })
 
 test_that("a read C followed by G is not a call unless the reference is a CpG", {
@@ -135,7 +159,7 @@ ref_bases_from_md <- function(cigar, md, seq, ref_start) {
   stats::setNames(out_b, as.character(out_r))
 }
 
-test_that("read_ct_bam calls sit on reference CpG dinucleotides", {
+test_that("read_ct_bam calls sit on a reference CpG cytosine", {
   skip_if_not(file.exists(CT_BAM), "test/human DNA BAM not available")
   d <- read_ct_bam(CT_BAM, chroms = "chr12", max_reads = 2000, verbose = FALSE)
   skip_if(nrow(d) == 0, "no CT calls")
@@ -146,21 +170,26 @@ test_that("read_ct_bam calls sit on reference CpG dinucleotides", {
     what = c("qname", "flag", "pos", "cigar", "seq"), tag = "MD",
     which = GenomicRanges::GRanges("chr12", IRanges::IRanges(6517169, 6555718))
   ))[[1]]
-  # A qname can have two alignment records (pair mates, opposite strands), so
-  # match on read name *and* strand.
-  key <- paste(as.character(ch$qname),
-               ifelse(bitwAnd(ch$flag, 0x10L) != 0L, "-", "+"))
-  first <- match(paste(d$read_id, d$strand), key)
-  ok <- !is.na(first) & !is.na(ch$tag$MD[first])
-  calls <- d[ok, ]; first <- first[ok]
-  at_cpg <- vapply(seq_len(nrow(calls)), function(k) {
-    i <- first[k]
-    rb <- ref_bases_from_md(as.character(ch$cigar[i]), ch$tag$MD[i],
-                            as.character(ch$seq[i]), ch$pos[i])
-    p <- as.character(calls$pos[k])
-    if (!(p %in% names(rb))) return(FALSE)
-    idx <- match(p, names(rb))
-    idx < length(rb) && rb[idx] == "C" && rb[idx + 1L] == "G"
+  # A qname usually has two alignment records (pair mates); a call is valid when
+  # one of them puts a CpG cytosine at that position — the reference C of the
+  # dinucleotide for a "+" call, the complementary G's position for "-".
+  cands <- split(seq_along(ch$qname), as.character(ch$qname))
+  at_cpg <- vapply(seq_len(nrow(d)), function(k) {
+    idxs <- cands[[as.character(d$read_id[k])]]
+    if (is.null(idxs)) return(FALSE)
+    p <- d$pos[k]; st <- d$strand[k]
+    any(vapply(idxs, function(i) {
+      if (is.na(ch$tag$MD[i])) return(FALSE)
+      rb <- ref_bases_from_md(as.character(ch$cigar[i]), ch$tag$MD[i],
+                              as.character(ch$seq[i]), ch$pos[i])
+      j <- match(as.character(p), names(rb))
+      if (is.na(j)) return(FALSE)
+      rp <- as.integer(names(rb))
+      if (st == "+")
+        j < length(rb) && rp[j + 1L] == p + 1L && rb[j] == "C" && rb[j + 1L] == "G"
+      else
+        j > 1L && rp[j - 1L] == p - 1L && rb[j] == "G" && rb[j - 1L] == "C"
+    }, logical(1)))
   }, logical(1))
   expect_gt(mean(at_cpg), 0.99)
 })

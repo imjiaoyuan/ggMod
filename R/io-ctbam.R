@@ -1,12 +1,22 @@
 #' Parse C/T substitution methylation from a scanBam chunk
 #'
-#' The cytosine is located from the **reference** — the aligned reference base
+#' The cytosines are located from the **reference** — the aligned reference base
 #' must be `C` with a reference `G` immediately 3' of it (an MD tag is decoded
-#' against the CIGAR for this, exactly as its `bs_parse_mm()` uses
-#' pysam's `get_aligned_pairs(with_seq = TRUE)`) — and the methylation state is
-#' read off the query base: `C` = modified, `T` = canonical, anything else
-#' (SNP or error) is skipped. Reads without an MD tag yield no calls, matching
-#' .
+#' against the CIGAR for this, the equivalent of its `bs_parse_mm()`
+#' with pysam's `get_aligned_pairs(with_seq = TRUE)`) — and the methylation
+#' state is read off the query base of the cytosine the molecule actually
+#' carries. Conversion hits the cytosines on the read's own strand, so the two
+#' molecule classes are read differently: a top-strand molecule carries its
+#' cytosine at the reference `C` (`C` = modified, `T` = canonical), a
+#' bottom-strand molecule at the complementary cytosine paired with the
+#' reference `G` (`G` = modified, `A` = canonical). Which class a read belongs
+#' to is decided once per read from the direction its conversions run
+#' (reference `C`->`T` vs reference `G`->`A`) — reading the reference `C` for
+#' every read would call every bottom-strand molecule "modified", pushing
+#' unmethylated CpG islands to ~0.5. Calls land on the cytosine they describe,
+#' so a CpG contributes calls at its `C` (`strand = "+"`) and at its `G`
+#' (`strand = "-"`). Reads without an MD tag yield no calls; query bases other
+#' than the two expected ones (SNP or sequencing error) are skipped.
 #'
 #' @param chunk A list from Rsamtools::scanBam()
 #' @param meth_thresh Modified base probability threshold (default: 0.8)
@@ -15,6 +25,8 @@
 #' @param mds Optional character vector of MD tags, one per read. `NULL` (the
 #'   default) takes `chunk$tag$MD`.
 #' @return A data.frame with columns: id, pos, call, mod_name, probability,
+#'   mod_code, strand (the called cytosine's strand), read_pos (1-based query
+#'   position of that cytosine).
 #' @keywords internal
 parse_ct_bam_chunk <- function(chunk, meth_thresh = 0.8, can_thresh = 0.8,
                                min_qual = 0, mds = NULL) {
@@ -77,12 +89,17 @@ parse_ct_bam_chunk <- function(chunk, meth_thresh = 0.8, can_thresh = 0.8,
 #'
 #' Reads a BAM file generated from bisulfite-converted sequencing (WGBS,
 #' EM-seq, etc.) and infers 5mC methylation status from C-to-T conversion
-#' patterns. No MM/ML tags are required — methylated and unmethylated cytosines
-#' are told apart by the query base at **reference** CpG dinucleotides (located
-#' via the MD tag against the CIGAR, as  does). Reads without an MD
-#' tag are skipped: without it a reference CpG cannot be identified, and
-#' treating any read C-followed-by-G as a CpG would count the (common)
-#' unmethylated TpG context as data.
+#' patterns. No MM/ML tags are required — the cytosines are located at
+#' **reference** CpG dinucleotides (MD tag against the CIGAR, as 
+#' does) and each molecule is scored on the cytosine it actually carries:
+#' top-strand molecules at the reference `C` (`C` = methylated, `T` =
+#' converted), bottom-strand molecules at the complementary cytosine paired
+#' with the reference `G` (`G` = methylated, `A` = converted). The molecule
+#' class is decided per read from its conversion direction, so both strands
+#' contribute calls and neither is misread as permanently methylated.
+#' Reads without an MD tag are skipped: without it a reference CpG cannot be
+#' identified, and treating any read C-followed-by-G as a CpG would count the
+#' (common) unmethylated TpG context as data.
 #'
 #' @param bam_path Path to the indexed BAM file (.bam + .bai required).
 #' @param chroms Chromosomes to include (NULL = all).
@@ -92,8 +109,8 @@ parse_ct_bam_chunk <- function(chunk, meth_thresh = 0.8, can_thresh = 0.8,
 #' @param min_qual Minimum base quality score (default: 0, no filter).
 #' @param keep_ambiguous If TRUE, also keep ambiguous calls (default: FALSE).
 #' @param verbose Print progress information.
-#' @return A data.frame with columns: read_id, chr, pos, strand, mod_code,
-#'   mod_name, probability, read_pos, call.
+#' @return A data.frame with columns: read_id, chr, pos, strand (the called
+#'   cytosine's strand), mod_code, mod_name, probability, read_pos, call.
 #' @export
 read_ct_bam <- function(bam_path, chroms = NULL, max_reads = NULL,
                          meth_thresh = 0.8, can_thresh = 0.8,

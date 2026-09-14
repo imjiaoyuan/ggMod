@@ -496,8 +496,9 @@ smooth_np: first 5 raw   0.04  0.12 -0.07 -0.39  0.12
 
 `slide_window()` runs the window over a call-code table (modified = +1,
 canonical = −1) producing per-window fractions — this is the engine behind
-`plot_locus()`'s smoothed panel, where `smooth_window_size = NULL` triggers
-`auto_smooth_window_size()` (scales with the number of mod-space positions).
+`plot_locus()`'s smoothed panel, whose default `smooth_window_size = NULL`
+auto-scales via `auto_smooth_window_size()` (0.0167 × the number of mod-space
+positions + 18, as  auto-sets its `--smoothwindowsize`).
 `mask_meth_frac()` blanks low-coverage values:
 
 ```r
@@ -897,7 +898,12 @@ p <- plot_locus(bam, region, mods = "5mC", labels = "MCF7",
 
 ![locus-phased](docs/assets/locus-phased.webp)
 
-C/T substitution BAMs go through `ctbam_files` (EM-seq/WGBS, no MM/ML):
+C/T substitution BAMs go through `ctbam_files` (EM-seq/WGBS, no MM/ML). The
+cytosines come from the reference (MD tag), and each read is scored on the
+cytosine its own strand carries — reference `C` for top-strand molecules
+(`C`/`T`), the complementary cytosine paired with the reference `G` for
+bottom-strand ones (`G`/`A`) — so both strands contribute calls and an
+unmethylated CpG island is not read as half methylated:
 
 ```r
 p <- plot_locus(ctbam_files = "NA12878.EMSEQ.GAPDH.bam",
@@ -995,7 +1001,7 @@ gone (26-9-10), and the sample legend under the figure carries the names.
 |---|---|---|
 | `show_smoothed` | `TRUE` | Draw the smoothed fraction panel |
 | `show_heatmap` | `FALSE` | Tile heatmap instead of lines |
-| `smooth_window_size` | `500` | Main smoothing-strength knob: window in mod-space positions (bp bin width on the bedMethyl path); smoothing skips when the window reaches the data length. Jittery curve: double this first; sparse mods (6mA) want 200-500; `NULL` = `auto_smooth_window_size()` (was 100 before 26-9-10) |
+| `smooth_window_size` | `NULL` (auto) | Main smoothing-strength knob: window in mod-space positions (bp bin width on the bedMethyl path); `NULL` = `auto_smooth_window_size()` = `0.0167 * sites + 18` (forced even), the same auto rule  uses, so the window is a fixed fraction of the called sites rather than a fixed genomic span; smoothing skips when the window reaches the data length. Jittery curve: double this first; sparse mods (6mA) want 200-500, dense CpG tracks ~30-60 |
 | `smooth_window_step` | `1` | Spacing of window centres (point density only, never smoothing strength); `size/2` = 50% overlap, `size` = non-overlapping |
 | `smooth_func` | `"hanning"` | Kernel convolved over the per-window `mod/(mod+can)` fractions: `hamming`/`bartlett`/`blackman`/`flat` (moving average, closest to its single-stage equal-weight average) |
 | `smooth_alpha`, `smooth_linewidth` | `1`, `1` | Line style |

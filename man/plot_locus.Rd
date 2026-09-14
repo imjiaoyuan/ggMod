@@ -24,7 +24,7 @@ plot_locus(
   ylim = NULL,
   show_gene = TRUE,
   gtf_file = NULL,
-  smooth_window_size = 500,
+  smooth_window_size = NULL,
   smooth_window_step = 1,
   smooth_func = c("hanning", "hamming", "bartlett", "blackman", "flat"),
   show_canonical = TRUE,
@@ -243,18 +243,25 @@ Values outside the range are clamped flat.}
 
 \item{gtf_file}{Path to GTF/GFF annotation file (auto-indexed with tabix).}
 
-\item{smooth_window_size}{Smoothing window size (default 500): the main
-smoothing-strength knob. On the BAM/extract paths the unit is mod-space
-positions (called sites), on the bedMethyl path it is a bp bin width.
-Smoothing is skipped when the window reaches the data length. If the
-curve looks jittery, double this before touching anything else; sparse
-mods (e.g. 6mA) typically want 200-500. `NULL` switches to
-[auto_smooth_window_size()] (scales with the number of called sites).}
+\item{smooth_window_size}{Smoothing window size: the main
+smoothing-strength knob, counted in **called sites** (mod-space
+positions) on the BAM/extract paths — a window of 500 therefore averages
+500 called positions whether they are 200 bp or 20 kb apart, as
+its mod-space `slide_window()` does. On the bedMethyl path it
+is a bp bin width instead. `NULL` (default) auto-scales with the data on
+both paths ([auto_smooth_window_size()]: `0.0167 * sites + 18`, forced
+even — the same rule  auto-sets its `--smoothwindowsize`
+with), which keeps the window a fixed fraction of the called sites
+instead of a fixed genomic span. Smoothing is skipped when the window
+reaches the data length. If the curve looks jittery, double this before
+touching anything else; sparse mods (e.g. 6mA) typically want 200-500, a
+dense CpG track ~30-60.}
 
-\item{smooth_window_step}{Sliding window step: spacing of window centres.
-Only affects point density (and cost), never smoothing strength.
-1 (default) evaluates every position; `size/2` gives 50% overlap and half
-the points; `size` makes windows non-overlapping (cheapest on wide regions).}
+\item{smooth_window_step}{Sliding window step: spacing of window centres in
+called sites. Only affects point density (and cost), never smoothing
+strength. 1 (default) evaluates every called site; `size/2` gives 50%
+overlap and half the points; `size` makes windows non-overlapping
+(cheapest on wide regions).}
 
 \item{smooth_func}{Window kernel (default `"hanning"`): a two-stage
 smoother — each window's raw frequency is `modified / (modified +
@@ -294,9 +301,7 @@ meaningless and DNA-only).}
 \item{show_heatmap}{When \code{TRUE}, render smoothed panel as heatmap
 (geom_tile) instead of line plot. Each sample gets a horizontal strip.}
 
-\item{show_mod_align}{Show the read alignment panel (default TRUE).
-Formerly \code{skip_align_plot} ( naming, inverted logic).
-The old name still works via \code{...} with a deprecation warning.}
+\item{show_mod_align}{Show the read alignment panel (default TRUE).}
 
 \item{show_coverage}{Draw the coverage panel (default FALSE — opt in, like
  `-c`). With BAM input, coverage defaults to one line per
@@ -613,8 +618,8 @@ override).}
 calls inside annotated exons (default). `FALSE` disables the mark
 filter; the gene track is drawn from the GTF either way.}
 
-\item{...}{Deprecated alias \code{skip_align_plot} (inverted logic for
-\code{show_mod_align}); any other name is an error.}
+\item{...}{Deprecated parameter aliases, resolved with a warning; any
+other name is an error.}
 }
 \value{
 A ggplot object with attributes `width` and `height`.

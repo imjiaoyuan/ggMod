@@ -400,7 +400,7 @@ over chr16 Sst (`chr16:23884573-23895958`); extract files are ~300 MB gz, stream
 TD="test/human/dna_bam"
 GTF="test/human/gtf/Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz"
 BAM="$TD/MCF7_ATCC.modification_tags.caps_MM_ML.bam"   # only caps_MM_ML has usable MM/ML tags
-CT="$TD/NA12878.EMSEQ.GAPDH.bam"                       # C/T-substitution sample (calls at ref CpGs; region chr12:6517169-6555718, ~78% methylated)
+CT="$TD/NA12878.EMSEQ.GAPDH.bam"                       # C/T-substitution sample (per-strand calls at ref CpGs; region chr12:6517169-6555718, ~57% methylated overall, ~95% outside / ~0% inside the GAPDH CGI at 6532-6540k)
 BED="test/human/bed/MCF7.example.segments.bed"
 REGION="chr19:56172382-56187168"
 ```

@@ -52,13 +52,16 @@ smooth_np <- function(x, window_len, window = c(
 #'
 #' @param meth_table data.frame with columns: orig_loc (genomic position),
 #' @param sample_id Sample name
-#' @param width Window width in mod-space units
-#' @param step Step size in mod-space units
+#' @param width Window width in `loc_col` units
+#' @param step Step size in `loc_col` units
 #' @param call_col Name of column containing call codes (default: "call_code")
-#' @return Named numeric vector: mod-space position -> meth fraction
+#' @param loc_col Column holding the window coordinate (default "orig_loc").
+#'   Pass `"mod_space"` to count the window in called sites — the unit the
+#'   window size comes from — instead of genomic bases.
+#' @return Named numeric vector: window centre -> meth fraction
 #' @export
 slide_window <- function(meth_table, sample_id, width = 20, step = 2,
-                         call_col = "call_code") {
+                         call_col = "call_code", loc_col = "orig_loc") {
   if (nrow(meth_table) == 0) {
     return(numeric(0))
   }
@@ -68,7 +71,7 @@ slide_window <- function(meth_table, sample_id, width = 20, step = 2,
     return(numeric(0))
   }
 
-  if (nrow(sample_data) == 0 || all(is.na(sample_data$orig_loc))) {
+  if (nrow(sample_data) == 0 || all(is.na(sample_data[[loc_col]]))) {
     return(numeric(0))
   }
 
@@ -85,8 +88,8 @@ slide_window <- function(meth_table, sample_id, width = 20, step = 2,
   }
 
   # Sort by position for efficient window queries
-  ord <- order(sample_data$orig_loc)
-  locs <- sample_data$orig_loc[ord]
+  ord <- order(sample_data[[loc_col]])
+  locs <- sample_data[[loc_col]][ord]
   calls <- calls[ord]
 
   # Pre-compute cumulative sums for O(1) window queries

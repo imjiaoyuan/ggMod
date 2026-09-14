@@ -376,8 +376,8 @@ locus_specs <- function() {
       category = "Basic"
     ),
 
-    flag_spec("--smooth-window-size", "smooth_window_size", "int", 500L,
-      "Smoothing window size",
+    flag_spec("--smooth-window-size", "smooth_window_size", "int", NULL,
+      "Smoothing window size in called sites (default: auto)",
       validate = c(2, 10000), category = "Smoothing"
     ),
     flag_spec("--smooth-window-step", "smooth_window_step", "int", 1L,

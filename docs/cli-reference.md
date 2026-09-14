@@ -31,7 +31,7 @@ Rscript ggMod.R <bam1,bam2,...> --gene NAME --gtf annot.gtf [options]
 |--------|------|---------|-------------|
 | `<bams>` | str_list | — | BAM file(s), comma-separated (positional) |
 | `<region>` | str | — | `chr:start-end` (positional) |
-| `--ctbams` | str_list | — | C/T substitution BAM(s) (WGBS/EM-seq); CpG cytosines are located from the MD tag, so reads without MD are skipped |
+| `--ctbams` | str_list | — | C/T substitution BAM(s) (WGBS/EM-seq); CpG cytosines are located from the MD tag, so reads without MD are skipped. Each molecule is scored on its own cytosine (reference `C` for top-strand, the one paired with the reference `G` for bottom-strand, decided per read), so calls carry `strand = "+"`/`"-"` for the CpG's two cytosines |
 | `--modcalls` | str | — | Pre-extracted `.modcalls` directory (tabix access, skips BAM read) |
 | `--bedMethyl` | str_list | — | modkit pileup `bedMethyl.gz` (per-position aggregate; smooth/coverage tracks, no reads panel) |
 | `--extractCalls` | str_list | — | modkit `extract calls` `.txt.gz` (per-read; alone = full read-level plot, with `--bedMethyl` = adds reads panel over aggregate tracks) |
@@ -74,7 +74,7 @@ otherwise               → "ambiguous"  (gray dots; --no-ambiguous drops them;
 | `--labels` | str_list | filename | Sample labels |
 | `--colors` | str_list | auto | Sample colours |
 | `--smooth-func` | str | hanning | `hanning`/`hamming`/`bartlett`/`blackman`/`flat` |
-| `--smooth-window-size` | int | 500 | Smoothing window (mod-space positions; 2–10000) |
+| `--smooth-window-size` | int | auto | Smoothing window in **called sites** (mod-space positions; 2–10000). Omitted = `auto_smooth_window_size()` (0.0167 × sites + 18, forced even) |
 | `--smooth-window-step` | int | 1 | Window-centre spacing (`size/2` = 50% overlap) |
 | `--raw-stat` / `--no-raw-stat` | flag | off | Per-read probability panel |
 | `--no-canonical` | neg_flag | — | Hide canonical marks |

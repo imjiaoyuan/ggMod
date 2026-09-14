@@ -9,7 +9,8 @@ slide_window(
   sample_id,
   width = 20,
   step = 2,
-  call_col = "call_code"
+  call_col = "call_code",
+  loc_col = "orig_loc"
 )
 }
 \arguments{
@@ -17,14 +18,18 @@ slide_window(
 
 \item{sample_id}{Sample name}
 
-\item{width}{Window width in mod-space units}
+\item{width}{Window width in `loc_col` units}
 
-\item{step}{Step size in mod-space units}
+\item{step}{Step size in `loc_col` units}
 
 \item{call_col}{Name of column containing call codes (default: "call_code")}
+
+\item{loc_col}{Column holding the window coordinate (default "orig_loc").
+Pass `"mod_space"` to count the window in called sites — the unit the
+window size comes from — instead of genomic bases.}
 }
 \value{
-Named numeric vector: mod-space position -> meth fraction
+Named numeric vector: window centre -> meth fraction
 }
 \description{
 Compute sliding window methylation fraction

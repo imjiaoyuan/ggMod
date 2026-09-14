@@ -445,6 +445,11 @@ run_locus <- function(s, cache) {
   motif_n <- suppressWarnings(as.integer(s$motif_size %||% NA))
   if (is.na(motif_n)) motif_n <- NULL
 
+  # An empty "smooth span" box means NULL: the window auto-scales with the
+  # number of called sites (auto_smooth_window_size()).
+  sw_size <- suppressWarnings(as.integer(s$smooth_window_size %||% NA))
+  if (is.na(sw_size)) sw_size <- NULL
+
   # ---- Layer 1: parse from BAM (only when the data key actually changed) ----
   dkey <- cache$data_key("locus", s, parsed)
   entry <- cache$get(dkey)
@@ -533,7 +538,7 @@ run_locus <- function(s, cache) {
         rna_mode = isTRUE(s$rna_mode),
         meth_thresh = s$meth_thresh, can_thresh = s$can_thresh,
         smooth_func = s$smooth_func,
-        smooth_window_size = s$smooth_window_size,
+        smooth_window_size = sw_size,
         utr_height_ratio = s$utr_height_ratio %||% 0.5,
         theme = s$theme,
         show_gene = isTRUE(s$show_gene),
@@ -563,7 +568,7 @@ run_locus <- function(s, cache) {
         rna_mode = isTRUE(s$rna_mode),
         meth_thresh = s$meth_thresh, can_thresh = s$can_thresh,
         smooth_func = s$smooth_func,
-        smooth_window_size = s$smooth_window_size,
+        smooth_window_size = sw_size,
         utr_height_ratio = s$utr_height_ratio %||% 0.5,
         theme = s$theme,
         show_gene = isTRUE(s$show_gene),
@@ -902,7 +907,9 @@ build_locus_code <- function(s) {
     if (!is.null(s$motif_size) && nzchar(as.character(s$motif_size)))
       paste0("motif_size = ", as.integer(s$motif_size)),
     paste0("smooth_func = ", qq(s$smooth_func)),
-    paste0("smooth_window_size = ", s$smooth_window_size),
+    if (is.null(s$smooth_window_size) || is.na(s$smooth_window_size))
+      "smooth_window_size = NULL" else
+      paste0("smooth_window_size = ", s$smooth_window_size),
     if (!identical(s$utr_height_ratio %||% 0.5, 0.5))
       paste0("utr_height_ratio = ", s$utr_height_ratio),
     paste0("theme = ", qq(s$theme)),
@@ -1070,7 +1077,7 @@ default_state <- function() {
       ref_fasta = "", motif = "", motif_size = "",
       mods = "5mC", rna_mode = FALSE,
       meth_thresh = 0.8, can_thresh = 0.8, min_mapq = 0L,
-      smooth_func = "hanning", smooth_window_size = 500,
+      smooth_func = "hanning", smooth_window_size = NA_real_,
       utr_height_ratio = 0.5,
       theme = "classic", color_preset = "default",
       show_gene = TRUE, show_smoothed = TRUE, show_read = TRUE,

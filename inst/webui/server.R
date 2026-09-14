@@ -77,7 +77,7 @@ build_inspector <- function(mode, s) {
               shiny::numericInput("min_mapq", NULL,
                 value = s$min_mapq %||% d$min_mapq, min = 0, max = 255, step = 1,
                 width = "90px")),
-            shiny::tags$span("smooth span",
+            shiny::tags$span("smooth span (blank = auto)",
               shiny::numericInput("smooth_window_size", NULL,
                 value = s$smooth_window_size %||% d$smooth_window_size,
                 min = 1, step = 50, width = "90px")))

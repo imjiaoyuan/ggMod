@@ -26,14 +26,26 @@ default) takes `chunk$tag$MD`.}
 }
 \value{
 A data.frame with columns: id, pos, call, mod_name, probability,
+  mod_code, strand (the called cytosine's strand), read_pos (1-based query
+  position of that cytosine).
 }
 \description{
-The cytosine is located from the **reference** — the aligned reference base
+The cytosines are located from the **reference** — the aligned reference base
 must be `C` with a reference `G` immediately 3' of it (an MD tag is decoded
-against the CIGAR for this, exactly as its `bs_parse_mm()` uses
-pysam's `get_aligned_pairs(with_seq = TRUE)`) — and the methylation state is
-read off the query base: `C` = modified, `T` = canonical, anything else
-(SNP or error) is skipped. Reads without an MD tag yield no calls, matching
-.
+against the CIGAR for this, the equivalent of its `bs_parse_mm()`
+with pysam's `get_aligned_pairs(with_seq = TRUE)`) — and the methylation
+state is read off the query base of the cytosine the molecule actually
+carries. Conversion hits the cytosines on the read's own strand, so the two
+molecule classes are read differently: a top-strand molecule carries its
+cytosine at the reference `C` (`C` = modified, `T` = canonical), a
+bottom-strand molecule at the complementary cytosine paired with the
+reference `G` (`G` = modified, `A` = canonical). Which class a read belongs
+to is decided once per read from the direction its conversions run
+(reference `C`->`T` vs reference `G`->`A`) — reading the reference `C` for
+every read would call every bottom-strand molecule "modified", pushing
+unmethylated CpG islands to ~0.5. Calls land on the cytosine they describe,
+so a CpG contributes calls at its `C` (`strand = "+"`) and at its `G`
+(`strand = "-"`). Reads without an MD tag yield no calls; query bases other
+than the two expected ones (SNP or sequencing error) are skipped.
 }
 \keyword{internal}

@@ -137,17 +137,24 @@
 #'   meaningless and DNA-only).
 #' @param show_heatmap When \code{TRUE}, render smoothed panel as heatmap
 #'   (geom_tile) instead of line plot. Each sample gets a horizontal strip.
-#' @param smooth_window_size Smoothing window size (default 500): the main
-#'   smoothing-strength knob. On the BAM/extract paths the unit is mod-space
-#'   positions (called sites), on the bedMethyl path it is a bp bin width.
-#'   Smoothing is skipped when the window reaches the data length. If the
-#'   curve looks jittery, double this before touching anything else; sparse
-#'   mods (e.g. 6mA) typically want 200-500. `NULL` switches to
-#'   [auto_smooth_window_size()] (scales with the number of called sites).
-#' @param smooth_window_step Sliding window step: spacing of window centres.
-#'   Only affects point density (and cost), never smoothing strength.
-#'   1 (default) evaluates every position; `size/2` gives 50% overlap and half
-#'   the points; `size` makes windows non-overlapping (cheapest on wide regions).
+#' @param smooth_window_size Smoothing window size: the main
+#'   smoothing-strength knob, counted in **called sites** (mod-space
+#'   positions) on the BAM/extract paths — a window of 500 therefore averages
+#'   500 called positions whether they are 200 bp or 20 kb apart, as
+#'   its mod-space `slide_window()` does. On the bedMethyl path it
+#'   is a bp bin width instead. `NULL` (default) auto-scales with the data on
+#'   both paths ([auto_smooth_window_size()]: `0.0167 * sites + 18`, forced
+#'   even — the same rule  auto-sets its `--smoothwindowsize`
+#'   with), which keeps the window a fixed fraction of the called sites
+#'   instead of a fixed genomic span. Smoothing is skipped when the window
+#'   reaches the data length. If the curve looks jittery, double this before
+#'   touching anything else; sparse mods (e.g. 6mA) typically want 200-500, a
+#'   dense CpG track ~30-60.
+#' @param smooth_window_step Sliding window step: spacing of window centres in
+#'   called sites. Only affects point density (and cost), never smoothing
+#'   strength. 1 (default) evaluates every called site; `size/2` gives 50%
+#'   overlap and half the points; `size` makes windows non-overlapping
+#'   (cheapest on wide regions).
 #' @param smooth_func Window kernel (default `"hanning"`): a two-stage
 #'   smoother — each window's raw frequency is `modified / (modified +
 #'   canonical)` calls, then the frequency series is convolved with the kernel.
@@ -403,7 +410,7 @@ plot_locus <- function(
   ylim = NULL,
   show_gene = TRUE,
   gtf_file = NULL,
-  smooth_window_size = 500,
+  smooth_window_size = NULL,
   smooth_window_step = 1,
   smooth_func = c("hanning", "hamming", "bartlett", "blackman", "flat"),
   show_canonical = TRUE,
@@ -1101,7 +1108,7 @@ plot_locus <- function(
 
     hp_filter <- if (phased) resolve_hp_filter(labels[s], hp_label_map) else NULL
     ct_bam <- is_ct[s]
-    if (ct_bam) message("  C/T substitution mode: reference CpGs, query base gives the state")
+    if (ct_bam) message("  C/T substitution mode: reference CpGs, per-strand query base gives the state")
 
     # scanBam
     if (phased && !is.null(phased_chunks[[bam]])) {
@@ -1556,6 +1563,13 @@ plot_locus <- function(
       ]
     }
 
+    # The smoothing window is counted in called sites — that is the unit
+    # auto_smooth_window_size() (and smooth_window_size) is expressed in — so
+    # the stats subset carries the mod-space coordinate and the window centres
+    # come back in mod-space, mapped to genomic positions for the panels below.
+    if (!is.null(mod_map) && nrow(mod_map) > 0)
+      stats_meth$mod_space <- combined_meth$mod_space[stats_idx]
+
     # Smoothing runs after mod-space assignment (either path above). Paired
     # bedMethyl+extract keeps the bedMethyl aggregate smooth track — the
     # recompute below would replace it with a threshold-dependent per-read
@@ -1572,6 +1586,12 @@ plot_locus <- function(
       }
       if (sw_size %% 2 != 0) sw_size <- sw_size + 1
 
+      # Window centres are mod-space positions; every panel draws genomic x.
+      center_genomic <- function(sm) {
+        mod_map$genomic_pos[match(as.integer(names(sm)),
+                                  mod_map$mod_space_pos)]
+      }
+
       # Per-mod smoothing split
       all_mod_names <- unique(stats_meth$mod_name)
 
@@ -1582,11 +1602,12 @@ plot_locus <- function(
           mod_col <- mod_color(mn)
           for (s in seq_len(n_samples)) {
             sm <- slide_window(cm_mod, labels[s],
-              width = sw_size, step = as.integer(smooth_window_step)
+              width = sw_size, step = as.integer(smooth_window_step),
+              loc_col = "mod_space"
             )
             if (length(sm) > 0) {
               smooth_list[[length(smooth_list) + 1]] <- data.frame(
-                genomic_pos = as.numeric(names(sm)),
+                genomic_pos = center_genomic(sm),
                 meth_frac = as.numeric(sm),
                 sample = labels[s],
                 color = mod_col,
@@ -1599,11 +1620,12 @@ plot_locus <- function(
       } else {
         for (s in seq_len(n_samples)) {
           sm <- slide_window(stats_meth, labels[s],
-            width = sw_size, step = as.integer(smooth_window_step)
+            width = sw_size, step = as.integer(smooth_window_step),
+            loc_col = "mod_space"
           )
           if (length(sm) > 0) {
             smooth_list[[length(smooth_list) + 1]] <- data.frame(
-              genomic_pos = as.numeric(names(sm)),
+              genomic_pos = center_genomic(sm),
               meth_frac = as.numeric(sm),
               sample = labels[s],
               color = colors[s],
