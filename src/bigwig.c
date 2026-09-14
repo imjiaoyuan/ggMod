@@ -607,11 +607,10 @@ static SEXP build_result(const double *bin_sum, const double *bin_cov,
 SEXP C_bigwig_chroms(SEXP file_) {
   const char *path = CHAR(STRING_ELT(file_, 0));
   FILE *fp = fopen(path, "rb");
-  if (!fp) { Rf_warning("bigwig: cannot open %s", path); return Rf_mkString(""); }
+  if (!fp) Rf_error("bigwig: cannot open %s", path);
   if (read_u32(fp) != BW_MAGIC) {
-    Rf_warning("bigwig: bad magic in %s", path);
     fclose(fp);
-    return Rf_mkString("");
+    Rf_error("bigwig: bad magic in %s (not a bigWig file)", path);
   }
   (void)read_u16(fp);                 /* version */
   (void)read_u16(fp);                 /* zoom levels */
@@ -640,16 +639,12 @@ SEXP C_read_bigwig_cpp(SEXP file_, SEXP chrom_, SEXP q_start_,
   if (n_bins > 100000) n_bins = 100000;
 
   FILE *fp = fopen(path, "rb");
-  if (!fp) {
-    Rf_warning("bigwig: cannot open %s", path);
-    return R_NilValue;
-  }
+  if (!fp) Rf_error("bigwig: cannot open %s", path);
 
   /* --- read header --- */
   if (read_u32(fp) != BW_MAGIC) {
-    Rf_warning("bigwig: bad magic in %s", path);
     fclose(fp);
-    return R_NilValue;
+    Rf_error("bigwig: bad magic in %s (not a bigWig file)", path);
   }
   (void)read_u16(fp);                    /* version */
   uint16_t zoom_levels = read_u16(fp);

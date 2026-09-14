@@ -43,6 +43,7 @@ rna_mod_name <- function(code) {
 read_rna_bam <- function(bam_path, chroms = NULL, max_reads = NULL,
                          meth_thresh = 0.8, can_thresh = 0.8,
                          mods = NULL, keep_ambiguous = FALSE,
+                         min_mapq = 0L,
                          duplex = c("all", "duplex", "simplex"),
                          gtf_file = NULL, exon_filter = TRUE,
                          verbose = TRUE) {
@@ -58,7 +59,8 @@ read_rna_bam <- function(bam_path, chroms = NULL, max_reads = NULL,
   tag_fields <- mod_tag_fields()
   if (duplex != "all") tag_fields <- c(tag_fields, "dx")
   sbp <- Rsamtools::ScanBamParam(
-    what = c("qname", "flag", "rname", "pos", "cigar", "seq"),
+    what = c("qname", "flag", "rname", "pos", "cigar", "seq",
+              if (min_mapq > 0L) "mapq" else NULL),
     tag  = tag_fields
   )
 
@@ -86,6 +88,9 @@ read_rna_bam <- function(bam_path, chroms = NULL, max_reads = NULL,
   result <- read_bam_chunked(
     bam_path, sbp, max_reads,
     process_chunk = function(chunk) {
+      if (min_mapq > 0L && !is.null(chunk$mapq))
+        chunk <- subset_scanbam_chunk(
+          chunk, !is.na(chunk$mapq) & chunk$mapq >= min_mapq)
       md <- process_bam_chunk(chunk, meth_thresh, can_thresh,
         ct_bam = FALSE, mods = NULL, keep_ambiguous = keep_ambiguous,
         duplex = duplex)

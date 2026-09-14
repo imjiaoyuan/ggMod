@@ -53,12 +53,12 @@ test_that("check_motif handles empty input", {
   expect_equal(length(check_motif(NULL, "chr1", integer(0), "CG")), 0)
 })
 
-test_that("query_gene_coords returns NULL without GTF", {
-  # Without GTF file, should return NULL gracefully
-  res <- suppressWarnings(
-    query_gene_coords("NONEXISTENT", gtf_file = "/nonexistent/path.gtf")
+test_that("query_gene_coords stops without GTF", {
+  # A mistyped gtf path must surface, not return NULL gracefully
+  expect_error(
+    query_gene_coords("NONEXISTENT", gtf_file = "/nonexistent/path.gtf"),
+    "GTF file not found"
   )
-  expect_null(res)
 })
 
 test_that("pack_reads_cpp returns correct ypos assignment", {

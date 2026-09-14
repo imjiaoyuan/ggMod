@@ -126,8 +126,9 @@ query_gene_coords <- function(gene_name, gtf_file = NULL,
     gtf_file <- auto_gtf[1]
     message("Auto-detected GTF: ", gtf_file)
   } else if (!file.exists(gtf_file)) {
-    warning("GTF file not found: ", gtf_file)
-    return(NULL)
+    # The user typed this path — a mistyped one must surface, not silently
+    # drop coordinates (the auto-detect path above keeps its warning).
+    stop("GTF file not found: ", gtf_file)
   }
 
   cache_key <- paste(normalizePath(gtf_file), gtf_tag, gene_name, sep = "\r")
@@ -232,8 +233,7 @@ load_gtf_genes <- function(gtf_file, chrom, region_start, region_end,
                            gene_biotype = NULL,
                            exclude_genes = NULL) {
   if (!file.exists(gtf_file)) {
-    warning("GTF file not found: ", gtf_file)
-    return(NULL)
+    stop("GTF file not found: ", gtf_file)
   }
 
   # Auto-index

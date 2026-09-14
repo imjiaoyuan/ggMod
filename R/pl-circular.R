@@ -161,7 +161,7 @@ plot_circos <- function(
 
   # === 3. LOAD GENE MODEL ===
   gene_model <- NULL
-  if (gene_ring_show && !is.null(gtf_file) && file.exists(gtf_file)) {
+  if (gene_ring_show && !is.null(gtf_file)) {
     gene_model <- circos_gtf_chrom(gtf_file, chrom, r_start, r_end, gene_name)
   }
 
@@ -327,8 +327,10 @@ plot_circos <- function(
 #' giving up. Collapsed transcripts: the ring only reads merged exons.
 #' @keywords internal
 circos_gtf_chrom <- function(gtf_file, chrom, r_start, r_end, genes = NULL) {
-  # scanTabix ERRORS (not NULL) when the chrom is absent from a bgz index,
-  # so both attempts need the guard for the retry to ever run.
+  # A missing GTF file must fail loudly: the retry's tryCatch exists only to
+  # absorb the scanTabix error of a chrom absent from the (existing) index,
+  # which is what the chrM/MT bridge needs. Validate the path outside it.
+  if (!file.exists(gtf_file)) stop("GTF file not found: ", gtf_file)
   load1 <- function(ch)
     tryCatch(load_gtf_genes(gtf_file, ch, r_start, r_end, genes,
                             transcript_style = "collapse"),
@@ -736,8 +738,7 @@ plot_circos_bigwig <- function(
     bed_tracks <- vector("list", nb)
     min_tick <- 0.004 * region_span
     for (i in seq_len(nb)) {
-      x <- tryCatch(read_bed_annotations(bed_files[i], chrom, r_start, r_end),
-                    error = function(e) NULL)
+      x <- read_bed_annotations(bed_files[i], chrom, r_start, r_end)
       if (is.null(x) || nrow(x) == 0L) next
       x <- x[x$end >= r_start & x$start <= r_end, , drop = FALSE]
       if (nrow(x) == 0L) next
@@ -773,7 +774,7 @@ plot_circos_bigwig <- function(
 
   # === 4. GENE MODEL ===
   gene_model <- NULL
-  if (gene_ring_show && !is.null(gtf_file) && file.exists(gtf_file))
+  if (gene_ring_show && !is.null(gtf_file))
     gene_model <- circos_gtf_chrom(gtf_file, chrom, r_start, r_end, gene_name)
 
   # === 5. LAYERS ===

@@ -13,6 +13,7 @@ read_mod_bam(
   ct_bam = FALSE,
   mods = NULL,
   keep_ambiguous = FALSE,
+  min_mapq = 0L,
   duplex = c("all", "duplex", "simplex"),
   verbose = TRUE
 )
@@ -33,6 +34,10 @@ read_mod_bam(
 \item{mods}{Optional character vector of modification types to keep (NULL = all)}
 
 \item{keep_ambiguous}{If TRUE, also keep ambiguous calls (default: FALSE)}
+
+\item{min_mapq}{Minimum mapping quality; reads below this are dropped at
+parse time (default 0 = keep all). Honored here because .modcalls replay
+cannot re-apply it.}
 
 \item{duplex}{Dorado duplex read selection via the \code{dx} tag:
 "all" (default), "duplex" (dx == 1 only) or "simplex" (everything else).

@@ -18,8 +18,7 @@ read_bed_annotations <- function(path, chrom = NULL, region_start = NULL,
     stringsAsFactors = FALSE
   )
   if (!file.exists(path)) {
-    warning("BED annotation file not found, skipping track: ", path)
-    return(empty_bed())
+    stop("BED file not found: ", path)
   }
 
   # Stream in chunks (gzfile handles plain and gzipped transparently): a

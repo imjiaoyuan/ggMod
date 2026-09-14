@@ -15,6 +15,9 @@
 #' @param meth_thresh Modified base probability threshold (default: 0.8).
 #' @param can_thresh Canonical base probability threshold (default: 0.8).
 #' @param keep_ambiguous If TRUE, also keep ambiguous calls (default: FALSE)
+#' @param min_mapq Minimum mapping quality; reads below this are dropped at
+#'   parse time (default 0 = keep all). Honored here because .modcalls replay
+#'   cannot re-apply it.
 #' @param duplex Dorado duplex read selection via the \code{dx} tag:
 #'   "all" (default), "duplex" (dx == 1 only) or "simplex" (everything else).
 #'   No effect on BAMs without the tag.
@@ -26,7 +29,7 @@
 read_mod_bam <- function(bam_path, chroms = NULL, max_reads = NULL,
                          meth_thresh = 0.8, can_thresh = 0.8,
                          ct_bam = FALSE, mods = NULL,
-                         keep_ambiguous = FALSE,
+                         keep_ambiguous = FALSE, min_mapq = 0L,
                          duplex = c("all", "duplex", "simplex"),
                          verbose = TRUE) {
   if (!file.exists(bam_path)) {
@@ -40,6 +43,9 @@ read_mod_bam <- function(bam_path, chroms = NULL, max_reads = NULL,
   what_fields <- c("qname", "flag", "rname", "pos", "cigar", "seq")
   # Include quality scores for CT substitution mode
   if (ct_bam) what_fields <- c(what_fields, "qual")
+  # MAPQ filtering at parse time: downstream replay formats (.modcalls) carry
+  # no mapq, so this is the only point where the filter can be honored.
+  if (min_mapq > 0L) what_fields <- c(what_fields, "mapq")
   tag_fields <- if (ct_bam) "MD" else mod_tag_fields()
   if (duplex != "all") tag_fields <- c(tag_fields, "dx")
   sbp <- Rsamtools::ScanBamParam(
@@ -61,11 +67,16 @@ read_mod_bam <- function(bam_path, chroms = NULL, max_reads = NULL,
 
   result <- read_bam_chunked(
     bam_path, sbp, max_reads,
-    process_chunk = function(chunk) process_bam_chunk(
-      chunk, meth_thresh, can_thresh,
-      ct_bam = ct_bam, mods = mods, keep_ambiguous = keep_ambiguous,
-      duplex = duplex
-    ),
+    process_chunk = function(chunk) {
+      if (min_mapq > 0L && !is.null(chunk$mapq))
+        chunk <- subset_scanbam_chunk(
+          chunk, !is.na(chunk$mapq) & chunk$mapq >= min_mapq)
+      process_bam_chunk(
+        chunk, meth_thresh, can_thresh,
+        ct_bam = ct_bam, mods = mods, keep_ambiguous = keep_ambiguous,
+        duplex = duplex
+      )
+    },
     empty_result  = empty_mod_data(),
     empty_warn_msg = "No modification data found in BAM file",
     verbose = verbose,

@@ -381,7 +381,11 @@ enrich_go <- function(targets,
   if (simplify && nrow(res) > 0L && "simplify" %in%
       getNamespaceExports("clusterProfiler")) {
     res <- tryCatch(clusterProfiler::simplify(res, cutoff = 0.7),
-                    error = function(e) res)
+                    error = function(e) {
+                      warning("simplify failed; returning unsimplified ",
+                              "GO results: ", conditionMessage(e), call. = FALSE)
+                      res
+                    })
   }
   attr(res, "org_db") <- org_db
   attr(res, "key_type") <- key_type

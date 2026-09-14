@@ -31,11 +31,11 @@ test_that("parse_interval handles non-standard chromosomes", {
   expect_equal(result$chrom, "MT")
 })
 
-test_that("query_gene_coords returns NULL for non-existent gene", {
-  result <- suppressWarnings(
-    query_gene_coords("NONEXISTENT_GENE_XYZ", gtf_file = "/nonexistent/path.gtf")
+test_that("query_gene_coords stops without GTF", {
+  expect_error(
+    query_gene_coords("NONEXISTENT_GENE_XYZ", gtf_file = "/nonexistent/path.gtf"),
+    "GTF file not found"
   )
-  expect_null(result)
 })
 
 test_that("query_gene_coords extends gene boundaries", {
@@ -73,11 +73,11 @@ test_that("load_gtf_genes filters by chromosome and region", {
   }
 })
 
-test_that("load_gtf_genes handles invalid GTF path", {
-  result <- suppressWarnings(
-    load_gtf_genes(gtf_file = "/nonexistent/file.gtf", chrom = "chr1", region_start = 1, region_end = 1000)
+test_that("load_gtf_genes stops on invalid GTF path", {
+  expect_error(
+    load_gtf_genes(gtf_file = "/nonexistent/file.gtf", chrom = "chr1", region_start = 1, region_end = 1000),
+    "GTF file not found"
   )
-  expect_null(result)
 })
 
 # ---- multi-transcript (expand) support ----

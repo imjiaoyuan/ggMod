@@ -835,8 +835,13 @@ server <- function(input, output, session) {
           msg = "[ERROR] Gene search needs a GTF file (Inspector \u25b8 Data).", elapsed = 0)
         return()
       }
-      coords <- tryCatch(suppressWarnings(ggMod::query_gene_coords(gene, gtf)),
-                         error = function(e) NULL)
+      coords <- tryCatch(ggMod::query_gene_coords(gene, gtf),
+                         error = function(e) e)
+      if (inherits(coords, "condition")) {
+        state$status <- list(kind = "ERROR",
+          msg = paste0("[ERROR] ", conditionMessage(coords)), elapsed = 0)
+        return()
+      }
       if (is.null(coords)) {
         state$status <- list(kind = "ERROR",
           msg = paste0("[ERROR] Gene '", gene, "' not found in GTF."), elapsed = 0)

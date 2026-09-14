@@ -53,7 +53,8 @@ read_bigwig <- function(bw_file, chrom, start, end, bins = NULL) {
 #' \code{"chr8"}) before querying signal.
 #'
 #' @param bw_file Path to a bigWig file (.bw or .bigwig).
-#' @return Character vector of chromosome names (empty on read failure).
+#' @return Character vector of chromosome names (empty when the header has
+#'   none; an unreadable file raises an error).
 #' @export
 bigwig_chroms <- function(bw_file) {
   s <- .Call("C_bigwig_chroms", as.character(bw_file), PACKAGE = "ggMod")

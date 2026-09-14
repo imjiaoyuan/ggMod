@@ -345,6 +345,7 @@ create_cache_manager <- function() {
       s$meth_thresh %||% "0.8",
       s$can_thresh %||% "0.8",
       s$show_ambiguous %||% FALSE,
+      s$min_mapq %||% 0,          # applied at parse time (read_mod_bam)
       parsed$chrom
     ), collapse = "\x1f")
   }
@@ -462,16 +463,19 @@ run_locus <- function(s, cache) {
           ggMod::read_rna_bam(b, chroms = parsed$chrom,
             meth_thresh = s$meth_thresh, can_thresh = s$can_thresh,
             keep_ambiguous = isTRUE(s$show_ambiguous),
+            min_mapq = s$min_mapq %||% 0L,
             verbose = FALSE)
         } else if (isTRUE(s$ct_mode)) {
           ggMod::read_ct_bam(b, chroms = parsed$chrom,
             meth_thresh = s$meth_thresh, can_thresh = s$can_thresh,
             keep_ambiguous = isTRUE(s$show_ambiguous),
+            min_mapq = s$min_mapq %||% 0L,
             verbose = FALSE)
         } else {
           ggMod::read_mod_bam(b, chroms = parsed$chrom,
             meth_thresh = s$meth_thresh, can_thresh = s$can_thresh,
             mods = mods, keep_ambiguous = isTRUE(s$show_ambiguous),
+            min_mapq = s$min_mapq %||% 0L,
             verbose = FALSE)
         }
       })
@@ -551,7 +555,6 @@ run_locus <- function(s, cache) {
         show_coverage = isTRUE(s$show_coverage),
         coverage_bams = if (isTRUE(s$show_coverage)) bams else NULL,
         ref_fasta = ref_fa, motif = motif_s, motif_size = motif_n,
-        min_mapq = s$min_mapq,
         colors = resolve_sample_colors(s)
       )
     })

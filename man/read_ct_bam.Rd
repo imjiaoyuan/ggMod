@@ -12,6 +12,7 @@ read_ct_bam(
   can_thresh = 0.8,
   min_qual = 0,
   keep_ambiguous = FALSE,
+  min_mapq = 0L,
   verbose = TRUE
 )
 }
@@ -29,6 +30,9 @@ read_ct_bam(
 \item{min_qual}{Minimum base quality score (default: 0, no filter).}
 
 \item{keep_ambiguous}{If TRUE, also keep ambiguous calls (default: FALSE).}
+
+\item{min_mapq}{Minimum mapping quality; reads below this are dropped at
+parse time (default 0 = keep all).}
 
 \item{verbose}{Print progress information.}
 }

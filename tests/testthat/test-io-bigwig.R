@@ -1,17 +1,17 @@
 context("Bigwig I/O")
 
-test_that("read_bigwig returns NULL for non-existent file", {
-  result <- suppressWarnings(
-    read_bigwig("/nonexistent/file.bw", "chr1", 1, 1000)
+test_that("read_bigwig stops on non-existent file", {
+  expect_error(
+    read_bigwig("/nonexistent/file.bw", "chr1", 1, 1000),
+    "bigwig: cannot open"
   )
-  expect_null(result)
 })
 
 test_that("read_bigwig accepts bins parameter", {
-  result <- suppressWarnings(
-    read_bigwig("/nonexistent/file.bw", "chr1", 1, 1000, bins = 200)
+  expect_error(
+    read_bigwig("/nonexistent/file.bw", "chr1", 1, 1000, bins = 200),
+    "bigwig: cannot open"
   )
-  expect_null(result)
 })
 
 

@@ -1,9 +1,9 @@
 context("BED I/O")
 
-test_that("read_bed_annotations handles non-existent file", {
-  expect_warning(
+test_that("read_bed_annotations stops on non-existent file", {
+  expect_error(
     read_bed_annotations("/nonexistent/file.bed"),
-    "BED annotation file not found"
+    "BED file not found"
   )
 })
 

@@ -2234,13 +2234,19 @@ plot_bigwig_grid <- function(regions = NULL, genes = NULL,
     panels_list[[i]] <- tryCatch(
       do.call(plot_bigwig, c(args, list(.return_panels = TRUE))),
       error = function(e) {
-        warning("Region '", region_names[i], "' failed: ", e$message)
+        warning("Region '", region_names[i], "' failed: ", conditionMessage(e))
         NULL
       }
     )
   }
 
   ok <- !vapply(panels_list, is.null, logical(1))
+  # A multi-region grid should not take every column down with one bad region,
+  # but the per-region warnings scroll away: say the whole story once.
+  if (any(!ok))
+    warning(sum(!ok), " of ", n_regions, " region(s) could not be plotted and ",
+            "were dropped from the grid: ",
+            paste(region_names[!ok], collapse = ", "))
   panels_list   <- panels_list[ok]
   region_names  <- region_names[ok]
   if (!is.null(region_colors)) region_colors <- region_colors[ok]
@@ -2509,8 +2515,7 @@ read_motif_annotations <- function(path, chrom = NULL,
                                    region_start = NULL, region_end = NULL,
                                    strand_col = "strand") {
   if (!file.exists(path)) {
-    warning("Motif file not found, skipping track: ", path)
-    return(NULL)
+    stop("Motif file not found: ", path)
   }
   con <- gzfile(path, "r")
   on.exit(close(con), add = TRUE)
@@ -2529,17 +2534,22 @@ read_motif_annotations <- function(path, chrom = NULL,
     names(df) <- nms[seq_len(ncol(df))]
   }
   if (!"start" %in% names(df)) return(NULL)
+  bad <- !is.finite(suppressWarnings(as.numeric(df$start))) |
+         !is.finite(suppressWarnings(as.numeric(df$end)))
+  # Malformed rows must at least be counted: silent drops are the kind of
+  # fallback that hides upstream file problems.
+  if (any(bad))
+    warning("Motif file ", path, ": dropped ", sum(bad),
+            " row(s) with non-numeric start/end.")
   df$start <- suppressWarnings(as.numeric(df$start))
   df$end   <- suppressWarnings(as.numeric(df$end))
-  df <- df[is.finite(df$start) & is.finite(df$end), , drop = FALSE]
+  df <- df[!bad, , drop = FALSE]
   if (nrow(df) == 0) return(NULL)
   if (!is.null(strand_col)) {
-    if (!is.null(strand_col)) {
-      if (!strand_col %in% names(df)) df[[strand_col]] <- "+"
-      st <- toupper(as.character(df[[strand_col]]))
-      st[!st %in% c("+", "-")] <- "+"
-      df[[strand_col]] <- st
-    }
+    if (!strand_col %in% names(df)) df[[strand_col]] <- "+"
+    st <- toupper(as.character(df[[strand_col]]))
+    st[!st %in% c("+", "-")] <- "+"
+    df[[strand_col]] <- st
   }
   if (!is.null(chrom) && "chrom" %in% names(df)) {
     df <- df[as.character(df$chrom) == chrom, , drop = FALSE]

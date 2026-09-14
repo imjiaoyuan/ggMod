@@ -10,7 +10,8 @@ bigwig_chroms(bw_file)
 \item{bw_file}{Path to a bigWig file (.bw or .bigwig).}
 }
 \value{
-Character vector of chromosome names (empty on read failure).
+Character vector of chromosome names (empty when the header has
+  none; an unreadable file raises an error).
 }
 \description{
 Returns the chromosome names stored in the bigWig header's B+ tree. Used to

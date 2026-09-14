@@ -671,8 +671,9 @@ plot_locus <- function(
   # RNA mode: pre-load exon regions once (before the per-read loop) so the
   # post-hoc exon filter inside the loop has them available. Defer until after
   # `parsed` exists so we can scope the scan to the plotted chromosome.
-  rna_gtf_file <- if (rna_mode && !is.null(gtf_file) && file.exists(gtf_file))
-    gtf_file else NULL
+  # A mistyped gtf_file must stop at load_exon_regions(), never silently
+  # switch the exon filter off — silent RNA calls outside exons are wrong data.
+  rna_gtf_file <- if (rna_mode && !is.null(gtf_file)) gtf_file else NULL
 
   n_native <- length(bam_files)
   bam_paths <- bam_files
@@ -785,7 +786,9 @@ plot_locus <- function(
   # `motif` (dorado all-context models call every C, so a CpG-only view needs
   # this). The FaFile stays open for the whole plot; scanFa reads lazily.
   ref_fa <- NULL
-  if (!is.null(ref_fasta) && !is.null(motif) && file.exists(ref_fasta)) {
+  if (!is.null(ref_fasta) && !is.null(motif)) {
+    if (!file.exists(ref_fasta))
+      stop("ref_fasta file not found: ", ref_fasta)
     if (!file.exists(paste0(ref_fasta, ".fai"))) Rsamtools::indexFa(ref_fasta)
     ref_fa <- Rsamtools::FaFile(ref_fasta)
     open(ref_fa)
@@ -805,33 +808,36 @@ plot_locus <- function(
   use_splitvar <- !is.null(vcf_file) && !is.null(splitvar)
   if (!is.null(vcf_file)) {
     vcf_paths <- recycle_vcf_paths(vcf_file, n_samples)
-    if (any(file.exists(vcf_paths))) {
-      if (length(unique(vcf_paths)) == 1L) {
-        # One VCF shared by all samples (original behaviour)
-        variants <- read_vcf_region(unique(vcf_paths), chrom, r_start, r_end)
-        if (!is.null(variants)) {
-          message(sprintf("VCF: %d variant(s) in region", nrow(variants)))
-          if (is.null(splitvar)) {
-            # Palette for variant markers
-            n_vars <- nrow(variants)
-            variants$color <- palette_colors(variant_palette, n_vars)[seq_len(n_vars)]
-          }
+    # Every user-supplied VCF path must exist: whole-file absence (or one bad
+    # path in a per-sample vector) would otherwise silently drop the variant
+    # annotations and the splitvar grouping while the plot still renders.
+    missing_vcf <- vcf_paths[!file.exists(unique(vcf_paths))]
+    if (length(missing_vcf) > 0)
+      stop("VCF file not found: ", paste(unique(missing_vcf), collapse = ", "))
+    if (length(unique(vcf_paths)) == 1L) {
+      # One VCF shared by all samples (original behaviour)
+      variants <- read_vcf_region(unique(vcf_paths), chrom, r_start, r_end)
+      if (!is.null(variants)) {
+        message(sprintf("VCF: %d variant(s) in region", nrow(variants)))
+        if (is.null(splitvar)) {
+          # Palette for variant markers
+          n_vars <- nrow(variants)
+          variants$color <- palette_colors(variant_palette, n_vars)[seq_len(n_vars)]
         }
-      } else {
-        # One VCF per sample: read each into a per-sample list
-        if (use_splitvar)
-          stop("splitvar requires a single VCF, got ", length(unique(vcf_paths)))
-        variants <- lapply(seq_along(vcf_paths), function(s) {
-          if (!file.exists(vcf_paths[s])) return(NULL)
-          v <- read_vcf_region(vcf_paths[s], chrom, r_start, r_end)
-          if (!is.null(v) && nrow(v) > 0) {
-            message(sprintf("VCF [%s]: %d variant(s) in region",
-                            labels[s], nrow(v)))
-            v$color <- palette_colors(variant_palette, nrow(v))[seq_len(nrow(v))]
-          }
-          v
-        })
       }
+    } else {
+      # One VCF per sample: read each into a per-sample list
+      if (use_splitvar)
+        stop("splitvar requires a single VCF, got ", length(unique(vcf_paths)))
+      variants <- lapply(seq_along(vcf_paths), function(s) {
+        v <- read_vcf_region(vcf_paths[s], chrom, r_start, r_end)
+        if (!is.null(v) && nrow(v) > 0) {
+          message(sprintf("VCF [%s]: %d variant(s) in region",
+                          labels[s], nrow(v)))
+          v$color <- palette_colors(variant_palette, nrow(v))[seq_len(nrow(v))]
+        }
+        v
+      })
     }
     # If splitvar: find and use variant for sample splitting
     if (use_splitvar && !is.null(variants)) {
@@ -1091,6 +1097,9 @@ plot_locus <- function(
       }
     } else if (!is.null(modcalls_data)) {
       message(sprintf("[%d/%d] %s", s, n_samples, labels[s]))
+      if (min_mapq > 0L)
+        warning("min_mapq has no MAPQ column in a .modcalls source; ",
+                "filter at read_mod_bam() time instead.", call. = FALSE)
       reads <- modcalls_data$reads
       meth_df <- modcalls_data$meth
       keep_cols <- c("id", "pos", "call", "mod_name", "probability")
@@ -1693,7 +1702,7 @@ plot_locus <- function(
   # RNA exon regions are pre-loaded above (before the per-read loop).
 
   if (show_gene) {
-    if (!is.null(gtf_file) && file.exists(gtf_file)) {
+    if (!is.null(gtf_file)) {
       gene_model <- load_gtf_genes(gtf_file, chrom, r_start, r_end, genes,
         transcript_style = transcript_style,
         transcript_show = transcript_show, gene_biotype = gene_biotype,
@@ -1720,7 +1729,7 @@ plot_locus <- function(
   }
 
   bed_data <- NULL
-  if (!is.null(bed_file) && file.exists(bed_file)) {
+  if (!is.null(bed_file)) {
     bed_data <- read_bed_annotations(bed_file, chrom, r_start, r_end)
     if (nrow(bed_data) > 0) {
       bed_data <- pack_bed_annotations(bed_data, r_start)
@@ -2297,8 +2306,8 @@ plot_locus <- function(
   # only honest way to draw it.
   if (chr_axis == "ideogram") {
     cytoband <- NULL
-    if (is.null(cytoband_file) || !file.exists(cytoband_file)) {
-      warning("chr_axis = 'ideogram' needs a valid cytoband_file; ",
+    if (is.null(cytoband_file)) {
+      warning("chr_axis = 'ideogram' needs a cytoband_file; ",
               "no axis strip drawn.")
     } else {
       cytoband <- read_cytoband(cytoband_file, chrom)
