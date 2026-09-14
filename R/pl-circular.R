@@ -24,9 +24,9 @@
 #' @param gtf_file Path to GTF/GFF annotation file.
 #' @param gene_name Character vector of gene names to filter the gene ring.
 #'
-#' @param back_color Background shading colour (\code{NULL} = no background,
-#'   white), drawn behind every read arc. \code{back_alpha} is its
-#'   transparency.
+#' @param back_color Background shading colour (\code{NULL} or \code{FALSE} =
+#'   no background, white; \code{TRUE} = the first sample colour), drawn behind
+#'   every read arc. \code{back_alpha} is its transparency.
 #' @param back_alpha Background shading transparency.
 #' @param theme ggplot2 theme name (\code{"bw"}, \code{"minimal"},
 #'   \code{"void"}).
@@ -170,9 +170,7 @@ plot_circos <- function(
   # === 4. RADIAL LAYOUT CONSTANTS ===
   CENTER_GAP  <- 0.8
   READ_RADIUS <- min(0.35, 2.0 / max(total_rows, 1L))
-  GENE_INNER  <- CENTER_GAP + total_rows * READ_RADIUS + 0.5
   GENE_HEIGHT <- 1.2
-  MAX_RADIUS  <- GENE_INNER + GENE_HEIGHT + 0.8
 
   # Map each read to a radius. Assign directly into all_data[[s]] (NOT a local
   # copy of rd) — otherwise copy-on-write drops the column before the build loop.
@@ -187,6 +185,21 @@ plot_circos <- function(
       ]
     }
   }
+
+  # Sample labels live in the free annulus between the outermost read arc and
+  # the gene ring: a label anchored at a sample's own mean radius sat on top of
+  # the arcs. The annulus holds one text row per labelled sample (radius units
+  # per mm come from the device geometry).
+  reads_top <- max(c(CENTER_GAP, vapply(all_data, function(d)
+    if (length(d$reads$radius) > 0L) max(d$reads$radius) else 0, numeric(1))))
+  n_lab    <- sum(vapply(all_data, function(d) d$n_reads > 0L, logical(1)))
+  lab_size <- 2.5
+  panel_mm <- max(20, min(width, height) * 25.4 - 12)
+  upm_est  <- 2 * (reads_top + GENE_HEIGHT + 1.3) / panel_mm
+  lab_h    <- lab_size * 0.3528 * 1.6 * upm_est
+  lab_pad  <- 0.5 * lab_h
+  GENE_INNER  <- reads_top + max(0.5, n_lab * (lab_h + lab_pad) + 2 * lab_pad)
+  MAX_RADIUS  <- GENE_INNER + GENE_HEIGHT + 0.8
 
   # === 5. BUILD LAYERS ===
   L <- list()
@@ -251,33 +264,43 @@ plot_circos <- function(
     MAX_RADIUS <- max(MAX_RADIUS, gr$label_max + 0.1)
   }
 
-  # --- Sample labels on the left ---
+  # --- Sample labels, stacked outward-in inside the free annulus. Sample 1
+  # packs its reads innermost, so it takes the innermost row; colours match the
+  # arcs, so the rows read as the key to the read stack.
+  lab_chan <- GENE_INNER - reads_top
+  k <- 0L
   for (s in seq_len(n_samples)) {
     sd <- all_data[[s]]
     if (sd$n_reads == 0) next
-    mean_radius <- if (length(sd$reads$radius) > 0) {
-      mean(sd$reads$radius, na.rm = TRUE)
-    } else {
-      0.5
-    }
+    k <- k + 1L
     L[[length(L) + 1]] <- ggplot2::annotate("text",
       x     = r_start,
-      y     = mean_radius,
+      y     = reads_top + (k - 0.5) * lab_chan / max(n_lab, 1L),
       label = sd$label,
-      size  = 2.5,
+      size  = lab_size,
       color = sd$color,
-      hjust = 1.2,
+      hjust = 0.5,
       vjust = 0.5
     )
   }
 
-  # Background shading, prepended so it draws beneath every arc; NULL
-  # (default) leaves a plain white figure like plot_bigwig().
-  if (!is.null(back_color)) {
+  # Background shading, prepended so it draws beneath every arc; NULL/FALSE
+  # (default) leaves a plain white figure like plot_bigwig(). TRUE = the first
+  # sample colour (this panel has ONE annulus behind every sample's arcs, so
+  # there is no per-track tint to fall back on as in plot_circos_bigwig()).
+  bg_fill <- if (isTRUE(back_color)) {
+    bw_colors[1]
+  } else if (is.character(back_color) && length(back_color) > 0L &&
+             !is.na(back_color[1]) && nzchar(back_color[1])) {
+    back_color[1]
+  } else {
+    NULL
+  }
+  if (!is.null(bg_fill)) {
     L <- c(list(ggplot2::annotate("rect",
       xmin = r_start, xmax = r_end,
       ymin = CENTER_GAP, ymax = MAX_RADIUS,
-      fill = back_color, alpha = back_alpha, color = NA)), L)
+      fill = bg_fill, alpha = back_alpha, color = NA)), L)
   }
 
   # === 6. BUILD PLOT ===
@@ -422,11 +445,14 @@ circos_gene_ring_layers <- function(gene_model, r_start, r_end,
       push <- (hw / 2) * abs(sin(2 * pi * frac))
       lvl <- (k - 1L) %% 3L
       label_r <- gy_top + 0.3 + lvl * 0.8 + push
-      label_max <- max(label_max, label_r + 0.35 * gene_label_size *
-                         units_per_mm)
+      # Half the text box height in data units: the leader must stop short of
+      # the glyphs (it used to end a fixed 0.12 below the anchor, which is
+      # inside the text, so the tick struck through the gene name).
+      line_hh <- 0.5 * gene_label_size * 0.3528 * 1.2 * units_per_mm
+      label_max <- max(label_max, label_r + 1.7 * line_hh)
       L[[length(L) + 1]] <- ggplot2::annotate("segment",
         x = gene_mid, xend = gene_mid,
-        y = gy_top, yend = label_r - 0.12,
+        y = gy_top, yend = label_r - push - 1.2 * line_hh,
         color = "#7A7A7A", linewidth = max(0.5, 0.06 * base_size))
       L[[length(L) + 1]] <- ggplot2::annotate("text",
         x     = gene_mid,
@@ -467,8 +493,10 @@ circos_gene_ring_layers <- function(gene_model, r_start, r_end,
 #'   chromosome span — bigWig headers may over-declare mito lengths, and a
 #'   query running past the data silently falls back to coarser zoom bins.
 #'
-#' @param ylim Y-axis window. A length-1 value caps scores; a length-2
-#'   \code{c(lower, upper)} window is authoritative and the rings scale to it.
+#' @param ylim Y-axis window. A length-1 value caps scores (the window
+#'   \code{c(0, ylim)}); a length-2 \code{c(lower, upper)} window is
+#'   authoritative and the rings scale to it. Either way \code{show_ylim}
+#'   prints the window, not the data maximum.
 #' @param y_scale \code{"free"} (default) normalises each ring to its own
 #'   maximum; \code{"fixed"} scales all rings by the global maximum so heights
 #'   compare across tracks.
@@ -476,17 +504,26 @@ circos_gene_ring_layers <- function(gene_model, r_start, r_end,
 #' @param bw_colors Track colours (default: Set1 palette, recycled).
 #' @param bw_order Character vector of \code{bw_labels} in desired ring display
 #'   order (first = outermost ring). Colours follow their label.
-#' @param back_color Background shading colour (\code{NULL} = no background,
-#'   white). One band per signal ring, as in \code{\link{plot_bigwig}}.
-#'   \code{back_alpha} is its transparency.
+#' @param back_color Background shading colour: \code{NULL}/\code{FALSE} = no
+#'   background, \code{TRUE} = each ring tinted in its own \code{bw_colors},
+#'   a single colour string = every ring, a character vector = one colour per
+#'   ring (recycled in display order, or matched by name against
+#'   \code{bw_labels}). One band per signal ring, as in
+#'   \code{\link{plot_bigwig}}. \code{back_alpha} is its transparency
+#'   (recycled across rings).
 #' @param back_alpha Background shading transparency.
 #' @param bw_label_pos \code{"center"} (stacked down the circle's centre,
-#'   default), \code{"radial"} (at the ring start angle), or \code{"none"}.
+#'   default), \code{"radial"} (in each ring's free channel at the region start
+#'   angle), or \code{"none"}.
 #' @param bw_label_colors Label colours (default: the track colours).
 #' @param binSize Aggregate to bins of this many bases before drawing
 #'   (default: reader's 100 bp binning).
-#' @param show_ylim Show each ring's visible y-range at the ring start angle
-#'   (default TRUE), mirroring \code{\link{plot_bigwig}}.
+#' @param show_ylim Show each ring's visible y-range as \code{[low-high]} in the
+#'   ring's free channel at the region start angle (default TRUE), mirroring
+#'   \code{\link{plot_bigwig}}.
+#'   A user \code{ylim} window is printed as given (\code{ylim = c(0, 1)} reads
+#'   \code{[0-1]}), otherwise the ring's data maximum (the global maximum under
+#'   \code{y_scale = "fixed"}) is shown as its upper bound.
 #' @param ring_type \code{"histogram"} (filled bars) or \code{"line"}.
 #' @param ring_width Radial extent each signal ring may fill.
 #' @param ring_gap Radial gap between consecutive signal rings.
@@ -674,6 +711,29 @@ plot_circos_bigwig <- function(
     bw_label_colors  <- bw_label_colors[idx]
   }
 
+  # Background shading, one band per signal ring: NULL/FALSE = none, TRUE =
+  # each ring tinted in its own track colour (the plot_bigwig() per-track
+  # default), a colour string tints every ring, a vector supplies one colour
+  # per ring - recycled in display order, or matched by name when the names
+  # are bw_labels. Resolved here so it follows the bw_order reordering above.
+  bg_fills <- NULL
+  if (!is.null(back_color) && !identical(back_color, FALSE) &&
+      length(back_color) > 0L) {
+    if (isTRUE(back_color)) {
+      bg_fills <- bw_colors
+    } else if (is.character(back_color)) {
+      bc <- back_color[!is.na(back_color) & nzchar(back_color)]
+      if (length(bc) > 0L) {
+        bg_fills <- if (!is.null(names(bc)) && all(nzchar(names(bc))) &&
+                        all(names(bc) %in% bw_labels)) {
+          bc[match(bw_labels, names(bc))]
+        } else {
+          rep(bc, length.out = n)
+        }
+      }
+    }
+  }
+
   bins_n <- if (is.null(binSize) || binSize <= 0) NULL
     else min(max(ceiling(region_span / binSize), 1L), 10000L)
 
@@ -681,10 +741,14 @@ plot_circos_bigwig <- function(
   # `pmin(score, ylim)` recycles the LOWER bound into every other bin, which
   # silently zeroed half the ring, and `min(ylim, max)` then printed the lower
   # bound as the ring's maximum.
-  ylim_lo <- if (!is.null(ylim)) min(ylim) else NULL
+  # A length-1 `ylim` is a pure cap, i.e. the window c(0, ylim): reading its
+  # lower bound as a floor used to lift every bin up to the cap (`ylim = 0.5`
+  # raised all bins to 0.5 and flattened the ring).
+  ylim_lo <- if (!is.null(ylim) && length(ylim) >= 2L) min(ylim) else NULL
   ylim_hi <- if (!is.null(ylim)) max(ylim) else NULL
 
   tracks <- vector("list", n)
+  ylim_lab <- rep(NA_character_, n)
   for (i in seq_len(n)) {
     bw_chrom <- reconcile_chrom(chrom, bw_files[i])
     d <- read_bigwig(bw_files[i], bw_chrom, r_start, r_end, bins = bins_n)
@@ -839,24 +903,17 @@ plot_circos_bigwig <- function(
       x = r_start, xend = r_end, y = inner_ri, yend = inner_ri,
       color = "#CCCCCC", linewidth = 0.3)
 
-    # Show each ring's y-range at the ring start angle (show_ylim). Labels
-    # quote the VISIBLE window - the ylim clamp when the user set one -
-    # instead of only the data maximum, so `ylim = c(0, 1)` reads [0-1]
-    # rather than a bare "0" (the former `min(ylim, max)` picked the lower
-    # bound of a length-2 window).
+    # Per-ring y-range text (show_ylim), drawn in step 6 so it can be centred
+    # in the ring's free channel. Labels quote the ring's SCALED window -
+    # `scale_max[i]` is the user's ylim window when one was given, otherwise
+    # the data maximum (per ring, or the global maximum under y_scale =
+    # "fixed") - mirroring plot_bigwig()'s range text. Always rendered as
+    # "[lo-hi]": the bare data maximum used to print 0.992 for a ring the user
+    # had scaled to ylim = c(0, 1).
     if (isTRUE(show_ylim)) {
-      hi <- if (!is.null(ylim_hi)) min(ylim_hi, max_per_track[i])
-            else max_per_track[i]
+      fmt <- function(v) trimws(formatC(v, format = "g", digits = 3))
       lo <- if (!is.null(ylim_lo)) ylim_lo else 0
-      lab <- if (lo > 0) paste0("[", formatC(lo, format = "g", digits = 3),
-                                "-", formatC(hi, format = "g", digits = 3), "]")
-             else formatC(hi, format = "g", digits = 3)
-      L[[length(L) + 1]] <- ggplot2::annotate("text",
-        x = r_start, y = R_i,
-        label = lab,
-        size = 0.22 * base_size,
-        color = bw_colors[i],
-        hjust = 1.15, vjust = 0.5)
+      ylim_lab[i] <- paste0("[", fmt(lo), "-", fmt(scale_max[i]), "]")
     }
   }
 
@@ -878,41 +935,121 @@ plot_circos_bigwig <- function(
   # signal ring (bars grow outward from the ring's inner edge) rather than a
   # single annulus over the whole figure, so `back_color` tints the tracks the
   # way plot_bigwig() tints its panels and leaves the gaps and the centre disc
-  # white. NULL (default) leaves a plain white figure.
-  if (!is.null(back_color)) {
+  # white. NULL/FALSE (default) leaves a plain white figure; the per-ring fills
+  # come from `bg_fills` resolved above (each label its own track colour for
+  # back_color = TRUE).
+  if (!is.null(bg_fills)) {
     bg <- list()
     for (i in seq_len(n)) {
       bg[[length(bg) + 1]] <- ggplot2::annotate("rect",
         xmin = r_start, xmax = r_end,
         ymin = ring_outer[i] - ring_width, ymax = ring_outer[i],
-        fill = back_color, alpha = back_alpha, color = NA)
+        fill = bg_fills[i], alpha = rep(back_alpha, length.out = n)[i],
+        color = NA)
     }
     L <- c(bg, L)
   }
 
   # === 6. TRACK LABELS ===
-  if (bw_label_pos != "none") {
-    if (bw_label_pos == "radial") {
-      # Anchored on the ring's own outer edge at the region start angle. The
-      # text is drawn unrotated after the polar transform, so hjust = 0.5
-      # straddles the spoke (it used to hang entirely to the left) and vjust
-      # lifts it one line clear of the ring edge, above the ylim value that
-      # sits just left of the spoke.
-      for (i in seq_len(n)) {
-        L[[length(L) + 1]] <- ggplot2::annotate("text",
-          x     = r_start,
-          y     = ring_outer[i],
-          label = bw_labels[i],
-          size  = 0.28 * base_size,
-          color = bw_label_colors[i],
-          hjust = 0.5,
-          vjust = -1.15)
+  # Every label is drawn INSIDE the free radial channel that follows its ring
+  # (ring_gap, gene_ring_gap, bed_ring_gap), so text can never sit on a ring.
+  # Text metrics come from the device: the polar circle spans [0, max_radius]
+  # over about half the smaller panel side, which converts a font size (pt ->
+  # mm) into radial units.
+  panel_mm  <- max(20, min(width, height) * 25.4 - 12)
+  upm       <- 2 * max_radius / panel_mm
+  lab_size  <- 0.28 * base_size
+  ylim_size <- 0.22 * base_size
+  pad       <- 0.5 * lab_size * 0.3528 * 1.6 * upm
+  txt <- function(y, label, size, color, hjust = 0.5) {
+    ggplot2::annotate("text", x = r_start, y = y, label = label, size = size,
+                      color = color, hjust = hjust, vjust = 0.5)
+  }
+  # Draw `items` (label / size / colour) in the channel above `y0`, deepest text
+  # nearest the ring. One side-by-side row when the channel only holds that,
+  # shrunken (down to 60 percent) when it does not even hold one row, and NA -
+  # the caller then draws it outside the figure - when the channel is hopeless.
+  draw_channel <- function(y0, ch, items) {
+    size_pt <- vapply(items, function(it) it$size, numeric(1))
+    hgt <- size_pt * 0.3528 * 1.6 * upm
+    scale <- 1
+    if (ch < sum(hgt) + (length(hgt) + 1) * pad) {
+      if (ch < max(hgt) + 2 * pad) {
+        scale <- ch / (max(hgt) + 2 * pad)
+        if (scale < 0.6) return(NA_real_)
+        hgt <- hgt * scale
+      }
+      y  <- y0 + pad * scale + max(hgt) / 2
+      hj <- if (length(items) > 1L) c(1.15, -0.15) else 0.5
+      for (m in seq_along(items)) {
+        L[[length(L) + 1]] <<- txt(y, items[[m]]$label, size_pt[m] * scale,
+                                   items[[m]]$color, hjust = hj[m])
       }
     } else {
-      # Center stack along the top spoke (theta = 0): increasing radius
-      # descends from the pole, giving a centered vertical list. Spacing and
-      # font scale with base_size so the whole list stays inside the inner
-      # disc (below the innermost ring) without overlapping the rings.
+      y <- y0 + pad
+      for (m in seq_along(items)) {
+        L[[length(L) + 1]] <<- txt(y + hgt[m] / 2, items[[m]]$label, size_pt[m],
+                                   items[[m]]$color)
+        y <- y + hgt[m] + pad
+      }
+    }
+    y
+  }
+
+  if (bw_label_pos == "radial") {
+    # Each ring's channel runs up to the next element drawn outward: the next
+    # ring, the gene ring, or the figure's outer slack for the outermost ring.
+    outer_free <- if (!is.null(gene_model)) gene_inner else max_radius
+    spill_items <- list()
+    for (i in seq_len(n)) {
+      ch_top <- if (i > 1L) ring_outer[i - 1L] - ring_width else outer_free
+      items <- list()
+      if (isTRUE(show_ylim)) {
+        items[[1L]] <- list(label = ylim_lab[i], size = ylim_size,
+                            color = bw_colors[i])
+      }
+      items[[length(items) + 1L]] <- list(label = bw_labels[i], size = lab_size,
+                                          color = bw_label_colors[i])
+      if (is.na(draw_channel(ring_outer[i], ch_top - ring_outer[i], items))) {
+        spill_items[[length(spill_items) + 1L]] <- items
+      }
+    }
+    if (length(spill_items) > 0L) {
+      # Channels too tight even for shrunken text: park those labels outside
+      # every drawn ring and extend the radial limit to hold them.
+      y <- max_radius + pad
+      for (items in spill_items) {
+        for (it in items) {
+          L[[length(L) + 1]] <- txt(y + it$size * 0.3528 * 1.6 * upm / 2,
+                                    it$label, it$size, it$color)
+          y <- y + it$size * 0.3528 * 1.6 * upm + pad
+        }
+      }
+      max_radius <- max(max_radius, y)
+    }
+    # BED ring label(s) in the channel inside the innermost signal ring.
+    bed_items <- list()
+    for (i in seq_along(bed_tracks)) {
+      if (is.null(bed_tracks[[i]])) next
+      bed_items[[length(bed_items) + 1L]] <- list(label = bed_labels[i],
+        size = lab_size, color = bed_colors[i])
+    }
+    if (length(bed_items) > 0L &&
+        is.na(draw_channel(bed_outer, inner_radius - bed_outer, bed_items))) {
+      # No room between the BED ring and the innermost signal ring: tuck the
+      # label(s) into the empty disc just below the BED ring instead.
+      y <- bed_inner - pad
+      for (it in rev(bed_items)) {
+        h <- it$size * 0.3528 * 1.6 * upm
+        L[[length(L) + 1]] <- txt(y - h / 2, it$label, it$size, it$color)
+        y <- y - h - pad
+      }
+    }
+  } else {
+    if (bw_label_pos == "center") {
+      # Center stack along the top spoke (theta = 0): increasing radius descends
+      # from the pole, giving a centered vertical list inside the empty disc
+      # (below the innermost ring) without overlapping the rings.
       spacing <- min(0.6, (inner_disc - 0.7) / max(n - 1L, 1L))
       for (i in seq_len(n)) {
         L[[length(L) + 1]] <- ggplot2::annotate("text",
@@ -925,18 +1062,14 @@ plot_circos_bigwig <- function(
           vjust = 0.5)
       }
     }
-    # BED track labels share the radial slot of their own ring.
-    if (has_bed && bw_label_pos == "radial") {
-      for (i in seq_along(bed_tracks)) {
-        if (is.null(bed_tracks[[i]])) next
-        L[[length(L) + 1]] <- ggplot2::annotate("text",
-          x     = r_start,
-          y     = bed_outer,
-          label = bed_labels[i],
-          size  = 0.28 * base_size,
-          color = bed_colors[i],
-          hjust = 0.5,
-          vjust = -0.25)
+    # Per-ring ylim text still goes in the ring's own channel.
+    if (isTRUE(show_ylim)) {
+      for (i in seq_len(n)) {
+        ch_top <- if (i > 1L) ring_outer[i - 1L] - ring_width
+          else if (!is.null(gene_model)) gene_inner else max_radius
+        items <- list(list(label = ylim_lab[i], size = ylim_size,
+                           color = bw_colors[i]))
+        draw_channel(ring_outer[i], ch_top - ring_outer[i], items)
       }
     }
   }

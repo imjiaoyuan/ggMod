@@ -221,3 +221,173 @@ test_that("omitting bed_files leaves the ring stack unchanged (regression)", {
   ymin <- vapply(idx, function(i) min(b$data[[i]]$ymin, na.rm = TRUE), numeric(1))
   expect_true(all(ymin >= 2))
 })
+
+# ---- text never lands on a ring ----
+
+# Radius units per mm for a plot built at `width` inches.
+upm_of <- function(p, width = 8) 2 * ggplot2::ggplot_build(p)$layout$
+  panel_params[[1]]$r.range[2] / (width * 25.4 - 12)
+
+# Text layers as (label, y, half height in radius units), plus the graph bands
+# they must stay out of (ring backgrounds, gene ring, BED band).
+text_rows <- function(p) {
+  b <- ggplot2::ggplot_build(p)$data
+  upm <- upm_of(p)
+  rows <- do.call(rbind, lapply(b, function(d) {
+    if (!"label" %in% names(d)) return(NULL)
+    data.frame(label = as.character(d$label), y = d$y, size = d$size %||% 2.8)
+  }))
+  rows$half <- 0.5 * rows$size * 0.3528 * 1.6 * upm
+  rows
+}
+
+graph_bands <- function(p) {
+  b <- ggplot2::ggplot_build(p)$data
+  do.call(rbind, lapply(b, function(d) {
+    if (!all(c("ymin", "ymax", "xmin") %in% names(d))) return(NULL)
+    data.frame(ymin = d$ymin, ymax = d$ymax)
+  }))
+}
+
+test_that("radial labels and ylim text stay inside their free channel", {
+  fx <- gatc_fixtures()
+  skip_if(is.null(fx), "chrM GATC test data not available")
+  p <- plot_circos_bigwig(fx$bw, region = fx$region, gtf_file = fx$gtf,
+    bed_files = fx$bed, ylim = c(0, 1), back_color = TRUE,
+    bw_label_pos = "radial")
+  rows <- text_rows(p)
+  bands <- graph_bands(p)
+  hits <- vapply(seq_len(nrow(rows)), function(k) {
+    any(bands$ymin < rows$y[k] + rows$half[k] &
+          bands$ymax > rows$y[k] - rows$half[k])
+  }, logical(1))
+  expect_false(any(hits), info = paste(rows$label[hits], collapse = ", "))
+  # the BED label sits in the channel between the BED ring and the signal stack
+  bed_lab <- rows$y[rows$label == "mm10_chrM_GATC_locate"]
+  expect_length(bed_lab, 1L)
+  expect_gt(bed_lab, 1.65)
+  expect_lt(bed_lab, 2.0)
+})
+
+test_that("no label lands on a ring across tight geometries", {
+  fx <- gatc_fixtures()
+  skip_if(is.null(fx), "chrM GATC test data not available")
+  # ring_gap far below one text row, oversized text, and no ylim text: the
+  # channels are widened, or the label is parked outside, but never on a ring
+  grid <- list(
+    list(ring_gap = 0.05),
+    list(ring_gap = 0.05, ring_width = 0.4),
+    list(ring_gap = 0.1, base_size = 16),
+    list(ring_gap = 0.05, show_ylim = FALSE),
+    # the ylim text is the only label in the other two modes
+    list(bw_label_pos = "center"),
+    list(bw_label_pos = "none", show_ylim = FALSE)
+  )
+  for (args in grid) {
+    args$bw_label_pos <- args$bw_label_pos %||% "radial"
+    p <- do.call(plot_circos_bigwig, c(list(bw_files = fx$bw,
+      region = fx$region, gtf_file = fx$gtf, bed_files = fx$bed,
+      ylim = c(0, 1), back_color = TRUE), args))
+    rows <- text_rows(p)
+    bands <- graph_bands(p)
+    hits <- vapply(seq_len(nrow(rows)), function(k)
+      any(bands$ymin < rows$y[k] + rows$half[k] &
+            bands$ymax > rows$y[k] - rows$half[k]), logical(1))
+    expect_false(any(hits),
+      info = paste(args, collapse = ", "),
+      label = paste0("labels on graphics: ", paste(rows$label[hits], collapse = ", ")))
+  }
+})
+
+test_that("gene label leaders stop short of the gene name", {
+  gm <- list(list(start = 100, end = 900, gene_name = "mt-Gene", id = "g",
+                  exons = data.frame(start = 100, end = 900)))
+  ring <- circos_gene_ring_layers(gm, 1, 1000, 5, 6)
+  par <- function(l, nm) {
+    v <- l$aes_params[[nm]]
+    if (is.null(v)) v <- l$data[[nm]]
+    as.numeric(v)
+  }
+  lab_y <- par(Filter(function(l) inherits(l$geom, "GeomText"), ring$layers)[[1]], "y")
+  # half the glyph ink height at 2.8 pt (the line box is taller than the ink)
+  half <- 0.5 * 2.8 * 0.3528 * (2 * 8 / (8 * 25.4 - 12))
+  # leaders (as opposed to the intron connector at gy_mid = 5.5) end below the
+  # lowest glyph, otherwise the tick strikes through the gene name
+  for (l in Filter(function(l) inherits(l$geom, "GeomSegment"), ring$layers)) {
+    if (par(l, "yend") > 5.5) expect_lt(par(l, "yend"), lab_y - half)
+  }
+})
+
+# ---- show_ylim text and per-ring background shading ----
+
+# Bracket labels (the ring y-range text) from the built plot.
+range_labels <- function(p) {
+  b <- ggplot2::ggplot_build(p)$data
+  unlist(lapply(b, function(d) {
+    if (!"label" %in% names(d)) return(NULL)
+    lab <- as.character(d$label)
+    lab[grepl("^\\[", lab)]
+  }))
+}
+
+# Rect fills drawn at a given alpha (the background bands, not the bars).
+band_fills <- function(p, alpha) {
+  b <- ggplot2::ggplot_build(p)$data
+  vapply(Filter(function(d)
+    all(c("fill", "alpha", "ymin") %in% names(d)) &&
+      isTRUE(all.equal(d$alpha[1], alpha)) && d$ymin[1] > 0, b),
+    function(d) as.character(d$fill[1]), character(1))
+}
+
+test_that("show_ylim prints the ring's set window, not the data maximum", {
+  fx <- chrm_fixtures()
+  skip_if(is.null(fx), "chrM bigwig/GTF test data not available")
+  mk <- function(...) plot_circos_bigwig(fx$files, region = fx$region,
+                                        gtf_file = NULL, ...)
+  # an authoritative window is printed as given, for every ring
+  expect_equal(unique(range_labels(mk(ylim = c(0, 1)))), "[0-1]")
+  # a length-1 cap is the window c(0, cap)
+  expect_equal(unique(range_labels(mk(ylim = 0.5))), "[0-0.5]")
+  # y_scale = "fixed" labels the shared global maximum
+  fixed <- range_labels(mk(y_scale = "fixed"))
+  expect_equal(length(unique(fixed)), 1L)
+  # free rings keep [0-data max] with a lower bound of 0
+  expect_true(all(grepl("^\\[0-", range_labels(mk()))))
+})
+
+test_that("a length-1 ylim caps the rings without lifting the data", {
+  fx <- chrm_fixtures()
+  skip_if(is.null(fx), "chrM bigwig/GTF test data not available")
+  # regression: reading ylim's lower bound as a floor raised every bin to the
+  # cap, flattening the ring into a solid band
+  p <- plot_circos_bigwig(fx$files, region = fx$region, gtf_file = NULL,
+                          ylim = 0.5, bw_colors = "grey30")
+  bars <- Filter(function(l) inherits(l$geom, "GeomRect") && !is.null(l$data) &&
+                   all(c("ymin", "ymax") %in% names(l$data)) && nrow(l$data) > 5,
+                 p$layers)
+  h <- bars[[1]]$data$ymax - bars[[1]]$data$ymin
+  expect_gt(diff(range(h)), 0)
+})
+
+test_that("back_color shades one band per ring and follows the track colours", {
+  fx <- chrm_fixtures()
+  skip_if(is.null(fx), "chrM bigwig/GTF test data not available")
+  cols <- c("#3B6FB6", "#D64550", "#3B6FB6", "#D64550")
+  mk <- function(...) plot_circos_bigwig(fx$files, region = fx$region,
+    gtf_file = NULL, bw_labels = c("a", "b", "c", "d"),
+    bw_colors = cols, back_alpha = 0.2, ...)
+  # TRUE = each ring in its own track colour (the plot_bigwig() per-track tint)
+  expect_equal(band_fills(mk(back_color = TRUE), 0.2), cols)
+  # a single colour still tints every ring
+  expect_equal(unique(band_fills(mk(back_color = "pink"), 0.2)), "pink")
+  # a vector is recycled across rings in display order ...
+  expect_equal(band_fills(mk(back_color = c("red", "blue")), 0.2),
+               c("red", "blue", "red", "blue"))
+  # ... or matched by name, following bw_order
+  p <- mk(back_color = c(a = "red", b = "blue", c = "green", d = "purple"),
+          bw_order = c("c", "d", "a", "b"))
+  expect_equal(band_fills(p, 0.2), c("green", "purple", "red", "blue"))
+  # off by default, and FALSE stays off
+  expect_length(band_fills(mk(), 0.2), 0L)
+  expect_length(band_fills(mk(back_color = FALSE), 0.2), 0L)
+})

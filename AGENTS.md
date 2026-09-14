@@ -289,9 +289,26 @@ limitsize = FALSE)`. Multi-panel composition via `patchwork`; QC composites via
   `back_color`/`back_alpha`, `base_size`; `gene_label_size`/`label_size` removed). Signal bars are
   anchored at each ring's INNER edge and grow OUTWARD (away from the centre); a non-solid-gap
   style needs no opening — sample labels stack in the centre and the `show_ylim` range prints
-  left of the spoke. `ylim` is a length-1 cap or a length-2 authoritative window (the old
+  as `[low-high]` — the user's `ylim` window (so `ylim = c(0, 1)` reads `[0-1]`)
+  when set, otherwise the ring's data maximum (global under `y_scale = "fixed"`); the old bare
+  upper bound printed the data max next to a ring the user had scaled to 1. ALL text is drawn
+  inside a channel that holds no graphics — the `ring_gap` after its own ring (the `gene_ring_gap`
+  for the outermost ring, the `bed_ring_gap` for the BED label) — never on a ring: a deep channel
+  stacks `[low-high]` under the track label, a shallow one puts them side by side at the spoke, a
+  tighter one shrinks them to a 60 percent floor, and below that the label moves outside the whole
+  stack (the radial limit grows to hold it). Font sizes are converted to radial units from the
+  device size (the circle spans `[0, max_radius]` over about half the smaller panel side), so this
+  holds for any `width`/`height`/`base_size`. Gene-name leader ticks stop short of the glyphs
+  (they used to end a fixed 0.12 units below the anchor, i.e. inside the text). `plot_circos()`'s
+  per-sample labels sit in the free annulus between the outermost read arc and the gene ring,
+  sized to hold one row per sample (they used to sit on the arcs at each sample's mean radius). `ylim` is a length-1
+  cap (the window `c(0, ylim)`) or a length-2 authoritative window (the old
   `pmin(score, ylim)` recycled the lower bound into every other bin and printed it back as the
-  maximum). The BED ring (`bed_files`/`bed_labels`/`bed_colors`/`bed_order`/`bed_linewidth`, plus
+  maximum; reading a length-1 `ylim`'s bound as a floor raised every bin to the cap and flattened
+  the ring). `back_color`/`back_alpha` shade one band per signal ring — `NULL`/`FALSE` = off,
+  `TRUE` = each ring in its own `bw_colors`, a string = every ring, a vector = one colour per ring
+  (recycled in display order, or matched by name against `bw_labels`, resolved AFTER `bw_order`
+  reordering). The BED ring (`bed_files`/`bed_labels`/`bed_colors`/`bed_order`/`bed_linewidth`, plus
   `bed_ring_width`/`bed_ring_gap`/`bed_ring_bg`/`show_bed`) sits innermost and widens sub-0.4%-of-
   region intervals to a visible tick — the GATC motif case. Deprecated aliases (`labels`,
   `colors`, `shared_scale`, `track_type`, `circos_*`, `gene_height`, `gene_palette`/`gene_color`,

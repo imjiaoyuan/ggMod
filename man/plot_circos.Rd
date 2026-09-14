@@ -59,9 +59,9 @@ plot_circos(
 
 \item{show_read_lines}{Draw read backbone arcs.}
 
-\item{back_color}{Background shading colour (\code{NULL} = no background,
-white), drawn behind every read arc. \code{back_alpha} is its
-transparency.}
+\item{back_color}{Background shading colour (\code{NULL} or \code{FALSE} =
+no background, white; \code{TRUE} = the first sample colour), drawn behind
+every read arc. \code{back_alpha} is its transparency.}
 
 \item{back_alpha}{Background shading transparency.}
 

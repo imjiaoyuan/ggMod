@@ -58,8 +58,10 @@ is bridged automatically (\code{chrM} matches \code{MT} records).}
 chromosome span — bigWig headers may over-declare mito lengths, and a
 query running past the data silently falls back to coarser zoom bins.}
 
-\item{ylim}{Y-axis window. A length-1 value caps scores; a length-2
-\code{c(lower, upper)} window is authoritative and the rings scale to it.}
+\item{ylim}{Y-axis window. A length-1 value caps scores (the window
+\code{c(0, ylim)}); a length-2 \code{c(lower, upper)} window is
+authoritative and the rings scale to it. Either way \code{show_ylim}
+prints the window, not the data maximum.}
 
 \item{y_scale}{\code{"free"} (default) normalises each ring to its own
 maximum; \code{"fixed"} scales all rings by the global maximum so heights
@@ -72,22 +74,31 @@ compare across tracks.}
 \item{bw_order}{Character vector of \code{bw_labels} in desired ring display
 order (first = outermost ring). Colours follow their label.}
 
-\item{back_color}{Background shading colour (\code{NULL} = no background,
-white). One band per signal ring, as in \code{\link{plot_bigwig}}.
-\code{back_alpha} is its transparency.}
+\item{back_color}{Background shading colour: \code{NULL}/\code{FALSE} = no
+background, \code{TRUE} = each ring tinted in its own \code{bw_colors},
+a single colour string = every ring, a character vector = one colour per
+ring (recycled in display order, or matched by name against
+\code{bw_labels}). One band per signal ring, as in
+\code{\link{plot_bigwig}}. \code{back_alpha} is its transparency
+(recycled across rings).}
 
 \item{back_alpha}{Background shading transparency.}
 
 \item{bw_label_pos}{\code{"center"} (stacked down the circle's centre,
-default), \code{"radial"} (at the ring start angle), or \code{"none"}.}
+default), \code{"radial"} (in each ring's free channel at the region start
+angle), or \code{"none"}.}
 
 \item{bw_label_colors}{Label colours (default: the track colours).}
 
 \item{binSize}{Aggregate to bins of this many bases before drawing
 (default: reader's 100 bp binning).}
 
-\item{show_ylim}{Show each ring's visible y-range at the ring start angle
-(default TRUE), mirroring \code{\link{plot_bigwig}}.}
+\item{show_ylim}{Show each ring's visible y-range as \code{[low-high]} in the
+ring's free channel at the region start angle (default TRUE), mirroring
+\code{\link{plot_bigwig}}.
+A user \code{ylim} window is printed as given (\code{ylim = c(0, 1)} reads
+\code{[0-1]}), otherwise the ring's data maximum (the global maximum under
+\code{y_scale = "fixed"}) is shown as its upper bound.}
 
 \item{ring_type}{\code{"histogram"} (filled bars) or \code{"line"}.}
 
