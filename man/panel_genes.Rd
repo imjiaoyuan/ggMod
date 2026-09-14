@@ -39,7 +39,8 @@ panel_genes(
   bed_label = TRUE,
   no_text = FALSE,
   panel_label_size = 3.5,
-  panel_name = "Genes"
+  panel_name = "Genes",
+  gutter = NULL
 )
 }
 \arguments{
@@ -80,6 +81,13 @@ auto-fit value for dense panels.}
 \item{bed_label}{If FALSE, suppress BED labels.}
 
 \item{no_text}{If TRUE, suppress panel labels.}
+
+\item{gutter}{Left-gutter offsets (tick marks, ladder labels, panel names) as
+fractions of the drawn span: `c(tick, text, name, name_ladder)`. `NULL`
+falls back to `.LOCUS_GUTTER_DEFAULT` — the constants a 10-inch-wide
+figure used to get. [plot_locus()] derives them from the plot width and
+the text it measures, so the gutter hugs the frame whatever the region
+size.}
 }
 \value{
 A list of ggplot2 layers.

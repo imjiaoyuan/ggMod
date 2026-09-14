@@ -318,7 +318,14 @@ limitsize = FALSE)`. Multi-panel composition via `patchwork`; QC composites via
   readers); `motif_style` = `"arrow"` (▶/◀) or `"rect"`, `motif_strand` = `"both"` splits into
   `+` (top) / `-` (bottom) rows, and `motif_colors` named `c("+"=…,"-"=…)` colours by strand.
 - locus: modified marks = filled, canonical = same-size hollow; read backbones default per-sample
-  colours; mod-link diagonals span the full reads→smooth gap.
+  colours; mod-link diagonals span the full reads→smooth gap. The left gutter (tick marks,
+  ladder labels, panel names) is drawn as data layers left of the frame, so it is sized in POINTS
+  from the plot width (`plot_w * 72 - margins`), not as a share of the span — a share stretched
+  the panel and drifted the names off the frame as the region grew. `panel_*()` take a `gutter`
+  vector (`tick`/`text`/`name`/`name_ladder`); bands that draw a numeric ladder in a named band
+  (coverage, LLR) take `name_ladder`, no-ladder bands take the tighter `name`. No axis line is
+  drawn: the theme would draw it along the panel edge, which the gutter stretches, so it overhung
+  the frames — the per-band frames are the rules.
 - Gene models: browser-style — continuous backbone, directional arrows, thick CDS rects, short UTR
   rects (UTR = exon \ CDS via `IRanges::setdiff`); multi-transcript `expand` stacks one row per
   isoform (all isoforms; `transcript_show` selects by `transcript_name`, falling back to

@@ -156,6 +156,65 @@ test_that("coverage ticks form a ladder over coverage_ylim", {
   expect_true(any(ticks == "20"))
 })
 
+test_that("the left gutter is sized from the plot width, not the span", {
+  skip_if_not(has_test_data, "Test BAM files not available")
+  gutter_bp <- function(w) {
+    p <- plot_locus(NC_BAM, region = "chr8:105535000-105570000", mods = "5mC",
+                    width = w)
+    pp <- ggplot2::ggplot_build(p)$layout$panel_params[[1]]
+    105535000 - pp$x.range[1]
+  }
+  # Points -> data units: doubling the panel width must roughly halve the
+  # gutter in base pairs (a share of the span would leave it unchanged).
+  ratio <- gutter_bp(8) / gutter_bp(16)
+  expect_gt(ratio, 1.8)
+  expect_lt(ratio, 2.4)
+  # ... and a wide region must not push it out proportionally either: the old
+  # 0.042-of-the-span names stretched the panel by >4% of the region.
+  wide <- plot_locus(NC_BAM, region = "chr8:105200000-105900000", mods = "5mC")
+  pw <- ggplot2::ggplot_build(wide)$layout$panel_params[[1]]
+  expect_lt((105200000 - pw$x.range[1]) / 700000, 0.02)
+})
+
+test_that("no axis line is drawn beside the panel frames", {
+  skip_if_not(has_test_data, "Test BAM files not available")
+  # A theme axis line runs along the PANEL edge, and the left gutter stretches
+  # the panel past the frames, so it used to overhang them (gxh 26-9-14).
+  p <- plot_locus(NC_BAM, region = "chr8:105535000-105570000", mods = "5mC")
+  for (el in c("axis.line.x", "axis.line.x.top", "axis.line.x.bottom")) {
+    expect_s3_class(ggplot2::calc_element(el, p$theme), "element_blank")
+  }
+})
+
+test_that("panel names clear a ladder only where the band draws one", {
+  cov <- data.frame(pos = 105535000 + seq(0, 30000, by = 10), count = 5)
+  frame <- c(105520000, 105585000)
+  gutter <- c(tick = 0.002, text = 0.003, name = 0.006, name_ladder = 0.012)
+  # annotate("text") carries its label as a fixed aesthetic, not in `data`.
+  name_x <- function(layers, want) {
+    xs <- unlist(lapply(layers, function(l) {
+      lab <- l$data$label
+      if (is.null(lab) || !length(lab) || !any(nzchar(lab)))
+        lab <- l$aes_params$label
+      if (inherits(l$geom, "GeomText") && any(lab %in% want)) l$data$x else NULL
+    }))
+    xs[!is.na(xs)]
+  }
+  cov_layers <- panel_coverage(cov, 105535000, 105570000, 0, 1, 1,
+                               frame_xlim = frame, coverage_ylim = c(0, 10),
+                               gutter = gutter)
+  expect_equal(name_x(cov_layers, "Coverage"),
+               frame[1] - diff(frame) * gutter[["name_ladder"]])
+  # A band with no ladder of its own sits in the tighter column instead of
+  # reserving room for labels it never draws.
+  genes <- panel_genes(list(), NULL, 105535000, 105570000, 0, 1, 1,
+                       frame_xlim = frame, gutter = gutter)
+  expect_equal(name_x(genes, "Genes"),
+               frame[1] - diff(frame) * gutter[["name"]])
+  expect_gt(gutter[["name"]], 0)
+  expect_lt(gutter[["name"]], gutter[["name_ladder"]])
+})
+
 test_that("panel gutter labels anchor on the drawn frame, not the region", {
   cov <- data.frame(pos = 105535000 + seq(0, 30000, by = 10), count = 5)
   # region is inside a wider x_axis_limits window: the tick marks and the

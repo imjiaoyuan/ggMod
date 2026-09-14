@@ -24,7 +24,8 @@ panel_smooth(
   smooth_alpha = 1,
   multi_mod = FALSE,
   no_text = FALSE,
-  mod_colors = MOD_COLORS
+  mod_colors = MOD_COLORS,
+  gutter = NULL
 )
 }
 \arguments{
@@ -49,6 +50,13 @@ panel_smooth(
 \item{smooth_linewidth, smooth_alpha}{Line styling.}
 
 \item{no_text}{If TRUE, suppress panel labels.}
+
+\item{gutter}{Left-gutter offsets (tick marks, ladder labels, panel names) as
+fractions of the drawn span: `c(tick, text, name, name_ladder)`. `NULL`
+falls back to `.LOCUS_GUTTER_DEFAULT` — the constants a 10-inch-wide
+figure used to get. [plot_locus()] derives them from the plot width and
+the text it measures, so the gutter hugs the frame whatever the region
+size.}
 }
 \value{
 A list of ggplot2 layers.

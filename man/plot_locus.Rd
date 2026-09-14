@@ -588,9 +588,9 @@ red frame; same strip as [plot_bigwig()], needs `cytoband_file`).}
 
 \item{theme}{ggplot2 theme: `"bw"`, `"classic"`, `"minimal"`, `"dark"`,
 `"light"`, `"void"`, `"nanopre"`, `"track"`, or `"chrom"`. The theme owns
-the axis line and the panel border — locus no longer draws an axis line of
-its own, so `"bw"`'s frame sits on the panel frames instead of beside
-them.}
+the panel border and the legend; each band draws its own frame, so no axis
+line is drawn — a theme axis line runs along the panel edge, which the
+left gutter stretches, and would overhang the frames.}
 
 \item{coverage_nbins}{Coverage track number of bins (default 500). This is a
 bin COUNT, not a bin width: raise it for a finer (noisier) polyline, lower

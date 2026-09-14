@@ -19,7 +19,8 @@ panel_coverage(
   coverage_linewidth = 0.4,
   no_text = FALSE,
   panel_label_size = 3.5,
-  cov_colors = NULL
+  cov_colors = NULL,
+  gutter = NULL
 )
 }
 \arguments{
@@ -38,6 +39,13 @@ an end automatic. Numeric tick labels are drawn in the left gutter.}
 \item{coverage_linetype, coverage_linewidth}{Per-sample coverage line styling.}
 
 \item{no_text}{If TRUE, suppress label.}
+
+\item{gutter}{Left-gutter offsets (tick marks, ladder labels, panel names) as
+fractions of the drawn span: `c(tick, text, name, name_ladder)`. `NULL`
+falls back to `.LOCUS_GUTTER_DEFAULT` — the constants a 10-inch-wide
+figure used to get. [plot_locus()] derives them from the plot width and
+the text it measures, so the gutter hugs the frame whatever the region
+size.}
 }
 \value{
 A list of ggplot2 layers.

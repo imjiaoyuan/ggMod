@@ -15,7 +15,8 @@ panel_raw_prob(
   highlight_alpha = 0.25,
   stat_name = "LLR/Prob",
   no_text = FALSE,
-  raw_color = "gradient"
+  raw_color = "gradient",
+  gutter = NULL
 )
 }
 \arguments{
@@ -32,6 +33,13 @@ panel_raw_prob(
 \item{raw_color}{Colour for the probability dots, or `"gradient"` for a
 diverging blue (0) to red (1) ramp keyed to the probability value
 (ggMod >= 26-9-10; the single red used to read as one value).}
+
+\item{gutter}{Left-gutter offsets (tick marks, ladder labels, panel names) as
+fractions of the drawn span: `c(tick, text, name, name_ladder)`. `NULL`
+falls back to `.LOCUS_GUTTER_DEFAULT` — the constants a 10-inch-wide
+figure used to get. [plot_locus()] derives them from the plot width and
+the text it measures, so the gutter hugs the frame whatever the region
+size.}
 }
 \value{
 A list of ggplot2 layers.

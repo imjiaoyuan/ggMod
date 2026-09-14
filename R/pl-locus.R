@@ -312,9 +312,9 @@
 #'   filter; the gene track is drawn from the GTF either way.
 #' @param theme ggplot2 theme: `"bw"`, `"classic"`, `"minimal"`, `"dark"`,
 #'   `"light"`, `"void"`, `"nanopre"`, `"track"`, or `"chrom"`. The theme owns
-#'   the axis line and the panel border — locus no longer draws an axis line of
-#'   its own, so `"bw"`'s frame sits on the panel frames instead of beside
-#'   them.
+#'   the panel border and the legend; each band draws its own frame, so no axis
+#'   line is drawn — a theme axis line runs along the panel edge, which the
+#'   left gutter stretches, and would overhang the frames.
 #' @param split_strand Split each sample into \code{+}/\code{-} strand virtual
 #'   samples: separate read blocks and frequency tracks per strand. The `-`
 #'   track is drawn dashed in every panel (reads, smoothed, coverage) so the two
@@ -1981,6 +1981,45 @@ plot_locus <- function(
   # like frequency ticks and gene labels that reference r_start/r_end).
   eff_xlim <- if (is.null(x_axis_limits)) c(r_start, r_end) else x_axis_limits
 
+  region_kb <- (r_end - r_start) / 1000
+  # Cap the auto width at 16in: wider defaults (e.g. 30in for a 500kb region)
+  # shrink text and marks to unreadable sizes on screen. Users can still pass
+  # `width` explicitly for genuinely read-dense wide regions.
+  plot_w <- if (!is.null(width)) width else max(10, min(16, region_kb / 8))
+  plot_h <- if (!is.null(height)) height else max(3, total_h + 0.5)
+
+  # Left gutter geometry. Tick marks, ladder labels and panel names are drawn
+  # as data layers just LEFT of the frame, so the panel stretches out to
+  # whatever sits furthest away. Sizing them as a share of the span made the
+  # gutter track the REGION instead of the text it holds: at 10 in wide the
+  # panel names sat 26 pt off the frame (0.042 of the span) with nothing in
+  # between on bands that carry no ladder, and a wide region pushed them
+  # further out still. Convert points to data units from the panel width
+  # instead, so the gutter is the width of the text it holds.
+  panel_pt <- max(plot_w * 72 - 80, 60)          # minus the two margins
+  pt2x     <- 1 / panel_pt
+  lab_pt   <- function(txt, size)
+    graphics::strwidth(txt, units = "inches", cex = size * 2.8346 / 10) * 72.27
+  # Widest ladder label drawn NEXT TO a panel name: only the coverage band
+  # carries both (the frequency and LLR bands have no name), and the LLR band
+  # prints "0.00". Measuring the coverage band's own pretty()'d counts keeps
+  # its name close to the frame instead of reserving room for a label it
+  # never draws.
+  ladder_pt <- if (show_raw_stat) lab_pt("0.00", 2.2) else 0
+  if (!is.null(coverage_data) && nrow(coverage_data) > 0) {
+    cov_ticks <- pretty(c(0, max(coverage_data$count, 1)), n = 5)
+    ladder_pt <- max(ladder_pt, max(lab_pt(
+      format(cov_ticks, big.mark = ",", scientific = FALSE, trim = TRUE), 2.2)))
+  }
+  name_half_pt <- panel_label_size * 2.8346 / 2   # rotated text, half height
+  gutter <- c(
+    tick        = 3.5 * pt2x,                     # tick mark, ends at the frame
+    text        = 5 * pt2x,                       # ladder label anchor (hjust = 1)
+    name        = (5 + 2 + name_half_pt) * pt2x,  # name: clear of the ticks
+    name_ladder = (5 + ladder_pt + 2 +
+                   name_half_pt) * pt2x           # name: also clears a ladder
+  )
+
   L <- list()
 
   # Clip link endpoints to visible x-range and to the actual smooth-data
@@ -2025,7 +2064,7 @@ plot_locus <- function(
     sl <- panel_smooth(smooth_data, sample_order, labels, colors,
       r_start, r_end, y_smooth_base, y_smooth_base + smoothed_h,
       y_lo, smooth_ymax, smoothed_h,
-      frame_xlim = eff_xlim,
+      frame_xlim = eff_xlim, gutter = gutter,
       hilites = smooth_hilites, highlight_alpha = highlight_alpha,
       show_heatmap = show_heatmap,
       smooth_linewidth = smooth_linewidth, smooth_alpha = smooth_alpha,
@@ -2036,7 +2075,7 @@ plot_locus <- function(
   if (show_raw_stat && nrow(combined_meth) > 0) {
     rl <- panel_raw_prob(combined_meth, r_start, r_end,
       y_rawstat_base, y_rawstat_base + rawstat_h,
-      frame_xlim = eff_xlim,
+      frame_xlim = eff_xlim, gutter = gutter,
       hilites = hilites, highlight_alpha = highlight_alpha,
       stat_name = stat_name %||% "LLR/Prob")
     for (ly in rl) L[[length(L) + 1]] <- ly
@@ -2052,7 +2091,7 @@ plot_locus <- function(
   if (show_mod_align) {
     rl <- panel_reads(all_data, sample_order, labels, colors,
       r_start, r_end, y_reads_base, y_reads_base + reads_h, reads_h,
-      frame_xlim = eff_xlim,
+      frame_xlim = eff_xlim, gutter = gutter,
       hilites = hilites, highlight_alpha = highlight_alpha,
       read_linewidth = read_linewidth, read_alpha = read_alpha,
       read_line_color = read_line_color, show_read_lines = show_read_lines,
@@ -2091,7 +2130,7 @@ plot_locus <- function(
     gl <- panel_genes(if (bed_only && is.null(gene_model)) list() else gene_model,
       bed_data,
       r_start, r_end, y_offsets[1], y_offsets[1] + gene_h, gene_h,
-      frame_xlim = eff_xlim,
+      frame_xlim = eff_xlim, gutter = gutter,
       hilites = hilites, highlight_alpha = highlight_alpha,
       gene_palette = gene_palette, gene_color = gene_color,
       exon_color = exon_color,
@@ -2117,7 +2156,7 @@ plot_locus <- function(
   if (!is.null(coverage_data) && nrow(coverage_data) > 0) {
     cl <- panel_coverage(coverage_data, r_start, r_end,
       y_coverage_base, y_coverage_base + coverage_h, coverage_h,
-      frame_xlim = eff_xlim,
+      frame_xlim = eff_xlim, gutter = gutter,
       hilites = hilites, highlight_alpha = highlight_alpha,
       coverage_ylim = coverage_ylim,
       coverage_linetype = coverage_linetype,
@@ -2138,17 +2177,10 @@ plot_locus <- function(
     names(colors) <- labels
   }
 
-  region_kb <- (r_end - r_start) / 1000
-  # Cap the auto width at 16in: wider defaults (e.g. 30in for a 500kb region)
-  # shrink text and marks to unreadable sizes on screen. Users can still pass
-  # `width` explicitly for genuinely read-dense wide regions.
-  plot_w <- if (!is.null(width)) width else max(10, min(16, region_kb / 8))
-  plot_h <- if (!is.null(height)) height else max(3, total_h + 0.5)
-
-
-  # Theme dispatch. The theme now owns the axis line as well: locus no longer
-  # draws its own axis line on top, so "bw"'s frame lines up with the panel
-  # frames/tick marks instead of sitting a hair off them.
+  # Theme dispatch. The theme owns the panel border and the legend; locus
+  # draws no axis line of its own — every band frames itself, and a theme axis
+  # line is drawn along the PANEL edge, which stretches left to hold the
+  # gutter. It used to overhang the frames by the whole gutter width.
   base_theme <- switch(theme,
     bw       = ggplot2::theme_bw(base_size = 10),
     classic  = ggplot2::theme_classic(base_size = 10),
@@ -2254,9 +2286,14 @@ plot_locus <- function(
         size = 9, face = "plain", color = "#333333",
         margin = ggplot2::margin(b = 6)
       ),
-      # The axis line comes from the `theme` argument (axis.line.x.*), so it
-      # tracks the panel frames instead of being drawn on top of them.
-      axis.line.y       = ggplot2::element_blank(),
+      # Every band draws its own frame, and the theme's x-axis line runs along
+      # the panel edge — which the gutter stretches leftwards — so it used to
+      # stick out past the frames on the axis side. Blanked: the frames are
+      # the rules (gxh 26-9-14).
+      axis.line.x        = ggplot2::element_blank(),
+      axis.line.x.top    = ggplot2::element_blank(),
+      axis.line.x.bottom = ggplot2::element_blank(),
+      axis.line.y        = ggplot2::element_blank(),
       axis.line.y.right  = ggplot2::element_blank(),
       axis.title.x     = ggplot2::element_text(
         size = x_axis_label_size, margin = ggplot2::margin(t = 4)
@@ -2463,6 +2500,12 @@ custom_mod_plot <- function(mod_data, chrom, start, end, ...) {
 #' @param show_heatmap If TRUE, render as geom_tile instead of geom_line.
 #' @param smooth_linewidth,smooth_alpha Line styling.
 #' @param no_text If TRUE, suppress panel labels.
+#' @param gutter Left-gutter offsets (tick marks, ladder labels, panel names) as
+#'   fractions of the drawn span: `c(tick, text, name, name_ladder)`. `NULL`
+#'   falls back to `.LOCUS_GUTTER_DEFAULT` — the constants a 10-inch-wide
+#'   figure used to get. [plot_locus()] derives them from the plot width and
+#'   the text it measures, so the gutter hugs the frame whatever the region
+#'   size.
 #' @return A list of ggplot2 layers.
 #' @export
 #' @keywords internal
@@ -2471,8 +2514,11 @@ panel_smooth <- function(smooth_data, sample_order, labels, colors,
     frame_xlim = NULL,
     hilites = NULL, highlight_alpha = 0.25,
     show_heatmap = FALSE, smooth_linewidth = 1, smooth_alpha = 1,
-    multi_mod = FALSE, no_text = FALSE, mod_colors = MOD_COLORS) {
+    multi_mod = FALSE, no_text = FALSE, mod_colors = MOD_COLORS,
+    gutter = NULL) {
   L <- list()
+  gutter <- gutter %||% .LOCUS_GUTTER_DEFAULT
+
 
   # Highlight background rects
   for (h in hilites) {
@@ -2505,11 +2551,11 @@ panel_smooth <- function(smooth_data, sample_order, labels, colors,
         fy_pos <- pmin(yt, pmax(yb, fy_pos))
         L[[length(L) + 1]] <- ggplot2::geom_hline(yintercept = fy_pos, color = "#EEEEEE", linewidth = 0.15)
         L[[length(L) + 1]] <- ggplot2::annotate("segment",
-          x = locus_gutter_x(0.005, frame_xlim, r_start, r_end),
+          x = locus_gutter_x(gutter[["tick"]], frame_xlim, r_start, r_end),
           xend = locus_gutter_x(0, frame_xlim, r_start, r_end),
           y = fy_pos, yend = fy_pos, color = "#666666", linewidth = 0.25)
         L[[length(L) + 1]] <- ggplot2::annotate("text",
-          x = locus_gutter_x(0.008, frame_xlim, r_start, r_end), y = fy_pos,
+          x = locus_gutter_x(gutter[["text"]], frame_xlim, r_start, r_end), y = fy_pos,
           label = sprintf("%.2f", ft), hjust = 1, size = 2.2, color = "#333333")
       }
       if (multi_mod) {
@@ -2576,6 +2622,12 @@ panel_smooth <- function(smooth_data, sample_order, labels, colors,
 #' @param raw_color Colour for the probability dots, or `"gradient"` for a
 #'   diverging blue (0) to red (1) ramp keyed to the probability value
 #'   (ggMod >= 26-9-10; the single red used to read as one value).
+#' @param gutter Left-gutter offsets (tick marks, ladder labels, panel names) as
+#'   fractions of the drawn span: `c(tick, text, name, name_ladder)`. `NULL`
+#'   falls back to `.LOCUS_GUTTER_DEFAULT` — the constants a 10-inch-wide
+#'   figure used to get. [plot_locus()] derives them from the plot width and
+#'   the text it measures, so the gutter hugs the frame whatever the region
+#'   size.
 #' @return A list of ggplot2 layers.
 #' @export
 #' @keywords internal
@@ -2583,8 +2635,10 @@ panel_raw_prob <- function(meth_data, r_start, r_end, yb, yt,
     frame_xlim = NULL,
     hilites = NULL, highlight_alpha = 0.25,
     stat_name = "LLR/Prob", no_text = FALSE,
-    raw_color = "gradient") {
+    raw_color = "gradient", gutter = NULL) {
   L <- list()
+  gutter <- gutter %||% .LOCUS_GUTTER_DEFAULT
+
 
   for (h in hilites) {
     L[[length(L) + 1]] <- ggplot2::annotate("rect",
@@ -2602,12 +2656,12 @@ panel_raw_prob <- function(meth_data, r_start, r_end, yb, yt,
       yintercept = yb + p * (yt - yb),
       color = if (p == 0) "#BBBBBB" else "#EEEEEE", linewidth = 0.15)
     L[[length(L) + 1]] <- ggplot2::annotate("segment",
-      x = locus_gutter_x(0.005, frame_xlim, r_start, r_end),
+      x = locus_gutter_x(gutter[["tick"]], frame_xlim, r_start, r_end),
           xend = locus_gutter_x(0, frame_xlim, r_start, r_end),
       y = yb + p * (yt - yb), yend = yb + p * (yt - yb),
       color = "#666666", linewidth = 0.25)
     L[[length(L) + 1]] <- ggplot2::annotate("text",
-      x = locus_gutter_x(0.008, frame_xlim, r_start, r_end), y = yb + p * (yt - yb),
+      x = locus_gutter_x(gutter[["text"]], frame_xlim, r_start, r_end), y = yb + p * (yt - yb),
       label = sprintf("%.2f", p), hjust = 1, size = 2.2, color = "#333333")
   }
 
@@ -2641,7 +2695,7 @@ panel_raw_prob <- function(meth_data, r_start, r_end, yb, yt,
     fill = NA, color = "#444444", linewidth = 0.3)
   if (!no_text) {
     L[[length(L) + 1]] <- ggplot2::annotate("text",
-      x = locus_gutter_x(0.042, frame_xlim, r_start, r_end), y = (yb + yt) / 2,
+      x = locus_gutter_x(gutter[["name_ladder"]], frame_xlim, r_start, r_end), y = (yb + yt) / 2,
       label = stat_name, angle = 90, size = 2.8, color = "#333333", hjust = 0.5)
   }
 
@@ -2724,6 +2778,12 @@ strand_linetype <- function(label, base = "solid") {
 #'   an end automatic. Numeric tick labels are drawn in the left gutter.
 #' @param coverage_linetype,coverage_linewidth Per-sample coverage line styling.
 #' @param no_text If TRUE, suppress label.
+#' @param gutter Left-gutter offsets (tick marks, ladder labels, panel names) as
+#'   fractions of the drawn span: `c(tick, text, name, name_ladder)`. `NULL`
+#'   falls back to `.LOCUS_GUTTER_DEFAULT` — the constants a 10-inch-wide
+#'   figure used to get. [plot_locus()] derives them from the plot width and
+#'   the text it measures, so the gutter hugs the frame whatever the region
+#'   size.
 #' @return A list of ggplot2 layers.
 #' @export
 #' @keywords internal
@@ -2733,8 +2793,10 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
     coverage_ylim = NULL,
     coverage_linetype = "solid", coverage_linewidth = 0.4,
     no_text = FALSE,
-    panel_label_size = 3.5, cov_colors = NULL) {
+    panel_label_size = 3.5, cov_colors = NULL, gutter = NULL) {
   L <- list()
+  gutter <- gutter %||% .LOCUS_GUTTER_DEFAULT
+
 
   for (h in hilites) {
     L[[length(L) + 1]] <- ggplot2::annotate("rect",
@@ -2811,11 +2873,11 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
   for (i in seq_along(cov_ticks)) {
     ty <- cov_tick_y[i]
     L[[length(L) + 1]] <- ggplot2::annotate("segment",
-      x = locus_gutter_x(0.005, frame_xlim, r_start, r_end),
+      x = locus_gutter_x(gutter[["tick"]], frame_xlim, r_start, r_end),
           xend = locus_gutter_x(0, frame_xlim, r_start, r_end),
       y = ty, yend = ty, color = "#666666", linewidth = 0.25)
     L[[length(L) + 1]] <- ggplot2::annotate("text",
-      x = locus_gutter_x(0.008, frame_xlim, r_start, r_end),
+      x = locus_gutter_x(gutter[["text"]], frame_xlim, r_start, r_end),
       y = ty,
       label = format(cov_ticks[i], big.mark = ",", scientific = FALSE,
                      trim = TRUE),
@@ -2823,7 +2885,7 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
   }
   if (!no_text) {
     L[[length(L) + 1]] <- ggplot2::annotate("text",
-      x = locus_gutter_x(0.042, frame_xlim, r_start, r_end), y = (yb + yt) / 2,
+      x = locus_gutter_x(gutter[["name_ladder"]], frame_xlim, r_start, r_end), y = (yb + yt) / 2,
       label = "Coverage", angle = 90, size = panel_label_size, color = "#333333", hjust = 0.5)
   }
 
@@ -2853,6 +2915,12 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
 #'   (NULL = all).
 #' @param bed_label If FALSE, suppress BED labels.
 #' @param no_text If TRUE, suppress panel labels.
+#' @param gutter Left-gutter offsets (tick marks, ladder labels, panel names) as
+#'   fractions of the drawn span: `c(tick, text, name, name_ladder)`. `NULL`
+#'   falls back to `.LOCUS_GUTTER_DEFAULT` — the constants a 10-inch-wide
+#'   figure used to get. [plot_locus()] derives them from the plot width and
+#'   the text it measures, so the gutter hugs the frame whatever the region
+#'   size.
 #' @return A list of ggplot2 layers.
 #' @export
 #' @keywords internal
@@ -2877,8 +2945,10 @@ panel_genes <- function(gene_model, bed_data = NULL,
     label_headroom = 0,
     bed_label = TRUE, no_text = FALSE,
     panel_label_size = 3.5,
-    panel_name = "Genes") {
+    panel_name = "Genes", gutter = NULL) {
   L <- list()
+  gutter <- gutter %||% .LOCUS_GUTTER_DEFAULT
+
 
   for (h in hilites) {
     L[[length(L) + 1]] <- ggplot2::annotate("rect",
@@ -2930,7 +3000,7 @@ panel_genes <- function(gene_model, bed_data = NULL,
     fill = NA, color = "#444444", linewidth = 0.3)
   if (!no_text) {
     L[[length(L) + 1]] <- ggplot2::annotate("text",
-      x = locus_gutter_x(0.042, frame_xlim, r_start, r_end), y = (yb + yt) / 2,
+      x = locus_gutter_x(gutter[["name"]], frame_xlim, r_start, r_end), y = (yb + yt) / 2,
       label = panel_name, angle = 90, size = panel_label_size, color = "#333333", hjust = 0.5)
   }
 
@@ -3004,6 +3074,12 @@ panel_genes <- function(gene_model, bed_data = NULL,
 #'   data.frames (aligned with \code{labels}) draws sample-specific markers.
 #' @param variant_size Variant marker size.
 #' @param no_text If TRUE, suppress panel labels.
+#' @param gutter Left-gutter offsets (tick marks, ladder labels, panel names) as
+#'   fractions of the drawn span: `c(tick, text, name, name_ladder)`. `NULL`
+#'   falls back to `.LOCUS_GUTTER_DEFAULT` — the constants a 10-inch-wide
+#'   figure used to get. [plot_locus()] derives them from the plot width and
+#'   the text it measures, so the gutter hugs the frame whatever the region
+#'   size.
 #' @return A list of ggplot2 layers.
 #' @export
 #' @keywords internal
@@ -3039,8 +3115,10 @@ panel_reads <- function(all_data, sample_order, labels, colors,
     sample_label_position = "none",
     sample_label_hjust = 1, sample_label_vjust = 0.5,
     variants = NULL, variant_size = 4,
-    no_text = FALSE) {
+    no_text = FALSE, gutter = NULL) {
   L <- list()
+  gutter <- gutter %||% .LOCUS_GUTTER_DEFAULT
+
 
   # Marker shape resolution: `shape_family` picks a filled/hollow pch pair
   # (modified = filled, canonical = hollow); meth_shape/unmeth_shape override
@@ -3265,7 +3343,7 @@ panel_reads <- function(all_data, sample_order, labels, colors,
   # Reads panel y-axis label
   if (!no_text) {
     L[[length(L) + 1]] <- ggplot2::annotate("text",
-      x = locus_gutter_x(0.042, frame_xlim, r_start, r_end), y = (yb + yt) / 2,
+      x = locus_gutter_x(gutter[["name"]], frame_xlim, r_start, r_end), y = (yb + yt) / 2,
       label = "Reads", angle = 90, size = 2.8, color = "#333333", hjust = 0.5)
   }
 
@@ -3425,6 +3503,13 @@ locus_gutter_x <- function(frac, frame_xlim = NULL, r_start, r_end) {
     frame_xlim[2] else r_end
   x0 - (x1 - x0) * frac
 }
+
+
+# Fallback gutter fractions (shares of the span) for a panel function called
+# directly, outside `plot_locus()`, which cannot know the plot width. These are
+# the pre-26-9-14 constants, i.e. what a 10-in-wide figure used to get.
+.LOCUS_GUTTER_DEFAULT <- c(tick = 0.005, text = 0.008, name = 0.042,
+                           name_ladder = 0.042)
 
 
 # Clip panel data to the visible x-range (prevents overflow with clip="off").

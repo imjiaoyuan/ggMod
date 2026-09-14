@@ -1085,7 +1085,7 @@ CDS, thin UTR — UTR = exon \ CDS via `IRanges::setdiff`)
 | Argument | Default | Meaning / implementation |
 |---|---|---|
 | `width`, `height` | `NULL` | Inches; `NULL` = auto from the region size and panel count (width capped at 16 in so labels keep their size), attached as attributes for `save_plot()` |
-| `theme` | `"classic"` | `bw`/`minimal`/`dark`/`light`/`void`/`nanopre`/`track`/`chrom`; the theme owns the axis line (the locus plot no longer draws its own) |
+| `theme` | `"classic"` | `bw`/`minimal`/`dark`/`light`/`void`/`nanopre`/`track`/`chrom`; every band draws its own frame, and no axis line is drawn (a theme axis line runs along the panel edge, which the left gutter stretches, so it used to overhang the frames) |
 | `x_axis_label*`, `x_axis_text*` | see signature | Axis title/tick styling |
 | `x_axis_breaks` | `NULL` | Tick positions |
 | `x_axis_pos` | `"top"` | -style top axis |
