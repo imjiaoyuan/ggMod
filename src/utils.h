@@ -48,6 +48,16 @@ static inline char *ggmod_strdup(const char *s) {
   return p;
 }
 
+// Copy into a fixed-size buffer, always NUL-terminating.  strncpy(dst, src,
+// cap - 1) plus a manual terminator does the same thing but trips
+// -Wstringop-truncation on every GCC that knows the source length.
+static inline void ggmod_copy_trunc(char *dst, size_t cap, const char *src) {
+  size_t n = strlen(src);
+  if (n >= cap) n = cap - 1;
+  memcpy(dst, src, n);
+  dst[n] = '\0';
+}
+
 // ---------------------------------------------------------------------------
 //  Dynamic arrays
 // ---------------------------------------------------------------------------

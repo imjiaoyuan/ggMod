@@ -360,9 +360,13 @@ SEXP C_scan_extract_file(
         if (k < XI_INFERRED && xi[k] < 0) missing = 1;
       }
       if (missing) {
+        // `s` points into buf: copy the header line out before freeing it,
+        // otherwise Rf_error() reads free'd memory.
+        char found[256];
+        snprintf(found, sizeof(found), "%.200s", s);
         free(buf); gzclose(gz); ext_out_free(&out);
         Rf_error("modkit extract header in %s is missing expected column(s); "
-                 "found: %s", path, s);
+                 "found: %s", path, found);
       }
       have_header = 1;
       int max_xi = 0;

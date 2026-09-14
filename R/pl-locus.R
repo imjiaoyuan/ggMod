@@ -25,7 +25,7 @@
 #'   Binned values are coverage-weighted (`sum(N_mod) / sum(N_valid)` per bin,
 #'   the convention), so a file whose per-position percentages are
 #'   mostly `0.00` plots near zero however many positions it holds — check
-#'   `awk '$1=="chr1" {s+=$11; n++} END {print s/n}'` on the file if a curve
+#'   `awk '$1=="chr1" \{s+=$11; n++\} END \{print s/n\}'` on the file if a curve
 #'   looks lower than expected. Codes may be letters (`m`/`h`/`a`) or numeric
 #'   ChEBI IDs (`27551` = 5mC, `76792` = 5hmC); `mods = "5mC"` matches both.
 #' @param extract_files Optional modkit `extract calls` `.txt.gz` file(s) —

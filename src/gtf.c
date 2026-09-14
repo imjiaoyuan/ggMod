@@ -161,25 +161,19 @@ SEXP C_parse_gtf_lines(
     const char *ap = attrs_buf;
     while (parse_attr_kv(&ap, key, sizeof(key), val, sizeof(val))) {
       if (strcmp(key, "gene_id") == 0) {
-        strncpy(gene_id, val, sizeof(gene_id) - 1);
-        gene_id[sizeof(gene_id) - 1] = '\0';
+        ggmod_copy_trunc(gene_id, sizeof(gene_id), val);
       } else if (strcmp(key, "gene_name") == 0) {
-        strncpy(gene_name, val, sizeof(gene_name) - 1);
-        gene_name[sizeof(gene_name) - 1] = '\0';
+        ggmod_copy_trunc(gene_name, sizeof(gene_name), val);
       } else if (strcmp(key, "transcript_name") == 0) {
-        strncpy(transcript_name, val, sizeof(transcript_name) - 1);
-        transcript_name[sizeof(transcript_name) - 1] = '\0';
+        ggmod_copy_trunc(transcript_name, sizeof(transcript_name), val);
       } else if (strcmp(key, "transcript_id") == 0) {
-        strncpy(transcript_id, val, sizeof(transcript_id) - 1);
-        transcript_id[sizeof(transcript_id) - 1] = '\0';
+        ggmod_copy_trunc(transcript_id, sizeof(transcript_id), val);
       } else if (strcmp(key, "gene_biotype") == 0) {
-        strncpy(gene_bt, val, sizeof(gene_bt) - 1);
-        gene_bt[sizeof(gene_bt) - 1] = '\0';
+        ggmod_copy_trunc(gene_bt, sizeof(gene_bt), val);
       }
       // Capture the value of the user-specified match field
       if (strcmp(key, match_key) == 0) {
-        strncpy(match_val, val, sizeof(match_val) - 1);
-        match_val[sizeof(match_val) - 1] = '\0';
+        ggmod_copy_trunc(match_val, sizeof(match_val), val);
       }
     }
     free(attrs_buf);
@@ -188,12 +182,11 @@ SEXP C_parse_gtf_lines(
 
     // Gene name defaults to gene_id
     if (gene_name[0] == '\0')
-      strncpy(gene_name, gene_id, sizeof(gene_name) - 1);
+      ggmod_copy_trunc(gene_name, sizeof(gene_name), gene_id);
 
     // If match field is "gene_name" and the GTF row lacks it, fall back to gene_id
     if (match_val[0] == '\0' && strcmp(match_key, "gene_name") == 0) {
-      strncpy(match_val, gene_id, sizeof(match_val) - 1);
-      match_val[sizeof(match_val) - 1] = '\0';
+      ggmod_copy_trunc(match_val, sizeof(match_val), gene_id);
     }
 
     // Apply gene filter using only the user-specified match field
@@ -510,13 +503,13 @@ SEXP C_merge_gtf_exons(SEXP gtf_df_) {
     if (gb->tnames.len > 0) {
       for (int ti = 0; ti < gb->tnames.len; ti++) {
         if (gb->tnames.keys[ti]) {
-          strncpy(tname_buf, gb->tnames.keys[ti], sizeof(tname_buf) - 1);
+          ggmod_copy_trunc(tname_buf, sizeof(tname_buf), gb->tnames.keys[ti]);
           break;
         }
       }
     }
     if (tname_buf[0] == '\0')
-      strncpy(tname_buf, gb->gene_name, sizeof(tname_buf) - 1);
+      ggmod_copy_trunc(tname_buf, sizeof(tname_buf), gb->gene_name);
     sv_push(&out_tname, tname_buf);
 
     // Copy exons to flat arrays
@@ -701,11 +694,11 @@ SEXP C_group_gtf_transcripts(SEXP gtf_df_) {
     const char *tn  = CHAR(STRING_ELT(tname_col, i));
     const char *gid = CHAR(STRING_ELT(gid_col, i));
     if (tid[0] != '\0') {
-      strncpy(keybuf, tid, sizeof(keybuf) - 1); keybuf[sizeof(keybuf) - 1] = '\0';
+      ggmod_copy_trunc(keybuf, sizeof(keybuf), tid);
     } else if (tn[0] != '\0') {
-      strncpy(keybuf, tn, sizeof(keybuf) - 1); keybuf[sizeof(keybuf) - 1] = '\0';
+      ggmod_copy_trunc(keybuf, sizeof(keybuf), tn);
     } else {
-      strncpy(keybuf, gid, sizeof(keybuf) - 1); keybuf[sizeof(keybuf) - 1] = '\0';
+      ggmod_copy_trunc(keybuf, sizeof(keybuf), gid);
     }
 
     int *idx_p = sim_get(&tx_idx, keybuf);
