@@ -1048,15 +1048,31 @@ plot_circos_bigwig <- function(
   } else {
     if (bw_label_pos == "center") {
       # Center stack along the top spoke (theta = 0): increasing radius descends
-      # from the pole, giving a centered vertical list inside the empty disc
-      # (below the innermost ring) without overlapping the rings.
-      spacing <- min(0.6, (inner_disc - 0.7) / max(n - 1L, 1L))
+      # from the pole, giving a centred vertical list inside the empty disc
+      # (below the innermost ring). Row pitch follows the FONT SIZE - geom_text
+      # size is in mm and `upm` converts mm to y units - instead of the old
+      # fixed 0.6 cap, which was only ~1.7 mm for a size-2 label and let the
+      # names pile into a blob (gxh 26-9-14). Measured glyph ink is ~0.86x the
+      # size, so 1.2x leaves a clear gap. A deep stack shrinks the font to keep
+      # every row inside the disc, stopping at an absolute legibility floor
+      # rather than the ring channels' 60 percent (there is no ring to park a
+      # centre label beside).
+      ctr_size <- 0.20 * base_size
+      row_h <- ctr_size * 1.2 * upm
+      if (n > 1L && row_h > inner_disc / n) {
+        fitted   <- ctr_size * (inner_disc / n) / row_h
+        ctr_size <- min(ctr_size, max(fitted, 1.2))   # never above the request
+        row_h    <- ctr_size * 1.2 * upm
+      }
+      # Keep the lowest row at a positive radius even if the floor above left
+      # the stack deeper than the disc.
+      y0 <- max((inner_disc - (n - 1L) * row_h) / 2, row_h / 2)
       for (i in seq_len(n)) {
         L[[length(L) + 1]] <- ggplot2::annotate("text",
           x     = r_start,
-          y     = 0.15 + (i - 1) * spacing,
+          y     = y0 + (i - 1L) * row_h,
           label = bw_labels[i],
-          size  = 0.20 * base_size,
+          size  = ctr_size,
           color = bw_label_colors[i],
           hjust = 0.5,
           vjust = 0.5)

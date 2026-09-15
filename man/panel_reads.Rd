@@ -61,7 +61,8 @@ panel_reads(
   variants = NULL,
   variant_size = 4,
   no_text = FALSE,
-  gutter = NULL
+  gutter = NULL,
+  panel_label_size = 2.8
 )
 }
 \arguments{
@@ -119,6 +120,8 @@ falls back to `.LOCUS_GUTTER_DEFAULT` — the constants a 10-inch-wide
 figure used to get. [plot_locus()] derives them from the plot width and
 the text it measures, so the gutter hugs the frame whatever the region
 size.}
+
+\item{panel_label_size}{Panel label text size.}
 }
 \value{
 A list of ggplot2 layers.

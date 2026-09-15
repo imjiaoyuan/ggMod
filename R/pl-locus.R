@@ -2020,6 +2020,29 @@ plot_locus <- function(
                    name_half_pt) * pt2x           # name: also clears a ladder
   )
 
+  # Rotated panel names read ALONG their band, so the band must hold the
+  # name's LENGTH, not its height. The gene band is ~8 mm by default while
+  # "Genes" at the default size paints ~9.9 mm, so the name used to poke out
+  # through the frames above and below it (gxh 26-9-14). Size scales the
+  # length linearly, so shrink the size to the band; below a legibility floor
+  # draw no name rather than one that straddles the borders. `strwidth`
+  # measures the glyph advance, which runs ~1.4x the painted ink, and the
+  # ink sits off-centre in that box (these names have no descenders), so 0.9
+  # leaves a safe margin at both ends - measured 67 percent fill.
+  band_mm <- (plot_h - 0.5) * 25.4 / total_h
+  fit_name <- function(txt, band_y, base = panel_label_size) {
+    advance_mm <- graphics::strwidth(txt, units = "inches",
+                                     cex = base * 2.8346 / 10) * 25.4
+    sz <- base * (band_y * band_mm * 0.9) / advance_mm
+    if (!is.finite(sz) || sz < 1.8) NA_real_ else min(base, sz)
+  }
+  name_size <- list(
+    genes    = fit_name("Genes", gene_h),
+    reads    = fit_name("Reads", reads_h, 2.8),
+    coverage = fit_name("Coverage", coverage_h),
+    raw      = fit_name(stat_name %||% "LLR/Prob", rawstat_h, 2.8)
+  )
+
   L <- list()
 
   # Clip link endpoints to visible x-range and to the actual smooth-data
@@ -2077,6 +2100,8 @@ plot_locus <- function(
       y_rawstat_base, y_rawstat_base + rawstat_h,
       frame_xlim = eff_xlim, gutter = gutter,
       hilites = hilites, highlight_alpha = highlight_alpha,
+      panel_label_size = name_size$raw,
+      no_text = is.na(name_size$raw),
       stat_name = stat_name %||% "LLR/Prob")
     for (ly in rl) L[[length(L) + 1]] <- ly
   }
@@ -2122,7 +2147,9 @@ plot_locus <- function(
       show_canonical = show_canonical,
       show_ambiguous = show_ambiguous, amb_color = amb_color,
       amb_size = amb_size, amb_alpha = amb_alpha,
-      variants = variants, variant_size = variant_size)
+      variants = variants, variant_size = variant_size,
+      panel_label_size = name_size$reads,
+      no_text = is.na(name_size$reads))
     for (ly in rl) L[[length(L) + 1]] <- ly
   }
 
@@ -2148,7 +2175,8 @@ plot_locus <- function(
       transcript_show = transcript_show,
       label_headroom = gene_headroom,
       bed_label = bed_label,
-      panel_label_size = panel_label_size,
+      panel_label_size = name_size$genes,
+      no_text = is.na(name_size$genes),
       panel_name = if (bed_only) "BED" else "Genes")
     for (ly in gl) L[[length(L) + 1]] <- ly
   }
@@ -2161,7 +2189,8 @@ plot_locus <- function(
       coverage_ylim = coverage_ylim,
       coverage_linetype = coverage_linetype,
       coverage_linewidth = coverage_linewidth,
-      panel_label_size = panel_label_size,
+      panel_label_size = name_size$coverage,
+      no_text = is.na(name_size$coverage),
       cov_colors = if (multi_mod || n_samples < 1) NULL else {
         # Reuse the sample colours when the coverage lines are the plot samples
         cov_s <- unique(as.character(coverage_data$sample))
@@ -2619,6 +2648,7 @@ panel_smooth <- function(smooth_data, sample_order, labels, colors,
 #' @param yb,yt Panel y bounds.
 #' @param stat_name Y-axis label text.
 #' @param no_text If TRUE, suppress label.
+#' @param panel_label_size Panel label text size.
 #' @param raw_color Colour for the probability dots, or `"gradient"` for a
 #'   diverging blue (0) to red (1) ramp keyed to the probability value
 #'   (ggMod >= 26-9-10; the single red used to read as one value).
@@ -2635,7 +2665,7 @@ panel_raw_prob <- function(meth_data, r_start, r_end, yb, yt,
     frame_xlim = NULL,
     hilites = NULL, highlight_alpha = 0.25,
     stat_name = "LLR/Prob", no_text = FALSE,
-    raw_color = "gradient", gutter = NULL) {
+    raw_color = "gradient", gutter = NULL, panel_label_size = 2.8) {
   L <- list()
   gutter <- gutter %||% .LOCUS_GUTTER_DEFAULT
 
@@ -2696,7 +2726,8 @@ panel_raw_prob <- function(meth_data, r_start, r_end, yb, yt,
   if (!no_text) {
     L[[length(L) + 1]] <- ggplot2::annotate("text",
       x = locus_gutter_x(gutter[["name_ladder"]], frame_xlim, r_start, r_end), y = (yb + yt) / 2,
-      label = stat_name, angle = 90, size = 2.8, color = "#333333", hjust = 0.5)
+      label = stat_name, angle = 90, size = panel_label_size, color = "#333333",
+      hjust = 0.5)
   }
 
   L
@@ -3073,6 +3104,7 @@ panel_genes <- function(gene_model, bed_data = NULL,
 #' @param variants Variant data.frame (or NULL); a list of per-sample
 #'   data.frames (aligned with \code{labels}) draws sample-specific markers.
 #' @param variant_size Variant marker size.
+#' @param panel_label_size Panel label text size.
 #' @param no_text If TRUE, suppress panel labels.
 #' @param gutter Left-gutter offsets (tick marks, ladder labels, panel names) as
 #'   fractions of the drawn span: `c(tick, text, name, name_ladder)`. `NULL`
@@ -3115,7 +3147,7 @@ panel_reads <- function(all_data, sample_order, labels, colors,
     sample_label_position = "none",
     sample_label_hjust = 1, sample_label_vjust = 0.5,
     variants = NULL, variant_size = 4,
-    no_text = FALSE, gutter = NULL) {
+    no_text = FALSE, gutter = NULL, panel_label_size = 2.8) {
   L <- list()
   gutter <- gutter %||% .LOCUS_GUTTER_DEFAULT
 
@@ -3344,7 +3376,8 @@ panel_reads <- function(all_data, sample_order, labels, colors,
   if (!no_text) {
     L[[length(L) + 1]] <- ggplot2::annotate("text",
       x = locus_gutter_x(gutter[["name"]], frame_xlim, r_start, r_end), y = (yb + yt) / 2,
-      label = "Reads", angle = 90, size = 2.8, color = "#333333", hjust = 0.5)
+      label = "Reads", angle = 90, size = panel_label_size, color = "#333333",
+      hjust = 0.5)
   }
 
   # Sample labels — placed outside the reads panel frame (no white background)

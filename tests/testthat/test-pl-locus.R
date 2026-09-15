@@ -215,6 +215,34 @@ test_that("panel names clear a ladder only where the band draws one", {
   expect_lt(gutter[["name"]], gutter[["name_ladder"]])
 })
 
+test_that("rotated panel names are shrunk to fit their band", {
+  skip_if_not(has_test_data, "Test BAM files not available")
+  # A rotated name reads along its band, so a 12.5 mm "Genes" in an 8 mm gene
+  # band used to cross the frame rules above and below it (gxh 26-9-14).
+  p <- plot_locus(NC_BAM, region = "chr8:105535000-105570000", mods = "5mC",
+                  gtf_file = "../../test/mouse/gtf/mm10_ensembl_full.gtf.bgz.gz")
+  name_size <- function(p, want) {
+    for (l in p$layers) {
+      if (!inherits(l$geom, "GeomText")) next
+      lab <- l$aes_params$label
+      if (!is.null(lab) && identical(lab, want)) return(l$aes_params$size)
+    }
+    NA_real_
+  }
+  genes <- name_size(p, "Genes")
+  expect_true(is.na(genes) || genes <= 3.5)
+  # short bands shrink, tall bands keep the requested size
+  cov <- plot_locus(NC_BAM, region = "chr8:105535000-105570000", mods = "5mC",
+                    gtf_file = "../../test/mouse/gtf/mm10_ensembl_full.gtf.bgz.gz",
+                    show_coverage = TRUE)
+  expect_equal(name_size(cov, "Reads"), 2.8)
+  genes_cov <- name_size(cov, "Genes")
+  expect_true(is.na(genes_cov) || genes_cov <= 3.5)
+  # a plot with no gene panel simply drops the name instead of guessing
+  expect_true(is.na(name_size(plot_locus(NC_BAM, region = "chr8:105535000-105570000",
+                                         mods = "5mC"), "Genes")))
+})
+
 test_that("panel gutter labels anchor on the drawn frame, not the region", {
   cov <- data.frame(pos = 105535000 + seq(0, 30000, by = 10), count = 5)
   # region is inside a wider x_axis_limits window: the tick marks and the

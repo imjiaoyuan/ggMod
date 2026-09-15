@@ -288,7 +288,8 @@ limitsize = FALSE)`. Multi-panel composition via `patchwork`; QC composites via
   `label_colors`), `width`/`height` (was `plot_width`/`plot_height`), `show_ylim`,
   `back_color`/`back_alpha`, `base_size`; `gene_label_size`/`label_size` removed). Signal bars are
   anchored at each ring's INNER edge and grow OUTWARD (away from the centre); a non-solid-gap
-  style needs no opening — sample labels stack in the centre and the `show_ylim` range prints
+  style needs no opening — sample labels stack in the centre (row pitch derived from the font
+  size, so rows never collide) and the `show_ylim` range prints
   as `[low-high]` — the user's `ylim` window (so `ylim = c(0, 1)` reads `[0-1]`)
   when set, otherwise the ring's data maximum (global under `y_scale = "fixed"`); the old bare
   upper bound printed the data max next to a ring the user had scaled to 1. ALL text is drawn
@@ -325,7 +326,9 @@ limitsize = FALSE)`. Multi-panel composition via `patchwork`; QC composites via
   vector (`tick`/`text`/`name`/`name_ladder`); bands that draw a numeric ladder in a named band
   (coverage, LLR) take `name_ladder`, no-ladder bands take the tighter `name`. No axis line is
   drawn: the theme would draw it along the panel edge, which the gutter stretches, so it overhung
-  the frames — the per-band frames are the rules.
+  the frames — the per-band frames are the rules. Rotated names read ALONG their band, so each is
+  scaled to its band length (via `strwidth`, which returns the glyph advance) and dropped below a
+  1.8 pt legibility floor rather than overrunning the frames.
 - Gene models: browser-style — continuous backbone, directional arrows, thick CDS rects, short UTR
   rects (UTR = exon \ CDS via `IRanges::setdiff`); multi-transcript `expand` stacks one row per
   isoform (all isoforms; `transcript_show` selects by `transcript_name`, falling back to

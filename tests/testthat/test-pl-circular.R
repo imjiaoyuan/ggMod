@@ -228,6 +228,37 @@ test_that("omitting bed_files leaves the ring stack unchanged (regression)", {
 upm_of <- function(p, width = 8) 2 * ggplot2::ggplot_build(p)$layout$
   panel_params[[1]]$r.range[2] / (width * 25.4 - 12)
 
+test_that("centre label stack spaces rows by font size", {
+  fx <- chrm_fixtures()
+  skip_if(is.null(fx), "chrM bigwig/GTF test data not available")
+  # The rows used to be pitched by a fixed 0.6 cap, so a larger `base_size`
+  # kept the same spacing and the names overlapped (gxh 26-9-14).
+  centre <- function(base_size) {
+    p <- plot_circos_bigwig(fx$files, region = fx$region, gtf_file = NULL,
+      bw_labels = c("a", "b", "c", "d"), bw_label_pos = "center",
+      show_ylim = FALSE, base_size = base_size)
+    b <- ggplot2::ggplot_build(p)$data
+    rows <- do.call(rbind, lapply(b, function(d) {
+      if (!"label" %in% names(d)) return(NULL)
+      hit <- as.character(d$label) %in% c("a", "b", "c", "d")
+      if (!any(hit)) return(NULL)
+      data.frame(y = d$y[hit], size = d$size[hit])
+    }))
+    rows <- rows[order(rows$y), ]
+    list(pitch = unique(round(abs(diff(rows$y)), 6)), size = unique(rows$size),
+         n = nrow(rows))
+  }
+  small <- centre(4)
+  large <- centre(8)
+  expect_equal(small$n, 4L)
+  # four rows on one pitch each
+  expect_length(small$pitch, 1L)
+  expect_length(large$pitch, 1L)
+  # the pitch must track the label size, not stay pinned at the old cap
+  expect_equal(large$size / small$size, 2)
+  expect_gt(large$pitch / small$pitch, 1.5)
+})
+
 # Text layers as (label, y, half height in radius units), plus the graph bands
 # they must stay out of (ring backgrounds, gene ring, BED band).
 text_rows <- function(p) {
