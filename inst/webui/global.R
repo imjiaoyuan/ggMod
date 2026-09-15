@@ -314,6 +314,79 @@ subset_parallel_csv <- function(csv, raw, eff) {
   paste(v[idx], collapse = ",")
 }
 
+# ---- per-file track settings -------------------------------------------------
+# The inspector raises one tab per bigWig (name / colour / y window). Entries are
+# keyed by file BASENAME rather than by index so they survive a track reorder,
+# a re-render of the pane and a re-typed path field.
+track_cfg_one <- function(s, path) {
+  tc <- s$track_cfg
+  if (!is.list(tc)) return(list())
+  tc[[basename(path)]] %||% list()
+}
+
+# The label plot_bigwig() falls back to, so an unnamed track still has one name
+# per file (and the ylim lookup below stays aligned with the plotting code).
+bw_default_label <- function(path) {
+  sub("\\.[bB][wW]$", "",
+      sub("\\.[bB][iI][gG][wW][iI][gG]$", "", basename(path)))
+}
+
+# Effective track label: the user's name, else the file name.
+track_labels <- function(s, files) {
+  vapply(files, function(f) {
+    x <- track_cfg_one(s, f)$label
+    if (is.null(x) || !nzchar(x)) bw_default_label(f) else as.character(x)
+  }, character(1))
+}
+
+# Comma-joined values for one per-file field, or "" when nothing was set (so
+# the plot function keeps its own default). A partial fill is completed from
+# `fill` — a colour scale needs one value per track, and the labels need one
+# name per track — so `labels`/`files` must be in display order.
+track_parallel <- function(s, files, field, fill = NULL) {
+  if (!length(files)) return("")
+  v <- vapply(files, function(f) {
+    x <- track_cfg_one(s, f)[[field]]
+    if (is.null(x)) "" else as.character(x)
+  }, character(1))
+  if (!any(nzchar(v))) return("")
+  if (!is.null(fill)) {
+    fill <- rep(fill, length.out = length(files))
+    v[!nzchar(v)] <- fill[!nzchar(v)]
+  }
+  paste(v, collapse = ",")
+}
+
+# Default track fill, mirroring palette_colors("Set1", n) in pl-bigwig.R — used
+# only to complete a partially customised colour set.
+BW_SET1 <- c("#E41A1C", "#377EB8", "#4DAF4A", "#984EA3", "#FF7F00",
+             "#FFFF33", "#A65628", "#F781BF", "#999999")
+
+# Per-track y windows as the named list plot_bigwig() takes, keyed by the
+# effective track labels. Slots with an empty / non-numeric / inverted min-max
+# are dropped (that track keeps its free scale).
+track_ylim_arg <- function(s, files, labels) {
+  out <- list()
+  for (i in seq_along(files)) {
+    c1 <- track_cfg_one(s, files[i])
+    lo <- suppressWarnings(as.numeric(c1$ymin))
+    hi <- suppressWarnings(as.numeric(c1$ymax))
+    if (length(lo) == 1L && length(hi) == 1L && !is.na(lo) && !is.na(hi) && lo < hi)
+      out[[labels[i]]] <- c(lo, hi)
+  }
+  if (!length(out)) NULL else out
+}
+
+# The C/T-flagged subset of the current BAM list.  requires every
+# --ctbam entry to also be in -b/--bams; we mirror that by only honouring the
+# paths that are already listed (so the sample order, labels and colours the
+# plot derives from bam_files stay aligned).
+ctbam_subset <- function(s, bams) {
+  ct <- basename(split_csv(s$ct_files %||% ""))
+  if (!length(ct) || !length(bams)) return(character(0))
+  bams[basename(bams) %in% ct]
+}
+
 DEFAULT_REGION <- "chr19:56172382-56187168"
 MAX_CACHE_ENTRIES <- 4L   # LRU cap on in-memory parse cache (per session)
 
@@ -531,7 +604,7 @@ create_cache_manager <- function() {
       mode,
       paste(s$bam_files, collapse = "|"),
       s$rna_mode %||% FALSE,
-      s$ct_mode %||% FALSE,
+      paste(basename(ctbam_subset(s, s$bam_files)), collapse = "|"),
       s$mods %||% "any",
       s$meth_thresh %||% "0.8",
       s$can_thresh %||% "0.8",
@@ -651,13 +724,16 @@ run_locus <- function(s, cache) {
   if (is.null(entry)) {
     chunk <- capture_msgs({
       lapply(bams, function(b) {
+        # C/T substitution is a per-file flag, the way its --ctbam
+        # marks one of the -b/--bam inputs rather than opening a separate list.
+        is_ct <- basename(b) %in% basename(split_csv(s$ct_files %||% ""))
         if (isTRUE(s$rna_mode)) {
           ggMod::read_rna_bam(b, chroms = parsed$chrom,
             meth_thresh = s$meth_thresh, can_thresh = s$can_thresh,
             keep_ambiguous = isTRUE(s$show_ambiguous),
             min_mapq = s$min_mapq %||% 0L,
             verbose = FALSE)
-        } else if (isTRUE(s$ct_mode)) {
+        } else if (is_ct) {
           ggMod::read_ct_bam(b, chroms = parsed$chrom,
             meth_thresh = s$meth_thresh, can_thresh = s$can_thresh,
             keep_ambiguous = isTRUE(s$show_ambiguous),
@@ -757,6 +833,7 @@ run_locus <- function(s, cache) {
     pchunk <- capture_msgs({
       ggMod::plot_locus(
         bam_files = bams,
+        ctbam_files = ctbam_subset(s, bams),
         region = paste0(parsed$chrom, ":", parsed$start, "-", parsed$end),
         mods = mods, labels = labels,
         gtf_file = gtf_or_null(s),
@@ -831,8 +908,16 @@ run_bigwig <- function(s) {
     ggMod::plot_bigwig(
       bw_files = bws,
       region = paste0(parsed$chrom, ":", parsed$start, "-", parsed$end),
-      bw_labels = if (nzchar(s$bw_labels %||% "")) strsplit(s$bw_labels, ",")[[1]] else NULL,
-      bw_colors = if (nzchar(s$bw_colors %||% "")) strsplit(s$bw_colors, ",")[[1]] else NULL,
+      bw_labels = csv_or_null(s$bw_labels),
+      bw_colors = csv_or_null(s$bw_colors),
+      ylim = if (is.list(s$ylim)) s$ylim else NULL,
+      bw_alpha = s$bw_alpha %||% 0.7,
+      baseline_width = s$baseline_width %||% 0.3,
+      back_color = isTRUE(s$back_color),
+      back_alpha = s$back_alpha %||% 0.15,
+      highlight_region = csv_or_null(s$highlight_region),
+      highlight_color = s$highlight_color %||% "#FFE066",
+      highlight_alpha = s$highlight_alpha %||% 0.25,
       gtf_file = gtf_or_null(s),
       gene_biotype = csv_or_null(s$gene_biotype),
       exclude_genes = csv_or_null(s$exclude_genes),
@@ -1172,6 +1257,11 @@ build_locus_code <- function(s) {
   args <- c(
     if (length(s$bam_files) == 1) paste0("bam_files = ", qq(s$bam_files))
     else paste0("bam_files = c(", paste(qq(s$bam_files), collapse = ", "), ")"),
+    # C/T substitution is a flag on the BAM list (its --ctbam), so
+    # the flagged paths are printed as a subset of the same bam_files vector
+    if (length(split_csv(s$ct_files %||% "")))
+      paste0("ctbam_files = c(",
+             paste(qq(split_csv(s$ct_files)), collapse = ", "), ")"),
     paste0("region = ", qq(s$region)),
     gtf_code(s),
     if (length(split_csv(s$gene_biotype)) == 1)
@@ -1221,6 +1311,20 @@ build_bigwig_code <- function(s) {
     paste0("region = ", qq(s$region)),
     if (nzchar(s$bw_labels %||% ""))
       paste0("bw_labels = c(", paste(qq(strsplit(s$bw_labels, ",")[[1]]), collapse = ", "), ")"),
+    if (nzchar(s$bw_colors %||% ""))
+      paste0("bw_colors = c(", paste(qq(strsplit(s$bw_colors, ",")[[1]]), collapse = ", "), ")"),
+    if (is.list(s$ylim) && length(s$ylim))
+      paste0("ylim = list(", paste(vapply(names(s$ylim), function(n)
+        paste0(qq(n), " = c(", s$ylim[[n]][1], ", ", s$ylim[[n]][2], ")"),
+        character(1)), collapse = ", "), ")"),
+    if (!identical(s$bw_alpha %||% 0.7, 0.7)) paste0("bw_alpha = ", s$bw_alpha),
+    if (isTRUE(s$back_color)) paste0("back_color = TRUE, back_alpha = ",
+                                     s$back_alpha %||% 0.15),
+    if (nzchar(s$highlight_region %||% ""))
+      paste0("highlight_region = c(",
+             paste(qq(split_csv(s$highlight_region)), collapse = ", "),
+             "), highlight_color = ", qq(s$highlight_color %||% "#FFE066"),
+             ", highlight_alpha = ", s$highlight_alpha %||% 0.25),
     gtf_code(s),
     if (length(split_csv(s$gene_biotype)) == 1)
       paste0("gene_biotype = ", qq(s$gene_biotype))
@@ -1404,6 +1508,7 @@ default_state <- function() {
       annot_mode = "builtin", annot_source = "", annot_version = "",
       cytoband_file = "", chr_axis = "default",
       ref_fasta = "", motif = "", motif_size = "",
+      ct_files = "",
       mods = "5mC", rna_mode = FALSE,
       meth_thresh = 0.8, can_thresh = 0.8, min_mapq = 0L,
       smooth_func = "hanning", smooth_window_size = NA_real_,
@@ -1420,6 +1525,12 @@ default_state <- function() {
       cytoband_file = "", chr_axis = "default",
       y_scale = "free", show_gene_track = TRUE, show_ylim = TRUE,
       utr_height_ratio = 0.5, bin_size = NA_real_,
+      # per-file slots (name / colour / y window) keyed by file basename
+      track_cfg = list(),
+      # shared look
+      bw_alpha = 0.7, baseline_width = 0.3,
+      back_color = FALSE, back_alpha = 0.15,
+      highlight_region = "", highlight_color = "#FFE066", highlight_alpha = 0.25,
       bed_files = "", bed_labels = "", bed_colors = "",
       bed_height = 0.1, bed_space = 0.2,
       link_files = "", link_labels = "", link_colors = "",

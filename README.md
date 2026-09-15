@@ -903,9 +903,22 @@ cytosines come from the reference (MD tag), and each read is scored on the
 cytosine its own strand carries — reference `C` for top-strand molecules
 (`C`/`T`), the complementary cytosine paired with the reference `G` for
 bottom-strand ones (`G`/`A`) — so both strands contribute calls and an
-unmethylated CpG island is not read as half methylated:
+unmethylated CpG island is not read as half methylated.
+
+It is a flag on the sample list rather than a second list, the way
+its `--ctbam` marks one of the `-b/--bam` inputs: a path that is
+already in `bam_files` keeps its position, label and colour, and simply gets
+the reference-based mapping. A path that is not in `bam_files` is appended, so
+the older separate-list call still works:
 
 ```r
+# one of two samples is EM-seq
+p <- plot_locus(bam_files = c("sample1.bam", "NA12878.EMSEQ.GAPDH.bam"),
+                ctbam_files = "NA12878.EMSEQ.GAPDH.bam",
+                region = "chr12:6532000-6550000", mods = "5mC",
+                labels = c("sample1", "NA12878 EM-seq"), gtf_file = gtf)
+
+# the whole list is EM-seq
 p <- plot_locus(ctbam_files = "NA12878.EMSEQ.GAPDH.bam",
                 region = "chr12:6532000-6550000", mods = "5mC",
                 labels = "NA12878 EM-seq", gtf_file = gtf)

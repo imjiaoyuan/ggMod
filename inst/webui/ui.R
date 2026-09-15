@@ -62,8 +62,8 @@ ic_script <- function() shiny::tagList(
 
 ui <- shiny::fluidPage(
   shiny::tags$head(
-    shiny::tags$link(rel = "stylesheet", type = "text/css", href = "/style.css?v=9"),
-    shiny::tags$script(src = "/app.js?v=9"),
+    shiny::tags$link(rel = "stylesheet", type = "text/css", href = "/style.css?v=10"),
+    shiny::tags$script(src = "/app.js?v=10"),
     shiny::tags$link(rel = "icon",
       href = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ctext y='20' font-size='20'%3E%F0%9F%A7%AC%3C/text%3E%3C/svg%3E")
   ),
@@ -219,11 +219,9 @@ ui <- shiny::fluidPage(
             shiny::tags$span(class = "card-title", "Track Inspector"),
             shiny::tags$button(id = "inspector_close", class = "card-x",
               title = "Hide panel", "\u00d7")),
-          shiny::div(class = "itabs",
-            shiny::tags$button(class = "itab active", `data-pane` = "data", "Data"),
-            shiny::tags$button(class = "itab", `data-pane` = "scale", "Scale"),
-            shiny::tags$button(class = "itab", `data-pane` = "appearance", "Appearance"),
-            shiny::tags$button(class = "itab", `data-pane` = "labels", "Labels")),
+          # The tab strip is rendered with the panes: track modes raise one tab
+          # per data file (Global + one tab per bigWig), so its length is not
+          # known until the file list is.
           shiny::uiOutput("inspector")
         ),
         shiny::div(class = "card figset-card",

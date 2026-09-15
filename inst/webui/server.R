@@ -23,17 +23,84 @@ fieldset <- function(title, ...) {
 
 inp_label <- function(txt) shiny::tags$label(class = "inp-label", txt)
 
-# One inspector tab pane; the first (data) starts active
-ipane <- function(id, ...) {
-  shiny::div(class = paste("ipane", if (identical(id, "data")) "active"),
-             `data-pane` = id, ...)
+# One inspector tab pane. Returns a plain list (id / tab label / children) so
+# build_inspector() can hand a variable number of panes to render_panes() — the
+# per-file track tabs are raised from the file list, so the tab strip cannot be
+# hard-coded in ui.R any more. `label` MUST be passed by name (it follows `...`)
+# so the existing positional ipane("data", <tags>) calls keep working.
+ipane <- function(id, ..., label = NULL) {
+  list(id = id, label = label, children = list(...))
 }
 
 pane_hint <- function(txt) shiny::div(class = "pane-hint", txt)
 
-#' Build the 4-pane track inspector for the current mode.
-#' Values come from state$s (fallbacks from per-mode defaults).
-# ---- genome annotation picker (shared by locus / bigwig / circos) -------------
+# Tab label for the fixed panes; dynamic (per-file) panes carry their own.
+PANE_LABELS <- c(data = "Data", global = "Global", scale = "Scale",
+                 appearance = "Appearance", labels = "Labels")
+
+# Render a list of ipane()s as the inspector card body: tab strip + panes, with
+# `active` (default: the first pane) carrying the .active class the JS toggles.
+render_panes <- function(panes, active = NULL) {
+  if (!length(panes)) return(NULL)
+  ids <- vapply(panes, function(p) p$id, character(1))
+  labels <- vapply(seq_along(panes), function(i) {
+    p <- panes[[i]]
+    p$label %||% PANE_LABELS[[p$id]] %||% p$id
+  }, character(1))
+  if (is.null(active) || !active %in% ids) active <- ids[1]
+  shiny::tagList(
+    shiny::div(class = "itabs",
+      lapply(seq_along(panes), function(i) shiny::tags$button(
+        class = paste("itab", if (ids[i] == active) "active"),
+        `data-pane` = ids[i], labels[i],
+        title = labels[i]))),
+    shiny::div(class = "inspector-body",
+      lapply(seq_along(panes), function(i) shiny::div(
+        class = paste("ipane", if (ids[i] == active) "active"),
+        `data-pane` = ids[i], panes[[i]]$children))))
+}
+
+# One inspector tab per bigWig file: the settings that belong to that track
+# rather than to the plot (sample name, fill colour, y window). Inputs are
+# indexed by display slot; the server maps a slot back to whichever file it
+# currently points at, so a left-panel reorder does not scramble the values.
+bw_file_panes <- function(s, files) {
+  if (!length(files)) {
+    return(list(ipane("file0", label = "Tracks",
+      pane_hint("Add a bigWig file on the Global tab to configure its own name, colour and y range."))))
+  }
+  off <- s$bw_off %||% character(0)
+  lapply(seq_along(files), function(i) {
+    f <- files[i]
+    c1 <- track_cfg_one(s, f)
+    label <- c1$label %||% ""
+    ipane(paste0("file", i),
+      label = if (nzchar(label)) label else bw_default_label(f),
+      fieldset(sprintf("TRACK %d", i),
+        shiny::tags$div(class = "annot-path", basename(f)),
+        inp_label("Sample name (shown on the track)"),
+        shiny::textInput(paste0("tcfg_label_", i), NULL, value = label,
+          width = "100%", placeholder = bw_default_label(f)),
+        inp_label("Fill colour (hex)"),
+        shiny::textInput(paste0("tcfg_color_", i), NULL,
+          value = c1$color %||% "", width = "100%",
+          placeholder = BW_SET1[((i - 1L) %% length(BW_SET1)) + 1L]),
+        inp_label("Y range (blank = free, data-driven scale)"),
+        shiny::div(class = "dual",
+          shiny::tags$span("min",
+            shiny::textInput(paste0("tcfg_ymin_", i), NULL,
+              value = c1$ymin %||% "", width = "90px")),
+          shiny::tags$span("max",
+            shiny::textInput(paste0("tcfg_ymax_", i), NULL,
+              value = c1$ymax %||% "", width = "90px")))),
+      pane_hint("Set a y range above to give this track its own window; the other tracks keep theirs. Show/hide lives in the left panel."),
+      if (basename(f) %in% off)
+        pane_hint("This track is currently excluded in the left panel."))
+  })
+}
+
+#' Build the track inspector panes for the current mode.
+#' Values come from state$s (fallbacks from per-mode defaults).# ---- genome annotation picker (shared by locus / bigwig / circos) -------------
 # Mirrors the mockups: choose built-in (downloadable, cached) or point at a
 # custom GTF. The genome build itself lives in the toolbar dropdown; this block
 # picks the source/version and shows whether the file is ready.
@@ -163,7 +230,7 @@ annotation_browser_modal <- function() {
 build_inspector <- function(mode, s) {
   d <- default_state()[[mode]]
   if (mode == "locus") {
-    shiny::tagList(
+    list(
       ipane("data",
         fieldset("DATA SOURCES",
           inp_label("BAM (comma-separated for multi-sample)"),
@@ -171,6 +238,12 @@ build_inspector <- function(mode, s) {
           shiny::textInput("bam_files", NULL,
             value = paste(s$bam_files, collapse = ", "), width = "100%"),
           annot_fieldset(s, "gtf_file", "up_gtf_file")
+        ),
+        fieldset("C/T SUBSTITUTION BAMs",
+          inp_label("BAM path(s) that are bisulfite/EM-seq, not MM/ML"),
+          shiny::textInput("ct_files", NULL, value = s$ct_files %||% "",
+            width = "100%", placeholder = "must also appear above"),
+          pane_hint(paste("Calls are read from the reference base (MD tag) instead of MM/ML tags, the way its --ctbam works: the files stay in the BAM list above and keep their order, label and colour — list which of them need the reference-based mapping here."))
         ),
         pane_hint("Left-panel checkboxes include/exclude tracks; Go re-renders.")
       ),
@@ -253,121 +326,148 @@ build_inspector <- function(mode, s) {
       )
     )
   } else if (mode == "bigwig") {
-    shiny::tagList(
-      ipane("data",
-        fieldset("BIGWIG TRACKS",
-          inp_label("BigWig files (comma-separated; order = track order)"),
-          upload_field("up_bw_files", "Upload bigWig(s)", multiple = TRUE),
-          shiny::textInput("bw_files", NULL,
-            value = paste(s$bw_files, collapse = ", "), width = "100%")),
-        annot_fieldset(s, "bw_gtf", "up_bw_gtf"),
-        fieldset("BED TRACKS",
-          inp_label("BED files (comma-separated, optional)"),
-          upload_field("up_bw_bed", "Upload BED(s)", multiple = TRUE),
-          shiny::textInput("bw_bed_files", NULL,
-            value = paste(s$bed_files %||% "", collapse = ", "), width = "100%")),
-        fieldset("LINK TRACKS",
-          inp_label("Link files (comma-separated, optional; BED5 score = value)"),
-          upload_field("up_bw_links", "Upload link file(s)", multiple = TRUE),
-          shiny::textInput("bw_link_files", NULL,
-            value = paste(s$link_files %||% "", collapse = ", "), width = "100%")),
-        fieldset("EXPRESSION HEATMAP",
-          inp_label("Matrix file (tsv/csv; row/column names = track labels)"),
-          upload_field("up_bw_htmat", "Upload matrix", multiple = FALSE),
-          shiny::textInput("bw_ht_matrix", NULL,
-            value = paste(s$ht_matrix %||% "", collapse = ", "), width = "100%"))
-      ),
-      ipane("scale",
-        fieldset("AXES & BINS",
-          inp_label("Bin size (bp, empty = auto)"),
-          shiny::numericInput("bw_binsize", NULL,
-            value = s$bin_size %||% NA, min = 1, step = 100, width = "120px"),
-          shiny::div(class = "dual",
-            shiny::tags$span("y scale",
-              theme_select("bw_yscale", NULL, c("free", "fixed"),
-                s$y_scale %||% d$y_scale)),
-            shiny::tags$span("utr ratio",
-              shiny::numericInput("bw_utr_ratio", NULL,
-                value = s$utr_height_ratio %||% d$utr_height_ratio,
-                min = 0.1, max = 1, step = 0.1, width = "90px"))),
-          shiny::checkboxInput("bw_ylim", "Show Y axis limits",
-            isTRUE(s$show_ylim %||% d$show_ylim))
-        )
-      ),
-      ipane("appearance",
-        fieldset("THEME",
-          theme_select("bw_theme", NULL, THEMES_BIGWIG, s$theme %||% d$theme)),
-        fieldset("BED LAYOUT",
-          shiny::div(class = "dual",
-            shiny::tags$span("height",
-              shiny::numericInput("bw_bed_height", NULL,
-                value = s$bed_height %||% 0.1, min = 0.01, max = 1, step = 0.05,
-                width = "90px")),
-            shiny::tags$span("space",
-              shiny::numericInput("bw_bed_space", NULL,
-                value = s$bed_space %||% 0.2, min = 0, max = 2, step = 0.05,
-                width = "90px")))),
-        fieldset("LINK LAYOUT",
-          shiny::div(class = "dual",
-            shiny::tags$span("linewidth",
-              shiny::numericInput("bw_link_linewidth", NULL,
-                value = s$link_linewidth %||% 0.5, min = 0.1, max = 5, step = 0.1,
-                width = "90px")),
-            shiny::tags$span("arc height",
-              shiny::numericInput("bw_link_arc_height", NULL,
-                value = s$link_arc_height %||% 0.5, min = 0.05, max = 0.95,
-                step = 0.05, width = "90px"))),
-          shiny::div(class = "dual",
-            shiny::tags$span("linetype",
-              theme_select("bw_link_linetype", NULL,
-                c("solid", "dashed", "dotted", "dotdash", "longdash", "twodash"),
-                s$link_linetype %||% "solid")),
-            shiny::tags$span("space",
-              shiny::numericInput("bw_link_space", NULL,
-                value = s$link_space %||% 0.2, min = 0, max = 2, step = 0.05,
-                width = "90px")))),
-        fieldset("HEATMAP LOOK",
-          shiny::div(class = "dual",
-            shiny::tags$span("scale",
-              theme_select("bw_ht_scale", NULL, c("row", "none"),
-                s$ht_scale %||% d$ht_scale)),
-            shiny::tags$span("position",
-              theme_select("bw_ht_pos", NULL, c("right", "left"),
-                s$ht_pos %||% d$ht_pos)))),
-        pane_hint("BigWig / BED / Links on-off switches live in the left panel.")
-        ,
-        chr_axis_fieldset(s)
-      ),
-      ipane("labels",
-        fieldset("TRACK LABELS & COLORS",
-          inp_label("BigWig labels (comma-separated)"),
-          shiny::textInput("bw_labels", NULL, value = s$bw_labels %||% "", width = "100%"),
-          inp_label("BigWig colors (comma-separated hex)"),
-          shiny::textInput("bw_colors", NULL, value = s$bw_colors %||% "", width = "100%"),
-          inp_label("BED labels"),
-          shiny::textInput("bw_bed_labels", NULL, value = s$bed_labels %||% "", width = "100%"),
-          inp_label("BED fill colors (hex)"),
-          shiny::textInput("bw_bed_colors", NULL, value = s$bed_colors %||% "", width = "100%"),
-          inp_label("Link labels"),
-          shiny::textInput("bw_link_labels", NULL, value = s$link_labels %||% "", width = "100%"),
-          inp_label("Link colors (hex)"),
-          shiny::textInput("bw_link_colors", NULL, value = s$link_colors %||% "", width = "100%"),
-          inp_label("Heatmap colors (low,high hex)"),
-          shiny::textInput("bw_ht_color", NULL, value = s$ht_color %||% "", width = "100%"),
-          inp_label("Heatmap color range (e.g. -2,0,2)"),
-          shiny::textInput("bw_ht_range", NULL, value = s$ht_range %||% "", width = "100%"),
-          pane_hint("Labels/colors apply only when their count matches the file count.")
-        ),
-        fieldset("GENE LABELS",
-          inp_label("Gene biotype filter (comma-separated)"),
-          shiny::textInput("bw_biotype", NULL, value = s$gene_biotype %||% "", width = "100%"),
-          inp_label("Exclude genes (regex)"),
-          shiny::textInput("bw_exclude", NULL, value = s$exclude_genes %||% "", width = "100%")
-        )
+    # Two levels, mirroring how the tracks are stacked: one "Global" tab for
+    # everything the plot shares (region, highlight band, alpha, theme, bin
+    # size, BED/link/heatmap layout) and one tab per bigWig for the settings
+    # that belong to that file alone (name, colour, y window).
+    bws <- split_csv(paste(s$bw_files %||% "", collapse = ", "))
+    c(list(ipane("global", label = "Global",
+      fieldset("BIGWIG TRACKS",
+        inp_label("BigWig files (comma-separated; order = track order)"),
+        upload_field("up_bw_files", "Upload bigWig(s)", multiple = TRUE),
+        shiny::textInput("bw_files", NULL,
+          value = paste(s$bw_files, collapse = ", "), width = "100%")),
+      annot_fieldset(s, "bw_gtf", "up_bw_gtf"),
+      fieldset("BED TRACKS",
+        inp_label("BED files (comma-separated, optional)"),
+        upload_field("up_bw_bed", "Upload BED(s)", multiple = TRUE),
+        shiny::textInput("bw_bed_files", NULL,
+          value = paste(s$bed_files %||% "", collapse = ", "), width = "100%")),
+      fieldset("LINK TRACKS",
+        inp_label("Link files (comma-separated, optional; BED5 score = value)"),
+        upload_field("up_bw_links", "Upload link file(s)", multiple = TRUE),
+        shiny::textInput("bw_link_files", NULL,
+          value = paste(s$link_files %||% "", collapse = ", "), width = "100%")),
+      fieldset("EXPRESSION HEATMAP",
+        inp_label("Matrix file (tsv/csv; row/column names = track labels)"),
+        upload_field("up_bw_htmat", "Upload matrix", multiple = FALSE),
+        shiny::textInput("bw_ht_matrix", NULL,
+          value = paste(s$ht_matrix %||% "", collapse = ", "), width = "100%"))
+    ),
+    ipane("scale", label = "Axes",
+      fieldset("AXES & BINS",
+        inp_label("Bin size (bp, empty = auto)"),
+        shiny::numericInput("bw_binsize", NULL,
+          value = s$bin_size %||% NA, min = 1, step = 100, width = "120px"),
+        shiny::div(class = "dual",
+          shiny::tags$span("y scale",
+            theme_select("bw_yscale", NULL, c("free", "fixed"),
+              s$y_scale %||% d$y_scale)),
+          shiny::tags$span("utr ratio",
+            shiny::numericInput("bw_utr_ratio", NULL,
+              value = s$utr_height_ratio %||% d$utr_height_ratio,
+              min = 0.1, max = 1, step = 0.1, width = "90px"))),
+        shiny::checkboxInput("bw_ylim", "Show Y axis limits",
+          isTRUE(s$show_ylim %||% d$show_ylim)),
+        pane_hint("A per-file y window is set on that file's own tab.")
       )
-    )
+    ),
+    ipane("appearance", label = "Shared look",
+      fieldset("SIGNAL FILL",
+        shiny::div(class = "dual",
+          shiny::tags$span("alpha",
+            shiny::numericInput("bw_alpha", NULL,
+              value = s$bw_alpha %||% 0.7, min = 0, max = 1, step = 0.05,
+              width = "90px")),
+          shiny::tags$span("baseline width",
+            shiny::numericInput("bw_baseline_width", NULL,
+              value = s$baseline_width %||% 0.3, min = 0, max = 3, step = 0.1,
+              width = "90px"))),
+        shiny::checkboxInput("bw_back", "Alternating track background",
+          isTRUE(s$back_color)),
+        shiny::numericInput("bw_back_alpha", NULL,
+          value = s$back_alpha %||% 0.15, min = 0, max = 1, step = 0.05,
+          width = "90px")),
+      fieldset("HIGHLIGHT REGION",
+        inp_label("Interval(s) in genomic coordinates, e.g. 56173000-56174000"),
+        shiny::textInput("bw_highlight", NULL,
+          value = paste(s$highlight_region %||% "", collapse = ", "),
+          width = "100%", placeholder = "start-end, comma-separated"),
+        shiny::div(class = "dual",
+          shiny::tags$span("colour",
+            shiny::textInput("bw_hl_color", NULL,
+              value = s$highlight_color %||% "#FFE066", width = "110px")),
+          shiny::tags$span("alpha",
+            shiny::numericInput("bw_hl_alpha", NULL,
+              value = s$highlight_alpha %||% 0.25, min = 0, max = 1,
+              step = 0.05, width = "90px")))),
+      fieldset("THEME",
+        theme_select("bw_theme", NULL, THEMES_BIGWIG, s$theme %||% d$theme)),
+      fieldset("BED LAYOUT",
+        shiny::div(class = "dual",
+          shiny::tags$span("height",
+            shiny::numericInput("bw_bed_height", NULL,
+              value = s$bed_height %||% 0.1, min = 0.01, max = 1, step = 0.05,
+              width = "90px")),
+          shiny::tags$span("space",
+            shiny::numericInput("bw_bed_space", NULL,
+              value = s$bed_space %||% 0.2, min = 0, max = 2, step = 0.05,
+              width = "90px")))),
+      fieldset("LINK LAYOUT",
+        shiny::div(class = "dual",
+          shiny::tags$span("linewidth",
+            shiny::numericInput("bw_link_linewidth", NULL,
+              value = s$link_linewidth %||% 0.5, min = 0.1, max = 5, step = 0.1,
+              width = "90px")),
+          shiny::tags$span("arc height",
+            shiny::numericInput("bw_link_arc_height", NULL,
+              value = s$link_arc_height %||% 0.5, min = 0.05, max = 0.95,
+              step = 0.05, width = "90px"))),
+        shiny::div(class = "dual",
+          shiny::tags$span("linetype",
+            theme_select("bw_link_linetype", NULL,
+              c("solid", "dashed", "dotted", "dotdash", "longdash", "twodash"),
+              s$link_linetype %||% "solid")),
+          shiny::tags$span("space",
+            shiny::numericInput("bw_link_space", NULL,
+              value = s$link_space %||% 0.2, min = 0, max = 2, step = 0.05,
+              width = "90px")))),
+      fieldset("HEATMAP LOOK",
+        shiny::div(class = "dual",
+          shiny::tags$span("scale",
+            theme_select("bw_ht_scale", NULL, c("row", "none"),
+              s$ht_scale %||% d$ht_scale)),
+          shiny::tags$span("position",
+            theme_select("bw_ht_pos", NULL, c("right", "left"),
+              s$ht_pos %||% d$ht_pos)))),
+      chr_axis_fieldset(s)
+    ),
+    ipane("labels", label = "Labels & colours",
+      fieldset("BED / LINK / HEATMAP",
+        inp_label("BED labels"),
+        shiny::textInput("bw_bed_labels", NULL, value = s$bed_labels %||% "", width = "100%"),
+        inp_label("BED fill colors (hex)"),
+        shiny::textInput("bw_bed_colors", NULL, value = s$bed_colors %||% "", width = "100%"),
+        inp_label("Link labels"),
+        shiny::textInput("bw_link_labels", NULL, value = s$link_labels %||% "", width = "100%"),
+        inp_label("Link colors (hex)"),
+        shiny::textInput("bw_link_colors", NULL, value = s$link_colors %||% "", width = "100%"),
+        inp_label("Heatmap colors (low,high hex)"),
+        shiny::textInput("bw_ht_color", NULL, value = s$ht_color %||% "", width = "100%"),
+        inp_label("Heatmap color range (e.g. -2,0,2)"),
+        shiny::textInput("bw_ht_range", NULL, value = s$ht_range %||% "", width = "100%"),
+        pane_hint("Labels/colors apply only when their count matches the file count. The per-file bigWig name and colour live on that file's tab.")
+      ),
+      fieldset("GENE LABELS",
+        inp_label("Gene biotype filter (comma-separated)"),
+        shiny::textInput("bw_biotype", NULL, value = s$gene_biotype %||% "", width = "100%"),
+        inp_label("Exclude genes (regex)"),
+        shiny::textInput("bw_exclude", NULL, value = s$exclude_genes %||% "", width = "100%")
+      )
+    )),
+    bw_file_panes(s, bws))
   } else if (mode == "circos") {
-    shiny::tagList(
+    list(
       ipane("data",
         fieldset("DATA SOURCES",
           inp_label("bigWig files (one ring each)"),
@@ -456,7 +556,7 @@ build_inspector <- function(mode, s) {
       ipane("labels", gene_filter_fieldset(s))
     )
   } else if (mode == "segmeth") {
-    shiny::tagList(
+    list(
       ipane("data",
         fieldset("DATA SOURCES",
           inp_label("BAM files (comma-separated)"),
@@ -502,7 +602,7 @@ build_inspector <- function(mode, s) {
       ipane("labels", pane_hint("No label settings for this mode."))
     )
   } else if (mode == "qc") {
-    shiny::tagList(
+    list(
       ipane("data",
         fieldset("DATA SOURCES",
           inp_label("BAM file"),
@@ -528,7 +628,7 @@ build_inspector <- function(mode, s) {
       ipane("labels", pane_hint("No label settings for this mode."))
     )
   } else if (mode == "enrich") {
-    shiny::tagList(
+    list(
       ipane("data",
         fieldset("DATA SOURCES",
           inp_label("Regions (BED / dmr TSV / annotate TSV)"),
@@ -614,6 +714,7 @@ server <- function(input, output, session) {
     bump = 0L,
     ui_token = 0L,
     files_token = 0L,
+    ipane = NULL,
     vw_w = 960L
   )
 
@@ -850,6 +951,8 @@ server <- function(input, output, session) {
         if (length(paths) == 0L) return()
         shiny::updateTextInput(session, meta$text, value = paste(paths, collapse = ", "))
         state$s[[meta$state]] <- paths
+        # re-rendering adds a tab per uploaded bigWig; keep the typed values
+        snapshot_inputs()
         state$ui_token <- state$ui_token + 1L
       }, ignoreNULL = TRUE)
     })
@@ -1083,17 +1186,37 @@ server <- function(input, output, session) {
     })
   })
 
+  # Inspector inputs are read live from `input`, so a re-render would drop
+  # anything typed since the last state write. Copy the resolved config back
+  # into state$s first; file lists / off-lists are managed by their own
+  # observers and must not be overwritten with the filtered view.
+  SNAPSHOT_SKIP <- c("bam_files", "bw_files", "cir_bw_files", "bed_files",
+                     "link_files", "seg_bams", "modcalls", "region",
+                     "gtf_file", "cytoband_file", "ht_matrix", "ref_fasta")
+  snapshot_inputs <- function() {
+    cfg <- tryCatch(collect_cfg(), error = function(e) NULL)
+    if (is.null(cfg)) return(invisible(NULL))
+    for (f in setdiff(names(cfg), SNAPSHOT_SKIP)) state$s[[f]] <- cfg[[f]]
+    invisible(NULL)
+  }
+
   # Path-field sync: typing in an inspector path field updates the left-panel
   # file lists on blur WITHOUT rebuilding the inspector (files_token, not
-  # ui_token), and prunes stale include/exclude entries.
+  # ui_token), and prunes stale include/exclude entries. A changed file COUNT
+  # does rebuild it, because the per-file track tabs follow the file list.
   sync_files <- function(input_id, field, off_field) {
     shiny::observeEvent(input[[input_id]], {
       v <- split_csv(input[[input_id]] %||% "")
-      if (identical(v, files_or_empty(state$s[[field]]))) return()
+      old <- files_or_empty(state$s[[field]])
+      if (identical(v, old)) return()
       state$s[[field]] <- v
       state$s[[off_field]] <- intersect(state$s[[off_field]] %||% character(0),
                                         basename(v))
       state$files_token <- state$files_token + 1L
+      if (length(v) != length(old)) {
+        snapshot_inputs()
+        state$ui_token <- state$ui_token + 1L
+      }
     }, ignoreNULL = TRUE)
   }
   sync_files("bam_files", "bam_files", "bam_off")
@@ -1101,6 +1224,47 @@ server <- function(input, output, session) {
   sync_files("bw_bed_files", "bed_files", "bed_off")
   sync_files("bw_link_files", "link_files", "link_off")
   sync_files("seg_bams", "bam_files", "bam_off")
+
+  # ---- per-file track settings (inspector file tabs) ----
+  # One tab per bigWig writes name / colour / y window into state$s$track_cfg,
+  # keyed by basename so the values follow the file through a reorder or a
+  # re-render. Fixed index slots (TRACK_SLOTS) are registered once; a slot past
+  # the end of the current file list is simply ignored.
+  TRACK_SLOTS <- 32L
+  TRACK_FIELDS <- c("label", "color", "ymin", "ymax")
+  trk_files <- function() files_or_empty(state$s$bw_files)
+  trk_write <- function(key, field, value) {
+    tc <- state$s$track_cfg
+    if (!is.list(tc)) tc <- list()
+    e <- tc[[key]]
+    if (!is.list(e)) e <- list()
+    e[[field]] <- if (is.null(value)) "" else as.character(value)
+    tc[[key]] <- e
+    state$s$track_cfg <- tc
+    state$code <- build_code(state$mode, collect_cfg())
+  }
+  for (i in seq_len(TRACK_SLOTS)) {
+    for (field in TRACK_FIELDS) {
+      local({
+        id <- paste0("tcfg_", field, "_", i)
+        slot <- i
+        fld <- field
+        shiny::observeEvent(input[[id]], {
+          v <- input[[id]]
+          if (is.null(v)) return()
+          f <- trk_files()
+          if (slot > length(f)) return()
+          trk_write(basename(f[slot]), fld, v)
+        }, ignoreNULL = TRUE)
+      })
+    }
+  }
+
+  # The inspector raises one tab per file; remember which one is open so a
+  # re-render (file added, upload, reset) does not jump back to the first.
+  shiny::observeEvent(input$inspector_pane, {
+    state$ipane <- input$inspector_pane
+  }, ignoreNULL = TRUE)
 
   shiny::observeEvent(input$reorder, {
     r <- tryCatch(jsonlite::fromJSON(input$reorder, simplifyVector = TRUE),
@@ -1123,6 +1287,8 @@ server <- function(input, output, session) {
     newf <- cur[match(new_names, basename(cur))]
     state$s[[spec[[1]]]] <- newf
     shiny::updateTextInput(session, spec[[2]], value = paste(newf, collapse = ", "))
+    # re-rendering reorders the per-file tabs, so keep what is already typed
+    snapshot_inputs()
     state$ui_token <- state$ui_token + 1L
     state$bump <- state$bump + 1L
   })
@@ -1165,6 +1331,7 @@ server <- function(input, output, session) {
         ref_fasta   = pick("ref_fasta", s$ref_fasta %||% ""),
         motif       = pick("motif", s$motif %||% ""),
         motif_size  = pick("motif_size", s$motif_size %||% NA),
+        ct_files    = pick("ct_files", s$ct_files %||% ""),
         smooth_func = pick("smooth_func", s$smooth_func %||% d$smooth_func),
         smooth_window_size = num("smooth_window_size", s$smooth_window_size %||% d$smooth_window_size),
         utr_height_ratio = num("utr_ratio", s$utr_height_ratio %||% d$utr_height_ratio),
@@ -1182,10 +1349,31 @@ server <- function(input, output, session) {
       bed_eff <- apply_track_off(bed_raw, s$bed_off)
       link_raw <- split_csv(pick("bw_link_files", paste(s$link_files %||% "", collapse = ", ")))
       link_eff <- apply_track_off(link_raw, s$link_off)
+      # Per-file settings live on the file tabs, keyed by basename so a reorder
+      # or a re-typed path keeps them. Labels default to the file name (what
+      # plot_bigwig would use anyway), and the y windows are keyed by that same
+      # effective label because normalize_ylim_windows() matches on bw_labels.
+      bw_lbl_raw <- track_labels(s, bw_raw)
+      bw_lbl_eff <- bw_lbl_raw[match(basename(bw_eff), basename(bw_raw))]
+      bw_names <- any(vapply(bw_raw, function(f)
+        nzchar(track_cfg_one(s, f)$label %||% ""), logical(1)))
+      bw_col_raw <- track_parallel(s, bw_raw, "color", BW_SET1[seq_along(bw_raw)])
+      ylim_raw <- track_ylim_arg(s, bw_raw, bw_lbl_raw)
+      ylim_eff <- ylim_raw[intersect(names(ylim_raw), bw_lbl_eff)]
       list(region = reg,
         bw_files = bw_eff,
-        bw_labels = subset_parallel_csv(pick("bw_labels", s$bw_labels %||% ""), bw_raw, bw_eff),
-        bw_colors = subset_parallel_csv(pick("bw_colors", s$bw_colors %||% ""), bw_raw, bw_eff),
+        bw_labels = if (bw_names && length(bw_lbl_eff))
+          paste(bw_lbl_eff, collapse = ",") else "",
+        bw_colors = if (nzchar(bw_col_raw))
+          subset_parallel_csv(bw_col_raw, bw_raw, bw_eff) else "",
+        ylim = if (length(ylim_eff)) ylim_eff else NULL,
+        bw_alpha = num("bw_alpha", s$bw_alpha %||% 0.7),
+        baseline_width = num("bw_baseline_width", s$baseline_width %||% 0.3),
+        back_color = isTRUE(s$back_color),
+        back_alpha = num("bw_back_alpha", s$back_alpha %||% 0.15),
+        highlight_region = pick("bw_highlight", s$highlight_region %||% ""),
+        highlight_color = pick("bw_hl_color", s$highlight_color %||% "#FFE066"),
+        highlight_alpha = num("bw_hl_alpha", s$highlight_alpha %||% 0.25),
         gtf_file = annot_gtf("bw_gtf"),
         genome    = genome_sel,
         annot_mode = annot_mode,
@@ -1480,6 +1668,7 @@ server <- function(input, output, session) {
       shiny::updateNumericInput(session, "can_thresh", value = d$can_thresh)
       shiny::updateNumericInput(session, "min_mapq", value = d$min_mapq)
       shiny::updateTextInput(session, "ref_fasta", value = "")
+      shiny::updateTextInput(session, "ct_files", value = "")
       shiny::updateTextInput(session, "motif", value = "")
       shiny::updateNumericInput(session, "motif_size", value = NA)
       shiny::updateSelectInput(session, "smooth_func", selected = d$smooth_func)
@@ -1488,14 +1677,19 @@ server <- function(input, output, session) {
       shiny::updateSelectInput(session, "color_preset", selected = d$color_preset)
     } else if (prev_mode == "bigwig") {
       shiny::updateTextInput(session, "bw_files", value = paste(d$bw_files, collapse = ", "))
-      shiny::updateTextInput(session, "bw_labels", value = "")
-      shiny::updateTextInput(session, "bw_colors", value = "")
       shiny::updateTextInput(session, "bw_gtf", value = d$gtf_file)
       shiny::updateRadioButtons(session, "annot_mode", selected = d$annot_mode)
       shiny::updateSelectInput(session, "bw_theme", selected = d$theme)
       shiny::updateSelectInput(session, "bw_yscale", selected = d$y_scale)
       shiny::updateCheckboxInput(session, "bw_ylim", value = TRUE)
       shiny::updateNumericInput(session, "bw_binsize", value = NA)
+      shiny::updateNumericInput(session, "bw_alpha", value = d$bw_alpha)
+      shiny::updateNumericInput(session, "bw_baseline_width", value = d$baseline_width)
+      shiny::updateCheckboxInput(session, "bw_back", value = FALSE)
+      shiny::updateNumericInput(session, "bw_back_alpha", value = d$back_alpha)
+      shiny::updateTextInput(session, "bw_highlight", value = "")
+      shiny::updateTextInput(session, "bw_hl_color", value = d$highlight_color)
+      shiny::updateNumericInput(session, "bw_hl_alpha", value = d$highlight_alpha)
       shiny::updateTextInput(session, "bw_bed_files", value = "")
       shiny::updateTextInput(session, "bw_bed_labels", value = "")
       shiny::updateTextInput(session, "bw_bed_colors", value = "")
@@ -1569,12 +1763,13 @@ server <- function(input, output, session) {
 
   # ---- outputs ---------------------------------------------------------------
   output$inspector <- shiny::renderUI({
-    # Perf: rebuild only on mode switch / ui_token (reset, upload, reorder) —
-    # never on state$s field writes (toggles), which used to destroy and
-    # re-bind every inspector input (selectize, fileInput) on every click.
-    state$mode; state$ui_token
-    shiny::isolate(shiny::div(class = "inspector-body",
-      build_inspector(state$mode, state$s)))
+    # Perf: rebuild only on mode switch / ui_token (reset, upload, reorder) and
+    # when the file list changes (the per-file track tabs come from it) — never
+    # on state$s field writes (toggles), which used to destroy and re-bind
+    # every inspector input (selectize, fileInput) on every click.
+    state$mode; state$ui_token; state$files_token
+    shiny::isolate(render_panes(build_inspector(state$mode, state$s),
+                                active = state$ipane))
   })
 
   output$canvas_topbar <- shiny::renderUI({

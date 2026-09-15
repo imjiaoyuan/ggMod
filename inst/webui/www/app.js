@@ -43,6 +43,12 @@
       $all(".ipane", card).forEach(function (p) {
         p.classList.toggle("active", p.getAttribute("data-pane") === tab.getAttribute("data-pane"));
       });
+      // the tab strip is server-rendered and may be raised again (file added);
+      // remember the open tab so the re-render reopens the same one
+      if (window.Shiny && window.Shiny.setInputValue) {
+        Shiny.setInputValue("inspector_pane", tab.getAttribute("data-pane"),
+                             { priority: "event" });
+      }
       return;
     }
     var ctab = e.target.closest ? e.target.closest(".ctab") : null;
@@ -231,16 +237,17 @@
   // --- 11. "Add data" menu + field highlight --------------------------------
   // The menu replaces the old always-present track rows: pick a data type and
   // only then is its inspector group focused.
-  // target -> inspector pane + field to focus
+  // target -> inspector pane + field to focus (pane ids must match the server's
+  // render_panes() ids for the mode the target belongs to)
   var ADD_TARGETS = {
-    bw_files:      { pane: "data",       sel: "#bw_files" },
-    bam_files:     { pane: "data",       sel: "#bam_files" },
-    bw_bed_files:  { pane: "data",       sel: "#bw_bed_files" },
-    bw_link_files: { pane: "data",       sel: "#bw_link_files" },
-    bw_ht_matrix:  { pane: "appearance", sel: "#bw_ht_matrix" },
-    motif:         { pane: "data",       sel: "#ref_fasta" },
-    cytoband:      { pane: "appearance", sel: "#chr_axis" },
-    annot:         { pane: "data",       sel: "#annot_mode" }
+    bw_files:      { pane: "global",       sel: "#bw_files" },
+    bam_files:     { pane: "data",         sel: "#bam_files" },
+    bw_bed_files:  { pane: "global",       sel: "#bw_bed_files" },
+    bw_link_files: { pane: "global",       sel: "#bw_link_files" },
+    bw_ht_matrix:  { pane: "global",       sel: "#bw_ht_matrix" },
+    motif:         { pane: "data",         sel: "#ref_fasta" },
+    cytoband:      { pane: "appearance",   sel: "#chr_axis" },
+    annot:         { pane: "global",       sel: "#annot_mode" }
   };
 
   function showInspectorPane(name) {

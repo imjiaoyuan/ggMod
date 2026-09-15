@@ -307,11 +307,16 @@ body.noright .rightcol { display: none; }
 .itabs {
   display: flex; border-bottom: 1px solid var(--border);
   padding: 0 8px; gap: 2px; flex: 0 0 auto;
+  /* the strip carries one tab per data file, so it scrolls sideways rather
+     than wrapping and eating the pane height */
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: thin;
 }
 .itab {
   border: none; background: none; cursor: pointer;
   font-size: 12px; color: var(--muted); padding: 7px 9px;
   border-bottom: 2px solid transparent; margin-bottom: -1px;
+  max-width: 140px; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; flex: 0 0 auto;
 }
 .itab:hover { color: var(--accent); }
 .itab.active { color: var(--accent); font-weight: 600; border-bottom-color: var(--accent); }

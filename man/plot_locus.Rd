@@ -180,7 +180,10 @@ the aggregate smooth/coverage tracks stay from bedMethyl; lengths must
 match (or a single file is recycled). Mutually exclusive with
 `bam_files`/`ctbam_files`/`modcalls`. See also [read_modkit_extract()].}
 
-\item{ctbam_files}{Character vector of C/T substitution BAM paths.}
+\item{ctbam_files}{Character vector of C/T substitution BAM paths. A path
+that is also in \code{bam_files} is simply flagged as bisulfite/EM-seq
+data there (keeping its position, label and colour); a path that is not is
+appended as an extra C/T sample.}
 
 \item{mods}{Modification types to display, e.g. `mods = "5mC"` or
 `c("5mC", "5hmC")`; `NULL` shows all. Names are matched

@@ -35,7 +35,10 @@
 #'   the aggregate smooth/coverage tracks stay from bedMethyl; lengths must
 #'   match (or a single file is recycled). Mutually exclusive with
 #'   `bam_files`/`ctbam_files`/`modcalls`. See also [read_modkit_extract()].
-#' @param ctbam_files Character vector of C/T substitution BAM paths.
+#' @param ctbam_files Character vector of C/T substitution BAM paths. A path
+#'   that is also in \code{bam_files} is simply flagged as bisulfite/EM-seq
+#'   data there (keeping its position, label and colour); a path that is not is
+#'   appended as an extra C/T sample.
 #' @param mods Modification types to display, e.g. `mods = "5mC"` or
 #'   `c("5mC", "5hmC")`; `NULL` shows all. Names are matched
 #'   case-insensitively against the registry, so `"6mA"`, `"6ma"`, `"m6A"`
@@ -679,8 +682,18 @@ plot_locus <- function(
   bam_paths <- bam_files
   is_ct <- rep(FALSE, n_native)
   if (!is.null(ctbam_files) && length(ctbam_files) > 0) {
-    bam_paths <- c(bam_paths, ctbam_files)
-    is_ct <- c(is_ct, rep(TRUE, length(ctbam_files)))
+    # C/T substitution BAMs are a FLAG on the sample list, not a second list:
+    # a path already passed as `bam_files` keeps its position (its label, order
+    # and colour stay put) and is only marked as bisulfite/EM-seq data there.
+    # Paths that are not in `bam_files` are still appended, so the older
+    # "--bams a.bam --ctbams b.bam" call keeps working.
+    known <- basename(bam_paths) %in% basename(ctbam_files)
+    is_ct[known] <- TRUE
+    extra <- ctbam_files[!basename(ctbam_files) %in% basename(bam_paths)]
+    if (length(extra) > 0) {
+      bam_paths <- c(bam_paths, extra)
+      is_ct <- c(is_ct, rep(TRUE, length(extra)))
+    }
   }
   n_samples <- length(bam_paths)
 
