@@ -339,9 +339,9 @@ test_that("plot_locus_dna / plot_locus_rna forward to plot_locus", {
   # Thin wrappers: the rna_mode folding warns before plot_locus() rejects the
   # empty input, proving both wrappers route through the shared body.
   expect_error(expect_warning(plot_locus_dna(rna_mode = TRUE), "rna_mode"),
-               "character vector")
+               "Region required")
   expect_error(expect_warning(plot_locus_rna(rna_mode = FALSE), "rna_mode"),
-               "character vector")
+               "Region required")
   # rna wrapper forces the RNA naming registry: m6A stays m6A instead of
   # resolving to the DNA name 6mA
   expect_identical(MOD_CONSTANTS$RNA_NAMES[["a"]], "m6A")
@@ -399,4 +399,35 @@ test_that("phased + include_unphased keeps per-BAM metadata aligned", {
     bam_paths = c("a.bam", "b.bam"), include_unphased = TRUE)
   expect_identical(g$orig_index, c(1L, 1L, 2L))
   expect_identical(g$labels, c("A_unphased", "A_HP1", "B_HP2"))
+})
+
+test_that("a BAM without MM/ML tags is rejected with a readable error", {
+  tagged   <- "../../test/human/dna_bam/MCF7_ATCC.modification_tags.caps_MM_ML.bam"
+  untagged <- "../../test/human/dna_bam/NA12878.EMSEQ.GAPDH.bam"
+  skip_if_not(file.exists(tagged) && file.exists(untagged),
+              "human DNA BAM fixtures not available")
+  # A mixed bam_files vector used to die inside C with the unreadable
+  # "attempt access index 0/0 in STRING_ELT" as soon as the untagged file was
+  # reached; the R layer must name the file and the missing tags instead.
+  expect_error(
+    plot_locus(c(tagged, untagged), region = "chr12:6517169-6555718",
+               mods = "5mC"),
+    "no MM/ML tag"
+  )
+  expect_error(read_mod_bam(untagged, chroms = "chr12"), "no MM/ML tag")
+})
+
+test_that("ctbam_files works without bam_files", {
+  ct <- "../../test/human/dna_bam/NA12878.EMSEQ.GAPDH.bam"
+  skip_if_not(file.exists(ct), "EM-seq BAM fixture not available")
+  # A NULL bam_files used to abort in basename(NULL) before the C/T BAM was
+  # ever opened (the CLI's documented `--ctbams`-only invocation).
+  expect_s3_class(
+    plot_locus(ctbam_files = ct, region = "chr12:6517169-6555718", mods = "5mC"),
+    "ggplot"
+  )
+})
+
+test_that("a missing region is reported as such", {
+  expect_error(plot_locus(), "Region required")
 })

@@ -679,7 +679,10 @@ plot_locus <- function(
   rna_gtf_file <- if (rna_mode && !is.null(gtf_file)) gtf_file else NULL
 
   n_native <- length(bam_files)
-  bam_paths <- bam_files
+  # A NULL bam_files (e.g. `--ctbams` only) must behave like an empty vector:
+  # `basename(NULL)` below used to abort the C/T-only call with an unreadable
+  # "a character vector argument expected".
+  bam_paths <- bam_files %||% character(0)
   is_ct <- rep(FALSE, n_native)
   if (!is.null(ctbam_files) && length(ctbam_files) > 0) {
     # C/T substitution BAMs are a FLAG on the sample list, not a second list:
@@ -756,7 +759,12 @@ plot_locus <- function(
 
   parsed <- parse_interval(region)
   if (is.null(parsed)) {
-    stop("Invalid region format: '", region %||% "NULL", "'. Expected chr:start-end (e.g. chr8:105535000-105650000)")
+    if (length(region) != 1L || is.na(region))
+      stop("Region required. Use region = \"chr:start-end\" or gene.",
+           call. = FALSE)
+    stop("Invalid region format: '", region,
+         "'. Expected chr:start-end (e.g. chr8:105535000-105650000)",
+         call. = FALSE)
   }
   if (!is.null(ylim) &&
       (length(ylim) != 2 || !all(is.finite(ylim)) || ylim[1] >= ylim[2])) {
@@ -1234,6 +1242,10 @@ plot_locus <- function(
     } else {
       # In RNA mode, do NOT filter by mod inside C (it matches DNA names like
       # "6mA"); pass NULL here and filter on RNA names after the rename below.
+      # A BAM without MM/ML tags would otherwise die inside C with
+      # "attempt access index 0/0 in STRING_ELT" (e.g. an EM-seq BAM in a
+      # mixed bam_files vector).
+      assert_mod_tags(chunk, bam, paste0(chrom, ":", r_start, "-", r_end))
       mods_for_c <- if (rna_mode) NULL else mods
       meth_df <- process_locus_chunk_full(
         chunk$qname, chunk$seq, chunk$flag, chunk$tag$MM, chunk$tag$ML,

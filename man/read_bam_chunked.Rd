@@ -20,7 +20,7 @@ read_bam_chunked(
 
 \item{sbp}{ScanBamParam to use}
 
-\item{max_reads}{Soft cap on reads scanned (NULL = all)}
+\item{max_reads}{Hard cap on reads scanned (NULL = all)}
 
 \item{process_chunk}{function(chunk) -> data.frame | NULL}
 
@@ -41,6 +41,7 @@ with a yield size, repeatedly scanBam-chunks it, applies \code{process_chunk}
 to each chunk, and rbinds the non-empty results. \code{process_chunk(chunk)}
 must return a data.frame (possibly 0-row) or NULL; NULL/0-row chunks are
 skipped. \code{total_reads} counts every scanned chunk's reads (DNA/RNA
-semantics) and the \code{max_reads} cap is checked every iteration.
+semantics) and the \code{max_reads} cap bounds every chunk, so a
+region-restricted scan (\code{which} in \code{sbp}) is capped too.
 }
 \keyword{internal}

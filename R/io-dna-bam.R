@@ -74,7 +74,7 @@ read_mod_bam <- function(bam_path, chroms = NULL, max_reads = NULL,
       process_bam_chunk(
         chunk, meth_thresh, can_thresh,
         ct_bam = ct_bam, mods = mods, keep_ambiguous = keep_ambiguous,
-        duplex = duplex
+        duplex = duplex, bam_path = bam_path
       )
     },
     empty_result  = empty_mod_data(),

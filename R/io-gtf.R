@@ -5,6 +5,10 @@
 #' @return List with elements chrom (character), start (integer), end (integer)
 #' @keywords internal
 parse_interval <- function(interval) {
+  # NULL / length-0 input (a missing `region`) parses to NULL so every caller
+  # can report it in its own words — `grepl(":", NULL)` returns logical(0)
+  # and used to abort with "argument is of length zero".
+  if (length(interval) != 1L || is.na(interval)) return(NULL)
   # Try chr:start-end format first
   if (grepl(":", interval)) {
     parts <- strsplit(interval, ":")[[1]]

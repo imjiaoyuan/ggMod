@@ -84,6 +84,44 @@ coalesce_mod_tags <- function(tag) {
   tag
 }
 
+#' Fail with a readable error when a chunk carries no MM/ML tags
+#'
+#' The MM/ML C parsers index the per-read tag vectors, so a chunk whose reads
+#' have no MM tag at all (a plain or bisulfite/EM-seq BAM passed as a nanopore
+#' modification BAM) dies deep in C with an unreadable "attempt access index
+#' 0/0 in STRING_ELT". This chunk-level check turns that into an actionable
+#' message naming the file. Read-level holes are fine: when some reads carry
+#' the tag and others do not, scanBam returns a full-length vector with
+#' \code{NA} at the untagged reads, which the C loop skips.
+#'
+#' @param chunk scanBam chunk
+#' @param bam_path BAM path to name in the message (optional)
+#' @param region Region string to name in the message (optional)
+#' @return \code{NULL} invisibly; stops when the tag is missing for the whole
+#'   chunk
+#' @keywords internal
+assert_mod_tags <- function(chunk, bam_path = NULL, region = NULL) {
+  n <- length(chunk$qname)
+  if (n == 0L) return(invisible(NULL))
+  missing_tags <- c(
+    if (length(chunk$tag$MM) == 0L) "MM",
+    if (length(chunk$tag$ML) == 0L) "ML"
+  )
+  if (length(missing_tags) == 0L) return(invisible(NULL))
+  where <- paste(c(bam_path, region), collapse = " ")
+  stop(
+    "BAM has no ", paste(missing_tags, collapse = "/"), " tag",
+    if (nzchar(where)) paste0(" (", where, ")") else "",
+    ": ", n, " read(s) here carry no nanopore modification calls.\n",
+    "  MM/ML hold the per-read modification calls; they cannot be reconstructed ",
+    "from the sequence.\n",
+    "  Check that this is a nanopore modification BAM; for bisulfite/EM-seq ",
+    "(C/T substitution) data pass the file as a C/T BAM instead ",
+    "(ctbam_files = / --ctbams).",
+    call. = FALSE
+  )
+}
+
 #' Subset a scanBam chunk to a set of reads
 #'
 #' Keeps the \code{what} fields (qname, flag, pos, cigar, seq, qual, mapq,
@@ -140,11 +178,12 @@ duplex_keep <- function(chunk, mode = c("all", "duplex", "simplex")) {
 #' to each chunk, and rbinds the non-empty results. \code{process_chunk(chunk)}
 #' must return a data.frame (possibly 0-row) or NULL; NULL/0-row chunks are
 #' skipped. \code{total_reads} counts every scanned chunk's reads (DNA/RNA
-#' semantics) and the \code{max_reads} cap is checked every iteration.
+#' semantics) and the \code{max_reads} cap bounds every chunk, so a
+#' region-restricted scan (\code{which} in \code{sbp}) is capped too.
 #'
 #' @param bam_path BAM file path (index already asserted by caller)
 #' @param sbp ScanBamParam to use
-#' @param max_reads Soft cap on reads scanned (NULL = all)
+#' @param max_reads Hard cap on reads scanned (NULL = all)
 #' @param process_chunk function(chunk) -> data.frame | NULL
 #' @param empty_result Value returned when no chunk produced data
 #' @param empty_warn_msg Warning text emitted in that case
@@ -172,6 +211,14 @@ read_bam_chunked <- function(bam_path, sbp, max_reads, process_chunk,
     chunk <- Rsamtools::scanBam(bf, param = sbp)[[1]]
     if (length(chunk$qname) == 0) break
     chunk$tag <- coalesce_mod_tags(chunk$tag)
+    # A param carrying `which` (region-restricted scan) makes Rsamtools ignore
+    # yieldSize and return the whole range as ONE chunk, so max_reads has to
+    # trim the chunk itself instead of only bounding the loop — the cap used to
+    # be silently ignored (max_reads = 5 scanned all of chr19).
+    if (!is.null(max_reads) && total_reads + length(chunk$qname) > max_reads) {
+      chunk <- subset_scanbam_chunk(
+        chunk, seq_along(chunk$qname) <= max_reads - total_reads)
+    }
     if (verbose) message("  Processing ", length(chunk$qname), " reads...")
 
     dat <- process_chunk(chunk)
@@ -205,12 +252,15 @@ read_bam_chunked <- function(bam_path, sbp, max_reads, process_chunk,
 #' @param ct_bam If TRUE, parse as C/T substitution data (no MM/ML tags)
 #' @param mods Optional character vector of modification types to keep (NULL = all)
 #' @param keep_ambiguous If TRUE, also keep ambiguous calls
+#' @param bam_path BAM path, only used to name the file when the chunk turns
+#'   out to carry no MM/ML tags
 #' @return data.frame or NULL
 #' @keywords internal
 process_bam_chunk <- function(chunk, meth_thresh = 0.8, can_thresh = 0.8,
                               ct_bam = FALSE, mods = NULL,
                               keep_ambiguous = FALSE,
-                              duplex = c("all", "duplex", "simplex")) {
+                              duplex = c("all", "duplex", "simplex"),
+                              bam_path = NULL) {
   duplex <- match.arg(duplex)
   chunk <- subset_scanbam_chunk(chunk, duplex_keep(chunk, duplex))
   n <- length(chunk$qname)
@@ -271,6 +321,7 @@ process_bam_chunk <- function(chunk, meth_thresh = 0.8, can_thresh = 0.8,
 
   # Standard MM/ML-based path — batch C processing with CIGAR→genomic
   # mapping so `pos` is a reference coordinate, not a read-relative one.
+  assert_mod_tags(chunk, bam_path)
   result <- process_locus_chunk_full(
     qnames      = as.character(chunk$qname),
     seqs        = as.character(chunk$seq),

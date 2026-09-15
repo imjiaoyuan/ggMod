@@ -11,7 +11,8 @@ process_bam_chunk(
   ct_bam = FALSE,
   mods = NULL,
   keep_ambiguous = FALSE,
-  duplex = c("all", "duplex", "simplex")
+  duplex = c("all", "duplex", "simplex"),
+  bam_path = NULL
 )
 }
 \arguments{
@@ -26,6 +27,9 @@ process_bam_chunk(
 \item{mods}{Optional character vector of modification types to keep (NULL = all)}
 
 \item{keep_ambiguous}{If TRUE, also keep ambiguous calls}
+
+\item{bam_path}{BAM path, only used to name the file when the chunk turns
+out to carry no MM/ML tags}
 }
 \value{
 data.frame or NULL

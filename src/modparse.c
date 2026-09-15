@@ -414,6 +414,17 @@ SEXP C_process_locus_chunk_full(
     SEXP mods_, SEXP meth_thresh_, SEXP can_thresh_, SEXP keep_ambiguous_
 ) {
   int N = LENGTH(seqs_);
+  // Defence in depth for the .Call entry point: the loop below indexes
+  // mm_tags_/ml_tags_ per read, so a caller that passes a zero-length tag
+  // vector (a BAM with no MM/ML tags) gets a readable error here instead of
+  // "attempt access index 0/0 in STRING_ELT" from deep inside the loop.
+  // R-level callers already stop() earlier via assert_mod_tags().
+  if (N > 0 && (!Rf_isString(mm_tags_) || LENGTH(mm_tags_) != N))
+    Rf_error("C_process_locus_chunk_full: MM tag vector has %d entries for %d reads "
+             "(BAM without MM/ML modification tags?)", LENGTH(mm_tags_), N);
+  if (N > 0 && (!Rf_isNewList(ml_tags_) || LENGTH(ml_tags_) != N))
+    Rf_error("C_process_locus_chunk_full: ML tag list has %d entries for %d reads "
+             "(BAM without MM/ML modification tags?)", LENGTH(ml_tags_), N);
   double meth_thresh = REAL(meth_thresh_)[0];
   double can_thresh = REAL(can_thresh_)[0];
   double can_limit = 1.0 - can_thresh;

@@ -1,0 +1,34 @@
+# Chunked-scan skeleton shared by the DNA/RNA/C-T BAM readers
+
+DNA_BAM <- "../../test/human/dna_bam/MCF7_ATCC.modification_tags.caps_MM_ML.bam"
+CT_BAM  <- "../../test/human/dna_bam/NA12878.EMSEQ.GAPDH.bam"
+
+test_that("max_reads caps a region-restricted scan", {
+  skip_if_not(file.exists(DNA_BAM), "human DNA BAM fixture not available")
+  # A ScanBamParam carrying `which` makes Rsamtools ignore yieldSize and hand
+  # back the whole range as one chunk, so the cap has to trim the chunk itself.
+  # It used to be silently ignored: max_reads = 5 scanned all of chr19.
+  res <- suppressMessages(
+    read_mod_bam(DNA_BAM, chroms = "chr19", max_reads = 5, verbose = FALSE))
+  expect_lte(length(unique(res$read_id)), 5L)
+  expect_gt(nrow(res), 0)
+})
+
+test_that("max_reads caps an unrestricted whole-file scan", {
+  skip_if_not(file.exists(DNA_BAM), "human DNA BAM fixture not available")
+  res <- suppressMessages(read_mod_bam(DNA_BAM, max_reads = 5, verbose = FALSE))
+  expect_lte(length(unique(res$read_id)), 5L)
+})
+
+test_that("max_reads caps the C/T and RNA readers too", {
+  skip_if_not(file.exists(CT_BAM), "EM-seq BAM fixture not available")
+  ct <- suppressMessages(
+    read_ct_bam(CT_BAM, chroms = "chr12", max_reads = 10, verbose = FALSE))
+  expect_lte(length(unique(ct$read_id)), 10L)
+
+  rna_bam <- "../../test/human/rna_bam/HG002_barcode01_reads.bam"
+  skip_if_not(file.exists(rna_bam), "RNA BAM fixture not available")
+  rna <- suppressMessages(
+    read_rna_bam(rna_bam, chroms = "chr19", max_reads = 5, verbose = FALSE))
+  expect_lte(length(unique(rna$read_id)), 5L)
+})

@@ -93,7 +93,7 @@ read_rna_bam <- function(bam_path, chroms = NULL, max_reads = NULL,
           chunk, !is.na(chunk$mapq) & chunk$mapq >= min_mapq)
       md <- process_bam_chunk(chunk, meth_thresh, can_thresh,
         ct_bam = FALSE, mods = NULL, keep_ambiguous = keep_ambiguous,
-        duplex = duplex)
+        duplex = duplex, bam_path = bam_path)
       if (is.null(md) || nrow(md) == 0) return(NULL)
 
       # Remap mod names to RNA conventions (e.g., "6mA" → "m6A")
