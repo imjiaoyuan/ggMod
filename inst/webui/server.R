@@ -33,6 +33,133 @@ pane_hint <- function(txt) shiny::div(class = "pane-hint", txt)
 
 #' Build the 4-pane track inspector for the current mode.
 #' Values come from state$s (fallbacks from per-mode defaults).
+# ---- genome annotation picker (shared by locus / bigwig / circos) -------------
+# Mirrors the mockups: choose built-in (downloadable, cached) or point at a
+# custom GTF. The genome build itself lives in the toolbar dropdown; this block
+# picks the source/version and shows whether the file is ready.
+
+annot_status_card <- function(genome) {
+  st <- annotation_status_text(genome)
+  if (isTRUE(st$installed)) {
+    shiny::div(class = "annot-card ok",
+      shiny::tags$span(class = "annot-dot"),
+      shiny::tags$div(class = "annot-body",
+        shiny::tags$b("Annotation available"),
+        shiny::tags$div(class = "annot-path", st$path),
+        shiny::tags$div(class = "annot-meta", st$text)))
+  } else {
+    shiny::div(class = "annot-card warn",
+      shiny::tags$span(class = "annot-dot"),
+      shiny::tags$div(class = "annot-body",
+        shiny::tags$b("Annotation not installed"),
+        shiny::tags$div(class = "annot-meta", st$text)))
+  }
+}
+
+# The GTF/biotype block every gene-drawing mode shares. `text_id` keeps the
+# per-mode custom-path input names (gtf_file / bw_gtf) that collect_cfg reads.
+annot_fieldset <- function(s, text_id, upload_id) {
+  shiny::tagList(
+    fieldset("GENOME ANNOTATION",
+      shiny::radioButtons("annot_mode", NULL,
+        c("Built-in annotation (recommended)" = "builtin",
+          "Custom GTF file" = "custom"),
+        selected = s$annot_mode %||% "builtin"),
+      shiny::conditionalPanel("input.annot_mode == 'builtin'",
+        inp_label("Annotation source"),
+        shiny::uiOutput("annot_source_ui"),
+        inp_label("Version"),
+        shiny::uiOutput("annot_version_ui"),
+        shiny::uiOutput("annot_status"),
+        shiny::div(class = "annot-actions",
+          shiny::actionButton("btn_annot_download",
+            shiny::tagList(shiny::tags$span("Download")),
+            class = "btn-primary btn-mini"),
+          shiny::actionButton("btn_annot_browse", "Browse catalogue",
+            class = "nav-ghost btn-mini"))),
+      shiny::conditionalPanel("input.annot_mode == 'custom'",
+        inp_label("GTF file"),
+        upload_field(upload_id, "Upload GTF", multiple = FALSE),
+        shiny::textInput(text_id, NULL, value = s$gtf_file %||% "",
+                         width = "100%"))))
+}
+
+# Gene filtering is its own block: bigwig already renders biotype/exclude in its
+# gene section, so only the modes that lack them append this.
+gene_filter_fieldset <- function(s) {
+  fieldset("GENE FILTER",
+    inp_label("GTF tag"),
+    shiny::textInput("gtf_tag", NULL, value = s$gtf_tag %||% "gene_name",
+                     width = "100%"),
+    inp_label("Gene biotype"),
+    shiny::textInput("gene_biotype", NULL, value = s$gene_biotype %||% "",
+                     width = "100%", placeholder = "e.g. protein_coding"),
+    inp_label("Exclude genes"),
+    shiny::textInput("exclude_genes", NULL, value = s$exclude_genes %||% "",
+                     width = "100%", placeholder = "e.g. ^Gm[0-9]+$"))
+}
+
+# Chromosome axis strip: the ideogram needs a UCSC cytoBand table, which the
+# same genome dropdown can supply from the built-in catalogue.
+chr_axis_fieldset <- function(s) {
+  fieldset("CHROMOSOME AXIS",
+    shiny::selectInput("chr_axis", NULL,
+      c("none" = "default", "ideogram" = "ideogram"),
+      selected = s$chr_axis %||% "default", width = "100%"),
+    shiny::conditionalPanel("input.chr_axis == 'ideogram'",
+      shiny::uiOutput("cytoband_status"),
+      inp_label("Cytoband file (optional override)"),
+      shiny::textInput("cytoband_file", NULL, value = s$cytoband_file %||% "",
+                       width = "100%"))
+  )
+}
+
+# Catalogue browser: popular genomes first, then every registered genome.
+annotation_browser_modal <- function() {
+  df <- annotation_catalog("gtf")
+  if (nrow(df) == 0L) {
+    return(shiny::modalDialog(title = "Select Genome Annotation",
+                              easyClose = TRUE,
+                              shiny::p("Annotation catalogue unavailable.")))
+  }
+  popular <- c("hg38", "hg19", "mm10", "mm39")
+  pop <- df[df$genome %in% popular, , drop = FALSE]
+  pop <- pop[order(match(pop$genome, popular), is.na(pop$path)), , drop = FALSE]
+  mk_rows <- function(x) {
+    lapply(seq_len(nrow(x)), function(i) {
+      r <- x[i, , drop = FALSE]
+      act <- if (is.na(r$path)) "Download" else "Use"
+      shiny::tags$tr(
+        shiny::tags$td(species_common(r$species)),
+        shiny::tags$td(shiny::tags$b(r$genome), " ", r$assembly),
+        shiny::tags$td(r$source, " ", r$version),
+        shiny::tags$td(paste0(r$size_mb, " MB")),
+        shiny::tags$td(class = if (is.na(r$path)) "annot-no" else "annot-yes",
+          if (is.na(r$path)) "Not installed" else "Installed"),
+        shiny::tags$td(shiny::tags$button(type = "button", class = "annot-link",
+          onclick = sprintf(
+            "Shiny.setInputValue('annot_browse_pick','%s',{priority:'event'})",
+            r$genome), act)))
+    })
+  }
+  table_for <- function(x) shiny::tags$table(class = "annot-table",
+    shiny::tags$thead(shiny::tags$tr(
+      shiny::tags$th("Species"), shiny::tags$th("Genome build"),
+      shiny::tags$th("Annotation"), shiny::tags$th("Size"),
+      shiny::tags$th("Status"), shiny::tags$th(""))),
+    shiny::tags$tbody(mk_rows(x)))
+
+  shiny::modalDialog(title = "Select Genome Annotation", easyClose = TRUE,
+    size = "l",
+    shiny::tags$h5(class = "annot-sec", "Popular"),
+    table_for(pop),
+    shiny::tags$h5(class = "annot-sec", "All annotations"),
+    table_for(df),
+    shiny::tags$p(class = "annot-hint",
+      "Tip: use \"Custom GTF file\" in the inspector for any other species,",
+      " custom assembly or edited annotation."))
+}
+
 build_inspector <- function(mode, s) {
   d <- default_state()[[mode]]
   if (mode == "locus") {
@@ -43,9 +170,7 @@ build_inspector <- function(mode, s) {
           upload_field("up_bam_files", "Upload BAM(s)", multiple = TRUE),
           shiny::textInput("bam_files", NULL,
             value = paste(s$bam_files, collapse = ", "), width = "100%"),
-          inp_label("GTF (optional)"),
-          upload_field("up_gtf_file", "Upload GTF", multiple = FALSE),
-          shiny::textInput("gtf_file", NULL, value = s$gtf_file %||% "", width = "100%")
+          annot_fieldset(s, "gtf_file", "up_gtf_file")
         ),
         pane_hint("Left-panel checkboxes include/exclude tracks; Go re-renders.")
       ),
@@ -113,7 +238,8 @@ build_inspector <- function(mode, s) {
                 value = s$utr_height_ratio %||% d$utr_height_ratio,
                 min = 0.1, max = 1, step = 0.1, width = "90px"))),
           pane_hint("Track on/off switches live in the left panel (Data & Tracks).")
-        )
+        ),
+        chr_axis_fieldset(s)
       ),
       ipane("labels",
         fieldset("GENE LABELS",
@@ -134,10 +260,7 @@ build_inspector <- function(mode, s) {
           upload_field("up_bw_files", "Upload bigWig(s)", multiple = TRUE),
           shiny::textInput("bw_files", NULL,
             value = paste(s$bw_files, collapse = ", "), width = "100%")),
-        fieldset("ANNOTATION",
-          inp_label("GTF (gene track, optional)"),
-          upload_field("up_bw_gtf", "Upload GTF (gene track)", multiple = FALSE),
-          shiny::textInput("bw_gtf", NULL, value = s$gtf_file %||% "", width = "100%")),
+        annot_fieldset(s, "bw_gtf", "up_bw_gtf"),
         fieldset("BED TRACKS",
           inp_label("BED files (comma-separated, optional)"),
           upload_field("up_bw_bed", "Upload BED(s)", multiple = TRUE),
@@ -212,6 +335,8 @@ build_inspector <- function(mode, s) {
               theme_select("bw_ht_pos", NULL, c("right", "left"),
                 s$ht_pos %||% d$ht_pos)))),
         pane_hint("BigWig / BED / Links on-off switches live in the left panel.")
+        ,
+        chr_axis_fieldset(s)
       ),
       ipane("labels",
         fieldset("TRACK LABELS & COLORS",
@@ -240,6 +365,95 @@ build_inspector <- function(mode, s) {
           shiny::textInput("bw_exclude", NULL, value = s$exclude_genes %||% "", width = "100%")
         )
       )
+    )
+  } else if (mode == "circos") {
+    shiny::tagList(
+      ipane("data",
+        fieldset("DATA SOURCES",
+          inp_label("bigWig files (one ring each)"),
+          upload_field("up_cir_bw", "Upload bigWig(s)", multiple = TRUE),
+          shiny::textInput("cir_bw_files", NULL,
+            value = paste(s$cir_bw_files %||% "", collapse = ", "), width = "100%"),
+          inp_label("Ring labels"),
+          shiny::textInput("cir_labels", NULL, value = s$cir_labels %||% "",
+                           width = "100%"),
+          inp_label("Ring colours (comma-separated, optional)"),
+          shiny::textInput("cir_colors", NULL, value = s$cir_colors %||% "",
+                           width = "100%"),
+          annot_fieldset(s, "gtf_file", "up_cir_gtf")
+        ),
+        fieldset("BED RING",
+          upload_field("up_cir_bed", "Upload BED(s)", multiple = TRUE),
+          shiny::textInput("cir_bed_files", NULL,
+            value = paste(s$bed_files %||% "", collapse = ", "), width = "100%"),
+          inp_label("BED labels / colours"),
+          shiny::div(class = "dual",
+            shiny::tags$span(shiny::textInput("cir_bed_labels", NULL,
+              value = s$bed_labels %||% "", width = "100%")),
+            shiny::tags$span(shiny::textInput("cir_bed_colors", NULL,
+              value = s$bed_colors %||% "", width = "100%"))))
+      ),
+      ipane("scale",
+        fieldset("RINGS",
+          inp_label("Y scale"),
+          shiny::selectInput("cir_yscale", NULL,
+            c("free", "fixed"), selected = s$y_scale %||% "free", width = "100%"),
+          shiny::div(class = "dual",
+            shiny::tags$span("Y max (blank = auto)",
+              shiny::numericInput("cir_ylim", NULL,
+                value = suppressWarnings(as.numeric(s$ylim %||% NA)),
+                min = 0, step = 1, width = "90px")),
+            shiny::tags$span("bin size",
+              shiny::numericInput("cir_binsize", NULL,
+                value = suppressWarnings(as.numeric(s$bin_size %||% NA)),
+                min = 1, step = 1, width = "90px"))),
+          shiny::checkboxInput("cir_show_ylim", "Show y-axis range",
+            isTRUE(s$show_ylim %||% TRUE))
+        ),
+        fieldset("GENE RING",
+          shiny::checkboxInput("cir_gene_ring", "Show gene ring",
+            isTRUE(s$gene_ring_show %||% TRUE)),
+          inp_label("Highlight genes (comma-separated names)"),
+          shiny::textInput("cir_gene_name", NULL, value = s$gene_name %||% "",
+                           width = "100%"))
+      ),
+      ipane("appearance",
+        fieldset("GEOMETRY",
+          shiny::div(class = "dual",
+            shiny::tags$span("ring type",
+              shiny::selectInput("cir_ring_type", NULL,
+                c("histogram", "line"), selected = s$ring_type %||% "histogram",
+                width = "100%")),
+            shiny::tags$span("theme",
+              shiny::selectInput("cir_theme", NULL,
+                c("void", "bw", "minimal"), selected = s$theme %||% "void",
+                width = "100%"))),
+          shiny::div(class = "dual",
+            shiny::tags$span("ring gap",
+              shiny::numericInput("cir_ring_gap", NULL,
+                value = s$ring_gap %||% 0.4, min = 0, step = 0.05, width = "90px")),
+            shiny::tags$span("ring width",
+              shiny::numericInput("cir_ring_width", NULL,
+                value = s$ring_width %||% 1.2, min = 0.1, step = 0.1, width = "90px"))),
+          shiny::div(class = "dual",
+            shiny::tags$span("alpha",
+              shiny::numericInput("cir_ring_alpha", NULL,
+                value = s$ring_alpha %||% 0.9, min = 0, max = 1, step = 0.05,
+                width = "90px")),
+            shiny::tags$span("line width",
+              shiny::numericInput("cir_ring_linewidth", NULL,
+                value = s$ring_linewidth %||% 0.5, min = 0, step = 0.1,
+                width = "90px"))),
+          shiny::div(class = "dual",
+            shiny::tags$span("width [in]",
+              shiny::numericInput("cir_width", NULL,
+                value = s$width %||% 8, min = 2, step = 1, width = "90px")),
+            shiny::tags$span("height [in]",
+              shiny::numericInput("cir_height", NULL,
+                value = s$height %||% 8, min = 2, step = 1, width = "90px")))
+        )
+      ),
+      ipane("labels", gene_filter_fieldset(s))
     )
   } else if (mode == "segmeth") {
     shiny::tagList(
@@ -410,8 +624,17 @@ server <- function(input, output, session) {
   # ---- mode switching + nav tabs ----
   set_mode <- function(m) {
     if (state$mode == m) return()
+    prev <- state$s
     state$mode <- m
     state$s <- default_state()[[m]]
+    # the genome build and annotation choice are session-wide, not per-mode:
+    # keep them (and an explicit custom GTF) when switching tabs
+    if (!is.null(prev)) {
+      for (f in c("genome", "annot_mode", "annot_source", "annot_version",
+                  "gtf_file", "cytoband_file", "chr_axis")) {
+        if (!is.null(prev[[f]]) && f %in% names(state$s)) state$s[[f]] <- prev[[f]]
+      }
+    }
     state$plot <- NULL
     state$ui_token <- state$ui_token + 1L
     state$status <- list(kind = "READY",
@@ -424,9 +647,188 @@ server <- function(input, output, session) {
   }
   shiny::observeEvent(input$btn_nav_locus,   set_mode("locus"),   ignoreNULL = TRUE)
   shiny::observeEvent(input$btn_nav_bigwig,  set_mode("bigwig"),  ignoreNULL = TRUE)
+  shiny::observeEvent(input$btn_nav_circos,  set_mode("circos"),  ignoreNULL = TRUE)
   shiny::observeEvent(input$btn_nav_segmeth, set_mode("segmeth"), ignoreNULL = TRUE)
   shiny::observeEvent(input$btn_nav_qc,      set_mode("qc"),      ignoreNULL = TRUE)
   shiny::observeEvent(input$btn_nav_enrich,  set_mode("enrich"),  ignoreNULL = TRUE)
+
+  # ---- genome build selector (toolbar) ----
+  # One dropdown drives both the gene annotation and the ideogram table, the
+  # way the mockups switch build in a single place.
+  refresh_genome_choices <- function(genome = NULL) {
+    ch <- genome_choices()
+    flat <- unlist(ch, use.names = FALSE)
+    sel <- genome %||% state$s$genome %||% ""
+    if (!length(flat) || !sel %in% flat) sel <- if (length(flat)) flat[1] else ""
+    shiny::updateSelectInput(session, "genome_build", choices = ch,
+                             selected = sel)
+  }
+  refresh_genome_choices()
+
+  shiny::observeEvent(input$genome_build, {
+    g <- input$genome_build
+    if (is.null(g) || !nzchar(g) || identical(g, state$s$genome)) return()
+    state$s$genome <- g
+    # a previously *resolved* built-in path must not shadow the new genome, but
+    # a user-typed / uploaded custom GTF is left alone
+    if (is_builtin_annot_path(state$s$gtf_file)) state$s$gtf_file <- ""
+    if (is_builtin_annot_path(state$s$cytoband_file)) state$s$cytoband_file <- ""
+    state$ui_token <- state$ui_token + 1L
+    state$code <- build_code(state$mode, collect_cfg())
+  }, ignoreNULL = TRUE)
+
+  # ---- annotation picker: source / version / status + download ----
+  annot_sel <- shiny::reactive({
+    g <- state$s$genome %||% input$genome_build %||% ""
+    rows <- annotation_rows(g)
+    src <- input$annot_source
+    if (is.null(src) || !src %in% rows$source)
+      src <- if (nrow(rows)) rows$source[1] else ""
+    sub <- rows[rows$source == src, , drop = FALSE]
+    ver <- input$annot_version
+    if (is.null(ver) || !ver %in% sub$version)
+      ver <- if (nrow(sub)) sub$version[1] else ""
+    list(genome = g, source = src, version = ver, rows = rows, sub = sub)
+  })
+
+  output$annot_source_ui <- shiny::renderUI({
+    rows <- annotation_rows(state$s$genome %||% input$genome_build)
+    if (nrow(rows) == 0L) return(pane_hint("No built-in annotation for this build."))
+    shiny::selectInput("annot_source", NULL, choices = unique(rows$source),
+      selected = state$s$annot_source %||% unique(rows$source)[1], width = "100%")
+  })
+  output$annot_version_ui <- shiny::renderUI({
+    sel <- annot_sel()
+    if (nrow(sel$rows) == 0L) return(NULL)
+    shiny::selectInput("annot_version", NULL, choices = unique(sel$sub$version),
+      selected = sel$version, width = "100%")
+  })
+  output$annot_status <- shiny::renderUI({
+    annot_status_card(state$s$genome %||% input$genome_build)
+  })
+
+  shiny::observeEvent(input$annot_source, {
+    state$s$annot_source <- input$annot_source
+  }, ignoreNULL = TRUE)
+  shiny::observeEvent(input$annot_version, {
+    state$s$annot_version <- input$annot_version
+  }, ignoreNULL = TRUE)
+
+  # chromosome axis strip (ideogram) state + cytoband availability
+  shiny::observeEvent(input$chr_axis, {
+    state$s$chr_axis <- input$chr_axis
+    state$ui_token <- state$ui_token + 1L
+  }, ignoreNULL = TRUE)
+
+  shiny::observeEvent(input$cytoband_file, {
+    state$s$cytoband_file <- input$cytoband_file %||% ""
+  }, ignoreNULL = TRUE)
+
+  output$cytoband_status <- shiny::renderUI({
+    g <- state$s$genome %||% input$genome_build %||% ""
+    p <- resolve_genome(g)$cytoband
+    if (nzchar(p)) {
+      pane_hint(paste0("Built-in cytoband available for ", g, "."))
+    } else {
+      pane_hint(paste0("No built-in cytoband for ", g,
+                       " \u2014 point at a UCSC cytoBand file."))
+    }
+  })
+
+  do_install_annotation <- function(genome, quiet = FALSE) {
+    sel <- annot_sel()
+    src <- if (identical(genome, sel$genome)) sel$source else NULL
+    ver <- if (identical(genome, sel$genome)) sel$version else NULL
+    ok <- TRUE
+    tryCatch(
+      shiny::withProgress(message = "Preparing annotation", value = 0.1,
+                          detail = paste0(genome, " ", ver %||% ""), {
+        ggMod::install_annotation(genome, src, ver, quiet = TRUE)
+        shiny::incProgress(0.9, detail = "Decompressed, indexed and cached")
+      }),
+      error = function(e) {
+        ok <<- FALSE
+        state$status <- list(kind = "ERROR", msg = conditionMessage(e), elapsed = 0)
+      })
+    if (ok) {
+      rescan_annotations()
+      refresh_genome_choices(genome)
+      state$ui_token <- state$ui_token + 1L
+      state$code <- build_code(state$mode, collect_cfg())
+      shiny::showNotification(paste0(genome, " annotation ready."), type = "message")
+    }
+    ok
+  }
+
+  shiny::observeEvent(input$btn_annot_download, {
+    sel <- annot_sel()
+    if (!nzchar(sel$genome)) return()
+    st <- annotation_status_text(sel$genome)
+    if (isTRUE(st$installed)) {
+      do_install_annotation(sel$genome)
+      return()
+    }
+    r <- st$row
+    shiny::showModal(shiny::modalDialog(
+      title = "Download annotation", easyClose = TRUE,
+      shiny::tags$div(class = "annot-card warn",
+        shiny::tags$div(class = "annot-body",
+          shiny::tags$b(species_common(r$species), " \u2014 ", r$genome,
+                        " (", r$assembly, ")"),
+          shiny::tags$div(class = "annot-meta",
+            paste0(r$source, " ", r$version, "  \u00b7  ~", r$size_mb, " MB")))),
+      shiny::tags$p(class = "annot-hint",
+        "The file is downloaded once into the local cache, then sorted,",
+        " BGZF-compressed and indexed so later runs read it directly."),
+      footer = shiny::tagList(
+        shiny::modalButton("Cancel"),
+        shiny::actionButton("btn_annot_confirm", "Download",
+                            class = "btn-primary"))))
+    state$annot_pending <- sel$genome
+  })
+
+  shiny::observeEvent(input$btn_annot_confirm, {
+    shiny::removeModal()
+    g <- state$annot_pending
+    if (!is.null(g) && nzchar(g)) do_install_annotation(g)
+  }, ignoreNULL = TRUE)
+
+  shiny::observeEvent(input$btn_annot_browse, {
+    shiny::showModal(annotation_browser_modal())
+  })
+
+  shiny::observeEvent(input$annot_browse_pick, {
+    g <- input$annot_browse_pick
+    shiny::removeModal()
+    if (is.null(g) || !nzchar(g)) return()
+    state$s$genome <- g
+    if (is_builtin_annot_path(state$s$gtf_file)) state$s$gtf_file <- ""
+    refresh_genome_choices(g)
+    if (is.null(ggMod::annotation_path(g))) {
+      do_install_annotation(g)
+    } else {
+      state$ui_token <- state$ui_token + 1L
+    }
+    state$code <- build_code(state$mode, collect_cfg())
+  }, ignoreNULL = TRUE)
+
+  # ---- "Add data" menu: jump to the right mode + inspector pane ----
+  shiny::observeEvent(input$add_data_target, {
+    target <- input$add_data_target
+    if (is.null(target) || !nzchar(target)) return()
+    want <- switch(target,
+      bam_files     = "locus",
+      motif         = "locus",
+      cytoband      = "locus",
+      annot         = if (state$mode %in% c("locus", "bigwig", "circos")) state$mode else "locus",
+      bw_files      = "bigwig",
+      bw_bed_files  = "bigwig",
+      bw_link_files = "bigwig",
+      bw_ht_matrix  = "bigwig",
+      state$mode)
+    if (!identical(want, state$mode)) set_mode(want)
+    session$sendCustomMessage("ggmod_highlight", target)
+  }, ignoreNULL = TRUE)
 
   output$nav_tabs <- shiny::renderUI({
     m <- state$mode
@@ -529,6 +931,24 @@ server <- function(input, output, session) {
             trk_row("trk_heatmap", "Show heatmap", isTRUE(s$heatmap)),
             if (!nzchar(s$ht_matrix %||% ""))
               pane_hint("Set the matrix file in Inspector \u25b8 Data"))))
+    } else if (state$mode == "circos") {
+      cbs <- files_or_empty(s$cir_bw_files)
+      coff <- s$cir_bw_off %||% character(0)
+      cols <- if (length(split_csv(s$cir_colors %||% "")) == length(cbs))
+        split_csv(s$cir_colors) else DEFAULT_TRACK_COLORS
+      rows <- lapply(seq_along(cbs), function(i) trk_row(paste0("trk_cir_bw_", i),
+        { lb <- split_csv(s$cir_labels %||% "");
+          if (length(lb) == length(cbs)) lb[i] else basename(cbs[i]) },
+        !basename(cbs[i]) %in% coff, cols[i]))
+      cbed <- files_or_empty(split_csv(s$bed_files %||% ""))
+      cboff <- s$bed_off %||% character(0)
+      bed_rows <- lapply(seq_along(cbed), function(i) trk_row(paste0("trk_bed_", i),
+        basename(cbed[i]), !basename(cbed[i]) %in% cboff, "#B07AA1"))
+      shiny::tagList(
+        trk_group("Signal rings", length(cbs), rows),
+        trk_group("Annotation", 1,
+          list(trk_row("trk_cir_gene_ring", "Gene ring", isTRUE(s$gene_ring_show)))),
+        trk_group("BED ring", length(cbed), bed_rows))
     } else if (state$mode == "segmeth") {
       bams <- files_or_empty(s$bam_files)
       off <- s$bam_off %||% character(0)
@@ -602,6 +1022,7 @@ server <- function(input, output, session) {
   bind_file_group("trk_bw_",  function() files_or_empty(state$s$bw_files), "bw_off", "bigwig")
   bind_file_group("trk_bed_", function() files_or_empty(split_csv(state$s$bed_files %||% "")), "bed_off", "bigwig")
   bind_file_group("trk_link_", function() files_or_empty(split_csv(state$s$link_files %||% "")), "link_off", "bigwig")
+  bind_file_group("trk_cir_bw_", function() files_or_empty(state$s$cir_bw_files), "cir_bw_off", "circos")
 
   # result-view radios re-run immediately
   shiny::observeEvent(input$qc_plot, ignoreInit = TRUE, {
@@ -644,6 +1065,16 @@ server <- function(input, output, session) {
         ord_row(NULL, NULL, "Genes (GTF)", FALSE),
         bw_rows, bed_rows, link_rows,
         if (nzchar(s$ht_matrix %||% "")) ord_row(NULL, NULL, "Modification matrix", FALSE))
+    } else if (state$mode == "circos") {
+      cbs <- files_or_empty(s$cir_bw_files)
+      lb <- split_csv(s$cir_labels %||% "")
+      rows <- lapply(seq_along(cbs), function(i) ord_row("bw", basename(cbs[i]),
+        if (length(lb) == length(cbs)) lb[i] else basename(cbs[i])))
+      cbed <- files_or_empty(split_csv(s$bed_files %||% ""))
+      shiny::tagList(
+        ord_row(NULL, NULL, "Gene ring", FALSE),
+        rows,
+        lapply(cbed, function(f) ord_row("bed", basename(f), basename(f))))
     } else if (state$mode == "segmeth") {
       lapply(files_or_empty(s$bam_files), function(f) ord_row("bam", basename(f), basename(f)))
     } else {
@@ -707,12 +1138,23 @@ server <- function(input, output, session) {
     mods_of <- function(id, fb) {
       m <- pick(id, fb); if (length(m) > 1L) paste(m, collapse = ",") else m
     }
+    # Built-in picks resolve through the genome (run_* call effective_gtf), so
+    # only a custom text path is forwarded here.
+    annot_mode <- pick("annot_mode", s$annot_mode %||% "builtin")
+    genome_sel <- pick("genome_build", s$genome %||% "")
+    annot_gtf <- function(id) {
+      if (identical(annot_mode, "custom")) pick(id, s$gtf_file %||% "") else ""
+    }
     if (mode == "locus") {
       bam_raw <- split_csv(pick("bam_files", paste(s$bam_files, collapse = ", ")))
       bam_eff <- apply_track_off(bam_raw, s$bam_off)
       list(region = reg,
         bam_files = bam_eff,
-        gtf_file  = pick("gtf_file", s$gtf_file %||% d$gtf_file),
+        gtf_file  = annot_gtf("gtf_file"),
+        genome    = genome_sel,
+        annot_mode = annot_mode,
+        chr_axis  = s$chr_axis %||% "default",
+        cytoband_file = s$cytoband_file %||% "",
         gene_biotype = pick("gene_biotype", s$gene_biotype %||% ""),
         exclude_genes = pick("exclude_genes", s$exclude_genes %||% ""),
         mods = mods_of("mods", s$mods %||% d$mods),
@@ -744,7 +1186,11 @@ server <- function(input, output, session) {
         bw_files = bw_eff,
         bw_labels = subset_parallel_csv(pick("bw_labels", s$bw_labels %||% ""), bw_raw, bw_eff),
         bw_colors = subset_parallel_csv(pick("bw_colors", s$bw_colors %||% ""), bw_raw, bw_eff),
-        gtf_file = pick("bw_gtf", s$gtf_file %||% d$gtf_file),
+        gtf_file = annot_gtf("bw_gtf"),
+        genome    = genome_sel,
+        annot_mode = annot_mode,
+        chr_axis  = s$chr_axis %||% "default",
+        cytoband_file = s$cytoband_file %||% "",
         gene_biotype = pick("bw_biotype", s$gene_biotype %||% ""),
         exclude_genes = pick("bw_exclude", s$exclude_genes %||% ""),
         theme = pick("bw_theme", s$theme %||% d$theme),
@@ -773,6 +1219,34 @@ server <- function(input, output, session) {
         ht_range = pick("bw_ht_range", s$ht_range %||% ""),
         ht_scale = pick("bw_ht_scale", s$ht_scale %||% d$ht_scale),
         ht_pos = pick("bw_ht_pos", s$ht_pos %||% d$ht_pos))
+    } else if (mode == "circos") {
+      cir_bw <- split_csv(pick("cir_bw_files",
+                               paste(s$cir_bw_files %||% "", collapse = ", ")))
+      list(region = reg,
+        cir_bw_files = cir_bw,
+        cir_labels = pick("cir_labels", s$cir_labels %||% ""),
+        cir_colors = pick("cir_colors", s$cir_colors %||% ""),
+        gtf_file = annot_gtf("gtf_file"),
+        genome = genome_sel,
+        annot_mode = annot_mode,
+        y_scale = pick("cir_yscale", s$y_scale %||% "free"),
+        ylim = num("cir_ylim", s$ylim %||% NA),
+        bin_size = num("cir_binsize", s$bin_size %||% NA),
+        ring_type = pick("cir_ring_type", s$ring_type %||% "histogram"),
+        ring_gap = num("cir_ring_gap", s$ring_gap %||% 0.4),
+        ring_width = num("cir_ring_width", s$ring_width %||% 1.2),
+        ring_alpha = num("cir_ring_alpha", s$ring_alpha %||% 0.9),
+        ring_linewidth = num("cir_ring_linewidth", s$ring_linewidth %||% 0.5),
+        show_ylim = isTRUE(pick("cir_show_ylim", isTRUE(s$show_ylim))),
+        gene_ring_show = isTRUE(pick("cir_gene_ring", isTRUE(s$gene_ring_show))),
+        gene_name = pick("cir_gene_name", s$gene_name %||% ""),
+        bed_files = pick("cir_bed_files", paste(s$bed_files %||% "", collapse = ", ")),
+        bed_labels = pick("cir_bed_labels", s$bed_labels %||% ""),
+        bed_colors = pick("cir_bed_colors", s$bed_colors %||% ""),
+        theme = pick("cir_theme", s$theme %||% "void"),
+        base_size = num("cir_base_size", s$base_size %||% 10),
+        width = num("cir_width", s$width %||% 8),
+        height = num("cir_height", s$height %||% 8))
     } else if (mode == "segmeth") {
       bam_raw <- split_csv(pick("seg_bams", paste(s$bam_files, collapse = ", ")))
       list(region = reg,
@@ -997,6 +1471,7 @@ server <- function(input, output, session) {
     if (prev_mode == "locus") {
       shiny::updateTextInput(session, "bam_files", value = paste(d$bam_files, collapse = ", "))
       shiny::updateTextInput(session, "gtf_file", value = d$gtf_file)
+      shiny::updateRadioButtons(session, "annot_mode", selected = d$annot_mode)
       shiny::updateSelectInput(session, "mods", selected = d$mods)
       shiny::updateCheckboxInput(session, "rna_mode", value = FALSE)
       shiny::updateCheckboxInput(session, "show_ambiguous", value = FALSE)
@@ -1016,6 +1491,7 @@ server <- function(input, output, session) {
       shiny::updateTextInput(session, "bw_labels", value = "")
       shiny::updateTextInput(session, "bw_colors", value = "")
       shiny::updateTextInput(session, "bw_gtf", value = d$gtf_file)
+      shiny::updateRadioButtons(session, "annot_mode", selected = d$annot_mode)
       shiny::updateSelectInput(session, "bw_theme", selected = d$theme)
       shiny::updateSelectInput(session, "bw_yscale", selected = d$y_scale)
       shiny::updateCheckboxInput(session, "bw_ylim", value = TRUE)
@@ -1055,6 +1531,20 @@ server <- function(input, output, session) {
       shiny::updateTextInput(session, "qc_chrom", value = "")
       shiny::updateNumericInput(session, "qc_binwidth", value = d$bin_width)
       shiny::updateCheckboxInput(session, "qc_rna", value = FALSE)
+    } else if (prev_mode == "circos") {
+      shiny::updateTextInput(session, "cir_bw_files", value = "")
+      shiny::updateTextInput(session, "cir_labels", value = "")
+      shiny::updateTextInput(session, "cir_colors", value = "")
+      shiny::updateRadioButtons(session, "annot_mode", selected = d$annot_mode)
+      shiny::updateTextInput(session, "cir_bed_files", value = "")
+      shiny::updateSelectInput(session, "cir_yscale", selected = d$y_scale)
+      shiny::updateNumericInput(session, "cir_ylim", value = NA)
+      shiny::updateNumericInput(session, "cir_binsize", value = NA)
+      shiny::updateCheckboxInput(session, "cir_show_ylim", value = TRUE)
+      shiny::updateCheckboxInput(session, "cir_gene_ring", value = TRUE)
+      shiny::updateTextInput(session, "cir_gene_name", value = "")
+      shiny::updateSelectInput(session, "cir_ring_type", selected = d$ring_type)
+      shiny::updateSelectInput(session, "cir_theme", selected = d$theme)
     } else if (prev_mode == "enrich") {
       shiny::updateTextInput(session, "enr_regions", value = "")
       shiny::updateTextInput(session, "enr_gtf", value = d$enr_gtf)
@@ -1373,15 +1863,41 @@ server <- function(input, output, session) {
   })
 
   shiny::observeEvent(input$btn_settings, ignoreNULL = TRUE, {
+    g <- state$s$genome %||% ""
     shiny::showModal(shiny::modalDialog(
       title = "Settings",
       easyClose = TRUE,
-      shiny::p("The two-layer cache keeps parsed BAM data in memory and the current window as a tabix dir under output/webui_cache/. Clear it to force a full re-parse."),
+      shiny::tags$h5(class = "annot-sec", "Version"),
+      shiny::tags$div(class = "annot-card ok",
+        shiny::tags$div(class = "annot-body",
+          shiny::tags$b("ggMod ", APP_VERSION),
+          shiny::tags$div(class = "annot-meta",
+            "This WebUI ships inside the installed ggMod package, so it always",
+            " matches the library it drives."),
+          shiny::tags$div(class = "annot-meta",
+            "To update: reinstall the package (R CMD INSTALL . or",
+            " remotes::install_github(\"...\")) and restart the app \u2014 the",
+            " cached annotations are kept."))),
+      shiny::tags$h5(class = "annot-sec", "Cache"),
+      shiny::p("The two-layer cache keeps parsed BAM data in memory and the",
+               " current window as a tabix dir under output/webui_cache/.",
+               " Clear it to force a full re-parse."),
+      if (nzchar(g))
+        shiny::p(class = "annot-meta",
+          "Genome annotation cache: ",
+          shiny::tags$code(tryCatch(ggMod:::annotation_cache_dir(),
+                                    error = function(e) "(unavailable)"))),
       footer = shiny::tagList(
+        shiny::actionButton("btn_annot_browse2", "Genome annotations",
+                            class = "nav-ghost"),
         shiny::actionButton("btn_cache_clear", "Clear cache", class = "nav-ghost"),
         shiny::actionButton("btn_reset_session", "Reset session", class = "nav-ghost"),
         shiny::modalButton("Close"))
     ))
+  })
+
+  shiny::observeEvent(input$btn_annot_browse2, {
+    shiny::showModal(annotation_browser_modal())
   })
   shiny::observeEvent(input$btn_cache_clear, ignoreNULL = TRUE, {
     cache$clear()

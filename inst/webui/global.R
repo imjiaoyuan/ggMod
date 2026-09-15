@@ -43,6 +43,9 @@ UPLOAD_FIELDS <- list(
   up_seg_bams  = list(text = "seg_bams",  state = "bam_files",    multiple = TRUE),
   up_seg_bed   = list(text = "seg_bed",   state = "intervals_bed", multiple = FALSE),
   up_qc_bam    = list(text = "qc_bam",    state = "qc_bam",       multiple = FALSE),
+  up_cir_gtf   = list(text = "gtf_file",  state = "gtf_file",     multiple = FALSE),
+  up_cir_bw    = list(text = "cir_bw_files", state = "cir_bw_files", multiple = TRUE),
+  up_cir_bed   = list(text = "cir_bed_files", state = "bed_files",  multiple = TRUE),
   up_enr_regions = list(text = "enr_regions", state = "enr_regions", multiple = FALSE),
   up_enr_gtf     = list(text = "enr_gtf",     state = "enr_gtf",     multiple = FALSE),
   up_enr_cpg     = list(text = "enr_cpg",     state = "enr_cpg",     multiple = FALSE),
@@ -95,10 +98,189 @@ theme_select <- function(id, label, choices, selected) {
 MODE_LABELS <- c(
   locus   = "Genome Viewer",
   bigwig  = "BigWig",
+  circos  = "Circos",
   segmeth = "Multi-region",
   qc      = "QC",
   enrich  = "Analysis"
 )
+
+# Package version, shown in the brand so a running app can always be matched
+# against the installed library (the webui ships inside the package).
+APP_VERSION <- local({
+  v <- tryCatch(as.character(utils::packageVersion("ggMod")),
+                error = function(e) NA_character_)
+  if (is.na(v)) "dev" else v
+})
+
+# ---------------------------------------------------------------------------
+# Genome annotation catalogue (built-in downloads, browser-style picker)
+# ---------------------------------------------------------------------------
+# The catalogue itself lives in the package (R/io-annot.R): the same registry
+# backs `ggMod.R annotation list|install` and the picker below, so the CLI and
+# the GUI can never disagree about which genome ids exist. This layer only
+# caches the table for the session and formats it for the UI.
+
+.annot_env <- new.env(parent = emptyenv())
+
+#' Catalogue rows (one per genome x source x version), cached per session
+annotation_catalog <- function(type = "gtf") {
+  key <- paste0("df_", type)
+  if (is.null(.annot_env[[key]])) {
+    df <- tryCatch(ggMod::list_annotations(type = type),
+                   error = function(e) NULL)
+    .annot_env[[key]] <- if (is.null(df)) data.frame() else df
+  }
+  .annot_env[[key]]
+}
+
+#' Drop the cached table after an install/remove so statuses re-resolve
+rescan_annotations <- function() {
+  rm(list = ls(.annot_env), envir = .annot_env)
+  invisible(NULL)
+}
+
+# Catalogue species names are Latin; the picker groups by the familiar name.
+SPECIES_COMMON <- c(
+  "Homo sapiens"             = "Human",
+  "Mus musculus"             = "Mouse",
+  "Rattus norvegicus"        = "Rat",
+  "Danio rerio"              = "Zebrafish",
+  "Drosophila melanogaster"  = "Fruit fly",
+  "Caenorhabditis elegans"   = "C. elegans",
+  "Gallus gallus"            = "Chicken",
+  "Saccharomyces cerevisiae" = "Yeast",
+  "Arabidopsis thaliana"     = "Arabidopsis",
+  "Oryza sativa"             = "Rice",
+  "Zea mays"                 = "Maize",
+  "Solanum lycopersicum"     = "Tomato",
+  "Glycine max"              = "Soybean",
+  "Hordeum vulgare"          = "Barley",
+  "Triticum aestivum"        = "Wheat",
+  "Vitis vinifera"           = "Grape",
+  "Populus trichocarpa"      = "Poplar"
+)
+
+#' Familiar (common) name for a catalogue species string
+species_common <- function(sp) {
+  out <- SPECIES_COMMON[sp]
+  ifelse(is.na(out), sp, unname(out))
+}
+
+#' Genome choices for the toolbar dropdown, grouped by species (optgroups)
+genome_choices <- function() {
+  df <- annotation_catalog("gtf")
+  if (nrow(df) == 0L) return(character(0))
+  df <- df[!duplicated(df$genome), , drop = FALSE]
+  sp <- species_common(df$species)
+  out <- lapply(unique(sp), function(s) {
+    sub <- df[sp == s, , drop = FALSE]
+    stats::setNames(sub$genome, sprintf("%s (%s)", sub$genome, sub$assembly))
+  })
+  names(out) <- unique(sp)
+  out
+}
+
+#' Catalogue rows for one genome (all sources/versions), installed first
+annotation_rows <- function(genome) {
+  df <- annotation_catalog("gtf")
+  if (nrow(df) == 0L || is.null(genome) || !nzchar(genome)) return(df[0, ])
+  hit <- df[df$genome == genome, , drop = FALSE]
+  hit[order(is.na(hit$path), -as.numeric(hit$default)), , drop = FALSE]
+}
+
+#' Annotation + cytoband paths for a genome, downloading on demand
+#'
+#' Returns both file paths (empty string when unavailable) so the toolbar
+#' dropdown can drive the gene track and the ideogram axis together — the
+#' mockups change build in one place and expect both to follow.
+resolve_genome <- function(genome, install = FALSE) {
+  gtf <- cyto <- ""
+  if (!is.null(genome) && nzchar(genome)) {
+    gtf <- tryCatch(ggMod::annotation_path(genome, install = install),
+                    error = function(e) "") %||% ""
+    cyto <- tryCatch(ggMod::annotation_path(genome, type = "cytoband",
+                                            install = install),
+                     error = function(e) "") %||% ""
+  }
+  list(gtf = gtf, cytoband = cyto)
+}
+
+#' The GTF a run should actually use: an explicit path always wins, otherwise
+#' the genome picker resolves to the cached built-in annotation.
+effective_gtf <- function(s) {
+  p <- s$gtf_file %||% ""
+  if (nzchar(p)) return(p)
+  resolve_genome(s$genome %||% "")$gtf
+}
+
+#' Same for the ideogram axis table
+effective_cytoband <- function(s) {
+  p <- s$cytoband_file %||% ""
+  if (nzchar(p)) return(p)
+  resolve_genome(s$genome %||% "")$cytoband
+}
+
+#' NULL-coercing wrapper for plot-function arguments
+gtf_or_null <- function(s) {
+  p <- effective_gtf(s)
+  if (nzchar(p)) p else NULL
+}
+
+#' Cytoband path only when the ideogram axis is actually switched on
+cytoband_or_null <- function(s) {
+  if (!identical(s$chr_axis %||% "default", "ideogram")) return(NULL)
+  p <- effective_cytoband(s)
+  if (nzchar(p)) p else NULL
+}
+
+#' Human-readable annotation status line for the inspector card
+annotation_status_text <- function(genome) {
+  rows <- annotation_rows(genome)
+  if (nrow(rows) == 0L) {
+    return(list(installed = FALSE,
+                text = "No built-in annotation for this genome build."))
+  }
+  inst <- rows[!is.na(rows$path), , drop = FALSE]
+  if (nrow(inst) > 0L) {
+    r <- inst[1, , drop = FALSE]
+    list(installed = TRUE, row = r, path = r$path,
+         text = paste0(r$source, " ", r$version, "  ·  ",
+                       r$size_mb, " MB  ·  ", r$released))
+  } else {
+    r <- rows[1, , drop = FALSE]
+    list(installed = FALSE, row = r,
+         text = paste0("Not installed · ", r$source, " ", r$version,
+                       "  ·  ~", r$size_mb, " MB download"))
+  }
+}
+
+#' Annotation label for the build badge next to the region box
+#'
+#' Shows the assembly when the build is a catalogue genome, so the toolbar
+#' reads "hg38 · GRCh38" the way the mockups do.
+genome_badge <- function(genome) {
+  df <- annotation_catalog("gtf")
+  hit <- df[df$genome == genome, , drop = FALSE]
+  if (nrow(hit) == 0L) return(genome %||% "")
+  asm <- hit$assembly[1]
+  if (identical(asm, genome)) genome else paste0(genome, " \u00b7 ", asm)
+}
+
+#' Is this path one the catalogue itself resolved (inside the annotation cache),
+#' rather than a user-typed or uploaded file?
+#'
+#' Switching genome build may drop a built-in path but must never discard a
+#' custom GTF the user pointed at by hand.
+is_builtin_annot_path <- function(p) {
+  if (is.null(p) || length(p) == 0L) return(FALSE)
+  p <- as.character(p)
+  p <- trimws(p[nzchar(trimws(p))])
+  if (!length(p)) return(FALSE)
+  cache <- tryCatch(ggMod:::annotation_cache_dir(), error = function(e) NULL)
+  if (is.null(cache) || !nzchar(cache)) return(FALSE)
+  root <- normalizePath(cache, mustWork = FALSE)
+  all(startsWith(normalizePath(p, mustWork = FALSE), root))
+}
 
 # Swatch colors for left-panel track rows (cycled per file index)
 DEFAULT_TRACK_COLORS <- c("#377EB8", "#E8853D", "#59A14F", "#B07AA1",
@@ -162,8 +344,12 @@ fmt_span <- function(bp) {
 }
 
 split_csv <- function(x) {
-  if (is.null(x) || !nzchar(trimws(x))) return(character(0))
-  trimws(strsplit(x, ",", fixed = TRUE)[[1]])
+  if (is.null(x) || length(x) == 0L) return(character(0))
+  x <- as.character(x)
+  x <- x[!is.na(x)]
+  if (length(x) == 0L) return(character(0))
+  parts <- trimws(unlist(strsplit(x, ",", fixed = TRUE)))
+  parts[nzchar(parts)]
 }
 
 csv_or_null <- function(x) {
@@ -237,12 +423,16 @@ validate_mode_inputs <- function(mode, s) {
   paths <- character(0)
   if (mode == "locus") {
     paths <- c(paths, s$bam_files)
-    if (nzchar(s$gtf_file %||% "")) paths <- c(paths, s$gtf_file)
+    g <- effective_gtf(s); if (nzchar(g)) paths <- c(paths, g)
   } else if (mode == "bigwig") {
     paths <- c(paths, s$bw_files)
-    if (nzchar(s$gtf_file %||% "")) paths <- c(paths, s$gtf_file)
+    g <- effective_gtf(s); if (nzchar(g)) paths <- c(paths, g)
     paths <- c(paths, paths_of(s$bed_files), paths_of(s$link_files))
     if (nzchar(s$ht_matrix %||% "")) paths <- c(paths, s$ht_matrix)
+  } else if (mode == "circos") {
+    paths <- c(paths, paths_of(s$cir_bw_files))
+    g <- effective_gtf(s); if (nzchar(g)) paths <- c(paths, g)
+    paths <- c(paths, paths_of(s$bed_files))
   } else if (mode == "segmeth") {
     paths <- c(paths, s$bam_files, s$intervals_bed)
   } else if (mode == "qc") {
@@ -279,8 +469,9 @@ validate_mode_inputs <- function(mode, s) {
   }
 
   # GTF index existence — NOTICE only (the package streams gzip GTF directly)
-  if (nzchar(s$gtf_file %||% "") && !file.exists(paste0(s$gtf_file, ".tbi")) &&
-      !file.exists(sub("\\.gz$", ".tbi", s$gtf_file))) {
+  gtf_eff <- effective_gtf(s)
+  if (nzchar(gtf_eff) && !file.exists(paste0(gtf_eff, ".tbi")) &&
+      !file.exists(sub("\\.gz$", ".tbi", gtf_eff))) {
     return(list(status = "OK", parsed = parsed, gtf_no_index = TRUE,
       msg = "[NOTICE: GTF has no .tbi index — will stream-decompress (slower for large files)]"))
   }
@@ -412,6 +603,7 @@ run_mode <- function(mode, s, cache) {
 
   if (mode == "locus")    return(run_locus(s, cache))
   if (mode == "bigwig")   return(run_bigwig(s))
+  if (mode == "circos")   return(run_circos(s))
   if (mode == "segmeth")  return(run_segmeth_mode(s))
   if (mode == "qc")       return(run_qc(s))
   if (mode == "enrich")   return(run_enrich(s))
@@ -536,7 +728,7 @@ run_locus <- function(s, cache) {
         region = paste0(parsed$chrom, ":", parsed$start, "-", parsed$end),
         mods = mods,
         labels = labels,
-        gtf_file = if (nzchar(s$gtf_file %||% "")) s$gtf_file else NULL,
+        gtf_file = gtf_or_null(s),
         gene_biotype = csv_or_null(s$gene_biotype),
         exclude_genes = csv_or_null(s$exclude_genes),
         rna_mode = isTRUE(s$rna_mode),
@@ -545,6 +737,8 @@ run_locus <- function(s, cache) {
         smooth_window_size = sw_size,
         utr_height_ratio = s$utr_height_ratio %||% 0.5,
         theme = s$theme,
+        chr_axis = s$chr_axis %||% "default",
+        cytoband_file = cytoband_or_null(s),
         show_gene = isTRUE(s$show_gene),
         show_smoothed = isTRUE(s$show_smoothed),
         show_read_lines = isTRUE(s$show_read),
@@ -565,7 +759,7 @@ run_locus <- function(s, cache) {
         bam_files = bams,
         region = paste0(parsed$chrom, ":", parsed$start, "-", parsed$end),
         mods = mods, labels = labels,
-        gtf_file = if (nzchar(s$gtf_file %||% "")) s$gtf_file else NULL,
+        gtf_file = gtf_or_null(s),
         gene_biotype = csv_or_null(s$gene_biotype),
         exclude_genes = csv_or_null(s$exclude_genes),
         rna_mode = isTRUE(s$rna_mode),
@@ -574,6 +768,8 @@ run_locus <- function(s, cache) {
         smooth_window_size = sw_size,
         utr_height_ratio = s$utr_height_ratio %||% 0.5,
         theme = s$theme,
+        chr_axis = s$chr_axis %||% "default",
+        cytoband_file = cytoband_or_null(s),
         show_gene = isTRUE(s$show_gene),
         show_smoothed = isTRUE(s$show_smoothed),
         show_read_lines = isTRUE(s$show_read),
@@ -637,12 +833,14 @@ run_bigwig <- function(s) {
       region = paste0(parsed$chrom, ":", parsed$start, "-", parsed$end),
       bw_labels = if (nzchar(s$bw_labels %||% "")) strsplit(s$bw_labels, ",")[[1]] else NULL,
       bw_colors = if (nzchar(s$bw_colors %||% "")) strsplit(s$bw_colors, ",")[[1]] else NULL,
-      gtf_file = if (nzchar(s$gtf_file %||% "")) s$gtf_file else NULL,
+      gtf_file = gtf_or_null(s),
       gene_biotype = csv_or_null(s$gene_biotype),
       exclude_genes = csv_or_null(s$exclude_genes),
       show_gene_track = isTRUE(s$show_gene_track),
       utr_height_ratio = s$utr_height_ratio %||% 0.5,
       theme = s$theme,
+      chr_axis = s$chr_axis %||% "default",
+      cytoband_file = cytoband_or_null(s),
       bw_ht = isTRUE(s$heatmap),
       y_scale = s$y_scale,
       show_ylim = isTRUE(s$show_ylim),
@@ -681,6 +879,78 @@ run_bigwig <- function(s) {
     result = list(kind = "plot", object = p, attrs = attrs),
     msgs = chunk$msgs, warns = chunk$warns,
     msg = sprintf("[OK] %d track(s), span %s", length(bws), fmt_span(span)),
+    elapsed_ms = now_ms() - t0))
+}
+
+# --- Circos ---------------------------------------------------------------
+
+#' Circular multi-track view (plot_circos_bigwig)
+#'
+#' Distinct enough from the linear bigwig mode to stand alone: the y-limit
+#' semantics, ring geometry and gene ring all differ, and the mockups ask for
+#' circos as its own entry point rather than a toggle.
+run_circos <- function(s) {
+  t0 <- now_ms()
+  v <- validate_mode_inputs("circos", s)
+  if (v$status != "OK") {
+    return(list(status = v$status, msg = v$msg, result = NULL,
+                elapsed_ms = now_ms() - t0))
+  }
+  parsed <- v$parsed
+  # state may hold either a comma string (generated code / defaults) or an
+  # already-split vector (collect_cfg) -- normalise like every other mode
+  bws <- paths_of(s$cir_bw_files)
+  if (length(bws) == 0) {
+    return(list(status = "NO_INPUT", msg = "[ERROR: No bigWig files provided]",
+                result = NULL, elapsed_ms = now_ms() - t0))
+  }
+
+  ylim <- suppressWarnings(as.numeric(s$ylim %||% NA))
+  if (is.na(ylim)) ylim <- NULL
+  bin <- suppressWarnings(as.numeric(s$bin_size %||% NA))
+  if (is.na(bin)) bin <- NULL
+  # the circos readers still take a region string, exactly like the CLI mode
+  region <- paste0(parsed$chrom, ":", parsed$start, "-", parsed$end)
+
+  chunk <- capture_msgs({
+    ggMod::plot_circos_bigwig(
+      bw_files = bws,
+      region = region,
+      gtf_file = gtf_or_null(s),
+      bw_labels = csv_or_null(s$cir_labels),
+      bw_colors = csv_or_null(s$cir_colors),
+      y_scale = s$y_scale,
+      ylim = ylim,
+      binSize = bin,
+      ring_type = s$ring_type %||% "histogram",
+      ring_gap = s$ring_gap %||% 0.4,
+      ring_width = s$ring_width %||% 1.2,
+      ring_alpha = s$ring_alpha %||% 0.9,
+      ring_linewidth = s$ring_linewidth %||% 0.5,
+      show_ylim = isTRUE(s$show_ylim),
+      gene_ring_show = isTRUE(s$gene_ring_show),
+      gene_name = csv_or_null(s$gene_name),
+      bed_files = paths_or_null(s$bed_files),
+      bed_labels = csv_or_null(s$bed_labels),
+      bed_colors = csv_or_null(s$bed_colors),
+      theme = s$theme %||% "void",
+      base_size = s$base_size %||% 10,
+      width = s$width %||% 8,
+      height = s$height %||% 8
+    )
+  })
+  if (!chunk$ok) {
+    return(list(status = "ERROR", msg = map_error(chunk$error, "circos", s),
+                msgs = chunk$msgs, result = NULL, elapsed_ms = now_ms() - t0))
+  }
+  p <- chunk$value
+  attrs <- c(w = attr(p, "width") %||% (s$width %||% 8),
+             h = attr(p, "height") %||% (s$height %||% 8))
+  span <- parsed$end - parsed$start + 1L
+  return(list(status = "OK",
+    result = list(kind = "plot", object = p, attrs = attrs),
+    msgs = chunk$msgs, warns = chunk$warns,
+    msg = sprintf("[OK] %d ring(s), span %s", length(bws), fmt_span(span)),
     elapsed_ms = now_ms() - t0))
 }
 
@@ -888,12 +1158,22 @@ resolve_sample_colors <- function(s) {
 
 qq <- function(x) paste0('"', x, '"')
 
+# GTF argument for the code preview: an explicit path prints as-is, a built-in
+# genome prints as the resolver call, so the generated script works on any
+# machine that has the annotation cached (or can download it).
+gtf_code <- function(s) {
+  if (nzchar(s$gtf_file %||% "")) return(paste0("gtf_file = ", qq(s$gtf_file)))
+  if (nzchar(s$genome %||% ""))
+    return(paste0("gtf_file = ggMod::annotation_path(", qq(s$genome), ")"))
+  NULL
+}
+
 build_locus_code <- function(s) {
   args <- c(
     if (length(s$bam_files) == 1) paste0("bam_files = ", qq(s$bam_files))
     else paste0("bam_files = c(", paste(qq(s$bam_files), collapse = ", "), ")"),
     paste0("region = ", qq(s$region)),
-    if (nzchar(s$gtf_file %||% "")) paste0("gtf_file = ", qq(s$gtf_file)),
+    gtf_code(s),
     if (length(split_csv(s$gene_biotype)) == 1)
       paste0("gene_biotype = ", qq(s$gene_biotype))
     else if (length(split_csv(s$gene_biotype)) > 1)
@@ -941,7 +1221,7 @@ build_bigwig_code <- function(s) {
     paste0("region = ", qq(s$region)),
     if (nzchar(s$bw_labels %||% ""))
       paste0("bw_labels = c(", paste(qq(strsplit(s$bw_labels, ",")[[1]]), collapse = ", "), ")"),
-    if (nzchar(s$gtf_file %||% "")) paste0("gtf_file = ", qq(s$gtf_file)),
+    gtf_code(s),
     if (length(split_csv(s$gene_biotype)) == 1)
       paste0("gene_biotype = ", qq(s$gene_biotype))
     else if (length(split_csv(s$gene_biotype)) > 1)
@@ -991,6 +1271,49 @@ build_bigwig_code <- function(s) {
       paste0("ht_pos = ", qq(s$ht_pos))
   )
   paste0("p <- ggMod::plot_bigwig(\n  ",
+         paste(args, collapse = ",\n  "), "\n)")
+}
+
+build_circos_code <- function(s) {
+  ylim <- suppressWarnings(as.numeric(s$ylim %||% NA))
+  bin <- suppressWarnings(as.numeric(s$bin_size %||% NA))
+  args <- c(
+    if (length(s$cir_bw_files) == 1)
+      paste0("bw_files = ", qq(s$cir_bw_files))
+    else paste0("bw_files = c(",
+                paste(qq(paths_of(s$cir_bw_files)), collapse = ", "), ")"),
+    paste0("region = ", qq(s$region)),
+    gtf_code(s),
+    if (nzchar(s$cir_labels %||% ""))
+      paste0("bw_labels = c(", paste(qq(split_csv(s$cir_labels)), collapse = ", "), ")"),
+    if (nzchar(s$cir_colors %||% ""))
+      paste0("bw_colors = c(", paste(qq(split_csv(s$cir_colors)), collapse = ", "), ")"),
+    paste0("y_scale = ", qq(s$y_scale)),
+    if (!is.na(ylim)) paste0("ylim = ", ylim),
+    if (!is.na(bin)) paste0("binSize = ", bin),
+    if (!identical(s$ring_type %||% "histogram", "histogram"))
+      paste0("ring_type = ", qq(s$ring_type)),
+    if (!identical(s$ring_gap %||% 0.4, 0.4)) paste0("ring_gap = ", s$ring_gap),
+    if (!identical(s$ring_width %||% 1.2, 1.2)) paste0("ring_width = ", s$ring_width),
+    if (!identical(s$ring_alpha %||% 0.9, 0.9)) paste0("ring_alpha = ", s$ring_alpha),
+    if (!identical(s$ring_linewidth %||% 0.5, 0.5))
+      paste0("ring_linewidth = ", s$ring_linewidth),
+    if (!isTRUE(s$show_ylim)) "show_ylim = FALSE",
+    if (!isTRUE(s$gene_ring_show)) "gene_ring_show = FALSE",
+    if (nzchar(s$gene_name %||% ""))
+      paste0("gene_name = c(", paste(qq(split_csv(s$gene_name)), collapse = ", "), ")"),
+    if (length(paths_of(s$bed_files)))
+      paste0("bed_files = c(", paste(qq(paths_of(s$bed_files)), collapse = ", "), ")"),
+    if (nzchar(s$bed_labels %||% ""))
+      paste0("bed_labels = c(", paste(qq(split_csv(s$bed_labels)), collapse = ", "), ")"),
+    if (nzchar(s$bed_colors %||% ""))
+      paste0("bed_colors = c(", paste(qq(split_csv(s$bed_colors)), collapse = ", "), ")"),
+    paste0("theme = ", qq(s$theme %||% "void")),
+    if (!identical(s$base_size %||% 10, 10)) paste0("base_size = ", s$base_size),
+    paste0("width = ", s$width %||% 8),
+    paste0("height = ", s$height %||% 8)
+  )
+  paste0("p <- ggMod::plot_circos_bigwig(\n  ",
          paste(args, collapse = ",\n  "), "\n)")
 }
 
@@ -1060,6 +1383,7 @@ build_code <- function(mode, s) {
   switch(mode,
     "locus"   = build_locus_code(s),
     "bigwig"  = build_bigwig_code(s),
+    "circos"  = build_circos_code(s),
     "segmeth" = build_segmeth_code(s),
     "qc"      = paste(build_qc_code(s), collapse = "\n"),
     "enrich"  = build_enrich_code(s),
@@ -1076,7 +1400,9 @@ default_state <- function() {
   # through the Examples modal, see example_state() below).
   list(
     locus = list(
-      bam_files = "", gtf_file = "",
+      bam_files = "", gtf_file = "", genome = "hg38",
+      annot_mode = "builtin", annot_source = "", annot_version = "",
+      cytoband_file = "", chr_axis = "default",
       ref_fasta = "", motif = "", motif_size = "",
       mods = "5mC", rna_mode = FALSE,
       meth_thresh = 0.8, can_thresh = 0.8, min_mapq = 0L,
@@ -1089,7 +1415,9 @@ default_state <- function() {
     ),
     bigwig = list(
       bw_files = "", bw_labels = "", bw_colors = "",
-      gtf_file = "", theme = "classic", heatmap = FALSE,
+      gtf_file = "", genome = "hg38", theme = "classic", heatmap = FALSE,
+      annot_mode = "builtin", annot_source = "", annot_version = "",
+      cytoband_file = "", chr_axis = "default",
       y_scale = "free", show_gene_track = TRUE, show_ylim = TRUE,
       utr_height_ratio = 0.5, bin_size = NA_real_,
       bed_files = "", bed_labels = "", bed_colors = "",
@@ -1118,6 +1446,17 @@ default_state <- function() {
     qc = list(
       qc_bam = "", max_reads = 20000L, qc_plot = "composition",
       qc_chrom = "", bin_width = 1e5, rna_mode = FALSE
+    ),
+    circos = list(
+      cir_bw_files = "", cir_labels = "", cir_colors = "",
+      gtf_file = "", genome = "hg38",
+      annot_mode = "builtin", annot_source = "", annot_version = "",
+      y_scale = "free", ylim = NA_real_, bin_size = NA_real_,
+      ring_type = "histogram", ring_gap = 0.4, ring_width = 1.2,
+      ring_alpha = 0.9, ring_linewidth = 0.5,
+      show_ylim = TRUE, gene_ring_show = TRUE, gene_name = "",
+      bed_files = "", bed_labels = "", bed_colors = "",
+      theme = "void", base_size = 10, width = 8, height = 8
     )
   )
 }
@@ -1147,6 +1486,18 @@ example_state <- function(m) {
   } else if (m == "enrich") {
     s$enr_gtf <- test_fixture("human", "gtf",
                               "Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz")
+  } else if (m == "circos") {
+    # mouse chrM coverage, six strand-specific tracks (NC/Treat x fwd/rev)
+    s$genome <- "mm10"
+    base <- test_fixture("mouse", "chrm")
+    if (nzchar(base) && dir.exists(base)) {
+      ws <- sort(list.files(base, pattern = "\\.(bw|bigwig)$", full.names = TRUE))
+      s$cir_bw_files <- paste(ws, collapse = ", ")
+      s$cir_labels <- paste(sub("\\.(bw|bigwig)$", "", basename(ws)), collapse = ", ")
+      s$region <- "chrM:1-16299"
+    }
+    bg <- test_fixture("mouse", "bed", "mm10_chrM_GATC_locate.bed")
+    if (nzchar(bg)) s$bed_files <- bg
   }
   s
 }

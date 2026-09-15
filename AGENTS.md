@@ -35,7 +35,7 @@ sits on top. `layer_bed_annotations()` in `io-bed.R` is the deliberate exception
 layer kept near its reader; it draws in **genomic coordinates** (region-relative `rel_start`
 only as fallback) so it composes with absolute-coordinate panels.
 
-### CLI (7 modes, all parsing centralized in `cli.R`)
+### CLI (8 modes, all parsing centralized in `cli.R`)
 
 | Mode | Core function | Purpose |
 |------|---------------|---------|
@@ -46,6 +46,7 @@ only as fallback) so it composes with absolute-coordinate panels.
 | `annotate` | `annotate_regions()` | region-annotation region annotation → TSV |
 | `enrich` | `enrich_features()` + friends | feature/gene/GO/KEGG/GREAT enrichment (+ `--ai`) |
 | `metagene` | `plot_metagene_heatmap()` | per-gene gene-body heatmap from `.modcalls` |
+| `annotation` | `list_annotations()` / `install_annotation()` / `remove_annotation()` | built-in genome annotation catalogue (`list`/`install`/`remove`) → user cache (`R/io-annot.R`) |
 
 Removed-from-CLI modes (region, segplot, composite, scoredist, scatter, heatmap, haplotype,
 circos) remain library functions — some library functions have no CLI mode. CLI flags are
@@ -139,7 +140,7 @@ if data is missing. CI (`.github/workflows/R-CMD-check.yaml`) runs the check mat
 
 ## WebUI (`inst/webui/`)
 
-Five modes (locus/bigwig/segmeth/qc/enrich); the enrich mode runs the annotation/enrichment
+Six modes (locus/bigwig/circos/segmeth/qc/enrich); the enrich mode runs the annotation/enrichment
 chain and returns `kind = "table"` views or `kind = "md"` (AI report, rendered verbatim) — the
 only non-plot result kind. `ggMod::run_webui()` (in `R/cli.R`; RStudio Addins entry via
 `inst/rstudio/addins.dcf`) is the package-level launcher: port walk-forward + browser auto-open,
@@ -171,6 +172,14 @@ the hidden `#code_raw` node / Logs / Data Summary).
 - **State model**: `state$s` is the per-mode config fallback (seeded from `default_state()` at
   mode entry) that keeps values alive when inspector inputs re-render (e.g. mod choices flip with
   the RNA toggle); track pills write their toggles directly into `state$s`.
+- **Genome / annotation picker**: the toolbar `genome_build` select is the single build switch
+  (session-wide — `set_mode()` carries `genome`/`annot_mode`/`gtf_file`/`cytoband_file` across
+  tabs). The inspector's `annot_fieldset()` offers "built-in" (source/version/status + a
+  download modal) or "custom GTF"; `collect_cfg()` only forwards an explicit `gtf_file` for the
+  custom branch, otherwise `effective_gtf()`/`effective_cytoband()` resolve it from the genome via
+  `ggMod::annotation_path()`, and `build_<mode>_code()` mirrors that with `ggMod::annotation_path("<genome>")`
+  so the generated script works anywhere the annotation is cached. `circos` is a first-class mode
+  (`run_circos`/`build_circos_code`), and `split_csv()` tolerates zero-length/NA input.
 - **Browser file upload**: every data-source path field pairs a `fileInput` with the (still
   editable) text path — uploads are copied to `output/webui_uploads/<session-token>/<field-id>/`
   by `store_uploaded()` and auto-fill the path. `UPLOAD_FIELDS` in `global.R` maps upload id →

@@ -36,6 +36,7 @@ Collate:
     io-bed.R
     io-bigwig.R
     io-gtf.R
+    io-annot.R
     io-modcalls.R
     io-modpos.R
     io-bedmethyl.R

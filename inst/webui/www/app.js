@@ -228,6 +228,84 @@
     } else { flashCopy("use Ctrl+C"); }
   });
 
-  // --- 11. keep plots sized when panels toggle --------------------------------
+  // --- 11. "Add data" menu + field highlight --------------------------------
+  // The menu replaces the old always-present track rows: pick a data type and
+  // only then is its inspector group focused.
+  // target -> inspector pane + field to focus
+  var ADD_TARGETS = {
+    bw_files:      { pane: "data",       sel: "#bw_files" },
+    bam_files:     { pane: "data",       sel: "#bam_files" },
+    bw_bed_files:  { pane: "data",       sel: "#bw_bed_files" },
+    bw_link_files: { pane: "data",       sel: "#bw_link_files" },
+    bw_ht_matrix:  { pane: "appearance", sel: "#bw_ht_matrix" },
+    motif:         { pane: "data",       sel: "#ref_fasta" },
+    cytoband:      { pane: "appearance", sel: "#chr_axis" },
+    annot:         { pane: "data",       sel: "#annot_mode" }
+  };
+
+  function showInspectorPane(name) {
+    var tab = document.querySelector('.inspector-card .itab[data-pane="' + name + '"]');
+    if (tab && !tab.classList.contains("active")) tab.click();
+  }
+
+  function closeAddMenu() {
+    var wrap = document.querySelector(".adddata-wrap");
+    if (wrap) wrap.classList.remove("open");
+  }
+
+  document.addEventListener("click", function (e) {
+    var btn = e.target.closest && e.target.closest("#btn_adddata");
+    var item = e.target.closest && e.target.closest(".adddata-item");
+    if (btn) {
+      var wrap = btn.closest(".adddata-wrap");
+      var open = wrap.classList.toggle("open");
+      if (open) {
+        var menu = wrap.querySelector(".adddata-menu");
+        var r = btn.getBoundingClientRect();
+        menu.style.left = r.left + "px";
+        menu.style.top = (r.bottom + 4) + "px";
+        menu.style.width = r.width + "px";
+      }
+      return;
+    }
+    if (item) {
+      var val = item.getAttribute("data-add");
+      closeAddMenu();
+      if (window.Shiny && val) {
+        window.Shiny.setInputValue("add_data_target", val, { priority: "event" });
+      }
+      return;
+    }
+    if (!(e.target.closest && e.target.closest(".adddata-wrap"))) closeAddMenu();
+  });
+
+  function flashTarget(sel) {
+    var el = document.querySelector(sel);
+    if (!el) return;
+    var box = el.closest(".form-group") || el;
+    box.classList.remove("ggmod-flash");
+    void box.offsetWidth;           // restart the animation
+    box.classList.add("ggmod-flash");
+    box.scrollIntoView({ block: "center", behavior: "smooth" });
+    window.setTimeout(function () { box.classList.remove("ggmod-flash"); }, 1800);
+  }
+
+  // the menu is fixed, so close it as soon as the panel moves under it
+  var lp = document.querySelector(".leftpanel");
+  if (lp) lp.addEventListener("scroll", closeAddMenu, { passive: true });
+
+  if (window.Shiny && window.Shiny.addCustomMessageHandler) {
+    window.Shiny.addCustomMessageHandler("ggmod_highlight", function (target) {
+      var t = ADD_TARGETS[target];
+      if (!t) return;
+      // the inspector re-renders after a mode switch, so wait for it
+      window.setTimeout(function () {
+        showInspectorPane(t.pane);
+        flashTarget(t.sel);
+      }, 450);
+    });
+  }
+
+  // --- 12. keep plots sized when panels toggle --------------------------------
   window.addEventListener("transitionend", debounce(reportSize, 60));
 })();

@@ -463,3 +463,98 @@ body.busy, body.busy .canvas, body.busy button { cursor: progress; }
   .leftpanel { display: none; }
   .brand-sub { display: none; }
 }
+
+/* ---- genome build selector (toolbar) ---- */
+.tb-build { display: flex; align-items: center; }
+.tb-build .form-group { margin: 0; }
+.tb-build .selectize-control { min-width: 128px; }
+.tb-build .selectize-input {
+  padding: 4px 8px; font-weight: 600; font-size: 12px;
+  border-radius: 6px; background: #eef3fa; border-color: #cdd9ea;
+}
+.brand-ver {
+  display: inline-block; margin-left: 6px; padding: 0 5px;
+  font-size: 10px; font-weight: 700; letter-spacing: .3px;
+  color: #4a6fa5; background: #eef3fa; border-radius: 4px;
+  vertical-align: middle;
+}
+
+/* ---- "Add Data" dropdown menu ---- */
+.adddata-wrap { position: relative; padding: 6px 10px 2px; }
+.btn-adddata {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  width: 100%; padding: 6px 10px; font-size: 12px; font-weight: 600;
+  color: #2b4d7e; background: #f4f8ff; border: 1px solid #cdd9ea;
+  border-radius: 6px; cursor: pointer;
+}
+.btn-adddata:hover { background: #e8f0ff; }
+.btn-adddata .caret { border-top-color: #2b4d7e; }
+.adddata-wrap.open .btn-adddata { background: #e1ecff; border-color: #9dbde8; }
+/* fixed + JS-positioned: the left panel scrolls (overflow-y: auto), which would
+   clip an absolutely-positioned dropdown */
+.adddata-menu {
+  display: none; position: fixed; z-index: 200; padding: 4px;
+  background: #fff; border: 1px solid #d5dfec; border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(20, 38, 66, 0.16);
+  max-height: 60vh; overflow-y: auto;
+}
+.adddata-wrap.open .adddata-menu { display: block; }
+.adddata-item {
+  display: block; width: 100%; text-align: left; padding: 6px 8px;
+  background: none; border: 0; border-radius: 6px; cursor: pointer;
+}
+.adddata-item:hover { background: #f1f6ff; }
+.adddata-item b { display: block; font-size: 12px; color: #22364f; }
+.adddata-item span { display: block; font-size: 10.5px; color: #7b8a9e; }
+
+/* ---- annotation picker card ---- */
+.annot-card {
+  display: flex; gap: 8px; align-items: flex-start;
+  margin: 6px 0; padding: 8px; border-radius: 6px; font-size: 11.5px;
+  border: 1px solid #d7e2f0; background: #f7fafd;
+}
+.annot-card.ok { border-color: #b7dfc4; background: #f2fbf5; }
+.annot-card.warn { border-color: #f0d9a8; background: #fffaf0; }
+.annot-dot {
+  width: 8px; height: 8px; margin-top: 4px; border-radius: 50%;
+  background: #d0a13a; flex: 0 0 auto;
+}
+.annot-card.ok .annot-dot { background: #3f9e63; }
+.annot-body { min-width: 0; }
+.annot-path {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px; color: #3c4d63; word-break: break-all; margin: 2px 0;
+}
+.annot-meta { color: #7b8a9e; font-size: 11px; }
+.annot-actions { display: flex; gap: 6px; margin-top: 4px; }
+.annot-actions .btn-mini { flex: 1; }
+
+/* ---- annotation catalogue modal ---- */
+.annot-sec { margin: 14px 0 6px; font-size: 13px; font-weight: 700; color: #2b4d7e; }
+.annot-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.annot-table th {
+  text-align: left; padding: 5px 8px; color: #6b7a8d; font-weight: 600;
+  border-bottom: 1px solid #dfe7f1;
+}
+.annot-table td { padding: 5px 8px; border-bottom: 1px solid #eef2f7; }
+.annot-table tr:hover td { background: #f7fafd; }
+.annot-yes { color: #3f9e63; font-weight: 600; }
+.annot-no { color: #b8862b; }
+.annot-link {
+  padding: 2px 8px; font-size: 11px; font-weight: 600;
+  color: #2b4d7e; background: #eef3fa; border: 1px solid #cdd9ea;
+  border-radius: 5px; cursor: pointer;
+}
+.annot-link:hover { background: #e1ecff; }
+.annot-hint { margin-top: 12px; font-size: 11.5px; color: #7b8a9e; }
+
+/* highlighted field after "Add data" */
+.ggmod-flash {
+  animation: ggmod-flash 1.6s ease-out;
+  border-radius: 6px;
+}
+@keyframes ggmod-flash {
+  0% { box-shadow: 0 0 0 2px #6f9fe0; background: #eef5ff; }
+  70% { box-shadow: 0 0 0 2px #6f9fe0; background: #eef5ff; }
+  100% { box-shadow: 0 0 0 2px rgba(111, 159, 224, 0); background: transparent; }
+}

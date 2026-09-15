@@ -114,6 +114,13 @@ export(calculate_bam_coverage)
 export(save_plot)
 
 
+# Genome annotation catalogue (built-in downloads + cache)
+export(list_annotations)
+export(print_annotations)
+export(install_annotation)
+export(remove_annotation)
+export(annotation_path)
+
 # BED annotation utilities
 export(read_bed_annotations)
 export(pack_bed_annotations)

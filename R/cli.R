@@ -2396,6 +2396,146 @@ parse_metagene_args <- function(args) {
   )
 }
 
+#' Annotation mode CLI flag specifications
+#'
+#' @return List of flag_spec entries
+#' @keywords internal
+annotation_specs <- function() {
+  list(
+    flag_spec("--source", "source", "str", NULL,
+      "Annotation source filter (GENCODE, Ensembl, Ensembl Plants, UCSC)",
+      category = "Select"
+    ),
+    flag_spec("--version", "version", "str", NULL,
+      "Annotation version filter (e.g. v49)",
+      category = "Select"
+    ),
+    flag_spec("--type", "type", "str", "gtf",
+      "Resource type: gtf (gene annotation) or cytoband (ideogram axis)",
+      validate = c("gtf", "cytoband"), category = "Select"
+    ),
+    flag_spec("--force", "force", "flag", FALSE,
+      "Re-download even when the annotation is already cached",
+      category = "Install"
+    ),
+    flag_spec("--installed", "installed", "flag", FALSE,
+      "List only annotations already in the local cache",
+      category = "List"
+    ),
+    flag_spec("--path", "path", "flag", FALSE,
+      "Print only the cached file path of the selected annotation",
+      category = "List"
+    )
+  )
+}
+
+#' Print annotation mode help text
+#' @keywords internal
+print_annotation_help <- function() {
+  format_help_from_specs(
+    title = "ggMod annotation -- built-in genome annotation catalogue",
+    usage = paste("Rscript ggMod.R annotation list [genome]",
+                  "| install <genome> | remove <genome> [options]"),
+    specs = annotation_specs(),
+    footer = paste(
+      "Genomes are downloaded once into the user cache and reused by every
+",
+      "later run, so a GTF is never re-parsed per figure.\n\n",
+      "The cache lives in GG_MOD_ANNOTATION_DIR when set, otherwise\n",
+      "tools::R_user_dir('ggMod', 'cache')/annotations.\n\n",
+      "Examples:\n",
+      "  Rscript ggMod.R annotation list\n",
+      "  Rscript ggMod.R annotation install hg38\n",
+      "  Rscript ggMod.R annotation install mm10 --source Ensembl\n",
+      "  Rscript ggMod.R annotation install hg38 --type cytoband\n",
+      "  Rscript ggMod.R annotation remove hg19\n\n",
+      "Once installed, pass --genome to any mode instead of --gtf:\n",
+      "  Rscript ggMod.R bigwig bw.bw chr19:56,172,382-56,187,168 --genome hg38",
+      sep = "")
+  )
+}
+
+#' Parse CLI arguments for annotation mode
+#'
+#' @param args Character vector of CLI arguments (action + parameters)
+#' @return A list with action and the parsed options
+#' @keywords internal
+parse_annotation_args <- function(args) {
+  actions <- c("list", "install", "remove")
+  if (length(args) < 1L || !args[1L] %in% actions) {
+    stop("Usage: Rscript ggMod.R annotation list|install|remove [genome] [options]")
+  }
+  action <- args[1L]
+  rest <- args[-1L]
+  genome <- NULL
+  if (length(rest) >= 1L && !grepl("^--", rest[1L])) {
+    genome <- rest[1L]
+    rest <- rest[-1L]
+  }
+  opt <- parse_flag_args(rest, annotation_specs())
+  if (action == "list" && !is.null(genome) && !length(genome)) genome <- NULL
+  list(action = action, genome = genome, source = opt$source,
+       version = opt$version, type = opt$type %||% "gtf",
+       force = isTRUE(opt$force), installed = isTRUE(opt$installed),
+       path_only = isTRUE(opt$path))
+}
+
+#' Run annotation mode
+#' @keywords internal
+run_annotation_cli <- function(parsed) {
+  action <- parsed$action
+
+  if (action == "list") {
+    df <- list_annotations(genome = parsed$genome, type = parsed$type,
+                           installed_only = parsed$installed)
+    if (isTRUE(parsed$path_only)) {
+      hits <- df$path[!is.na(df$path)]
+      cat(paste(hits, collapse = "\n"), if (length(hits)) "\n" else "", sep = "")
+      return(invisible(df))
+    }
+    if (nrow(df) == 0L) {
+      cat("No annotations match.\n")
+      return(invisible(df))
+    }
+    show <- data.frame(
+      Genome = df$genome, Assembly = df$assembly, Species = df$species,
+      Source = df$source, Version = df$version, Status = df$status,
+      `Size(MB)` = df$size_mb, check.names = FALSE)
+    print(show, row.names = FALSE)
+    cat("\nCache: ", annotation_cache_dir(), "\n", sep = "")
+    cat("Install with: Rscript ggMod.R annotation install <genome>\n")
+    return(invisible(df))
+  }
+
+  if (is.null(parsed$genome)) {
+    stop("annotation ", action, " needs a genome id, e.g. hg38")
+  }
+
+  if (action == "install") {
+    path <- install_annotation(parsed$genome, parsed$source, parsed$version,
+                               parsed$type, force = parsed$force)
+    row <- resolve_annotation_row(parsed$genome, parsed$source,
+                                  parsed$version, parsed$type)
+    cat(paste0("Downloaded: ", row$species, " ", row$genome, " / ", row$assembly,
+               "\n  Source   : ", row$source, " ", row$version,
+               "\n  File     : ", path,
+               "\n  Cached   : ", annotation_cache_dir(), "\n"))
+    if (identical(parsed$type, "gtf")) {
+      cat("\nUse it with --genome ", parsed$genome, ", or:\n",
+          "  --gtf ", path, "\n", sep = "")
+    }
+    return(invisible(path))
+  }
+
+  if (action == "remove") {
+    ok <- remove_annotation(parsed$genome, parsed$source, parsed$version,
+                            parsed$type)
+    cat(if (ok) paste0("Removed cached annotation: ", parsed$genome, "\n")
+        else paste0("No cached annotation for: ", parsed$genome, "\n"))
+    return(invisible(ok))
+  }
+}
+
 #' Run the ggMod CLI
 #'
 #' @param args Character vector of CLI arguments (default: commandArgs(TRUE))
@@ -2403,15 +2543,16 @@ parse_metagene_args <- function(args) {
 #' @export
 ggMod_cli <- function(args = commandArgs(trailingOnly = TRUE)) {
   SUBCOMMANDS <- c("segmeth", "wgmeth", "bigwig",
-                   "annotate", "enrich", "metagene")
+                   "annotate", "enrich", "metagene", "annotation")
 
   HELP_FUNS <- list(
-    segmeth  = print_segmeth_help,
-    wgmeth   = print_wgmeth_help,
-    bigwig   = print_bigwig_help,
-    annotate = print_annotate_help,
-    enrich   = print_enrich_help,
-    metagene = print_metagene_help
+    segmeth    = print_segmeth_help,
+    wgmeth     = print_wgmeth_help,
+    bigwig     = print_bigwig_help,
+    annotate   = print_annotate_help,
+    enrich     = print_enrich_help,
+    metagene   = print_metagene_help,
+    annotation = print_annotation_help
   )
 
   subcommand <- NULL
@@ -2486,6 +2627,9 @@ ggMod_cli <- function(args = commandArgs(trailingOnly = TRUE)) {
     p <- do.call(plot_metagene_heatmap,
                  c(list(mod_data = dirs), parsed))
     save_plot(p, output)
+
+  } else if (subcommand == "annotation") {
+    run_annotation_cli(parse_annotation_args(args))
   }
 
   invisible(NULL)
