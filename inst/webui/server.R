@@ -714,6 +714,7 @@ server <- function(input, output, session) {
     bump = 0L,
     ui_token = 0L,
     files_token = 0L,
+    tracks_token = 0L,
     ipane = NULL,
     vw_w = 960L
   )
@@ -984,15 +985,20 @@ server <- function(input, output, session) {
     # Perf: depend only on tokens, never on state$s field writes — toggling a
     # track checkbox must NOT rebuild this panel (input re-binding is the main
     # source of UI jank). File-list edits arrive via files_token (path-field
-    # sync observers) or ui_token (mode switch / reset / upload / reorder).
-    state$mode; state$ui_token; state$files_token
+    # sync observers) or ui_token (mode switch / reset / upload / reorder),
+    # and per-file tab edits (name / colour) via tracks_token.
+    state$mode; state$ui_token; state$files_token; state$tracks_token
     shiny::isolate({
       s <- state$s
       if (state$mode == "locus") {
       bams <- files_or_empty(s$bam_files)
       off <- s$bam_off %||% character(0)
+      cts <- basename(ctbam_subset(s, bams))
       rows <- lapply(seq_along(bams), function(i) trk_row(paste0("trk_bam_", i),
-        basename(bams[i]), !basename(bams[i]) %in% off, DEFAULT_TRACK_COLORS[i]))
+        if (basename(bams[i]) %in% cts)
+          shiny::tagList(basename(bams[i]), shiny::tags$span(class = "trk-flag", "C/T"))
+        else basename(bams[i]),
+        !basename(bams[i]) %in% off, DEFAULT_TRACK_COLORS[i]))
       shiny::tagList(
         trk_group("BAM samples", length(bams), rows),
         trk_group("Tracks", 6,
@@ -1006,12 +1012,11 @@ server <- function(input, output, session) {
     } else if (state$mode == "bigwig") {
       bws <- files_or_empty(s$bw_files)
       off <- s$bw_off %||% character(0)
-      cols <- if (length(split_csv(s$bw_colors %||% "")) == length(bws))
-        split_csv(s$bw_colors) else DEFAULT_TRACK_COLORS
+      # name + colour come from the per-file tabs (bw_pill_meta), so renaming or
+      # recolouring a track there is reflected in the panel too
+      meta <- bw_pill_meta(s, bws)
       rows <- lapply(seq_along(bws), function(i) trk_row(paste0("trk_bw_", i),
-        { lb <- split_csv(s$bw_labels %||% "");
-          if (length(lb) == length(bws)) lb[i] else basename(bws[i]) },
-        !basename(bws[i]) %in% off, cols[i]))
+        meta$labels[i], !basename(bws[i]) %in% off, meta$colors[i]))
       beds <- files_or_empty(split_csv(s$bed_files %||% ""))
       boff <- s$bed_off %||% character(0)
       brow_rows <- lapply(seq_along(beds), function(i) trk_row(paste0("trk_bed_", i),
@@ -1145,7 +1150,7 @@ server <- function(input, output, session) {
   }
 
   output$track_order <- shiny::renderUI({
-    state$mode; state$ui_token; state$files_token
+    state$mode; state$ui_token; state$files_token; state$tracks_token
     shiny::isolate({
     s <- state$s
     if (state$mode == "locus") {
@@ -1157,9 +1162,9 @@ server <- function(input, output, session) {
       shiny::tagList(rows, fixed)
     } else if (state$mode == "bigwig") {
       bws <- files_or_empty(s$bw_files)
-      lb <- split_csv(s$bw_labels %||% "")
-      bw_rows <- lapply(bws, function(f) ord_row("bw", basename(f),
-        if (length(lb) == length(bws)) lb[match(basename(f), basename(bws))] else basename(f)))
+      meta <- bw_pill_meta(s, bws)
+      bw_rows <- lapply(seq_along(bws), function(i) ord_row("bw", basename(bws[i]),
+        meta$labels[i]))
       beds <- files_or_empty(split_csv(s$bed_files %||% ""))
       bed_rows <- lapply(beds, function(f) ord_row("bed", basename(f), basename(f)))
       links <- files_or_empty(split_csv(s$link_files %||% ""))
@@ -1241,6 +1246,10 @@ server <- function(input, output, session) {
     e[[field]] <- if (is.null(value)) "" else as.character(value)
     tc[[key]] <- e
     state$s$track_cfg <- tc
+    # the left panel shows the track name + swatch, so refresh it (tracks_token)
+    # without rebuilding the inspector (ui_token) — a re-render there would
+    # steal focus out of the field being typed into
+    state$tracks_token <- state$tracks_token + 1L
     state$code <- build_code(state$mode, collect_cfg())
   }
   for (i in seq_len(TRACK_SLOTS)) {
@@ -1265,6 +1274,17 @@ server <- function(input, output, session) {
   shiny::observeEvent(input$inspector_pane, {
     state$ipane <- input$inspector_pane
   }, ignoreNULL = TRUE)
+
+  # The R-code preview follows every edit, not just the structural ones, so the
+  # call in the console is always the call Go would run. Cheap — it only builds
+  # the string (~1 ms); Go is the expensive path (parse + pack + draw). Note
+  # that this depends on every input (reactiveValuesToList), so it also fires on
+  # canvas resize; that is harmless because assigning an identical string to
+  # state$code does not invalidate the preview's own render.
+  code_deps <- shiny::reactive(shiny::reactiveValuesToList(input))
+  shiny::observeEvent(code_deps(), {
+    state$code <- build_code(state$mode, collect_cfg())
+  }, ignoreInit = TRUE)
 
   shiny::observeEvent(input$reorder, {
     r <- tryCatch(jsonlite::fromJSON(input$reorder, simplifyVector = TRUE),
@@ -1369,7 +1389,7 @@ server <- function(input, output, session) {
         ylim = if (length(ylim_eff)) ylim_eff else NULL,
         bw_alpha = num("bw_alpha", s$bw_alpha %||% 0.7),
         baseline_width = num("bw_baseline_width", s$baseline_width %||% 0.3),
-        back_color = isTRUE(s$back_color),
+        back_color = isTRUE(pick("bw_back", isTRUE(s$back_color))),
         back_alpha = num("bw_back_alpha", s$back_alpha %||% 0.15),
         highlight_region = pick("bw_highlight", s$highlight_region %||% ""),
         highlight_color = pick("bw_hl_color", s$highlight_color %||% "#FFE066"),

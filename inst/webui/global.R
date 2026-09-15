@@ -377,6 +377,19 @@ track_ylim_arg <- function(s, files, labels) {
   if (!length(out)) NULL else out
 }
 
+# Left-panel pill text + swatch for the bigWig rows, taken from the per-file
+# tabs so the panel and the canvas cannot disagree about a track's name or
+# colour. Swatches fall back to the same Set1 ramp plot_bigwig() uses.
+bw_pill_meta <- function(s, files) {
+  if (!length(files)) return(list(labels = character(0), colors = character(0)))
+  colors <- BW_SET1[rep_len(seq_along(BW_SET1), length(files))]
+  for (i in seq_along(files)) {
+    x <- track_cfg_one(s, files[i])$color
+    if (!is.null(x) && nzchar(x)) colors[i] <- as.character(x)
+  }
+  list(labels = track_labels(s, files), colors = colors)
+}
+
 # The C/T-flagged subset of the current BAM list.  requires every
 # --ctbam entry to also be in -b/--bams; we mirror that by only honouring the
 # paths that are already listed (so the sample order, labels and colours the
@@ -523,6 +536,21 @@ validate_mode_inputs <- function(mode, s) {
     return(list(status = "FILE_NOT_FOUND", parsed = parsed,
       msg = paste0("[STATUS: FILE_NOT_FOUND] ", paste(basename(missing), collapse = ", "),
                    "\nFull path(s): ", paste(missing, collapse = "\n  "))))
+  }
+
+  # C/T substitution BAMs are a FLAG on the BAM list, so an entry that is not in
+  # that list would be silently ignored (and then fail later as "no MM/ML").
+  #  exits for the same reason; say which path is unlisted.
+  if (mode == "locus") {
+    ct <- split_csv(s$ct_files %||% "")
+    unlisted <- ct[!basename(ct) %in% basename(s$bam_files %||% character(0))]
+    if (length(unlisted) > 0) {
+      return(list(status = "CONFLICT", parsed = parsed,
+        msg = paste0("[STATUS: CONFLICT] C/T substitution BAM(s) must also be ",
+          "listed as a BAM input: ", paste(basename(unlisted), collapse = ", "),
+          "\nAdd them to the BAM list above (each keeps its own position, label ",
+          "and colour), or clear them from the C/T substitution field.")))
+    }
   }
 
   # BAM index check (locus / segmeth / qc)
@@ -1318,6 +1346,8 @@ build_bigwig_code <- function(s) {
         paste0(qq(n), " = c(", s$ylim[[n]][1], ", ", s$ylim[[n]][2], ")"),
         character(1)), collapse = ", "), ")"),
     if (!identical(s$bw_alpha %||% 0.7, 0.7)) paste0("bw_alpha = ", s$bw_alpha),
+    if (!identical(s$baseline_width %||% 0.3, 0.3))
+      paste0("baseline_width = ", s$baseline_width),
     if (isTRUE(s$back_color)) paste0("back_color = TRUE, back_alpha = ",
                                      s$back_alpha %||% 0.15),
     if (nzchar(s$highlight_region %||% ""))

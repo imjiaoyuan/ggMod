@@ -326,6 +326,14 @@ body.noright .rightcol { display: none; }
 .ipane.active { display: flex; }
 .pane-hint { font-size: 11px; color: var(--muted); padding: 4px 0; }
 
+/* "C/T" badge: marks a BAM read through the reference (MD tag) instead of
+   MM/ML tags, so the left panel shows which samples are EM-seq/WGBS */
+.trk-flag {
+  font-size: 9px; font-weight: 700; letter-spacing: 0.4px;
+  color: #7c3aed; background: #ede9fe; border-radius: 3px;
+  padding: 1px 3px; margin-left: 4px;
+}
+
 /* inspector sections (replaces old .fs boxes, lighter look) */
 .isec-title {
   font-size: 10px; font-weight: 700; letter-spacing: 0.8px;

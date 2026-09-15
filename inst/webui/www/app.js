@@ -98,6 +98,22 @@
     }
   });
 
+  // --- 4b. per-file track tab follows its sample-name field ----------------
+  // The inspector is deliberately not re-rendered while a field is being typed
+  // into (that would drop focus), so the tab title is repainted here instead:
+  // tcfg_label_<n> -> the n-th file tab.
+  document.addEventListener("input", function (e) {
+    var t = e.target;
+    if (!t || !t.id) return;
+    var m = /^tcfg_label_(\d+)$/.exec(t.id);
+    if (!m) return;
+    var tab = document.querySelector('.inspector-card .itab[data-pane="file' + m[1] + '"]');
+    if (!tab) return;
+    var name = t.value.trim() || t.placeholder || t.id;
+    tab.textContent = name;
+    tab.title = name;
+  });
+
   // --- 5. track order drag & reorder -> Shiny -------------------------------
   var dragRow = null;
   document.addEventListener("dragstart", function (e) {
