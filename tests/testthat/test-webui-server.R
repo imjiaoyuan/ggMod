@@ -1,0 +1,36 @@
+testthat::skip_if_not_installed("shiny")
+
+# Evaluate the webui server body the way Shiny does when a session starts:
+# OUTSIDE any reactive consumer, then run the onFlushed callbacks the way the
+# client's first flush does.
+#
+# testServer() deliberately cannot stand in for this: it evaluates the body
+# inside a reactive domain, which masks reads of a reactive value at server-init
+# time. That masked precisely the bug this guards against — a bare state$s read
+# in refresh_genome_choices() aborted every session at startup, so the app
+# listened on the port but never came up. `runApp()` without a browser is no
+# help either, since it never creates a session at all.
+run_webui_server_body <- function() {
+  app_dir <- testthat::test_path("..", "..", "inst", "webui")
+  old_wd <- setwd(app_dir)
+  old_root <- Sys.getenv("GG_MOD_WEBUI_WD", unset = NA_character_)
+  # keep the app's output/ dirs out of the package source tree
+  Sys.setenv(GG_MOD_WEBUI_WD = tempfile("ggmod_webui_wd_"))
+  on.exit({
+    setwd(old_wd)
+    if (is.na(old_root)) Sys.unsetenv("GG_MOD_WEBUI_WD")
+    else Sys.setenv(GG_MOD_WEBUI_WD = old_root)
+  }, add = TRUE)
+
+  local({
+    source("global.R", local = TRUE)
+    source("server.R", local = TRUE)
+    session <- shiny::MockShinySession$new()
+    server(session$input, session$output, session)
+    session$flushReact()
+  })
+}
+
+test_that("the webui server body starts outside a reactive consumer", {
+  expect_no_error(run_webui_server_body())
+})

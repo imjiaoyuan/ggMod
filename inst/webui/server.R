@@ -760,12 +760,19 @@ server <- function(input, output, session) {
   refresh_genome_choices <- function(genome = NULL) {
     ch <- genome_choices()
     flat <- unlist(ch, use.names = FALSE)
-    sel <- genome %||% state$s$genome %||% ""
+    # isolate(): the initial call below runs while the server body is being
+    # evaluated, which is not a reactive consumer, so a bare state$s read aborts
+    # the session ("Can't access reactive value 's' outside of reactive
+    # consumer") and the app never comes up — it listens on the port and then
+    # every session dies before the UI is served.
+    sel <- genome %||% shiny::isolate(state$s$genome) %||% ""
     if (!length(flat) || !sel %in% flat) sel <- if (length(flat)) flat[1] else ""
     shiny::updateSelectInput(session, "genome_build", choices = ch,
                              selected = sel)
   }
-  refresh_genome_choices()
+  # Deferred to the first flush: an updateSelectInput sent before the client is
+  # connected is dropped, so the dropdown would otherwise come up empty.
+  session$onFlushed(function() refresh_genome_choices(), once = TRUE)
 
   shiny::observeEvent(input$genome_build, {
     g <- input$genome_build
