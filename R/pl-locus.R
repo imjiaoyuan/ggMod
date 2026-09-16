@@ -206,6 +206,18 @@
 #'   with numeric labels are drawn in the left gutter.
 #' @param coverage_linetype Coverage line type (`"solid"`, `"dashed"`, ...).
 #' @param coverage_linewidth Coverage line width.
+#' @param coverage_smooth Centred moving-average width applied to the coverage
+#'   counts (default 3, a short window). Raw per-bin counts at
+#'   `coverage_nbins = 500` render as a sawtooth; `0`/`FALSE` turns the
+#'   smoothing off, larger values give the -style envelope. Points
+#'   are never removed, only averaged.
+#' @param meth_ht_color Colours for the smoothed-panel heatmap ramp
+#'   (`show_heatmap = TRUE`), e.g. `c("blue", "white", "red")`. `NULL` keeps
+#'   the built-in cream-to-navy ramp.
+#' @param meth_ht_range Heatmap colour range as `c(min, max)`. `NULL` pins the
+#'   scale at `c(0, 1)`; on a low-methylation or single-mod track that range
+#'   flattens every difference away, so set e.g. `c(0, 0.2)`. Values outside
+#'   the range are squished to the end colours rather than dropped.
 #'
 #' @param show_gene Show gene annotation panel.
 #' @param gtf_file Path to GTF/GFF annotation file (auto-indexed with tabix).
@@ -428,6 +440,9 @@ plot_locus <- function(
   show_mod_align = TRUE,
   show_coverage = FALSE,
   coverage_bams = NULL,
+  coverage_smooth = 3,
+  meth_ht_color = NULL,
+  meth_ht_range = NULL,
   log_coverage = FALSE,
   panel_label_size = 3.5,
   bed_file = NULL,
@@ -2116,6 +2131,7 @@ plot_locus <- function(
       hilites = smooth_hilites, highlight_alpha = highlight_alpha,
       show_heatmap = show_heatmap,
       smooth_linewidth = smooth_linewidth, smooth_alpha = smooth_alpha,
+      ht_color = meth_ht_color, ht_range = meth_ht_range,
       multi_mod = multi_mod, mod_colors = mod_colors)
     for (ly in sl) L[[length(L) + 1]] <- ly
   }
@@ -2214,6 +2230,7 @@ plot_locus <- function(
       coverage_ylim = coverage_ylim,
       coverage_linetype = coverage_linetype,
       coverage_linewidth = coverage_linewidth,
+      coverage_smooth = coverage_smooth,
       panel_label_size = name_size$coverage,
       no_text = is.na(name_size$coverage),
       cov_colors = if (multi_mod || n_samples < 1) NULL else {
@@ -2568,6 +2585,7 @@ panel_smooth <- function(smooth_data, sample_order, labels, colors,
     frame_xlim = NULL,
     hilites = NULL, highlight_alpha = 0.25,
     show_heatmap = FALSE, smooth_linewidth = 1, smooth_alpha = 1,
+    ht_color = NULL, ht_range = NULL,
     multi_mod = FALSE, no_text = FALSE, mod_colors = MOD_COLORS,
     gutter = NULL) {
   L <- list()
@@ -2590,7 +2608,9 @@ panel_smooth <- function(smooth_data, sample_order, labels, colors,
       color = "#666666", linewidth = 0.25)
 
     if (show_heatmap) {
-      hl <- layer_smoothed_heatmap(smooth_data, yb, yt, sample_order = sample_order)
+      hl <- layer_smoothed_heatmap(smooth_data, yb, yt,
+        sample_order = sample_order,
+        ht_color = ht_color, ht_range = ht_range)
       for (hlayer in hl) L[[length(L) + 1]] <- hlayer
     } else {
       # Axis ticks from the FULL window inclusive of both endpoints (inner
@@ -2848,6 +2868,7 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
     hilites = NULL, highlight_alpha = 0.25,
     coverage_ylim = NULL,
     coverage_linetype = "solid", coverage_linewidth = 0.4,
+    coverage_smooth = 3,
     no_text = FALSE,
     panel_label_size = 3.5, cov_colors = NULL, gutter = NULL) {
   L <- list()
@@ -2861,6 +2882,30 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
   }
 
   cov_data <- coverage_data
+  # Coverage bins are noisy at nbins=500 over a short region (a per-bin count
+  # of 1-3 next to a peak renders as a sawtooth). A short centred moving
+  # average gives the -style smooth envelope; 0/1/FALSE turns it
+  # off. Applied per sample so the lines never borrow each other's counts.
+  if (!is.null(coverage_smooth) && !isFALSE(coverage_smooth) &&
+      length(coverage_smooth) == 1L && is.finite(coverage_smooth) &&
+      coverage_smooth > 1 && "sample" %in% names(cov_data)) {
+    w <- max(3L, as.integer(coverage_smooth))
+    cov_data <- do.call(rbind, lapply(split(cov_data, cov_data$sample), function(d) {
+      d <- d[order(d$pos), , drop = FALSE]
+      if (nrow(d) >= 3L) {
+        k <- min(w, nrow(d))
+        if (k %% 2 == 0) k <- k - 1L
+        if (k >= 3L) {
+          sm <- as.numeric(stats::filter(d$count, rep(1 / k, k), sides = 2))
+          # filter() leaves the (k-1)/2 edge positions NA; keeping the raw
+          # count there avoids a fake drop to zero at both ends of the panel.
+          d$count <- ifelse(is.na(sm), d$count, sm)
+        }
+      }
+      d
+    }))
+    cov_data <- cov_data[order(cov_data$pos), , drop = FALSE]
+  }
   cov_hi <- if (!is.null(coverage_ylim) && length(coverage_ylim) >= 2L &&
                 is.finite(coverage_ylim[2])) coverage_ylim[2] else NULL
   cov_lo <- if (!is.null(coverage_ylim) && length(coverage_ylim) >= 1L &&

@@ -109,7 +109,9 @@ layer_smoothed_heatmap <- function(smooth_data, y_base, y_top,
                                     sample_order = NULL,
                                     na_color = "#E8E8E8",
                                     low_color = "#FFF7EC",
-                                    high_color = "#1A1A6B") {
+                                    high_color = "#1A1A6B",
+                                    ht_color = NULL,
+                                    ht_range = NULL) {
   if (nrow(smooth_data) == 0) {
     return(list(ggplot2::geom_blank()))
   }
@@ -140,12 +142,25 @@ layer_smoothed_heatmap <- function(smooth_data, y_base, y_top,
       height = strip_h * 0.9,
       width = tile_w
     ),
-    ggplot2::scale_fill_gradientn(
-      colors = c(low_color, "#E8E8FF", high_color),
-      limits = c(0, 1),
-      na.value = na_color,
-      name = "Meth%"
-    ),
+    # A pinned c(0, 1) range is right for a CpG track but hides the
+    # difference between treatments on a low-methylation or single-mod track
+    # (the user's 0.00-1.00 heatmap rendered near-uniform). `ht_color` and
+    # `ht_range` let the caller set both, and an unnamed `ht_range` is
+    # authoritative like `ylim`.
+    {
+      rng <- if (!is.null(ht_range) && length(ht_range) == 2 &&
+                 all(is.finite(ht_range)) && ht_range[1] < ht_range[2])
+        ht_range else c(0, 1)
+      cols <- if (!is.null(ht_color) && length(ht_color) >= 2) ht_color
+        else c(low_color, "#E8E8FF", high_color)
+      ggplot2::scale_fill_gradientn(
+        colors = cols,
+        limits = rng,
+        oob = scales::squish,
+        na.value = na_color,
+        name = "Meth%"
+      )
+    },
     ggplot2::annotate("text",
       x = min(td$genomic_pos) - 0.005 * diff(range(td$genomic_pos)),
       y = y_base + (seq_len(n_samples) - 0.5) * strip_h,

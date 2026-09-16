@@ -506,6 +506,18 @@ locus_specs <- function() {
       "Coverage line width",
       validate = c(0, 10), category = "Panels"
     ),
+    flag_spec("--coverage-smooth", "coverage_smooth", "int", 3L,
+      "Coverage moving-average width (0 = raw polyline)",
+      validate = c(0, 1000), category = "Panels"
+    ),
+    flag_spec("--meth-ht-color", "meth_ht_color", "str_list", NULL,
+      "Heatmap ramp colours, e.g. blue,white,red",
+      category = "Panels"
+    ),
+    flag_spec("--meth-ht-range", "meth_ht_range", "num_list", NULL,
+      "Heatmap colour range c(min,max), e.g. 0,0.3",
+      category = "Panels"
+    ),
     flag_spec("--bed", "bed_file", "str", NULL,
       "BED annotation track (BED3+)",
       category = "Annotations"
