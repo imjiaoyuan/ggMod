@@ -31,26 +31,175 @@ UPLOAD_DIR <- file.path(OUT_ROOT, "webui_uploads") # browser fileInput uploads l
 # shiny::runApp() use the classic two-file loader, which never sources app.R.
 options(shiny.maxRequestSize = Inf)
 
+# `text`/`state` are the fields the upload fills; `label` is shared by the
+# inspector picker and the left-panel button.
 UPLOAD_FIELDS <- list(
-  up_bam_files = list(text = "bam_files", state = "bam_files",    multiple = TRUE),
-  up_gtf_file  = list(text = "gtf_file",  state = "gtf_file",     multiple = FALSE),
-  up_ref_fasta = list(text = "ref_fasta", state = "ref_fasta",    multiple = FALSE),
-  up_bw_files  = list(text = "bw_files",  state = "bw_files",     multiple = TRUE),
-  up_bw_gtf    = list(text = "bw_gtf",    state = "gtf_file",     multiple = FALSE),
-  up_bw_bed    = list(text = "bw_bed_files", state = "bed_files", multiple = TRUE),
-  up_bw_links  = list(text = "bw_link_files", state = "link_files", multiple = TRUE),
-  up_bw_htmat  = list(text = "bw_ht_matrix", state = "ht_matrix", multiple = FALSE),
-  up_seg_bams  = list(text = "seg_bams",  state = "bam_files",    multiple = TRUE),
-  up_seg_bed   = list(text = "seg_bed",   state = "intervals_bed", multiple = FALSE),
-  up_qc_bam    = list(text = "qc_bam",    state = "qc_bam",       multiple = FALSE),
-  up_cir_gtf   = list(text = "gtf_file",  state = "gtf_file",     multiple = FALSE),
-  up_cir_bw    = list(text = "cir_bw_files", state = "cir_bw_files", multiple = TRUE),
-  up_cir_bed   = list(text = "cir_bed_files", state = "bed_files",  multiple = TRUE),
-  up_enr_regions = list(text = "enr_regions", state = "enr_regions", multiple = FALSE),
-  up_enr_gtf     = list(text = "enr_gtf",     state = "enr_gtf",     multiple = FALSE),
-  up_enr_cpg     = list(text = "enr_cpg",     state = "enr_cpg",     multiple = FALSE),
-  up_enr_bg      = list(text = "enr_bg",      state = "enr_bg",      multiple = FALSE)
+  up_bam_files = list(text = "bam_files", state = "bam_files",    multiple = TRUE,
+                      label = "Upload BAM(s)"),
+  up_gtf_file  = list(text = "gtf_file",  state = "gtf_file",     multiple = FALSE,
+                      label = "Upload GTF"),
+  up_ref_fasta = list(text = "ref_fasta", state = "ref_fasta",    multiple = FALSE,
+                      label = "Upload reference FASTA"),
+  up_bw_files  = list(text = "bw_files",  state = "bw_files",     multiple = TRUE,
+                      label = "Upload bigWig(s)"),
+  up_bw_gtf    = list(text = "bw_gtf",    state = "gtf_file",     multiple = FALSE,
+                      label = "Upload GTF"),
+  up_bw_bed    = list(text = "bw_bed_files", state = "bed_files", multiple = TRUE,
+                      label = "Upload BED(s)"),
+  up_bw_links  = list(text = "bw_link_files", state = "link_files", multiple = TRUE,
+                      label = "Upload link file(s)"),
+  up_bw_htmat  = list(text = "bw_ht_matrix", state = "ht_matrix", multiple = FALSE,
+                      label = "Upload matrix"),
+  up_seg_bams  = list(text = "seg_bams",  state = "bam_files",    multiple = TRUE,
+                      label = "Upload BAM(s)"),
+  up_seg_bed   = list(text = "seg_bed",   state = "intervals_bed", multiple = FALSE,
+                      label = "Upload intervals BED"),
+  up_qc_bam    = list(text = "qc_bam",    state = "qc_bam",       multiple = FALSE,
+                      label = "Upload BAM (QC)"),
+  up_cir_gtf   = list(text = "gtf_file",  state = "gtf_file",     multiple = FALSE,
+                      label = "Upload GTF"),
+  up_cir_bw    = list(text = "cir_bw_files", state = "cir_bw_files", multiple = TRUE,
+                      label = "Upload bigWig(s)"),
+  up_cir_bed   = list(text = "cir_bed_files", state = "bed_files",  multiple = TRUE,
+                      label = "Upload BED(s)"),
+  up_enr_regions = list(text = "enr_regions", state = "enr_regions", multiple = FALSE,
+                        label = "Upload regions"),
+  up_enr_gtf     = list(text = "enr_gtf",     state = "enr_gtf",     multiple = FALSE,
+                        label = "Upload GTF"),
+  up_enr_cpg     = list(text = "enr_cpg",     state = "enr_cpg",     multiple = FALSE,
+                        label = "Upload CpG BED"),
+  up_enr_bg      = list(text = "enr_bg",      state = "enr_bg",      multiple = FALSE,
+                        label = "Upload background"),
+  up_cytoband    = list(text = "cytoband_file", state = "cytoband_file", multiple = FALSE,
+                        label = "Upload cytoband")
 )
+
+# Left-panel uploads. Every track group in the left panel carries its own
+# upload control, so a file can be added — and its track created — without
+# opening the inspector. A Shiny input id may appear only once in a page and
+# the inspector owns the `up_*` ids, so the left-panel copies get an `lp_`
+# prefix; the text input and state field are shared, so an upload from either
+# place lands in the same spot.
+LEFT_UPLOAD_FIELDS <- local({
+  out <- lapply(names(UPLOAD_FIELDS), function(id) {
+    meta <- UPLOAD_FIELDS[[id]]
+    meta$id <- paste0("lp_", id)
+    # The left panel is an *add* affordance: append to what is already listed
+    # instead of replacing it the way the inspector's picker does.
+    meta$append <- TRUE
+    meta
+  })
+  names(out) <- vapply(out, function(m) m$id, character(1))
+  out
+})
+
+# Keyed by input id, which is what the observers iterate over.
+ALL_UPLOAD_FIELDS <- c(UPLOAD_FIELDS, LEFT_UPLOAD_FIELDS)
+
+# Left-panel data groups, per mode. These are the groups an "Add Data" entry
+# belongs to, and the ones that can take an upload. Each spec is
+#   title   group heading, must match the trk_group() calls in server.R
+#   key     the "Add Data" menu value that reveals it (NULL = never gated)
+#   fields  state$s fields whose emptiness decides whether the group is worth
+#           showing at all; content in any of them shows it without a click
+#   upload  the lp_* input the group carries (NULL = no upload control)
+#   always  TRUE for groups that are part of the mode's baseline layout, FALSE
+#           for optional ones that only appear once the user asks for them
+# Trk_group() consults this: a gated group renders NULL until its key was
+# clicked or its fields hold something, which is what keeps the locus panel
+# (BAMs + tracks) as short as it is.
+LP_GROUPS <- list(
+  locus = list(
+    list(title = "BAM samples", key = "bam_files", always = TRUE,
+         fields = "bam_files",    upload = "lp_up_bam_files"),
+    list(title = "Reference",   key = "motif",     always = FALSE,
+         fields = "ref_fasta",    upload = "lp_up_ref_fasta"),
+    list(title = "Ideogram",    key = "cytoband",  always = FALSE,
+         fields = "cytoband_file", upload = "lp_up_cytoband"),
+    list(title = "Annotation",  key = "annot",     always = FALSE,
+         fields = "gtf_file",     upload = "lp_up_gtf_file")
+  ),
+  bigwig = list(
+    list(title = "BigWig",     key = "bw_files",      always = TRUE,
+         fields = "bw_files",   upload = "lp_up_bw_files"),
+    list(title = "Annotation", key = "annot",         always = TRUE,
+         fields = "gtf_file",   upload = "lp_up_bw_gtf"),
+    list(title = "BED",        key = "bw_bed_files",  always = TRUE,
+         fields = "bed_files",  upload = "lp_up_bw_bed"),
+    list(title = "Links",      key = "bw_link_files", always = TRUE,
+         fields = "link_files", upload = "lp_up_bw_links"),
+    list(title = "Heatmap",    key = "bw_ht_matrix",  always = TRUE,
+         fields = "ht_matrix",  upload = "lp_up_bw_htmat")
+  ),
+  circos = list(
+    list(title = "Signal rings", key = "bw_files",     always = TRUE,
+         fields = "cir_bw_files", upload = "lp_up_cir_bw"),
+    list(title = "Annotation",   key = "annot",        always = TRUE,
+         fields = "gtf_file",     upload = "lp_up_cir_gtf"),
+    list(title = "BED ring",     key = "bw_bed_files", always = TRUE,
+         fields = "bed_files",    upload = "lp_up_cir_bed")
+  ),
+  segmeth = list(
+    list(title = "BAM samples", key = "bam_files", always = TRUE,
+         fields = "bam_files",    upload = "lp_up_seg_bams"),
+    list(title = "Intervals",   key = NULL,        always = TRUE,
+         fields = "intervals_bed", upload = "lp_up_seg_bed")
+  ),
+  qc = list(
+    list(title = "QC figure", key = NULL, always = TRUE,
+         fields = "qc_bam", upload = "lp_up_qc_bam")
+  ),
+  enrich = list(
+    list(title = "Regions",    key = NULL, always = TRUE,
+         fields = "enr_regions", upload = "lp_up_enr_regions"),
+    list(title = "Annotation", key = NULL, always = TRUE,
+         fields = "enr_gtf",     upload = "lp_up_enr_gtf"),
+    list(title = "Background", key = NULL, always = TRUE,
+         fields = "enr_bg",      upload = "lp_up_enr_bg"),
+    list(title = "CpG",        key = NULL, always = TRUE,
+         fields = "enr_cpg",     upload = "lp_up_enr_cpg")
+  )
+)
+
+# The group spec a title maps to in a mode, or NULL for the plain (non-data)
+# groups such as "Tracks" / "Options" / "Result view".
+lp_group_spec <- function(mode, title) {
+  specs <- LP_GROUPS[[mode]] %||% list()
+  for (sp in specs) if (identical(sp$title, title)) return(sp)
+  NULL
+}
+
+# Stable DOM id for a left-panel group: app.js scrolls/highlights it after an
+# "Add Data" click. trk_group() in server.R sets the same id.
+lp_group_id <- function(title) {
+  paste0("trk-group-",
+         gsub("^-|-$|--+", "", gsub("[^a-z0-9]+", "-", tolower(title))))
+}
+
+# Is any of the group's fields filled in? Content shows a gated group without
+# the user having clicked "Add Data" for it (e.g. files restored from Examples).
+lp_field_filled <- function(s, fields) {
+  any(vapply(fields %||% character(0), function(f) {
+    v <- s[[f]]
+    length(v) > 0 && any(nzchar(trimws(as.character(v))))
+  }, logical(1)))
+}
+
+# Should a group be rendered? Ungated groups always are; a gated one shows once
+# its "Add Data" entry was clicked or it already holds data.
+lp_group_visible <- function(sp, s, added) {
+  if (is.null(sp) || isTRUE(sp$always)) return(TRUE)
+  isTRUE(sp$key %in% (added %||% character(0))) || lp_field_filled(s, sp$fields)
+}
+
+# The upload control a data group carries, or NULL when it has none.
+lp_upload_field <- function(upload_id) {
+  if (is.null(upload_id)) return(NULL)
+  meta <- ALL_UPLOAD_FIELDS[[upload_id]]
+  if (is.null(meta)) return(NULL)
+  upload_field(upload_id, meta$label %||% "Upload",
+               multiple = isTRUE(meta$multiple))
+}
 
 upload_field <- function(id, label, multiple = TRUE) {
   shiny::fileInput(id, label, multiple = multiple, width = "100%")

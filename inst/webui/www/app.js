@@ -313,18 +313,38 @@
     window.setTimeout(function () { box.classList.remove("ggmod-flash"); }, 1800);
   }
 
+  // Reveal the left-panel group an "Add Data" choice belongs to: it is where
+  // the upload control for that data source lives.
+  function flashGroup(id) {
+    var g = document.getElementById(id);
+    if (!g) return;
+    g.classList.add("open");
+    g.classList.remove("ggmod-flash");
+    void g.offsetWidth;
+    g.classList.add("ggmod-flash");
+    var lp = document.querySelector(".leftpanel");
+    if (lp) lp.scrollTop = Math.max(0, g.offsetTop - lp.offsetTop - 8);
+    window.setTimeout(function () { g.classList.remove("ggmod-flash"); }, 1800);
+  }
+
   // the menu is fixed, so close it as soon as the panel moves under it
   var lp = document.querySelector(".leftpanel");
   if (lp) lp.addEventListener("scroll", closeAddMenu, { passive: true });
 
   if (window.Shiny && window.Shiny.addCustomMessageHandler) {
-    window.Shiny.addCustomMessageHandler("ggmod_highlight", function (target) {
-      var t = ADD_TARGETS[target];
-      if (!t) return;
-      // the inspector re-renders after a mode switch, so wait for it
+    window.Shiny.addCustomMessageHandler("ggmod_highlight", function (msg) {
+      // the server sends {target, group}: `target` focuses the inspector field,
+      // `group` reveals the left-panel track group (with its upload control)
+      var target = (msg && typeof msg === "object") ? msg.target : msg;
+      var group  = (msg && typeof msg === "object") ? msg.group : null;
+      // the panel re-renders after a mode switch, so wait for it
       window.setTimeout(function () {
-        showInspectorPane(t.pane);
-        flashTarget(t.sel);
+        var t = ADD_TARGETS[target];
+        if (t) {
+          showInspectorPane(t.pane);
+          flashTarget(t.sel);
+        }
+        if (group) flashGroup(group);
       }, 450);
     });
   }

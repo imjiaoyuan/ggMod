@@ -715,6 +715,9 @@ server <- function(input, output, session) {
     ui_token = 0L,
     files_token = 0L,
     tracks_token = 0L,
+    # "Add Data" entries clicked for the current mode: reveals the matching
+    # left-panel group (with its upload control) before it holds any file.
+    added = character(0),
     ipane = NULL,
     vw_w = 960L
   )
@@ -729,6 +732,7 @@ server <- function(input, output, session) {
     prev <- state$s
     state$mode <- m
     state$s <- default_state()[[m]]
+    state$added <- character(0)
     # the genome build and annotation choice are session-wide, not per-mode:
     # keep them (and an explicit custom GTF) when switching tabs
     if (!is.null(prev)) {
@@ -922,6 +926,8 @@ server <- function(input, output, session) {
   }, ignoreNULL = TRUE)
 
   # ---- "Add data" menu: jump to the right mode + inspector pane ----
+  # The click also reveals the matching left-panel group, so the upload control
+  # for that data source appears right where the track list lives.
   shiny::observeEvent(input$add_data_target, {
     target <- input$add_data_target
     if (is.null(target) || !nzchar(target)) return()
@@ -936,7 +942,16 @@ server <- function(input, output, session) {
       bw_ht_matrix  = "bigwig",
       state$mode)
     if (!identical(want, state$mode)) set_mode(want)
-    session$sendCustomMessage("ggmod_highlight", target)
+    state$added <- unique(c(state$added, target))
+    state$ui_token <- state$ui_token + 1L
+    # the group id is resolved server-side (single source of truth for the
+    # title -> id mapping) and handed to app.js to scroll to and flash
+    grp <- tryCatch({
+      sp <- Filter(function(x) identical(x$key, target), LP_GROUPS[[want]] %||% list())
+      if (length(sp)) lp_group_id(sp[[1]]$title) else NULL
+    }, error = function(e) NULL)
+    session$sendCustomMessage("ggmod_highlight",
+      list(target = target, group = grp))
   }, ignoreNULL = TRUE)
 
   output$nav_tabs <- shiny::renderUI({
@@ -948,33 +963,61 @@ server <- function(input, output, session) {
   })
 
   # ---- browser file uploads: copy to a session dir, auto-fill the path ----
-  for (.up in names(UPLOAD_FIELDS)) {
+  # The inspector pickers replace the field they serve (one file = the field).
+  # The left-panel controls sit on an *add* row, so they append to whatever is
+  # listed and create the track for the file they just stored.
+  for (.up in names(ALL_UPLOAD_FIELDS)) {
     local({
       up_id <- .up
       shiny::observeEvent(input[[up_id]], {
         info <- input[[up_id]]
         if (is.null(info)) return()
-        meta <- UPLOAD_FIELDS[[up_id]]
+        meta <- ALL_UPLOAD_FIELDS[[up_id]]
         paths <- store_uploaded(info, session$token, up_id)
         if (length(paths) == 0L) return()
+        if (isTRUE(meta$append))
+          paths <- c(files_or_empty(state$s[[meta$state]]), paths)
         shiny::updateTextInput(session, meta$text, value = paste(paths, collapse = ", "))
         state$s[[meta$state]] <- paths
+        if (isTRUE(meta$append)) {
+          # A GTF/cytoband upload only takes effect through the source switch
+          # that selects it, so flip that too — otherwise the upload looks like
+          # it did nothing (built-in annotation / no axis strip stays active).
+          if (identical(meta$state, "gtf_file") && "annot_mode" %in% names(state$s)) {
+            state$s$annot_mode <- "custom"
+            shiny::updateRadioButtons(session, "annot_mode", selected = "custom")
+          }
+          if (identical(meta$state, "cytoband_file") && "chr_axis" %in% names(state$s)) {
+            state$s$chr_axis <- "ideogram"
+            shiny::updateSelectInput(session, "chr_axis", selected = "ideogram")
+          }
+        }
         # re-rendering adds a tab per uploaded bigWig; keep the typed values
         snapshot_inputs()
+        state$files_token <- state$files_token + 1L
         state$ui_token <- state$ui_token + 1L
       }, ignoreNULL = TRUE)
     })
   }
 
   # ---- left panel: track groups (checkbox toggles + file include/exclude) ----
+  # A left-panel group. Data groups (see LP_GROUPS in global.R) carry an upload
+  # control at the bottom of their rows — that is what an "Add Data" click
+  # reveals, so a file can be picked without a detour through the inspector. A
+  # gated group renders nothing until it is asked for or already holds data.
   trk_group <- function(title, n, rows, open = TRUE) {
     if (!length(rows)) rows <- list()
-    shiny::div(class = paste("trk-group", if (isTRUE(open)) "open"),
-      shiny::div(class = "trk-head",
+    sp <- lp_group_spec(state$mode, title)
+    if (!lp_group_visible(sp, state$s, state$added)) return(NULL)
+    up <- if (is.null(sp)) NULL else lp_upload_field(sp$upload)
+    shiny::tags$div(class = paste("trk-group", if (isTRUE(open)) "open"),
+      id = lp_group_id(title),
+      shiny::tags$div(class = "trk-head",
         shiny::tags$span(class = "chev", "\u25b8"),
         title,
         shiny::tags$span(class = "trk-count", paste0("(", n, ")"))),
-      shiny::tags$div(class = "trk-rows", rows))
+      shiny::tags$div(class = "trk-rows", rows,
+        if (!is.null(up)) shiny::tags$div(class = "trk-upload", up)))
   }
   trk_row <- function(id, label, value, color = NULL) {
     shiny::tags$div(class = "trk-row",
@@ -986,6 +1029,14 @@ server <- function(input, output, session) {
   files_or_empty <- function(x) {
     x <- as.character(x %||% character(0))
     x[nzchar(trimws(x))]
+  }
+  # Informational row for a group that holds a single file and has no
+  # include/exclude toggle (reference FASTA, GTF, cytoband, matrix).
+  file_info <- function(path, hint) {
+    p <- trimws(as.character(path %||% ""))
+    if (!nzchar(p) || !length(p)) return(pane_hint(hint))
+    shiny::tags$div(class = "trk-row",
+      shiny::tags$span(class = "trk-name", basename(p)))
   }
 
   output$tracks_panel <- shiny::renderUI({
@@ -1008,6 +1059,15 @@ server <- function(input, output, session) {
         !basename(bams[i]) %in% off, DEFAULT_TRACK_COLORS[i]))
       shiny::tagList(
         trk_group("BAM samples", length(bams), rows),
+        trk_group("Reference", length(files_or_empty(s$ref_fasta)),
+          list(file_info(s$ref_fasta,
+                         "No reference FASTA yet \u2014 upload one to filter by motif"))),
+        trk_group("Ideogram", length(files_or_empty(s$cytoband_file)),
+          list(file_info(s$cytoband_file,
+                         "No cytoband file \u2014 the genome's built-in table is used"))),
+        trk_group("Annotation", length(files_or_empty(s$gtf_file)),
+          list(file_info(s$gtf_file,
+                         "Using the built-in annotation \u2014 upload a custom GTF"))),
         trk_group("Tracks", 6,
           list(
             trk_row("trk_reads", "Reads (per-read dots)", s$show_read),
@@ -1071,6 +1131,8 @@ server <- function(input, output, session) {
         basename(bams[i]), !basename(bams[i]) %in% off, DEFAULT_TRACK_COLORS[i]))
       shiny::tagList(
         trk_group("BAM samples", length(bams), rows),
+        trk_group("Intervals", length(files_or_empty(s$intervals_bed)),
+          list(file_info(s$intervals_bed, "No intervals BED \u2014 upload one"))),
         trk_group("Options", 1, list(trk_row("trk_dmr", "Predict DMRs", s$predict_dmr))))
     } else if (state$mode == "qc") {
       shiny::tagList(
@@ -1085,6 +1147,14 @@ server <- function(input, output, session) {
             selected = s$qc_plot %||% "composition", width = "100%")))
     } else if (state$mode == "enrich") {
       shiny::tagList(
+        trk_group("Regions", length(files_or_empty(s$enr_regions)),
+          list(file_info(s$enr_regions, "No regions file \u2014 upload a BED/TSV"))),
+        trk_group("Annotation", length(files_or_empty(s$enr_gtf)),
+          list(file_info(s$enr_gtf, "No GTF \u2014 upload one, or use the genome build"))),
+        trk_group("Background", length(files_or_empty(s$enr_bg)),
+          list(file_info(s$enr_bg, "No background set \u2014 optional"))),
+        trk_group("CpG", length(files_or_empty(s$enr_cpg)),
+          list(file_info(s$enr_cpg, "No CpG BED \u2014 optional"))),
         trk_group("Result view", 1,
           shiny::radioButtons("enr_display", NULL,
             choices = c("Feature enrichment" = "features", "Gene targets" = "genes",
@@ -1676,6 +1746,7 @@ server <- function(input, output, session) {
     d <- default_state()[[state$mode]]
     prev_mode <- state$mode
     state$s <- d
+    state$added <- character(0)
     state$region <- DEFAULT_REGION
     state$plot <- NULL
     state$ui_token <- state$ui_token + 1L

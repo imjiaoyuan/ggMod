@@ -216,6 +216,18 @@ html, body {
 }
 .trk-row input[type="checkbox"] { margin: 0 0 0 1px; accent-color: var(--accent); }
 
+/* upload control inside a track group: the file picker that creates the track */
+.trk-upload { padding: 4px 9px 6px; border-top: 1px dashed var(--border); }
+.trk-upload .form-group { margin: 0; width: 100%; }
+.trk-upload .btn-file {
+  background: #eef3fa; border: 1px solid var(--border-str); border-radius: 6px;
+  font-size: 11px; padding: 3px 8px; box-shadow: none; background-image: none;
+  color: var(--accent); font-weight: 600; width: 100%;
+}
+.trk-upload .btn-file:hover { background: #e1ecff; border-color: var(--accent); }
+.trk-upload .form-control, .trk-upload .progress { display: none; }
+.trk-upload .shiny-file-input-progress { display: none; }
+
 /* track order list */
 .order-hint { font-size: 10.5px; color: var(--muted); margin-top: -4px; }
 .ord-row {
