@@ -172,6 +172,12 @@ layer_bed_annotations <- function(bed_data, height = 0.8,
     stringsAsFactors = FALSE
   )
 
+  # show.legend = FALSE: the fill/colour aesthetics are `I()`-wrapped (fixed
+  # per row, no scale), so ggplot2 falls back to the geom's default key — a
+  # grey `draw_key_rect` square (GeomRect's default fill is col_mix(ink,
+  # paper, 0.35) = #595959, times the layer alpha) that sat next to every
+  # sample key in the locus legend and made the samples look grey-filled.
+  # The BED track is already named in the left gutter, so it needs no key.
   layers[[length(layers) + 1]] <- ggplot2::geom_rect(
     data = rect_data,
     mapping = ggplot2::aes(
@@ -180,7 +186,8 @@ layer_bed_annotations <- function(bed_data, height = 0.8,
       fill = I(.data$color), color = I(.data$color)
     ),
     alpha = 0.8,
-    linewidth = 0.2
+    linewidth = 0.2,
+    show.legend = FALSE
   )
 
   # Labels
@@ -199,7 +206,8 @@ layer_bed_annotations <- function(bed_data, height = 0.8,
         mapping = ggplot2::aes(x = .data$x, y = .data$y, label = .data$label),
         hjust = 0,
         size = label_size,
-        color = "black"
+        color = "black",
+        show.legend = FALSE
       )
     }
   }

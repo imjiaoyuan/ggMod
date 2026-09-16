@@ -2405,7 +2405,11 @@ plot_locus <- function(
       legend.justification = "center",
       legend.direction     = "horizontal",
       legend.box           = "horizontal",
-      legend.key           = ggplot2::element_blank(),
+      # White key background: a rect-keyed layer drawn without a mapped fill
+      # inherits ggplot2's default `draw_key_rect` grey (#595959 x alpha) and
+      # the sample keys rendered as grey boxes that hid which colour was which.
+      # Explicit white keeps every key readable whatever the panel set is.
+      legend.key           = ggplot2::element_rect(fill = "white", colour = NA),
       plot.margin      = ggplot2::margin(18, right_margin_pt, 18, left_margin_pt)
     ) +
     ggplot2::coord_cartesian(
