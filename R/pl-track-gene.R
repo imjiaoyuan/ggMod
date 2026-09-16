@@ -105,6 +105,7 @@ layer_gene_model <- function(gene_data, y_position = 1, gene_height = 0.5,
                              transcript_style = c("collapse", "expand"),
                              transcript_show = NULL,
                              gene_color = NULL,
+                             fill_override = NULL,
                              label_headroom = 0) {
   if (is.null(gene_data)) {
     return(NULL)
@@ -295,6 +296,14 @@ layer_gene_model <- function(gene_data, y_position = 1, gene_height = 0.5,
 
   # Per-gene fill colour (applied to all of that gene's transcripts).
   fill_for <- function(gi, gm, tx = NULL) {
+    # Per-gene override (from a matching `gene_color` key) beats both the
+    # blanket `exon_color` and the `exon_color_by` palette: it is the more
+    # specific request, and letting the category colour win made
+    # gene_color = c("Pomc" = "red") look like a no-op.
+    if (!is.null(fill_override) && length(fill_override) >= gi &&
+        !is.na(fill_override[gi])) {
+      return(unname(fill_override[gi]))
+    }
     if (!is.null(exon_color_map)) {
       key <- if (identical(exon_color_by, "transcript_name") && !is.null(tx)) {
         tx$transcript_name %||% ""

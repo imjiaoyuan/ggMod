@@ -3045,6 +3045,7 @@ panel_genes <- function(gene_model, bed_data = NULL,
     hilites = NULL, highlight_alpha = 0.25,
     gene_palette = "browser", gene_color = NULL,
     exon_color = NULL,
+    fill_override = NULL,
     exon_height = 0.6,
     utr_height_ratio = 0.5,
     exon_color_by = NULL,
@@ -3072,18 +3073,59 @@ panel_genes <- function(gene_model, bed_data = NULL,
   }
 
   gene_cols <- palette_colors(gene_palette, length(gene_model))
-  if (!is.null(gene_color)) {
-    gene_names <- vapply(gene_model, `[[`, character(1), "gene_name")
-    named_cols <- gene_color[gene_names]
-    named_cols[is.na(named_cols)] <- gene_cols[seq_along(gene_names)][is.na(named_cols)]
-    gene_cols <- unname(named_cols)
+  gene_matched <- rep(FALSE, length(gene_model))
+  if (!is.null(gene_color) && length(gene_color) > 0) {
+    # Keys match gene_name OR gene_id, case-insensitively, and a key is also
+    # accepted as a PREFIX of either (a versioned id such as
+    # ENSMUSG00000020660.5 answers to the bare accession). The old exact,
+    # case-sensitive gene_name lookup silently dropped "pomc" and every id
+    # key. An unnamed vector applies positionally, like every other colour
+    # vector in the package (`gene_color = "red"` colours the first gene).
+    gm_keys <- lapply(gene_model, function(gm) {
+      ks <- c(as.character(gm$gene_name %||% NA_character_),
+              as.character(gm[["gene_id"]] %||% gm[["id"]] %||% NA_character_))
+      tolower(ks[!is.na(ks) & nzchar(ks)])
+    })
+    if (is.null(names(gene_color))) {
+      pos <- seq_len(min(length(gene_color), length(gene_model)))
+      gene_cols[pos] <- unname(gene_color[pos])
+      gene_matched[pos] <- TRUE
+    } else {
+      keys_lc <- tolower(names(gene_color))
+      for (gi in seq_along(gene_model)) {
+        hit <- which(keys_lc %in% gm_keys[[gi]])
+        if (length(hit) == 0L && length(gm_keys[[gi]]) > 0L) {
+          hit <- which(vapply(keys_lc, function(k)
+            any(startsWith(gm_keys[[gi]], k)), logical(1)))
+        }
+        if (length(hit) > 0L) {
+          gene_cols[gi] <- unname(gene_color[hit[1]])
+          gene_matched[gi] <- TRUE
+        }
+      }
+      if (!any(gene_matched)) {
+        warning("gene_color: none of (", paste(names(gene_color), collapse = ", "),
+                ") match the genes drawn (",
+                paste(vapply(gene_model, function(gm)
+                  as.character(gm$gene_name %||% ""), character(1)),
+                  collapse = ", "), ")")
+      }
+    }
   }
   # exon_color fills the exons when set (browser-style single colour); otherwise
-  # the gene palette colours apply.
+  # the gene palette colours apply. A matched gene_color entry wins over both
+  # exon_color and exon_color_by for that gene — it is the more specific
+  # request, and letting the blanket colour override it is why
+  # gene_color = c("Pomc" = "red") looked like it did nothing.
   gene_fill <- if (!is.null(exon_color)) {
     rep(exon_color, length(gene_model))
   } else {
     gene_cols
+  }
+  gene_override <- NULL
+  if (any(gene_matched)) {
+    gene_override <- rep(NA_character_, length(gene_model))
+    gene_override[gene_matched] <- gene_cols[gene_matched]
   }
 
   gene_layers <- layer_gene_model(gene_model,
@@ -3105,6 +3147,7 @@ panel_genes <- function(gene_model, bed_data = NULL,
     exon_color_palette = gene_palette,
     transcript_style = transcript_style,
     transcript_show = transcript_show,
+    fill_override = gene_override,
     label_headroom = label_headroom)
   for (gl in gene_layers) L[[length(L) + 1]] <- gl
 
@@ -3139,20 +3182,41 @@ panel_genes <- function(gene_model, bed_data = NULL,
     if (nrow(bed_plot) == 0) return(L)
     bed_plot$start <- bed_starts[bed_keep]
     bed_plot$end   <- bed_ends[bed_keep]
-    bed_plot$ypos <- yb + bed_data$ypos[bed_keep] * gene_h * 0.2
+    # BED rows sit ABOVE the gene row in a band of their own at the top of the
+    # panel, instead of a sliver stacked at the panel base (the old 0.2 *
+    # gene_h row pitch and 0.15 * gene_h height read as "bottom-most and too
+    # short"). The band is a fixed share of the panel so multi-row tracks stay
+    # inside it, and row pitch/height follow from it.
+    n_bed_rows <- max(bed_data$ypos[bed_keep]) + 1
+    bed_band  <- gene_h * 0.32
+    bed_pitch <- bed_band / max(n_bed_rows, 1)
+    bed_plot$ypos <- (yt - bed_band) + (bed_data$ypos[bed_keep] + 0.5) * bed_pitch
     # `gene_color` covers the BED rows too: a bedMethyl/repeat track labelled
     # "Pomc" is easy to mistake for the gene row, and the reviewer expected
-    # gene_color = c("Pomc" = "red") to recolour it (gxh 26-9-10).
+    # gene_color = c("Pomc" = "red") to recolour it (gxh 26-9-10). BED labels
+    # are frequently the gene name plus a suffix ("Pomc-LINE1"), so a label
+    # that STARTS WITH a key matches too — the old exact-only, case-sensitive
+    # match missed every such row and made gene_color look inert.
     if (!is.null(gene_color) && length(gene_color) > 0 &&
         "label" %in% names(bed_plot)) {
-      hit <- !is.na(bed_plot$label) & bed_plot$label %in% names(gene_color)
-      if (any(hit)) {
+      keys_lc <- tolower(names(gene_color))
+      lab_lc  <- tolower(ifelse(is.na(bed_plot$label), "", as.character(bed_plot$label)))
+      hit_key <- rep(NA_character_, length(lab_lc))
+      exact   <- lab_lc %in% keys_lc
+      hit_key[exact] <- lab_lc[exact]
+      rest <- which(!exact & nzchar(lab_lc))
+      for (i in rest) {
+        k <- which(startsWith(lab_lc[i], keys_lc))
+        if (length(k) > 0L) hit_key[i] <- keys_lc[k[1]]
+      }
+      keep <- which(!is.na(hit_key))
+      if (length(keep) > 0L) {
         if (!"color" %in% names(bed_plot)) bed_plot$color <- NA_character_
-        bed_plot$color[hit] <- unname(gene_color[bed_plot$label[hit]])
+        bed_plot$color[keep] <- unname(gene_color[hit_key[keep]])
       }
     }
     bed_layers <- layer_bed_annotations(bed_plot,
-      height = gene_h * 0.15,
+      height = bed_pitch * 0.55,
       show_labels = bed_label)
     for (bl in bed_layers) L[[length(L) + 1]] <- bl
   }
