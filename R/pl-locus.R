@@ -2448,11 +2448,25 @@ plot_locus <- function(
       chr_ticklabels_pos = chr_ticklabels_pos,
       base_size = 8)
     if (!is.null(p_chr)) {
-      # Match the main plot's horizontal margins so the ideogram frame and
-      # the locus panel frames share edges.
+      # The locus panel is inset by its plot margins PLUS the axis space
+      # ggplot reserves around it, so reusing only `left_margin_pt` left the
+      # ideogram bar overhanging the frames on both sides (the reviewer's
+      # screenshot: right edge aligned, left edge not). Measure the locus
+      # panel's real insets and hand them to the axis strip.
+      insets <- local({
+        grDevices::pdf(NULL)
+        on.exit(grDevices::dev.off(), add = TRUE)
+        g <- ggplot2::ggplotGrob(p)
+        w <- grid::convertWidth(g$widths, "pt", valueOnly = TRUE)
+        i <- which(g$layout$name == "panel")[1]
+        c(left = sum(w[seq_len(g$layout$l[i] - 1L)]),
+          right = sum(w) - sum(w[seq_len(g$layout$r[i])]))
+      })
+      if (!is.finite(insets[["left"]])) insets[["left"]] <- left_margin_pt
+      if (!is.finite(insets[["right"]])) insets[["right"]] <- right_margin_pt
       p_chr <- p_chr + ggplot2::theme(
-        plot.margin = ggplot2::margin(t = 4, r = right_margin_pt, b = 2,
-                                      l = left_margin_pt))
+        plot.margin = ggplot2::margin(t = 4, r = insets[["right"]], b = 2,
+                                      l = insets[["left"]]))
       p <- patchwork::wrap_plots(p_chr, p, ncol = 1,
                                  heights = c(0.55, 14))
       plot_h <- plot_h + 0.45
