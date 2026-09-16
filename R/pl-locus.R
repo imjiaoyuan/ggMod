@@ -1086,10 +1086,12 @@ plot_locus <- function(
       } else {
         smooth_data$cov <- NULL
       }
-      # Methylation fraction is definitionally 0-1; default to a fixed 0-1 axis
-      # (matches ). Auto-scaling to max(meth_frac) amplifies noise
-      # and makes low-methylation regions look highly methylated.
-      if (is.null(ylim)) ylim <- c(0, 1)
+      # Methylation fraction is definitionally 0-1, and  pins the
+      # axis at 0-1. That default hides the whole point of the panel on sparse
+      # mods and low-methylation samples: a 6mA track sitting at 0.02-0.08
+      # against a 0-1 axis is a flat line, so raising `can_thresh` moved the
+      # reads panel and left the frequency panel looking unchanged. The window
+      # now follows the data (see smooth_ymax below) unless `ylim` pins it.
     }
     if (length(cov_list) > 0L) {
       coverage_data <- do.call(rbind, cov_list)
@@ -1629,7 +1631,16 @@ plot_locus <- function(
       # Calculate smoothed meth fraction per sample
       modspace_n <- nrow(mod_map)
       sw_size <- if (is.null(smooth_window_size)) {
-        auto_smooth_window_size(modspace_n)
+        # The auto rule is written for a genomic (bp) window; mod-space sites
+        # are unevenly spaced, so hand the span in and let the helper rescale
+        # it by the call density. Without this the default over-smoothed
+        # sparse tracks relative to the pre-mod-space behaviour.
+        span <- local({
+          gp <- range(mod_map$genomic_pos)
+          if (all(is.finite(gp)) && gp[2] > gp[1]) gp[2] - gp[1] + 1L
+          else r_end - r_start + 1L
+        })
+        auto_smooth_window_size(modspace_n, span_bp = span)
       } else {
         as.integer(smooth_window_size)
       }
@@ -1994,8 +2005,11 @@ plot_locus <- function(
   smooth_ymax <- smax
   if (!is.null(smooth_data) && nrow(smooth_data) > 0 && is.null(ylim)) {
     # Data-max window: round the top up to a pretty value so the label reads
-    # as an axis bound rather than a data artefact.
-    smooth_ymax <- max(1, ceiling(smax * 10) / 10)
+    # as an axis bound rather than a data artefact. The floor is a small
+    # constant, NOT 1 — `max(1, ...)` re-pinned every track whose maximum sat
+    # below 1 back to a 0-1 axis, which is exactly the flat 6mA curve the
+    # reviewer could not move by changing thresholds.
+    smooth_ymax <- max(0.05, ceiling(smax * 10) / 10)
   }
 
   y_rawstat_base <- y_offsets[4]
