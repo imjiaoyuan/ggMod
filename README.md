@@ -50,9 +50,29 @@ BAM (MM/ML)  RNA BAM  C/T BAM  bedMethyl  modkit extract      bigWig  GTF  BED  
 
 ## Installation
 
+Install the development version from GitHub (needs a C compiler and zlib
+for the bundled backend):
+
 ```r
-devtools::install_github("imjiaoyuan/ggMod")
+# latest
+pak::pak("imjiaoyuan/ggMod")
+# or
+remotes::install_github("imjiaoyuan/ggMod")
 ```
+
+A specific release, by tag or by the archived source tarball:
+
+```r
+pak::pak("imjiaoyuan/ggMod@v0.1.0")                    # from the git tag
+install.packages(
+  "https://github.com/imjiaoyuan/ggMod/releases/download/v0.1.0/ggMod_0.1.0.tar.gz",
+  repos = NULL, type = "source"
+)
+```
+
+Every release page
+(<https://github.com/imjiaoyuan/ggMod/releases>) carries its source tarball,
+so past versions stay installable even after later refactors.
 
 Dependencies come from CRAN/Bioconductor: `ggplot2 (>= 4.0.0)`, `patchwork`,
 `Rsamtools`, `GenomicRanges`, `IRanges`, `S4Vectors`, `scales`; `testthat`
