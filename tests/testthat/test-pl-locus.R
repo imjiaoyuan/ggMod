@@ -283,7 +283,7 @@ test_that("plot_locus argument order follows the 26-9-10 revision", {
   # block; `...` stays last (and `highlight` is a deprecated formal kept
   # only because R cannot partial-match it out of `...`).
   expected_head <- c(
-    "bam_files", "gtf_file", "region", "mods", "modcalls", "meth_thresh",
+    "bam_files", "gtf_file", "region", "mods", "meth_thresh",
     "can_thresh", "mod_colors", "bam_colors", "bam_labels", "meth_ylim",
     "read_marker_size", "marker_alpha", "meth_shape", "unmeth_shape",
     "meth_fill", "unmeth_fill", "meth_color", "unmeth_color", "meth_alpha",
@@ -291,7 +291,8 @@ test_that("plot_locus argument order follows the 26-9-10 revision", {
     "show_ambiguous", "amb_color", "amb_size", "amb_alpha", "show_mod_link",
     "show_raw_stat", "show_smoothed", "show_heatmap", "meth_ht_color",
     "meth_ht_range", "show_mod_align", "show_coverage", "min_mapq",
-    "min_calls_per_read", "min_mods_frac", "max_mods_frac", "bedmethyl_files",
+    "min_calls_per_read", "min_mods_frac", "max_mods_frac", "modcalls",
+    "bedmethyl_files",
     "extract_files", "ctbam_files", "panel_ratios", "read_linewidth",
     "read_alpha", "shape", "show_gene", "smooth_window_size",
     "smooth_window_step", "smooth_func", "coverage_bams", "coverage_smooth",

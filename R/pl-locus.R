@@ -398,10 +398,10 @@
 #' @examples
 #' \dontrun{
 #' # Single sample
-#' plot_locus("test.bam", "chr8:105535000-105570000", mods = "5mC")
+#' plot_locus("test.bam", region = "chr8:105535000-105570000", mods = "5mC")
 #'
 #' # Two-sample comparison
-#' plot_locus(c("nc.bam", "ptfe.bam"), "chr8:105535000-105650000",
+#' plot_locus(c("nc.bam", "ptfe.bam"), region = "chr8:105535000-105650000",
 #'   mods = "5mC", bam_labels = c("NC", "PTFE"),
 #'   bam_colors = c("#1F77B4", "#FF7F0E")
 #' )
@@ -413,7 +413,6 @@ plot_locus <- function(
   gtf_file = NULL,
   region = NULL,
   mods = NULL,
-  modcalls = NULL,
   meth_thresh = 0.8,
   can_thresh = 0.8,
   mod_colors = NULL,
@@ -449,6 +448,7 @@ plot_locus <- function(
   min_calls_per_read = NULL,
   min_mods_frac = NULL,
   max_mods_frac = NULL,
+  modcalls = NULL,
   bedmethyl_files = NULL,
   extract_files = NULL,
   ctbam_files = NULL,

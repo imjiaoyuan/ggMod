@@ -9,7 +9,6 @@ plot_locus(
   gtf_file = NULL,
   region = NULL,
   mods = NULL,
-  modcalls = NULL,
   meth_thresh = 0.8,
   can_thresh = 0.8,
   mod_colors = NULL,
@@ -45,6 +44,7 @@ plot_locus(
   min_calls_per_read = NULL,
   min_mods_frac = NULL,
   max_mods_frac = NULL,
+  modcalls = NULL,
   bedmethyl_files = NULL,
   extract_files = NULL,
   ctbam_files = NULL,
@@ -164,15 +164,6 @@ case-insensitively against the registry, so `"6mA"`, `"6ma"`, `"m6A"`
 5hmU, 5fU, 5caU, 6mA, 8oxoG, Xao, 4mC, Inosine, pseU, 2OmeC, 2OmeA,
 2OmeG, 2OmeU; with `rna_mode = TRUE` ambiguous codes display as RNA
 names (m6A, m5C).}
-
-\item{modcalls}{Path to a `.modcalls` directory produced earlier by
-[write_modcalls()] (or the WebUI cache under `output/webui_cache/`):
-re-plot the same data without touching the BAM — the "extract once, use
-many times" path. Pass the directory itself, e.g.
-`plot_locus(modcalls = "output/locus_modcalls", "chr19:...")`; the
-chromosome is read from the region string and only that chromosome's
-`chrN.tsv.gz` is scanned.
-When set, skips BAM reading and uses tabix random access instead.}
 
 \item{meth_thresh}{Probability threshold for modified calls (0-1). Either a
 single value applied to every modification, or a named vector keyed by
@@ -296,6 +287,15 @@ pileup counts. The panel is always the bottom track of the stack.}
 \item{min_mods_frac}{Minimum fraction of modified calls per read.}
 
 \item{max_mods_frac}{Maximum fraction of modified calls per read.}
+
+\item{modcalls}{Path to a `.modcalls` directory produced earlier by
+[write_modcalls()] (or the WebUI cache under `output/webui_cache/`):
+re-plot the same data without touching the BAM — the "extract once, use
+many times" path. Pass the directory itself, e.g.
+`plot_locus(modcalls = "output/locus_modcalls", "chr19:...")`; the
+chromosome is read from the region string and only that chromosome's
+`chrN.tsv.gz` is scanned.
+When set, skips BAM reading and uses tabix random access instead.}
 
 \item{bedmethyl_files}{Optional modkit pileup `bedMethyl.gz` file(s) —
 per-position aggregate methylation (no per-read data). Each file is one
@@ -674,10 +674,10 @@ regions. Canonical marks are shown as unfilled markers by default.
 \examples{
 \dontrun{
 # Single sample
-plot_locus("test.bam", "chr8:105535000-105570000", mods = "5mC")
+plot_locus("test.bam", region = "chr8:105535000-105570000", mods = "5mC")
 
 # Two-sample comparison
-plot_locus(c("nc.bam", "ptfe.bam"), "chr8:105535000-105650000",
+plot_locus(c("nc.bam", "ptfe.bam"), region = "chr8:105535000-105650000",
   mods = "5mC", bam_labels = c("NC", "PTFE"),
   bam_colors = c("#1F77B4", "#FF7F0E")
 )
