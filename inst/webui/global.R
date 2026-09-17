@@ -980,7 +980,7 @@ run_locus <- function(s, cache) {
         modcalls = cache_dir,
         region = paste0(parsed$chrom, ":", parsed$start, "-", parsed$end),
         mods = mods,
-        labels = labels,
+        bam_labels = labels,
         gtf_file = gtf_or_null(s),
         gene_biotype = csv_or_null(s$gene_biotype),
         exclude_genes = csv_or_null(s$exclude_genes),
@@ -1002,7 +1002,7 @@ run_locus <- function(s, cache) {
         show_coverage = isTRUE(s$show_coverage),
         coverage_bams = if (isTRUE(s$show_coverage)) bams else NULL,
         ref_fasta = ref_fa, motif = motif_s, motif_size = motif_n,
-        colors = resolve_sample_colors(s)
+        bam_colors = resolve_sample_colors(s)
       )
     })
   } else {
@@ -1012,7 +1012,7 @@ run_locus <- function(s, cache) {
         bam_files = bams,
         ctbam_files = ctbam_subset(s, bams),
         region = paste0(parsed$chrom, ":", parsed$start, "-", parsed$end),
-        mods = mods, labels = labels,
+        mods = mods, bam_labels = labels,
         gtf_file = gtf_or_null(s),
         gene_biotype = csv_or_null(s$gene_biotype),
         exclude_genes = csv_or_null(s$exclude_genes),
@@ -1035,7 +1035,7 @@ run_locus <- function(s, cache) {
         coverage_bams = if (isTRUE(s$show_coverage)) bams else NULL,
         ref_fasta = ref_fa, motif = motif_s, motif_size = motif_n,
         min_mapq = s$min_mapq,
-        colors = resolve_sample_colors(s)
+        bam_colors = resolve_sample_colors(s)
       )
     })
     source_note <- "multi-sample:bam"
@@ -1474,7 +1474,7 @@ build_locus_code <- function(s) {
     if (!isTRUE(s$show_link)) "show_mod_link = FALSE",
     if (isTRUE(s$show_coverage)) "show_coverage = TRUE",
     if (!identical(s$color_preset, "default"))
-      paste0("colors = ggMod::palette_colors(", qqq(s$color_preset), ", ",
+      paste0("bam_colors = ggMod::palette_colors(", qqq(s$color_preset), ", ",
              length(s$bam_files), ")")
   )
   paste0("p <- ggMod::plot_locus(\n  ",
