@@ -62,7 +62,7 @@ save_plot(p, "locus.pdf")
 Common variations:
 
 ```r
-plot_locus(c(bam1, bam2), region, mods = "5mC", labels = c("ctl","treat"))   # multi-sample
+plot_locus(c(bam1, bam2), region = region, mods = "5mC", bam_labels = c("ctl","treat"))   # multi-sample
 plot_locus(bam, region, mods = "5mC", show_canonical = TRUE)                 # canonical marks
 plot_locus(bam, region, mods = "5mC", show_raw_stat = TRUE)                  # raw probability
 plot_locus(bam, region, mods = "5mC", coverage_bams = bam, show_coverage = TRUE)  # coverage track
