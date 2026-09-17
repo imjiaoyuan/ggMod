@@ -126,6 +126,11 @@ name is not found, the remaining transcripts are shown with a warning.}
 
 \item{gene_color}{Named vector of gene-to-color mappings.}
 
+\item{fill_override}{Optional per-gene fill colours (aligned with
+`gene_data` by position). A non-NA entry beats both `exon_color` and
+the `exon_color_by` palette for that gene — used to honour a matching
+`gene_color` key. `NULL` (default) disables the override.}
+
 \item{label_headroom}{Vertical space (in \code{gene_height} units) reserved
 above the transcript rows for the gene-name labels. Gene labels have a
 fixed physical size (mm) while rows scale with the panel, so without

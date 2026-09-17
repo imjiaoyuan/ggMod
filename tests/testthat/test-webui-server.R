@@ -11,7 +11,14 @@ testthat::skip_if_not_installed("shiny")
 # listened on the port but never came up. `runApp()` without a browser is no
 # help either, since it never creates a session at all.
 run_webui_server_body <- function() {
-  app_dir <- testthat::test_path("..", "..", "inst", "webui")
+  # The app ships inside the package (inst/webui in a source checkout,
+  # <lib>/ggMod/webui once installed — R CMD check strips inst/).
+  # system.file() resolves both, whichever copy of the package is loaded
+  # (load_all() points it at the source tree). Walking relative paths from
+  # the test file instead hardcodes one layout and fails in the other.
+  app_dir <- system.file("webui", package = "ggMod")
+  if (!nzchar(app_dir))
+    skip("installed ggMod has no webui directory")
   old_wd <- setwd(app_dir)
   old_root <- Sys.getenv("GG_MOD_WEBUI_WD", unset = NA_character_)
   # keep the app's output/ dirs out of the package source tree

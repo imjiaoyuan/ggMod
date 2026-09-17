@@ -30,6 +30,12 @@ layer_smoothed_heatmap(
 \item{low_color}{Colour for meth_frac = 0}
 
 \item{high_color}{Colour for meth_frac = 1}
+
+\item{ht_color}{Two or more colours overriding the default
+`low/mid/high` gradient of the heatmap fill.}
+
+\item{ht_range}{Authoritative `c(min, max)` fill limits; the default pins
+`c(0, 1)`.}
 }
 \value{
 A list of ggplot2 layer objects

@@ -56,6 +56,10 @@
 #'   \code{"left"}, or \code{"right"}.
 #' @param rel_text_dist Vertical offset of labels above transcript line,
 #'   as a fraction of gene_height (default 0.3).
+#' @param fill_override Optional per-gene fill colours (aligned with
+#'   `gene_data` by position). A non-NA entry beats both `exon_color` and
+#'   the `exon_color_by` palette for that gene — used to honour a matching
+#'   `gene_color` key. `NULL` (default) disables the override.
 #' @param view_start,view_end Optional panel x-bounds (genomic coordinates).
 #'   When supplied, \code{text_pos = "middle"} labels are auto-shifted inward
 #'   if the gene sits near a view edge, so the label stays inside the panel

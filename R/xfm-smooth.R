@@ -124,6 +124,10 @@ mask_meth_frac <- function(data, cutoff = 20) {
 #' Auto-calculate smooth window size from mod-space size
 #'
 #' @param modspace_n Number of unique mod-space positions
+#' @param span_bp Genomic span (bp) the window should cover; when the
+#'   mod-space track is sparser than 1 site/bp the auto window is rescaled
+#'   by the call density so it keeps covering roughly this span. `NULL`
+#'   (default) uses the raw mod-space size.
 #' @return Integer window size (always even)
 #' @export
 auto_smooth_window_size <- function(modspace_n, span_bp = NULL) {

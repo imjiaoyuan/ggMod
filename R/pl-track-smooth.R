@@ -103,6 +103,10 @@ layer_raw_probability <- function(data, low_color = "#FFFFFF",
 #' @param na_color Colour for NA/masked positions
 #' @param low_color Colour for meth_frac = 0
 #' @param high_color Colour for meth_frac = 1
+#' @param ht_color Two or more colours overriding the default
+#'   `low/mid/high` gradient of the heatmap fill.
+#' @param ht_range Authoritative `c(min, max)` fill limits; the default pins
+#'   `c(0, 1)`.
 #' @return A list of ggplot2 layer objects
 #' @export
 layer_smoothed_heatmap <- function(smooth_data, y_base, y_top,

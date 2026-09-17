@@ -8,6 +8,11 @@ auto_smooth_window_size(modspace_n, span_bp = NULL)
 }
 \arguments{
 \item{modspace_n}{Number of unique mod-space positions}
+
+\item{span_bp}{Genomic span (bp) the window should cover; when the
+mod-space track is sparser than 1 site/bp the auto window is rescaled
+by the call density so it keeps covering roughly this span. `NULL`
+(default) uses the raw mod-space size.}
 }
 \value{
 Integer window size (always even)
