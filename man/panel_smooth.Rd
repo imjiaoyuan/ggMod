@@ -22,6 +22,8 @@ panel_smooth(
   show_heatmap = FALSE,
   smooth_linewidth = 1,
   smooth_alpha = 1,
+  ht_color = NULL,
+  ht_range = NULL,
   multi_mod = FALSE,
   no_text = FALSE,
   mod_colors = MOD_COLORS,

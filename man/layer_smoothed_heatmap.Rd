@@ -11,7 +11,9 @@ layer_smoothed_heatmap(
   sample_order = NULL,
   na_color = "#E8E8E8",
   low_color = "#FFF7EC",
-  high_color = "#1A1A6B"
+  high_color = "#1A1A6B",
+  ht_color = NULL,
+  ht_range = NULL
 )
 }
 \arguments{

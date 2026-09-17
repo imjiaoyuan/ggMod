@@ -17,6 +17,7 @@ panel_coverage(
   coverage_ylim = NULL,
   coverage_linetype = "solid",
   coverage_linewidth = 0.4,
+  coverage_smooth = 3,
   no_text = FALSE,
   panel_label_size = 3.5,
   cov_colors = NULL,

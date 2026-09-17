@@ -64,8 +64,11 @@
 #'   becomes its own lane and legend entry) and the multi-mod frequency scale.
 #'   A single unnamed value colours every displayed mod; unknown names are
 #'   reported. Names are matched case-insensitively.
-#' @param colors Sample color vector (hex). Recycled if shorter than n_samples.
-#' @param labels Sample display labels. Defaults to BAM filenames.
+#' @param bam_colors Sample color vector (hex). Recycled if shorter than
+#'   n_samples. (Was `colors` before the 26-9-10 revision; the old name still
+#'   resolves through `...` with a warning.)
+#' @param bam_labels Sample display labels. Defaults to BAM filenames. (Was
+#'   `labels`; still accepted via `...` with a warning.)
 #' @param min_mapq Minimum mapping quality. Reads below this are filtered out.
 #' @param min_calls_per_read Minimum modification calls per read.
 #' @param min_mods_frac Minimum fraction of modified calls per read.
@@ -168,7 +171,7 @@
 #'   `smooth_func = "flat"` comes closest to its output.
 #' @param smooth_alpha Smoothed line transparency.
 #' @param smooth_linewidth Smoothed line width.
-#' @param ylim Frequency panel y-axis range as `c(min, max)` (like
+#' @param meth_ylim Frequency panel y-axis range as `c(min, max)` (like
 #'   `plot_bigwig`). `NULL` (default) spans 0 to the data maximum; a negative
 #'   lower bound such as `c(-0.05, 0.6)` buys headroom below the 0 line.
 #'   Values outside the range are clamped flat.
@@ -399,35 +402,36 @@
 #'
 #' # Two-sample comparison
 #' plot_locus(c("nc.bam", "ptfe.bam"), "chr8:105535000-105650000",
-#'   mods = "5mC", labels = c("NC", "PTFE"),
-#'   colors = c("#1F77B4", "#FF7F0E")
+#'   mods = "5mC", bam_labels = c("NC", "PTFE"),
+#'   bam_colors = c("#1F77B4", "#FF7F0E")
 #' )
 #' }
 #'
 #' @export
 plot_locus <- function(
   bam_files = NULL,
+  gtf_file = NULL,
   region = NULL,
-  modcalls = NULL,
-  bedmethyl_files = NULL,
-  extract_files = NULL,
-  ctbam_files = NULL,
   mods = NULL,
+  modcalls = NULL,
   meth_thresh = 0.8,
   can_thresh = 0.8,
   mod_colors = NULL,
-  panel_ratios = NULL,
-  read_linewidth = 0.7,
-  read_alpha = 0.55,
-  shape = c("circle", "triangle", "square", "diamond"),
-  colors = NULL,
-  labels = NULL,
-  ylim = NULL,
-  show_gene = TRUE,
-  gtf_file = NULL,
-  smooth_window_size = NULL,
-  smooth_window_step = 1,
-  smooth_func = c("hanning", "hamming", "bartlett", "blackman", "flat"),
+  bam_colors = NULL,
+  bam_labels = NULL,
+  meth_ylim = NULL,
+  read_marker_size = NULL,
+  marker_alpha = 1.0,
+  meth_shape = NULL,
+  unmeth_shape = NULL,
+  meth_fill = NULL,
+  unmeth_fill = NA,
+  meth_color = "#000000",
+  unmeth_color = NULL,
+  meth_alpha = NULL,
+  unmeth_alpha = 0.45,
+  meth_size = NULL,
+  unmeth_size = NULL,
   show_canonical = TRUE,
   show_ambiguous = FALSE,
   amb_color = "#999999",
@@ -437,12 +441,27 @@ plot_locus <- function(
   show_raw_stat = FALSE,
   show_smoothed = NULL,
   show_heatmap = FALSE,
-  show_mod_align = TRUE,
-  show_coverage = FALSE,
-  coverage_bams = NULL,
-  coverage_smooth = 3,
   meth_ht_color = NULL,
   meth_ht_range = NULL,
+  show_mod_align = TRUE,
+  show_coverage = FALSE,
+  min_mapq = 0L,
+  min_calls_per_read = NULL,
+  min_mods_frac = NULL,
+  max_mods_frac = NULL,
+  bedmethyl_files = NULL,
+  extract_files = NULL,
+  ctbam_files = NULL,
+  panel_ratios = NULL,
+  read_linewidth = 0.7,
+  read_alpha = 0.55,
+  shape = c("circle", "triangle", "square", "diamond"),
+  show_gene = TRUE,
+  smooth_window_size = NULL,
+  smooth_window_step = 1,
+  smooth_func = c("hanning", "hamming", "bartlett", "blackman", "flat"),
+  coverage_bams = NULL,
+  coverage_smooth = 3,
   log_coverage = FALSE,
   panel_label_size = 3.5,
   bed_file = NULL,
@@ -473,18 +492,6 @@ plot_locus <- function(
   gene_label_size = NULL,
   max_reads = NULL,
   gene_color = NULL,
-  read_marker_size = NULL,
-  marker_alpha = 1.0,
-  meth_shape = NULL,
-  unmeth_shape = NULL,
-  meth_fill = NULL,
-  unmeth_fill = NA,
-  meth_color = "#000000",
-  unmeth_color = NULL,
-  meth_alpha = NULL,
-  unmeth_alpha = 0.45,
-  meth_size = NULL,
-  unmeth_size = NULL,
   show_read_lines = TRUE,
   read_line_type = "solid",
   read_line_color = NULL,
@@ -519,10 +526,6 @@ plot_locus <- function(
   splitvar = NULL,
   variant_palette = "Set1",
   variant_size = 4,
-  min_mapq = 0L,
-  min_calls_per_read = NULL,
-  min_mods_frac = NULL,
-  max_mods_frac = NULL,
   stat_name = NULL,
   width = NULL,
   height = NULL,
@@ -589,6 +592,24 @@ plot_locus <- function(
       assign(new_name, dots_locus[[old_name]])
     dots_locus[[old_name]] <- NULL
   }
+  # colors/labels/ylim renamed in the 26-9-10 final list; they map onto
+  # local short names (the body reads `labels`/`colors`/`ylim` in ~40 places),
+  # so alias them separately from the generic loop above.
+  for (pair in list(c("colors", "bam_colors"), c("labels", "bam_labels"),
+                    c("ylim", "meth_ylim"))) {
+    if (pair[1] %in% names(dots_locus)) {
+      warning("`", pair[1], "` is deprecated; use `", pair[2], "`.",
+              call. = FALSE)
+      if (is.null(get(pair[2])))
+        assign(pair[2], dots_locus[[pair[1]]])
+      dots_locus[[pair[1]]] <- NULL
+    }
+  }
+  # The body keeps the short local names; the signature carries the
+  # 26-9-10 final-list names.
+  labels <- bam_labels
+  colors <- bam_colors
+  ylim <- meth_ylim
   # `hide_bed_label` was the inverse of the new `bed_label`
   if ("hide_bed_label" %in% names(dots_locus)) {
     warning("`hide_bed_label` is deprecated; use `bed_label` (inverted logic).",

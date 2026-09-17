@@ -18,6 +18,7 @@ panel_genes(
   gene_palette = "browser",
   gene_color = NULL,
   exon_color = NULL,
+  fill_override = NULL,
   exon_height = 0.6,
   utr_height_ratio = 0.5,
   exon_color_by = NULL,

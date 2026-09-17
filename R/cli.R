@@ -330,11 +330,11 @@ locus_specs <- function() {
       validate = function(v) all(is.finite(v) & v >= 0 & v <= 1),
       category = "Basic"
     ),
-    flag_spec("--colors", "colors", "str_list", NULL,
+    flag_spec("--bam-colors", "bam_colors", "str_list", NULL,
       "Sample colors (HEX,...)",
       category = "Basic"
     ),
-    flag_spec("--labels", "labels", "str_list", NULL,
+    flag_spec("--bam-labels", "bam_labels", "str_list", NULL,
       "Sample labels",
       category = "Basic"
     ),
@@ -359,7 +359,7 @@ locus_specs <- function() {
       validate = c("circle", "triangle", "square", "diamond"),
       category = "Basic"
     ),
-    flag_spec("--ylim", "ylim", "num_list", NULL,
+    flag_spec("--meth-ylim", "meth_ylim", "num_list", NULL,
       "Freq track y range c(min,max), e.g. -0.05,0.6",
       category = "Basic"
     ),
@@ -923,7 +923,7 @@ Examples:
       --bams test/NC.bam,test/PTFE.bam \\
       --mods 5mC --smooth-window-size 38 --smooth-func hanning \\
       --show-canonical --raw-stat \\
-      --labels 'NC,PTFE 400' --colors '#1F77B4,#FF7F0E'
+      --bam-labels 'NC,PTFE 400' --bam-colors '#1F77B4,#FF7F0E'
 
   # Gene lookup
   Rscript ggMod.R --bams test/NC.bam --gene Agrp --mods 5mC --gtf annot.gtf

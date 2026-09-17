@@ -4,7 +4,7 @@
 \alias{auto_smooth_window_size}
 \title{Auto-calculate smooth window size from mod-space size}
 \usage{
-auto_smooth_window_size(modspace_n)
+auto_smooth_window_size(modspace_n, span_bp = NULL)
 }
 \arguments{
 \item{modspace_n}{Number of unique mod-space positions}

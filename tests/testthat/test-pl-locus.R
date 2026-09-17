@@ -278,18 +278,23 @@ test_that("gene_color also recolours matching BED row labels", {
 })
 
 test_that("plot_locus argument order follows the 26-9-10 revision", {
-  # gxh 26-9-10: the reviewer asked for the parameters in the order they
-  # reviewed them; `...` stays last (and `highlight` is a deprecated formal
-  # kept only because R cannot partial-match it out of `...`).
+  # gxh 26-9-10 final list: colors/labels/ylim renamed to
+  # bam_colors/bam_labels/meth_ylim and repositioned with the mark-styling
+  # block; `...` stays last (and `highlight` is a deprecated formal kept
+  # only because R cannot partial-match it out of `...`).
   expected_head <- c(
-    "bam_files", "region", "modcalls", "bedmethyl_files", "extract_files",
-    "ctbam_files", "mods", "meth_thresh", "can_thresh", "mod_colors",
-    "panel_ratios", "read_linewidth", "read_alpha", "shape", "colors",
-    "labels", "ylim", "show_gene", "gtf_file", "smooth_window_size",
-    "smooth_window_step", "smooth_func", "show_canonical", "show_ambiguous",
-    "amb_color", "amb_size", "amb_alpha", "show_mod_link", "show_raw_stat",
-    "show_smoothed", "show_heatmap", "show_mod_align", "show_coverage",
-    "coverage_bams", "coverage_smooth", "meth_ht_color", "meth_ht_range",
+    "bam_files", "gtf_file", "region", "mods", "modcalls", "meth_thresh",
+    "can_thresh", "mod_colors", "bam_colors", "bam_labels", "meth_ylim",
+    "read_marker_size", "marker_alpha", "meth_shape", "unmeth_shape",
+    "meth_fill", "unmeth_fill", "meth_color", "unmeth_color", "meth_alpha",
+    "unmeth_alpha", "meth_size", "unmeth_size", "show_canonical",
+    "show_ambiguous", "amb_color", "amb_size", "amb_alpha", "show_mod_link",
+    "show_raw_stat", "show_smoothed", "show_heatmap", "meth_ht_color",
+    "meth_ht_range", "show_mod_align", "show_coverage", "min_mapq",
+    "min_calls_per_read", "min_mods_frac", "max_mods_frac", "bedmethyl_files",
+    "extract_files", "ctbam_files", "panel_ratios", "read_linewidth",
+    "read_alpha", "shape", "show_gene", "smooth_window_size",
+    "smooth_window_step", "smooth_func", "coverage_bams", "coverage_smooth",
     "log_coverage", "panel_label_size", "bed_file",
     "bed_label", "highlight_regions", "highlight_color", "highlight_alpha",
     "highlight", "genes", "hide_gene_labels", "exon_height",
@@ -297,11 +302,8 @@ test_that("plot_locus argument order follows the 26-9-10 revision", {
     "intron_width", "intron_color", "intron_linetype", "arrow_size",
     "arrow_color", "arrow_type", "arrow_height_ratio", "gene_label",
     "transcript_style", "transcript_show", "gene_biotype", "exclude_genes",
-    "gene_label_size", "max_reads", "gene_color", "read_marker_size",
-    "marker_alpha", "meth_shape", "unmeth_shape", "meth_fill", "unmeth_fill",
-    "meth_color", "unmeth_color", "meth_alpha", "unmeth_alpha", "meth_size",
-    "unmeth_size", "show_read_lines", "read_line_type", "read_line_color",
-    "read_newstyle"
+    "gene_label_size", "max_reads", "gene_color", "show_read_lines",
+    "read_line_type", "read_line_color", "read_newstyle"
   )
   nm <- names(formals(plot_locus))
   expect_identical(nm[seq_along(expected_head)], expected_head)
@@ -326,11 +328,11 @@ test_that("chr_axis = ideogram stacks the cytoband strip on top", {
   skip_if_not(file.exists(cb), "hg38 cytoband fixture not available")
   bam <- "../../test/human/dna_bam/MCF7_ATCC.modification_tags.caps_MM_ML.bam"
   skip_if_not(file.exists(bam), "human DNA BAM fixture not available")
-  p <- plot_locus(bam, "chr19:56172382-56187168", mods = "5mC",
+  p <- plot_locus(bam, region = "chr19:56172382-56187168", mods = "5mC",
     max_reads = 20, chr_axis = "ideogram", cytoband_file = cb)
   expect_s3_class(p, "patchwork")
   # default (no cytoband file) stays a single ggplot with a warning
-  expect_warning({ p0 <- plot_locus(bam, "chr19:56172382-56187168",
+  expect_warning({ p0 <- plot_locus(bam, region = "chr19:56172382-56187168",
     mods = "5mC", max_reads = 20, chr_axis = "ideogram") }, "cytoband_file")
   expect_s3_class(p0, "ggplot")
   expect_false(inherits(p0, "patchwork"))
@@ -391,8 +393,8 @@ test_that("phased + include_unphased keeps per-BAM metadata aligned", {
   # A partially phased BAM yields an unphased + HP1 group; is_ct/extract_files
   # must expand with them (group 2 used to read NA and fail in `if (ct_bam)`).
   expect_s3_class(
-    plot_locus(bam, "chr19:56172382-56187168", mods = "5mC", phased = TRUE,
-               include_unphased = TRUE, labels = "MCF7"),
+    plot_locus(bam, region = "chr19:56172382-56187168", mods = "5mC", phased = TRUE,
+               include_unphased = TRUE, bam_labels = "MCF7"),
     "ggplot"
   )
   g <- build_haplotype_groups(

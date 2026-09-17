@@ -33,6 +33,7 @@ layer_gene_model(
   transcript_style = c("collapse", "expand"),
   transcript_show = NULL,
   gene_color = NULL,
+  fill_override = NULL,
   label_headroom = 0
 )
 }
