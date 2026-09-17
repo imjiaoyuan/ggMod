@@ -91,48 +91,48 @@ cat("rna_region =", rna_region, "\n")
 
 # ---- Locus plots -----------------------------------------------------------
 render("locus-basic",
-  plot_locus(human_bam, human_region, mods = "5mC", labels = "MCF7",
+  plot_locus(human_bam, region = human_region, mods = "5mC", bam_labels = "MCF7",
              gtf_file = human_gtf))
 render("locus-two-samples",
-  plot_locus(c(mouse_nc, mouse_ptfe), mouse_region, mods = "5mC",
-             labels = c("NC", "PTFE_400"),
-             colors = c("#1F77B4", "#D62728")))
+  plot_locus(c(mouse_nc, mouse_ptfe), region = mouse_region, mods = "5mC",
+             bam_labels = c("NC", "PTFE_400"),
+             bam_colors = c("#1F77B4", "#D62728")))
 render("locus-canonical",
-  plot_locus(human_bam, human_region, mods = "5mC", labels = "MCF7",
+  plot_locus(human_bam, region = human_region, mods = "5mC", bam_labels = "MCF7",
              gtf_file = human_gtf, show_canonical = TRUE))
 render("locus-rawstat",
-  plot_locus(human_bam, human_region, mods = "5mC", labels = "MCF7",
+  plot_locus(human_bam, region = human_region, mods = "5mC", bam_labels = "MCF7",
              gtf_file = human_gtf, show_raw_stat = TRUE))
 render("locus-split-strand",
-  plot_locus(human_bam, human_region, mods = "5mC", labels = "MCF7",
+  plot_locus(human_bam, region = human_region, mods = "5mC", bam_labels = "MCF7",
              gtf_file = human_gtf, split_strand = TRUE))
 render("locus-heatmap",
-  plot_locus(human_bam, human_region, mods = "5mC", labels = "MCF7",
+  plot_locus(human_bam, region = human_region, mods = "5mC", bam_labels = "MCF7",
              gtf_file = human_gtf, show_heatmap = TRUE))
 render("locus-coverage",
-  plot_locus(human_bam, human_region, mods = "5mC", labels = "MCF7",
+  plot_locus(human_bam, region = human_region, mods = "5mC", bam_labels = "MCF7",
              gtf_file = human_gtf, coverage_bams = human_bam,
              show_coverage = TRUE, log_coverage = TRUE))
 render("locus-phased",
-  plot_locus(human_bam, human_region, mods = "5mC", labels = "MCF7",
+  plot_locus(human_bam, region = human_region, mods = "5mC", bam_labels = "MCF7",
              gtf_file = human_gtf, phased = TRUE))
 render("locus-motif",
-  plot_locus(human_bam, human_region, mods = "5mC", labels = "MCF7",
+  plot_locus(human_bam, region = human_region, mods = "5mC", bam_labels = "MCF7",
              gtf_file = human_gtf, ref_fasta = human_ref, motif = "CG"))
 render("locus-ct",
   plot_locus(ctbam_files = human_ct, region = gapdh_region, mods = "5mC",
-             labels = "NA12878 EM-seq", gtf_file = human_gtf))
+             bam_labels = "NA12878 EM-seq", gtf_file = human_gtf))
 render("locus-rna",
-  plot_locus(uhrr_bam, rna_region, rna_mode = TRUE, mods = "m6A",
-             labels = "UHRR", gtf_file = human_gtf))
+  plot_locus(uhrr_bam, region = rna_region, rna_mode = TRUE, mods = "m6A",
+             bam_labels = "UHRR", gtf_file = human_gtf))
 render("locus-extract",
   plot_locus(extract_files = c(ext_nc, ext_t1, ext_t2), region = sst_region,
-             mods = "5mC", labels = c("NC", "Treat1", "Treat2")))
+             mods = "5mC", bam_labels = c("NC", "Treat1", "Treat2")))
 render("locus-extract-pileup",
   plot_locus(extract_files = c(ext_nc, ext_t1, ext_t2),
              bedmethyl_files = c(pile_nc, pile_t1, pile_t2),
              region = sst_region, mods = "5mC",
-             labels = c("NC", "Treat1", "Treat2")))
+             bam_labels = c("NC", "Treat1", "Treat2")))
 
 # ---- bigWig browser --------------------------------------------------------
 render("bigwig-basic",

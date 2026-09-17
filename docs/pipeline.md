@@ -53,7 +53,7 @@ p <- plot_locus(character(0), region, modcalls = "sample.modcalls", mods = "5mC"
 `plot_locus()` renders the 6-panel per-read figure (gene model, reads with mod marks, mod-space link, raw probabilities, smoothed methylation, coverage). It returns a ggplot with `width`/`height` attributes — save with `save_plot()`.
 
 ```r
-p <- plot_locus(bam, region, mods = "5mC", gtf_file = "genes.gtf.gz")
+p <- plot_locus(bam, region = region, mods = "5mC", gtf_file = "genes.gtf.gz")
 save_plot(p, "locus.pdf")
 ```
 
@@ -66,7 +66,7 @@ plot_locus(c(bam1, bam2), region, mods = "5mC", labels = c("ctl","treat"))   # m
 plot_locus(bam, region, mods = "5mC", show_canonical = TRUE)                 # canonical marks
 plot_locus(bam, region, mods = "5mC", show_raw_stat = TRUE)                  # raw probability
 plot_locus(bam, region, mods = "5mC", coverage_bams = bam, show_coverage = TRUE)  # coverage track
-plot_locus(bam, region, mods = "5mC", gtf_file = "genes.gtf.gz", genes = "VAV1")
+plot_locus(bam, region = region, mods = "5mC", gtf_file = "genes.gtf.gz", genes = "VAV1")
 ```
 
 ![Two samples](assets/02_locus_mouse_two.webp)

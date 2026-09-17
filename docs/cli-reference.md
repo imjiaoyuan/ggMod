@@ -71,8 +71,8 @@ otherwise               → "ambiguous"  (gray dots; --no-ambiguous drops them;
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `--labels` | str_list | filename | Sample labels |
-| `--colors` | str_list | auto | Sample colours |
+| `--bam-labels` | str_list | filename | Sample labels |
+| `--bam-colors` | str_list | auto | Sample colours |
 | `--smooth-func` | str | hanning | `hanning`/`hamming`/`bartlett`/`blackman`/`flat` |
 | `--smooth-window-size` | int | auto | Smoothing window in **called sites** (mod-space positions; 2–10000). Omitted = `auto_smooth_window_size()` (0.0167 × sites + 18, forced even) |
 | `--smooth-window-step` | int | 1 | Window-centre spacing (`size/2` = 50% overlap) |
@@ -102,7 +102,7 @@ otherwise               → "ambiguous"  (gray dots; --no-ambiguous drops them;
 | `--unmeth-color` | str | — | One colour for all canonical marks |
 | `--strand-show` | str | both | `both`/`positive`/`negative` (implies `--split-strand`) |
 | `--strand-colors` | str_list | — | Strand palette for split mode |
-| `--ylim` | num_list | — | Frequency panel y range `min,max` (ticks include both endpoints; negatives buy headroom) |
+| `--meth-ylim` | num_list | — | Frequency panel y range `min,max` (ticks include both endpoints; negatives buy headroom) |
 | `--x-axis-limits` | num_list | — | Zoom x-axis to `start,end` |
 | `--x-axis-breaks` / `--x-axis-pos` | str | — / top | Tick positions / axis side |
 | `--smooth-csv` | str | — | Export the smoothed data as CSV |
@@ -153,7 +153,7 @@ Rscript ggMod.R sample.bam chr8:105535000-105650000 --mods 5mC
 # Multi-sample, canonical marks + raw probability panel
 Rscript ggMod.R ctl.bam,treat.bam chr8:105535000-105650000 \
     --mods 5mC --no-canonical --raw-stat \
-    --labels ctl,treat --colors '#1F77B4,#FF7F0E'
+    --bam-labels ctl,treat --bam-colors '#1F77B4,#FF7F0E'
 
 # Gene lookup
 Rscript ggMod.R sample.bam --gene Agrp --mods 5mC --gtf mm10.gtf

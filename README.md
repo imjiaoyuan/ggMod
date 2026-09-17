@@ -300,7 +300,7 @@ leaves under `output/webui_cache/` works the same way:
 md <- read_mod_bam(bam, "chr19", 56172382, 56187168)
 write_modcalls(md, "output/gapdh.modcalls")
 # later runs: re-plot from the extraction, no BAM needed
-plot_locus(modcalls = "output/gapdh.modcalls", "chr19:56172382-56187168")
+plot_locus(modcalls = "output/gapdh.modcalls", region = "chr19:56172382-56187168")
 ```
 
 ```text
@@ -808,7 +808,7 @@ algorithm in C (`pack.c`) so overlapping reads stack without gaps.
 ```r
 p <- plot_locus("MCF7_ATCC.modification_tags.caps_MM_ML.bam",
                 region = "chr19:56172382-56187168",
-                mods = "5mC", labels = "MCF7",
+                mods = "5mC", bam_labels = "MCF7",
                 gtf_file = "Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz")
 save_plot(p, "locus.pdf")
 ```
@@ -818,9 +818,9 @@ save_plot(p, "locus.pdf")
 Multiple samples stack in the reads panel and get one smoothed line each:
 
 ```r
-p <- plot_locus(c(mouse_nc, mouse_ptfe), "chr8:105535000-105650000",
-                mods = "5mC", labels = c("NC", "PTFE_400"),
-                colors = c("#1F77B4", "#D62728"))
+p <- plot_locus(c(mouse_nc, mouse_ptfe), region = "chr8:105535000-105650000",
+                mods = "5mC", bam_labels = c("NC", "PTFE_400"),
+                bam_colors = c("#1F77B4", "#D62728"))
 ```
 
 ![locus-two-samples](docs/assets/locus-two-samples.webp)
@@ -829,7 +829,7 @@ p <- plot_locus(c(mouse_nc, mouse_ptfe), "chr8:105535000-105650000",
 (same size as modified marks, per convention):
 
 ```r
-p <- plot_locus(bam, region, mods = "5mC", labels = "MCF7",
+p <- plot_locus(bam, region = region, mods = "5mC", bam_labels = "MCF7",
                 gtf_file = gtf, show_canonical = TRUE)
 ```
 
@@ -840,7 +840,7 @@ colour rides a blue→red probability ramp, height = the call's ML
 probability, over labelled 0–1 axis ticks):
 
 ```r
-p <- plot_locus(bam, region, mods = "5mC", labels = "MCF7",
+p <- plot_locus(bam, region = region, mods = "5mC", bam_labels = "MCF7",
                 gtf_file = gtf, show_raw_stat = TRUE)
 ```
 
@@ -850,7 +850,7 @@ p <- plot_locus(bam, region, mods = "5mC", labels = "MCF7",
 reads panel and smoothed lines both double:
 
 ```r
-p <- plot_locus(bam, region, mods = "5mC", labels = "MCF7",
+p <- plot_locus(bam, region = region, mods = "5mC", bam_labels = "MCF7",
                 gtf_file = gtf, split_strand = TRUE)
 ```
 
@@ -860,7 +860,7 @@ p <- plot_locus(bam, region, mods = "5mC", labels = "MCF7",
 heatmap instead of lines:
 
 ```r
-p <- plot_locus(bam, region, mods = "5mC", labels = "MCF7",
+p <- plot_locus(bam, region = region, mods = "5mC", bam_labels = "MCF7",
                 gtf_file = gtf, show_heatmap = TRUE)
 ```
 
@@ -871,7 +871,7 @@ defaults to the sample BAMs, so `show_coverage = TRUE` alone is enough;
 `log_coverage = TRUE` log-scales it):
 
 ```r
-p <- plot_locus(bam, region, mods = "5mC", labels = "MCF7", gtf_file = gtf,
+p <- plot_locus(bam, region = region, mods = "5mC", bam_labels = "MCF7", gtf_file = gtf,
                 coverage_bams = bam, show_coverage = TRUE, log_coverage = TRUE)
 ```
 
@@ -881,8 +881,8 @@ p <- plot_locus(bam, region, mods = "5mC", labels = "MCF7", gtf_file = gtf,
 plotting — here a dorado all-context 5mC model filtered to CpG:
 
 ```r
-p <- plot_locus(mouse_nc, "chr8:105535000-105650000", mods = "5mC",
-                labels = "NC", ref_fasta = "mm10_chr8.fa", motif = "CG")
+p <- plot_locus(mouse_nc, region = "chr8:105535000-105650000", mods = "5mC",
+                bam_labels = "NC", ref_fasta = "mm10_chr8.fa", motif = "CG")
 ```
 
 ![locus-motif](docs/assets/locus-motif.webp)
@@ -892,7 +892,7 @@ p <- plot_locus(mouse_nc, "chr8:105535000-105650000", mods = "5mC",
 `color_by_phase` control the display):
 
 ```r
-p <- plot_locus(bam, region, mods = "5mC", labels = "MCF7",
+p <- plot_locus(bam, region = region, mods = "5mC", bam_labels = "MCF7",
                 gtf_file = gtf, phased = TRUE)
 ```
 
@@ -916,12 +916,12 @@ the older separate-list call still works:
 p <- plot_locus(bam_files = c("sample1.bam", "NA12878.EMSEQ.GAPDH.bam"),
                 ctbam_files = "NA12878.EMSEQ.GAPDH.bam",
                 region = "chr12:6532000-6550000", mods = "5mC",
-                labels = c("sample1", "NA12878 EM-seq"), gtf_file = gtf)
+                bam_labels = c("sample1", "NA12878 EM-seq"), gtf_file = gtf)
 
 # the whole list is EM-seq
 p <- plot_locus(ctbam_files = "NA12878.EMSEQ.GAPDH.bam",
                 region = "chr12:6532000-6550000", mods = "5mC",
-                labels = "NA12878 EM-seq", gtf_file = gtf)
+                bam_labels = "NA12878 EM-seq", gtf_file = gtf)
 ```
 
 ![locus-ct](docs/assets/locus-ct.webp)
@@ -930,8 +930,8 @@ RNA mode (`rna_mode = TRUE`) reads via `read_rna_bam()` — m6A/m5C naming,
 exon-only filtering with a GTF:
 
 ```r
-p <- plot_locus("UHRR_barcode02_reads.bam", "chr12:6534000-6544000",
-                rna_mode = TRUE, mods = "m6A", labels = "UHRR", gtf_file = gtf)
+p <- plot_locus("UHRR_barcode02_reads.bam", region = "chr12:6534000-6544000",
+                rna_mode = TRUE, mods = "m6A", bam_labels = "UHRR", gtf_file = gtf)
 ```
 
 ![locus-rna](docs/assets/locus-rna.webp)
@@ -942,7 +942,7 @@ from `$meth`, read backbones from the true alignment spans in `$reads`:
 ```r
 p <- plot_locus(extract_files = c(ext_nc, ext_t1, ext_t2),
                 region = "chr16:23884573-23895958",
-                mods = "5mC", labels = c("NC", "Treat1", "Treat2"))
+                mods = "5mC", bam_labels = c("NC", "Treat1", "Treat2"))
 ```
 
 ![locus-extract](docs/assets/locus-extract.webp)
@@ -955,7 +955,7 @@ file is recycled):
 p <- plot_locus(extract_files = c(ext_nc, ext_t1, ext_t2),
                 bedmethyl_files = c(pile_nc, pile_t1, pile_t2),
                 region = "chr16:23884573-23895958",
-                mods = "5mC", labels = c("NC", "Treat1", "Treat2"))
+                mods = "5mC", bam_labels = c("NC", "Treat1", "Treat2"))
 ```
 
 ![locus-extract-pileup](docs/assets/locus-extract-pileup.webp)
