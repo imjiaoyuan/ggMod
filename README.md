@@ -50,17 +50,23 @@ BAM (MM/ML)  RNA BAM  C/T BAM  bedMethyl  modkit extract      bigWig  GTF  BED  
 
 ## Installation
 
-Install the development version from GitHub (needs a C compiler and zlib
-for the bundled backend):
+Install the latest tagged release (recommended):
 
 ```r
-# latest
-pak::pak("imjiaoyuan/ggMod")
+pak::pak("imjiaoyuan/ggMod@*release")
 # or
-remotes::install_github("imjiaoyuan/ggMod")
+remotes::install_github("imjiaoyuan/ggMod@*release")
 ```
 
-A specific release, by tag or by the archived source tarball:
+`@*release` resolves to the newest git tag automatically, so the command
+above keeps installing the current stable version. For the development
+version instead (latest `main`, unreleased):
+
+```r
+pak::pak("imjiaoyuan/ggMod")
+```
+
+A specific older release, by tag or by the archived source tarball:
 
 ```r
 pak::pak("imjiaoyuan/ggMod@v0.1.0")                    # from the git tag
