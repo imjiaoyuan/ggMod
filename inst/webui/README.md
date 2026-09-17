@@ -27,7 +27,7 @@ Requirements: `shiny`, `DT` (both already installed alongside the package).
 ## Layout
 
 ```
-[ GGMOD | Genome Viewer | BigWig | Multi-region | QC | Analysis |  Help Examples Session Settings | Export png ]
+[ GGMOD | Genome Viewer | BigWig | Circos | QC | Analysis |  Help Examples Session Settings | Export png ]
 [ View by (R)Region ( )Gene  [chr19:56,172,382-56,187,168] hg38  |< < > >| (+)(-) [50 kb]  Gene [..] Up/Dn [Go] Reset ]
 +----------------+----------------------------------------------------+--------------------------+
 | DATA & TRACKS  |  region · span · mode badge                        | TRACK INSPECTOR          |
@@ -40,8 +40,10 @@ Requirements: `shiny`, `DT` (both already installed alongside the package).
 ```
 
 - **Nav tabs** = modes: Genome Viewer (`plot_locus`), BigWig (`plot_bigwig`),
-  Multi-region (`run_segmeth`), QC (`read_mod_bam` + QC composites),
-  Analysis (`annotate_regions` → enrichment → optional AI report).
+  Circos (`plot_circos_bigwig`), QC (`read_mod_bam` + QC composites),
+  Analysis (`annotate_regions` → enrichment → optional AI report). The old
+  Multi-region (segmeth) tab was dropped — use `Rscript ggMod.R segmeth` for
+  interval methylation tables.
 - **Left panel**: per-track checkboxes include/exclude files and toggle plot
   panels; the track-order list drag-reorders the underlying file vectors
   (drag restricted within a group).
@@ -52,9 +54,10 @@ Requirements: `shiny`, `DT` (both already installed alongside the package).
   Appearance / Labels) with browser file-upload pairs on every path field.
 - **Figure Settings** apply to the exported file (width/height/DPI/background);
   format sits next to the Export button (png/pdf/svg).
-- **Console**: live syntax-highlighted native `ggMod::` calls (Copy / Download
+- **Console**: lives inside the center column, under the canvas (canvas
+  width) — live syntax-highlighted native `ggMod::` calls (Copy / Download
   script), package messages under Logs, inputs + file sizes + last-run info
-  under Data Summary.
+  under Data Summary; the ▾ button collapses it to its tab strip.
 
 ### Two-layer execution cache
 

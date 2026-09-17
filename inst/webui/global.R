@@ -50,10 +50,6 @@ UPLOAD_FIELDS <- list(
                       label = "Upload link file(s)"),
   up_bw_htmat  = list(text = "bw_ht_matrix", state = "ht_matrix", multiple = FALSE,
                       label = "Upload matrix"),
-  up_seg_bams  = list(text = "seg_bams",  state = "bam_files",    multiple = TRUE,
-                      label = "Upload BAM(s)"),
-  up_seg_bed   = list(text = "seg_bed",   state = "intervals_bed", multiple = FALSE,
-                      label = "Upload intervals BED"),
   up_qc_bam    = list(text = "qc_bam",    state = "qc_bam",       multiple = FALSE,
                       label = "Upload BAM (QC)"),
   up_cir_gtf   = list(text = "gtf_file",  state = "gtf_file",     multiple = FALSE,
@@ -138,12 +134,6 @@ LP_GROUPS <- list(
          fields = "gtf_file",     upload = "lp_up_cir_gtf"),
     list(title = "BED ring",     key = "bw_bed_files", always = TRUE,
          fields = "bed_files",    upload = "lp_up_cir_bed")
-  ),
-  segmeth = list(
-    list(title = "BAM samples", key = "bam_files", always = TRUE,
-         fields = "bam_files",    upload = "lp_up_seg_bams"),
-    list(title = "Intervals",   key = NULL,        always = TRUE,
-         fields = "intervals_bed", upload = "lp_up_seg_bed")
   ),
   qc = list(
     list(title = "QC figure", key = NULL, always = TRUE,
@@ -248,7 +238,6 @@ MODE_LABELS <- c(
   locus   = "Genome Viewer",
   bigwig  = "BigWig",
   circos  = "Circos",
-  segmeth = "Multi-region",
   qc      = "QC",
   enrich  = "Analysis"
 )
@@ -645,7 +634,7 @@ parse_region <- function(s) {
 #' INVALID_REGION / NO_INPUT / CONFLICT
 validate_mode_inputs <- function(mode, s) {
   # QC is genome-wide and enrich takes files, not a region;
-  # region is only required for locus/bigwig/segmeth
+  # region is only required for the genomic-window modes
   if (identical(mode, "qc") || identical(mode, "enrich")) {
     parsed <- list(ok = TRUE, chrom = NA_character_, start = NA_integer_, end = NA_integer_)
   } else {
@@ -668,8 +657,6 @@ validate_mode_inputs <- function(mode, s) {
     paths <- c(paths, paths_of(s$cir_bw_files))
     g <- effective_gtf(s); if (nzchar(g)) paths <- c(paths, g)
     paths <- c(paths, paths_of(s$bed_files))
-  } else if (mode == "segmeth") {
-    paths <- c(paths, s$bam_files, s$intervals_bed)
   } else if (mode == "qc") {
     paths <- c(paths, s$qc_bam)
   } else if (mode == "enrich") {
@@ -702,8 +689,8 @@ validate_mode_inputs <- function(mode, s) {
     }
   }
 
-  # BAM index check (locus / segmeth / qc)
-  if (mode %in% c("locus", "segmeth", "qc")) {
+  # BAM index check (locus / qc)
+  if (mode %in% c("locus", "qc")) {
     bams <- if (mode == "qc") s$qc_bam else s$bam_files
     for (b in bams) {
       ok <- file.exists(paste0(b, ".bai")) ||
@@ -854,7 +841,6 @@ run_mode <- function(mode, s, cache) {
   if (mode == "locus")    return(run_locus(s, cache))
   if (mode == "bigwig")   return(run_bigwig(s))
   if (mode == "circos")   return(run_circos(s))
-  if (mode == "segmeth")  return(run_segmeth_mode(s))
   if (mode == "qc")       return(run_qc(s))
   if (mode == "enrich")   return(run_enrich(s))
   stop("Unknown mode: ", mode)
@@ -1216,45 +1202,6 @@ run_circos <- function(s) {
     elapsed_ms = now_ms() - t0))
 }
 
-# --- SegMeth -------------------------------------------------------------
-
-run_segmeth_mode <- function(s) {
-  t0 <- now_ms()
-  v <- validate_mode_inputs("segmeth", s)
-  if (v$status != "OK") {
-    return(list(status = v$status, msg = v$msg, result = NULL,
-                elapsed_ms = now_ms() - t0))
-  }
-  mods <- if (nzchar(s$mods %||% "")) strsplit(s$mods, ",")[[1]] else NULL
-  if (length(s$bam_files) == 0) {
-    return(list(status = "NO_INPUT", msg = "[ERROR: No BAM files provided]",
-                result = NULL, elapsed_ms = now_ms() - t0))
-  }
-  chunk <- capture_msgs({
-    ggMod::run_segmeth(
-      bam_paths = s$bam_files,
-      intervals_bed = s$intervals_bed,
-      mods = mods,
-      meth_thresh = s$meth_thresh, can_thresh = s$can_thresh,
-      predict_dmr = isTRUE(s$predict_dmr),
-      dmr_minreads = s$dmr_minreads, dmr_minratio = s$dmr_minratio,
-      dmr_maxoverlap = s$dmr_maxoverlap, dmr_mindiff = s$dmr_mindiff,
-      rna_mode = isTRUE(s$rna_mode)
-    )
-  })
-  if (!chunk$ok) {
-    return(list(status = "ERROR", msg = map_error(chunk$error, "segmeth", s),
-                msgs = chunk$msgs, result = NULL, elapsed_ms = now_ms() - t0))
-  }
-  df <- chunk$value
-  return(list(status = "OK",
-    result = list(kind = "table", object = as.data.frame(df)),
-    msgs = chunk$msgs, warns = chunk$warns,
-    msg = sprintf("[OK] %d interval(s) x %d sample(s)",
-                  nrow(df), length(s$bam_files)),
-    elapsed_ms = now_ms() - t0))
-}
-
 # --- Enrich ----------------------------------------------------------------
 
 # Runs the whole post-processing chain (annotate -> feature enrichment ->
@@ -1600,26 +1547,6 @@ build_circos_code <- function(s) {
          paste(args, collapse = ",\n  "), "\n)")
 }
 
-build_segmeth_code <- function(s) {
-  mods <- if (nzchar(s$mods %||% "")) qq(s$mods) else "NULL"
-  args <- c(
-    if (length(s$bam_files) == 1) paste0("bam_paths = ", qq(s$bam_files))
-    else paste0("bam_paths = c(", paste(qq(s$bam_files), collapse = ", "), ")"),
-    paste0("intervals_bed = ", qq(s$intervals_bed)),
-    paste0("mods = ", mods),
-    paste0("meth_thresh = ", s$meth_thresh),
-    paste0("can_thresh = ", s$can_thresh),
-    if (isTRUE(s$predict_dmr)) {
-      paste0("predict_dmr = TRUE,\n  dmr_minreads = ", s$dmr_minreads,
-             ",\n  dmr_minratio = ", s$dmr_minratio,
-             ",\n  dmr_maxoverlap = ", s$dmr_maxoverlap,
-             ",\n  dmr_mindiff = ", s$dmr_mindiff)
-    }
-  )
-  paste0("res <- ggMod::run_segmeth(\n  ",
-         paste(args, collapse = ",\n  "), "\n)")
-}
-
 build_qc_code <- function(s) {
   c(
     paste0("md <- ggMod::read_mod_bam(", qq(s$qc_bam),
@@ -1667,7 +1594,6 @@ build_code <- function(mode, s) {
     "locus"   = build_locus_code(s),
     "bigwig"  = build_bigwig_code(s),
     "circos"  = build_circos_code(s),
-    "segmeth" = build_segmeth_code(s),
     "qc"      = paste(build_qc_code(s), collapse = "\n"),
     "enrich"  = build_enrich_code(s),
     "# select a mode"
@@ -1718,14 +1644,6 @@ default_state <- function() {
       ht_matrix = "", ht_color = "", ht_range = "", ht_scale = "row",
       ht_pos = "right"
     ),
-    segmeth = list(
-      bam_files = "",
-      intervals_bed = "",
-      mods = "5mC", rna_mode = FALSE,
-      meth_thresh = 0.8, can_thresh = 0.8,
-      predict_dmr = FALSE, dmr_minreads = 8L, dmr_minratio = 0.05,
-      dmr_maxoverlap = 0.15, dmr_mindiff = 0.3
-    ),
     enrich = list(
       enr_regions = "", enr_gtf = "", enr_cpg = "", enr_bg = "",
       enr_display = "features", enr_upkb = 5, enr_downkb = 1, enr_topn = 15,
@@ -1765,11 +1683,6 @@ example_state <- function(m) {
                                "HG002_barcode01.mods.m5C.bw")
     s$gtf_file <- test_fixture("human", "gtf",
                                "Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz")
-  } else if (m == "segmeth") {
-    s$bam_files <- test_fixture("human", "dna_bam",
-                                "MCF7_ATCC.modification_tags.caps_MM_ML.bam")
-    s$intervals_bed <- test_fixture("human", "bed",
-                                    "MCF7.example.segments.bed")
   } else if (m == "qc") {
     s$qc_bam <- test_fixture("human", "dna_bam",
                              "MCF7_ATCC.modification_tags.caps_MM_ML.bam")

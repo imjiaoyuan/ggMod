@@ -7,9 +7,10 @@
 # Frame (one 100vh flex column, panels scroll internally):
 #   navbar   : brand | mode tabs | Examples/Session/Settings | Export
 #   toolbar  : View by Region/Gene | region + nav buttons | gene search + Go
-#   layout   : left panel (DATA & TRACKS) | canvas | right column
-#              (TRACK INSPECTOR card + FIGURE SETTINGS card)
-#   console  : R Code / Logs / Data Summary tabs
+#   layout   : left panel (DATA & TRACKS) | canvas + console | right column
+#              (TRACK INSPECTOR card + FIGURE SETTINGS card); the console
+#              (R Code / Logs / Data Summary) sits under the canvas, inside
+#              the center column, and collapses to its tab strip
 
 # Inline SVG icon helper (stroke icons, feather-style)
 ic_svg <- function(..., size = 15, fill = "none") {
@@ -62,8 +63,8 @@ ic_script <- function() shiny::tagList(
 
 ui <- shiny::fluidPage(
   shiny::tags$head(
-    shiny::tags$link(rel = "stylesheet", type = "text/css", href = "/style.css?v=12"),
-    shiny::tags$script(src = "/app.js?v=12"),
+    shiny::tags$link(rel = "stylesheet", type = "text/css", href = "/style.css?v=13"),
+    shiny::tags$script(src = "/app.js?v=13"),
     shiny::tags$link(rel = "icon",
       href = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ctext y='20' font-size='20'%3E%F0%9F%A7%AC%3C/text%3E%3C/svg%3E")
   ),
@@ -200,18 +201,43 @@ ui <- shiny::fluidPage(
         shiny::uiOutput("track_order")
       ),
 
-      # ---- center: canvas ----
-      shiny::div(class = "center",
-        shiny::div(class = "canvas-topbar",
-          shiny::uiOutput("canvas_topbar")),
-        shiny::div(class = "banner", id = "banner",
-          shiny::uiOutput("status_banner")),
-        shiny::div(class = "canvas", id = "canvas-container",
-          shiny::uiOutput("canvas_area")),
-        shiny::div(class = "canvas-footer", id = "canvas-footer",
-          shiny::uiOutput("footer_info"))
+      # ---- center column: canvas card + console card (mockup layout) ----
+      shiny::div(class = "centercolumn",
+        shiny::div(class = "center",
+          shiny::div(class = "canvas-topbar",
+            shiny::uiOutput("canvas_topbar")),
+          shiny::div(class = "banner", id = "banner",
+            shiny::uiOutput("status_banner")),
+          shiny::div(class = "canvas", id = "canvas-container",
+            shiny::uiOutput("canvas_area")),
+          shiny::div(class = "canvas-footer", id = "canvas-footer",
+            shiny::uiOutput("footer_info"))),
+        # console sits under the canvas, canvas width (mockup); collapses to
+        # its tab strip via #console_collapse
+        shiny::div(class = "console", id = "console",
+          shiny::div(class = "console-tabs",
+            shiny::tags$button(class = "ctab active", `data-pane` = "code",
+              shiny::tagList(ic_svg(ic_script(), 13), "R Code")),
+            shiny::tags$button(class = "ctab", `data-pane` = "logs", "Logs"),
+            shiny::tags$button(class = "ctab", `data-pane` = "summary", "Data Summary"),
+            shiny::div(class = "console-actions",
+              shiny::tags$button(id = "console_collapse", class = "icon-btn",
+                                 title = "Collapse / expand console", "\u2304"),
+              shiny::actionButton("btn_copy",
+                                  shiny::tagList(ic_svg(ic_copy(), 13),
+                                                 shiny::tags$span(class = "btn-label", "Copy")),
+                                  class = "nav-ghost", title = "Copy R code to clipboard"),
+              shiny::downloadButton("btn_dl_script",
+                shiny::tagList(ic_svg(ic_script(), 13), "Download script"),
+                class = "nav-ghost", title = "Save the R code as a .R script"))),
+          shiny::div(class = "cpane active", id = "pane_code",
+            shiny::uiOutput("code_block")),
+          shiny::div(class = "cpane", id = "pane_logs",
+            shiny::uiOutput("log_pane")),
+          shiny::div(class = "cpane", id = "pane_summary",
+            shiny::uiOutput("summary_pane"))
+        )
       ),
-
       # ---- right column: inspector + figure settings ----
       shiny::div(class = "rightcol",
         shiny::div(class = "card inspector-card",
@@ -250,29 +276,6 @@ ui <- shiny::fluidPage(
                                  selected = "white", width = "90px")))
         )
       )
-    ),
-
-    # ================= console =================
-    shiny::div(class = "console",
-      shiny::div(class = "console-tabs",
-        shiny::tags$button(class = "ctab active", `data-pane` = "code",
-          shiny::tagList(ic_svg(ic_script(), 13), "R Code")),
-        shiny::tags$button(class = "ctab", `data-pane` = "logs", "Logs"),
-        shiny::tags$button(class = "ctab", `data-pane` = "summary", "Data Summary"),
-        shiny::div(class = "console-actions",
-          shiny::actionButton("btn_copy",
-                              shiny::tagList(ic_svg(ic_copy(), 13),
-                                             shiny::tags$span(class = "btn-label", "Copy")),
-                              class = "nav-ghost", title = "Copy R code to clipboard"),
-          shiny::downloadButton("btn_dl_script",
-            shiny::tagList(ic_svg(ic_script(), 13), "Download script"),
-            class = "nav-ghost", title = "Save the R code as a .R script"))),
-      shiny::div(class = "cpane active", id = "pane_code",
-        shiny::uiOutput("code_block")),
-      shiny::div(class = "cpane", id = "pane_logs",
-        shiny::uiOutput("log_pane")),
-      shiny::div(class = "cpane", id = "pane_summary",
-        shiny::uiOutput("summary_pane"))
     )
   )
 )

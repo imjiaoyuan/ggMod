@@ -61,6 +61,13 @@
       });
       return;
     }
+    // console collapse toggle: shrink to the tab strip (the canvas re-measures
+    // itself through the ResizeObserver)
+    if (e.target.closest && e.target.closest("#console_collapse")) {
+      var cons = e.target.closest(".console");
+      if (cons) cons.classList.toggle("collapsed");
+      return;
+    }
     // collapsible track groups
     var head = e.target.closest ? e.target.closest(".trk-head") : null;
     if (head) {

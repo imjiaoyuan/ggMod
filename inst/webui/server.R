@@ -3,7 +3,7 @@
 #
 # State model
 # -----------
-#   state$mode     : "locus" | "bigwig" | "segmeth" | "qc" | "enrich"
+#   state$mode     : "locus" | "bigwig" | "circos" | "qc" | "enrich"
 #   state$s        : per-mode config fallback (survives input element
 #                    re-renders on mode switch; track toggles + off-lists and
 #                    file order live here)
@@ -555,52 +555,6 @@ build_inspector <- function(mode, s) {
       ),
       ipane("labels", gene_filter_fieldset(s))
     )
-  } else if (mode == "segmeth") {
-    list(
-      ipane("data",
-        fieldset("DATA SOURCES",
-          inp_label("BAM files (comma-separated)"),
-          upload_field("up_seg_bams", "Upload BAM(s)", multiple = TRUE),
-          shiny::textInput("seg_bams", NULL,
-            value = paste(s$bam_files, collapse = ", "), width = "100%"),
-          inp_label("Intervals BED (BED3+)"),
-          upload_field("up_seg_bed", "Upload intervals BED", multiple = FALSE),
-          shiny::textInput("seg_bed", NULL, value = s$intervals_bed %||% "", width = "100%")
-        )
-      ),
-      ipane("scale",
-        fieldset("MODIFICATIONS & FILTER",
-          inp_label("Modifications"),
-          shiny::selectInput("seg_mods", NULL,
-            choices = if (isTRUE(s$rna_mode %||% d$rna_mode)) MOD_RNA else MOD_DNA,
-            selected = s$mods %||% d$mods, multiple = TRUE, width = "100%"),
-          shiny::checkboxInput("seg_rna", "RNA mode", isTRUE(s$rna_mode %||% d$rna_mode)),
-          shiny::div(class = "dual",
-            shiny::tags$span("meth",
-              shiny::numericInput("seg_meth", NULL,
-                value = s$meth_thresh %||% d$meth_thresh, min = 0, max = 1, step = 0.05,
-                width = "90px")),
-            shiny::tags$span("can",
-              shiny::numericInput("seg_can", NULL,
-                value = s$can_thresh %||% d$can_thresh, min = 0, max = 1, step = 0.05,
-                width = "90px")))
-        ),
-        fieldset("DMR DETECTION",
-          inp_label("min reads / min ratio per interval"),
-          shiny::div(class = "dual",
-            shiny::tags$span("minreads",
-              shiny::numericInput("seg_minreads", NULL,
-                value = s$dmr_minreads %||% d$dmr_minreads, min = 1, step = 1,
-                width = "90px")),
-            shiny::tags$span("minratio",
-              shiny::numericInput("seg_minratio", NULL,
-                value = s$dmr_minratio %||% d$dmr_minratio, min = 0, max = 1, step = 0.01,
-                width = "90px")))
-        )
-      ),
-      ipane("appearance", pane_hint("Segmentation results are shown as an interactive table.")),
-      ipane("labels", pane_hint("No label settings for this mode."))
-    )
   } else if (mode == "qc") {
     list(
       ipane("data",
@@ -754,7 +708,6 @@ server <- function(input, output, session) {
   shiny::observeEvent(input$btn_nav_locus,   set_mode("locus"),   ignoreNULL = TRUE)
   shiny::observeEvent(input$btn_nav_bigwig,  set_mode("bigwig"),  ignoreNULL = TRUE)
   shiny::observeEvent(input$btn_nav_circos,  set_mode("circos"),  ignoreNULL = TRUE)
-  shiny::observeEvent(input$btn_nav_segmeth, set_mode("segmeth"), ignoreNULL = TRUE)
   shiny::observeEvent(input$btn_nav_qc,      set_mode("qc"),      ignoreNULL = TRUE)
   shiny::observeEvent(input$btn_nav_enrich,  set_mode("enrich"),  ignoreNULL = TRUE)
 
@@ -1124,16 +1077,6 @@ server <- function(input, output, session) {
         trk_group("Annotation", 1,
           list(trk_row("trk_cir_gene_ring", "Gene ring", isTRUE(s$gene_ring_show)))),
         trk_group("BED ring", length(cbed), bed_rows))
-    } else if (state$mode == "segmeth") {
-      bams <- files_or_empty(s$bam_files)
-      off <- s$bam_off %||% character(0)
-      rows <- lapply(seq_along(bams), function(i) trk_row(paste0("trk_bam_", i),
-        basename(bams[i]), !basename(bams[i]) %in% off, DEFAULT_TRACK_COLORS[i]))
-      shiny::tagList(
-        trk_group("BAM samples", length(bams), rows),
-        trk_group("Intervals", length(files_or_empty(s$intervals_bed)),
-          list(file_info(s$intervals_bed, "No intervals BED \u2014 upload one"))),
-        trk_group("Options", 1, list(trk_row("trk_dmr", "Predict DMRs", s$predict_dmr))))
     } else if (state$mode == "qc") {
       shiny::tagList(
         trk_group("QC figure", 1,
@@ -1185,7 +1128,6 @@ server <- function(input, output, session) {
   bind_toggle("trk_link", "show_link", "locus")
   bind_toggle("trk_genes", "show_gene_track", "bigwig")
   bind_toggle("trk_heatmap", "heatmap", "bigwig")
-  bind_toggle("trk_dmr", "predict_dmr", "segmeth")
 
   # per-file include/exclude (checked = rendered). One observer scans the
   # current group's checkbox ids; compare-and-set prevents feedback loops.
@@ -1203,7 +1145,7 @@ server <- function(input, output, session) {
       }
     })
   }
-  bind_file_group("trk_bam_", function() files_or_empty(state$s$bam_files), "bam_off", c("locus", "segmeth"))
+  bind_file_group("trk_bam_", function() files_or_empty(state$s$bam_files), "bam_off", "locus")
   bind_file_group("trk_bw_",  function() files_or_empty(state$s$bw_files), "bw_off", "bigwig")
   bind_file_group("trk_bed_", function() files_or_empty(split_csv(state$s$bed_files %||% "")), "bed_off", "bigwig")
   bind_file_group("trk_link_", function() files_or_empty(split_csv(state$s$link_files %||% "")), "link_off", "bigwig")
@@ -1260,8 +1202,6 @@ server <- function(input, output, session) {
         ord_row(NULL, NULL, "Gene ring", FALSE),
         rows,
         lapply(cbed, function(f) ord_row("bed", basename(f), basename(f))))
-    } else if (state$mode == "segmeth") {
-      lapply(files_or_empty(s$bam_files), function(f) ord_row("bam", basename(f), basename(f)))
     } else {
       shiny::div(class = "pane-hint", "No reorderable tracks in this mode.")
     }
@@ -1273,7 +1213,7 @@ server <- function(input, output, session) {
   # into state$s first; file lists / off-lists are managed by their own
   # observers and must not be overwritten with the filtered view.
   SNAPSHOT_SKIP <- c("bam_files", "bw_files", "cir_bw_files", "bed_files",
-                     "link_files", "seg_bams", "modcalls", "region",
+                     "link_files", "modcalls", "region",
                      "gtf_file", "cytoband_file", "ht_matrix", "ref_fasta")
   snapshot_inputs <- function() {
     cfg <- tryCatch(collect_cfg(), error = function(e) NULL)
@@ -1305,7 +1245,6 @@ server <- function(input, output, session) {
   sync_files("bw_files", "bw_files", "bw_off")
   sync_files("bw_bed_files", "bed_files", "bed_off")
   sync_files("bw_link_files", "link_files", "link_off")
-  sync_files("seg_bams", "bam_files", "bam_off")
 
   # ---- per-file track settings (inspector file tabs) ----
   # One tab per bigWig writes name / colour / y window into state$s$track_cfg,
@@ -1370,8 +1309,7 @@ server <- function(input, output, session) {
     group <- r$group
     new_names <- as.character(r$files)
     spec <- switch(group,
-      bam  = if (state$mode == "locus") list("bam_files", "bam_files")
-             else list("bam_files", "seg_bams"),
+      bam  = list("bam_files", "bam_files"),
       bw   = list("bw_files", "bw_files"),
       bed  = list("bed_files", "bw_bed_files"),
       link = list("link_files", "bw_link_files"),
@@ -1532,18 +1470,6 @@ server <- function(input, output, session) {
         base_size = num("cir_base_size", s$base_size %||% 10),
         width = num("cir_width", s$width %||% 8),
         height = num("cir_height", s$height %||% 8))
-    } else if (mode == "segmeth") {
-      bam_raw <- split_csv(pick("seg_bams", paste(s$bam_files, collapse = ", ")))
-      list(region = reg,
-        bam_files = apply_track_off(bam_raw, s$bam_off),
-        intervals_bed = pick("seg_bed", s$intervals_bed %||% d$intervals_bed),
-        mods = mods_of("seg_mods", s$mods %||% d$mods),
-        rna_mode = isTRUE(pick("seg_rna", isTRUE(s$rna_mode))),
-        meth_thresh = num("seg_meth", s$meth_thresh %||% d$meth_thresh),
-        can_thresh  = num("seg_can", s$can_thresh %||% d$can_thresh),
-        predict_dmr = isTRUE(pick("trk_dmr", isTRUE(s$predict_dmr))),
-        dmr_minreads = num("seg_minreads", s$dmr_minreads %||% d$dmr_minreads),
-        dmr_minratio = num("seg_minratio", s$dmr_minratio %||% d$dmr_minratio))
     } else if (mode == "qc") {
       list(region = reg,
         qc_bam = pick("qc_bam", s$qc_bam %||% d$qc_bam),
@@ -1807,15 +1733,6 @@ server <- function(input, output, session) {
       shiny::updateTextInput(session, "bw_ht_range", value = "")
       shiny::updateSelectInput(session, "bw_ht_scale", selected = d$ht_scale)
       shiny::updateSelectInput(session, "bw_ht_pos", selected = d$ht_pos)
-    } else if (prev_mode == "segmeth") {
-      shiny::updateTextInput(session, "seg_bams", value = paste(d$bam_files, collapse = ", "))
-      shiny::updateTextInput(session, "seg_bed", value = d$intervals_bed)
-      shiny::updateSelectInput(session, "seg_mods", selected = d$mods)
-      shiny::updateCheckboxInput(session, "seg_rna", value = FALSE)
-      shiny::updateNumericInput(session, "seg_meth", value = d$meth_thresh)
-      shiny::updateNumericInput(session, "seg_can", value = d$can_thresh)
-      shiny::updateNumericInput(session, "seg_minreads", value = d$dmr_minreads)
-      shiny::updateNumericInput(session, "seg_minratio", value = d$dmr_minratio)
     } else if (prev_mode == "qc") {
       shiny::updateTextInput(session, "qc_bam", value = d$qc_bam)
       shiny::updateNumericInput(session, "qc_maxreads", value = d$max_reads)
@@ -1914,7 +1831,7 @@ server <- function(input, output, session) {
       shiny::div(class = "placeholder",
         "No figure yet — configure inputs and press Go (Ctrl+Enter).")
     } else if (identical(res$result$kind, "table")) {
-      DT::DTOutput("seg_table")
+      DT::DTOutput("result_table")
     } else if (identical(res$result$kind, "md")) {
       shiny::verbatimTextOutput("md_out", placeholder = TRUE)
     } else {
@@ -1944,7 +1861,8 @@ server <- function(input, output, session) {
     }
   }, width = function() dims()$w, height = function() dims()$h)
 
-  output$seg_table <- DT::renderDataTable({
+  # result tables (Analysis mode views; the segmeth table left with the mode)
+  output$result_table <- DT::renderDataTable({
     res <- state$plot
     if (is.null(res) || is.null(res$result)) return(data.frame())
     DT::datatable(res$result$object,
@@ -1993,7 +1911,6 @@ server <- function(input, output, session) {
       locus   = c(bam_files = "bam_files", gtf = "gtf_file"),
       bigwig  = c(bigwig = "bw_files", gtf = "gtf_file", bed = "bed_files",
                   links = "link_files", matrix = "ht_matrix"),
-      segmeth = c(bam_files = "bam_files", intervals = "intervals_bed"),
       qc      = c(bam = "qc_bam"),
       enrich  = c(regions = "enr_regions", gtf = "enr_gtf", background = "enr_bg",
                   cpg = "enr_cpg"),
@@ -2092,7 +2009,7 @@ server <- function(input, output, session) {
       shiny::tagList(
         shiny::p(shiny::strong("Genome Viewer"), " — per-read methylation from BAM (plot_locus). ",
                  shiny::strong("BigWig"), " — signal tracks with BED/links/heatmap (plot_bigwig). ",
-                 shiny::strong("Multi-region"), " — interval methylation segmentation (run_segmeth). ",
+                 shiny::strong("Circos"), " — circular multi-track overview (plot_circos_bigwig). ",
                  shiny::strong("QC"), " — modification QC composites. ",
                  shiny::strong("Analysis"), " — region annotation & enrichment."),
         shiny::p(shiny::strong("Left panel"), ": tick tracks on/off; drag the order list to reorder file-based tracks."),
@@ -2112,7 +2029,6 @@ server <- function(input, output, session) {
       footer = shiny::tagList(
         shiny::actionButton("btn_ex_locus", "Genome Viewer", class = "nav-ghost"),
         shiny::actionButton("btn_ex_bigwig", "BigWig", class = "nav-ghost"),
-        shiny::actionButton("btn_ex_segmeth", "Multi-region", class = "nav-ghost"),
         shiny::actionButton("btn_ex_qc", "QC", class = "nav-ghost"),
         shiny::actionButton("btn_ex_enrich", "Analysis", class = "nav-ghost"),
         shiny::modalButton("Close"))
@@ -2133,7 +2049,6 @@ server <- function(input, output, session) {
   }
   shiny::observeEvent(input$btn_ex_locus,   ignoreNULL = TRUE, ex_load("locus"))
   shiny::observeEvent(input$btn_ex_bigwig,  ignoreNULL = TRUE, ex_load("bigwig"))
-  shiny::observeEvent(input$btn_ex_segmeth, ignoreNULL = TRUE, ex_load("segmeth"))
   shiny::observeEvent(input$btn_ex_qc,      ignoreNULL = TRUE, ex_load("qc"))
   shiny::observeEvent(input$btn_ex_enrich,  ignoreNULL = TRUE, ex_load("enrich"))
 

@@ -140,7 +140,8 @@ if data is missing. CI (`.github/workflows/R-CMD-check.yaml`) runs the check mat
 
 ## WebUI (`inst/webui/`)
 
-Six modes (locus/bigwig/circos/segmeth/qc/enrich); the enrich mode runs the annotation/enrichment
+Five modes (locus/bigwig/circos/qc/enrich — the segmeth tab was removed; the CLI's `ggMod.R segmeth`
+covers interval tables); the enrich mode runs the annotation/enrichment
 chain and returns `kind = "table"` views or `kind = "md"` (AI report, rendered verbatim) — the
 only non-plot result kind. `ggMod::run_webui()` (in `R/cli.R`; RStudio Addins entry via
 `inst/rstudio/addins.dcf`) is the package-level launcher: port walk-forward + browser auto-open,
@@ -157,8 +158,9 @@ navbar (mode tabs + Examples/Session/Settings modals + Export), View-by-Region/G
 jump via `query_gene_coords`, span dropdown recentring), left DATA & TRACKS panel (checkbox track
 toggles, per-file include/exclude via `state$s$*_off` lists, drag-reorderable track order that
 rewrites the file vectors), center canvas, right column (4-tab Track Inspector + Figure Settings
-card that feed the export), bottom console (R Code with JS line-numbered syntax highlighting from
-the hidden `#code_raw` node / Logs / Data Summary).
+card that feed the export), and the console (R Code with JS line-numbered syntax highlighting from
+the hidden `#code_raw` node / Logs / Data Summary) nested INSIDE the center column, under the
+canvas — canvas width, collapsible to its tab strip via the `#console_collapse` button.
 
 - **Two-layer cache**: layer 1 keeps `read_mod_bam()` output in memory keyed by `data_key()` =
   (mode, bams, rna/ct, mods, thresholds, chrom), LRU-capped at 4; layer 2 writes the current
@@ -193,7 +195,8 @@ the hidden `#code_raw` node / Logs / Data Summary).
   installed package) — never resolve paths from `getwd()` in `global.R`. Everything goes through
   `launch_dir()` (env `GG_MOD_WEBUI_WD`, set by `run_webui()`; source launches keep cwd): the
   `output/webui*` dirs and the `test/`-fixture seeding of `default_state()`. The UI is one 100vh
-  flex frame (`app-root`: topbar + layout row + console) — panels scroll internally, and `app.js`
+  flex frame (`app-root`: topbar + layout row, console nested in the center column) — panels scroll
+  internally, and `app.js`
   reports the canvas element's own `clientWidth/clientHeight` as `vw_w/vw_h` so plot devices are
   sized to the visible canvas.
 
