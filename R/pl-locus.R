@@ -3092,6 +3092,25 @@ panel_genes <- function(gene_model, bed_data = NULL,
 
   gene_cols <- palette_colors(gene_palette, length(gene_model))
   gene_matched <- rep(FALSE, length(gene_model))
+  # Case-insensitive label matching for gene_color against BED row labels:
+  # exact label first, then a label that STARTS WITH the key ("Pomc-LINE1"
+  # answers to "Pomc"). Returns the matched lowercased key per row
+  # (NA = no match). The lowercased keys index a lowercased copy of
+  # gene_color — indexing the original names case-sensitively returned NA
+  # and dropped every match.
+  bed_label_keys <- function(df, keys_lc) {
+    hit <- rep(NA_character_, nrow(df))
+    if (is.null(df) || nrow(df) == 0L || !"label" %in% names(df) ||
+        length(keys_lc) == 0L) return(hit)
+    lab <- tolower(ifelse(is.na(df$label), "", as.character(df$label)))
+    exact <- lab %in% keys_lc
+    hit[exact] <- lab[exact]
+    for (i in which(!exact & nzchar(lab))) {
+      k <- which(startsWith(lab[i], keys_lc))
+      if (length(k) > 0L) hit[i] <- keys_lc[k[1]]
+    }
+    hit
+  }
   if (!is.null(gene_color) && length(gene_color) > 0) {
     # Keys match gene_name OR gene_id, case-insensitively, and a key is also
     # accepted as a PREFIX of either (a versioned id such as
@@ -3121,7 +3140,8 @@ panel_genes <- function(gene_model, bed_data = NULL,
           gene_matched[gi] <- TRUE
         }
       }
-      if (!any(gene_matched)) {
+      if (!any(gene_matched) &&
+          all(is.na(bed_label_keys(bed_data, keys_lc)))) {
         warning("gene_color: none of (", paste(names(gene_color), collapse = ", "),
                 ") match the genes drawn (",
                 paste(vapply(gene_model, function(gm)
@@ -3211,26 +3231,15 @@ panel_genes <- function(gene_model, bed_data = NULL,
     bed_plot$ypos <- (yt - bed_band) + (bed_data$ypos[bed_keep] + 0.5) * bed_pitch
     # `gene_color` covers the BED rows too: a bedMethyl/repeat track labelled
     # "Pomc" is easy to mistake for the gene row, and the reviewer expected
-    # gene_color = c("Pomc" = "red") to recolour it (gxh 26-9-10). BED labels
-    # are frequently the gene name plus a suffix ("Pomc-LINE1"), so a label
-    # that STARTS WITH a key matches too — the old exact-only, case-sensitive
-    # match missed every such row and made gene_color look inert.
+    # gene_color = c("Pomc" = "red") to recolour it (gxh 26-9-10).
     if (!is.null(gene_color) && length(gene_color) > 0 &&
         "label" %in% names(bed_plot)) {
-      keys_lc <- tolower(names(gene_color))
-      lab_lc  <- tolower(ifelse(is.na(bed_plot$label), "", as.character(bed_plot$label)))
-      hit_key <- rep(NA_character_, length(lab_lc))
-      exact   <- lab_lc %in% keys_lc
-      hit_key[exact] <- lab_lc[exact]
-      rest <- which(!exact & nzchar(lab_lc))
-      for (i in rest) {
-        k <- which(startsWith(lab_lc[i], keys_lc))
-        if (length(k) > 0L) hit_key[i] <- keys_lc[k[1]]
-      }
+      gc <- stats::setNames(unname(gene_color), tolower(names(gene_color)))
+      hit_key <- bed_label_keys(bed_plot, names(gc))
       keep <- which(!is.na(hit_key))
       if (length(keep) > 0L) {
         if (!"color" %in% names(bed_plot)) bed_plot$color <- NA_character_
-        bed_plot$color[keep] <- unname(gene_color[hit_key[keep]])
+        bed_plot$color[keep] <- unname(gc[hit_key[keep]])
       }
     }
     bed_layers <- layer_bed_annotations(bed_plot,

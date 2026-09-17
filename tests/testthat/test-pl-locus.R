@@ -80,9 +80,10 @@ test_that("BED annotation rows are drawn inside the gene panel", {
         !is.null(d$color) && any(!is.na(d$color))) d$ymin else NULL
   }))
   expect_true(length(ys) > 0)
-  # The lowest BED row must sit at the panel base (yb), not at y = 0
-  expect_gte(min(ys), 10)
-  expect_lt(min(ys), 10.5)
+  # gxh 26-9-10: BED rows sit ABOVE the gene row in a band at the top of
+  # the panel (the old assertion pinned them to the panel base yb).
+  expect_gte(min(ys), 11)
+  expect_lt(min(ys), 12)
 })
 
 test_that("show_mod_align controls the reads panel and skip_align_plot still maps", {
@@ -288,7 +289,8 @@ test_that("plot_locus argument order follows the 26-9-10 revision", {
     "smooth_window_step", "smooth_func", "show_canonical", "show_ambiguous",
     "amb_color", "amb_size", "amb_alpha", "show_mod_link", "show_raw_stat",
     "show_smoothed", "show_heatmap", "show_mod_align", "show_coverage",
-    "coverage_bams", "log_coverage", "panel_label_size", "bed_file",
+    "coverage_bams", "coverage_smooth", "meth_ht_color", "meth_ht_range",
+    "log_coverage", "panel_label_size", "bed_file",
     "bed_label", "highlight_regions", "highlight_color", "highlight_alpha",
     "highlight", "genes", "hide_gene_labels", "exon_height",
     "utr_height_ratio", "gene_palette", "exon_color", "exon_color_by",
