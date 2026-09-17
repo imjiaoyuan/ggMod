@@ -215,7 +215,7 @@ test_that("plot_locus extract input: alone and paired with bedMethyl", {
   clear_extract_cache()
 
   p <- plot_locus(extract_files = tf, region = "chr1:1000-2000",
-                  mods = "5mC", labels = "s1")
+                  mods = "5mC", bam_labels = "s1")
   expect_s3_class(p, "ggplot")
 
   # conflict with BAM-level sources

@@ -172,7 +172,7 @@ test_that("plot_locus bedMethyl multi-file comparison builds", {
   write_bedmethyl(tmp, rows)
   on.exit(unlink(tmp), add = TRUE)
 
-  p <- plot_locus(bedmethyl_files = c(tmp, tmp), labels = c("A", "B"),
+  p <- plot_locus(bedmethyl_files = c(tmp, tmp), bam_labels = c("A", "B"),
                   region = "chr1:10001-15001", mods = "5mC")
   expect_s3_class(p, "ggplot")
 })

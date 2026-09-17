@@ -79,8 +79,8 @@ test_that("plot_locus handles two samples", {
   skip_if_not(has_test_data, "Test BAM files not available")
   p <- plot_locus(c(NC_BAM, PTFE_BAM),
                    region = "chr8:105535000-105650000",
-                   mods = "5mC", labels = c("NC", "PTFE"),
-                   colors = c("#1F77B4", "#FF7F0E"))
+                   mods = "5mC", bam_labels = c("NC", "PTFE"),
+                   bam_colors = c("#1F77B4", "#FF7F0E"))
   expect_s3_class(p, "ggplot")
 })
 

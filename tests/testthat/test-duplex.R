@@ -54,7 +54,7 @@ test_that("read_mod_bam duplex filtering follows the dx tag", {
 
 test_that("plot_locus accepts duplex parameter", {
   skip_if_not(has_test_data, "Test BAM files not available")
-  p <- plot_locus(NC_BAM, "chr8:105535000-105650000", mods = "5mC",
+  p <- plot_locus(NC_BAM, region = "chr8:105535000-105650000", mods = "5mC",
                   show_gene = FALSE, duplex = "simplex")
   expect_s3_class(p, "ggplot")
 })

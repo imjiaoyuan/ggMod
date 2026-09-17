@@ -104,79 +104,79 @@ dir.create("output/zebrafish", recursive = TRUE, showWarnings = FALSE)
 # ###########################################################################
 
 ## ---- HUMAN / DNA BAM : plot_locus (broad parameter sweep) --------------------
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", labels = "MCF7"), "output/human/locus_basic.pdf")
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", bam_labels = "MCF7"), "output/human/locus_basic.pdf")
 # multi-mod single-sample: mods stack into separate lanes (one backbone block per mod)
-save_plot(plot_locus(H$bam, H_REGION, mods = c("5mC", "5hmC"), labels = "MCF7"), "output/human/locus_multimod_lanes.pdf")
+save_plot(plot_locus(H$bam, region = H_REGION, mods = c("5mC", "5hmC"), bam_labels = "MCF7"), "output/human/locus_multimod_lanes.pdf")
 # 3 mods (mouse 5mC/5hmC/6mA) — three lanes
-save_plot(plot_locus(M$nc, M_REGION, mods = c("5mC", "5hmC", "6mA"), gtf_file = M$gtf, labels = "NC"), "output/mouse/locus_multimod_3lane.pdf")
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", meth_thresh = 0.9, can_thresh = 0.95, labels = "MCF7"), "output/human/locus_thresh.pdf")
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", show_canonical = FALSE, labels = "MCF7"), "output/human/locus_no_canonical.pdf")
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", show_raw_stat = TRUE, labels = "MCF7"), "output/human/locus_raw_stat.pdf")
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", show_mod_link = FALSE, show_smoothed = FALSE, labels = "MCF7"), "output/human/locus_no_link_smooth.pdf")
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", show_heatmap = TRUE, labels = "MCF7"), "output/human/locus_heatmap.pdf")
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", panel_ratios = c(1, 4, 2, 1.5), panel_label_size = 5, labels = "MCF7"), "output/human/locus_panel_ratios.pdf")
+save_plot(plot_locus(M$nc, region = M_REGION, mods = c("5mC", "5hmC", "6mA"), gtf_file = M$gtf, bam_labels = "NC"), "output/mouse/locus_multimod_3lane.pdf")
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", meth_thresh = 0.9, can_thresh = 0.95, bam_labels = "MCF7"), "output/human/locus_thresh.pdf")
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", show_canonical = FALSE, bam_labels = "MCF7"), "output/human/locus_no_canonical.pdf")
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", show_raw_stat = TRUE, bam_labels = "MCF7"), "output/human/locus_raw_stat.pdf")
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", show_mod_link = FALSE, show_smoothed = FALSE, bam_labels = "MCF7"), "output/human/locus_no_link_smooth.pdf")
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", show_heatmap = TRUE, bam_labels = "MCF7"), "output/human/locus_heatmap.pdf")
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", panel_ratios = c(1, 4, 2, 1.5), panel_label_size = 5, bam_labels = "MCF7"), "output/human/locus_panel_ratios.pdf")
 # read + mark styling
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", shape = "triangle", read_marker_size = 1.2, marker_alpha = 0.8, labels = "MCF7"), "output/human/locus_marks_triangle.pdf")
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", meth_shape = 17, unmeth_shape = 1, meth_fill = "#D62728", unmeth_alpha = 0.5, labels = "MCF7"), "output/human/locus_mark_colors.pdf")
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", read_linewidth = 0.6, read_alpha = 0.7, read_line_type = "dotted", read_line_color = "#444444", show_read_lines = TRUE, labels = "MCF7"), "output/human/locus_read_style.pdf")
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", labels = "MCF7"), "output/human/locus_sample_box.pdf")
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", shape = "triangle", read_marker_size = 1.2, marker_alpha = 0.8, bam_labels = "MCF7"), "output/human/locus_marks_triangle.pdf")
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", meth_shape = 17, unmeth_shape = 1, meth_fill = "#D62728", unmeth_alpha = 0.5, bam_labels = "MCF7"), "output/human/locus_mark_colors.pdf")
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", read_linewidth = 0.6, read_alpha = 0.7, read_line_type = "dotted", read_line_color = "#444444", show_read_lines = TRUE, bam_labels = "MCF7"), "output/human/locus_read_style.pdf")
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", bam_labels = "MCF7"), "output/human/locus_sample_box.pdf")
 # accessible-chromatin newstyle
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", read_newstyle = TRUE, newstyle_meth_fill = "#E41A1C", newstyle_unmeth_fill = "#377EB8", newstyle_size = 2.5, newstyle_alpha = 0.9, newstyle_meth_shape = 19, newstyle_unmeth_shape = 1, labels = "MCF7"), "output/human/locus_newstyle.pdf")
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", read_newstyle = TRUE, newstyle_meth_fill = "#E41A1C", newstyle_unmeth_fill = "#377EB8", newstyle_size = 2.5, newstyle_alpha = 0.9, newstyle_meth_shape = 19, newstyle_unmeth_shape = 1, bam_labels = "MCF7"), "output/human/locus_newstyle.pdf")
 # smoothing / masking
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", smooth_func = "hanning", smooth_window_size = 300, smooth_window_step = 50, smooth_alpha = 0.8, smooth_linewidth = 1.2, labels = "MCF7"), "output/human/locus_smooth.pdf")
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", nomask = TRUE, mask_cutoff = 5, min_calls = 3, labels = "MCF7"), "output/human/locus_mask.pdf")
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", smooth_func = "hanning", smooth_window_size = 300, smooth_window_step = 50, smooth_alpha = 0.8, smooth_linewidth = 1.2, bam_labels = "MCF7"), "output/human/locus_smooth.pdf")
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", nomask = TRUE, mask_cutoff = 5, min_calls = 3, bam_labels = "MCF7"), "output/human/locus_mask.pdf")
 # gene model — the new browser-style renderer (white open chevrons on CDS, unified colour)
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", gtf_file = H$gtf, genes = H_GENE, exon_height = 0.6, utr_height_ratio = 0.4, exon_color = "#2E7D32", exon_color_by = "gene_name", intron_width = 0.5, arrow_size = 0.4, arrow_type = "open", arrow_height_ratio = 0.8, gene_palette = "Set2", gene_color = "#555555", transcript_style = "expand", gene_label = "gene_name", hide_gene_labels = FALSE, labels = "MCF7"), "output/human/locus_gene_full.pdf")
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", gtf_file = H$gtf, transcript_style = "collapse", labels = "MCF7"), "output/human/locus_gene_collapse.pdf")
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", gtf_file = H$gtf, genes = H_GENE, transcript_style = "expand", transcript_show = "GALP-201", arrow_type = "closed", arrow_color = "red", arrow_size = 1.2, labels = "MCF7"), "output/human/locus_gene_show_isoform.pdf")
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", gtf_file = H$gtf, genes = H_GENE, exon_height = 0.6, utr_height_ratio = 0.4, exon_color = "#2E7D32", exon_color_by = "gene_name", intron_width = 0.5, arrow_size = 0.4, arrow_type = "open", arrow_height_ratio = 0.8, gene_palette = "Set2", gene_color = "#555555", transcript_style = "expand", gene_label = "gene_name", hide_gene_labels = FALSE, bam_labels = "MCF7"), "output/human/locus_gene_full.pdf")
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", gtf_file = H$gtf, transcript_style = "collapse", bam_labels = "MCF7"), "output/human/locus_gene_collapse.pdf")
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", gtf_file = H$gtf, genes = H_GENE, transcript_style = "expand", transcript_show = "GALP-201", arrow_type = "closed", arrow_color = "red", arrow_size = 1.2, bam_labels = "MCF7"), "output/human/locus_gene_show_isoform.pdf")
 # highlight (character VECTOR of two regions) + x-axis zoom
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", highlight_regions = c("chr19:56178000-56180000", "chr19:56181000-56182000"), highlight_alpha = 0.25, highlight_color = "#FFC107", x_axis_limits = c(56175000, 56184000), x_axis_breaks = 6, x_axis_label = "chr19", x_axis_label_size = 9, x_axis_text_size = 7, x_axis_text_angle = 30, x_axis_pos = "bottom", labels = "MCF7"), "output/human/locus_highlight_xlim.pdf")
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", highlight_regions = c("chr19:56178000-56180000", "chr19:56181000-56182000"), highlight_alpha = 0.25, highlight_color = "#FFC107", x_axis_limits = c(56175000, 56184000), x_axis_breaks = 6, x_axis_label = "chr19", x_axis_label_size = 9, x_axis_text_size = 7, x_axis_text_angle = 30, x_axis_pos = "bottom", bam_labels = "MCF7"), "output/human/locus_highlight_xlim.pdf")
 # coverage panel (opt-in,  --plot_coverage style): one line per sample
 # variant 1: per-sample coverage from the sample BAMs themselves (no plot_coverage)
-save_plot(plot_locus(c(M$ig_nc, M$ig_t1, M$ig_t2), "chr12:3949951-3965642", mods = "5mC",
-  labels = c("NC", "Treat1", "Treat2"), colors = c("#4DAF4A", "#E41A1C", "#377EB8"),
+save_plot(plot_locus(c(M$ig_nc, M$ig_t1, M$ig_t2), region = "chr12:3949951-3965642", mods = "5mC",
+  bam_labels = c("NC", "Treat1", "Treat2"), bam_colors = c("#4DAF4A", "#E41A1C", "#377EB8"),
   gtf_file = M$gtf_full, genes = "Pomc", read_line_color = NULL,
   show_coverage = TRUE, coverage_nbins = 100), "output/mouse/interest_Pomc_coverage.pdf")
 # variant 2: single external BAM coverage (area+line), log-transformed, fixed axis + colour + palette
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", coverage_bams = H$bam, show_coverage = TRUE,
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", coverage_bams = H$bam, show_coverage = TRUE,
   log_coverage = TRUE, coverage_nbins = 200,
-  coverage_ylim = 0, labels = "MCF7"),
+  coverage_ylim = 0, bam_labels = "MCF7"),
   "output/human/locus_coverage.pdf")
 # variant 3: coverage with log scale + y-range clamp + finer bins
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", show_coverage = TRUE, log_coverage = TRUE,
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", show_coverage = TRUE, log_coverage = TRUE,
   coverage_nbins = 500, coverage_ylim = c(0, 5),
-  labels = "MCF7"), "output/human/locus_coverage_log_clamp.pdf")
+  bam_labels = "MCF7"), "output/human/locus_coverage_log_clamp.pdf")
 # BED annotation track
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", bed_file = H$bed, bed_label = TRUE, labels = "MCF7"), "output/human/locus_bed_annot.pdf")
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", bed_file = H$bed, bed_label = TRUE, bam_labels = "MCF7"), "output/human/locus_bed_annot.pdf")
 # Reference-context (motif) filtering: keep only calls whose CpG/CHG context
 # matches the reference. Also exercises the check_motif() path end to end.
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", ref_fasta = H$fa, motif = "CG", motif_size = 2, labels = "MCF7"), "output/human/locus_motif_CG.pdf")
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", ref_fasta = H$fa, motif = "CG", motif_size = 2, bam_labels = "MCF7"), "output/human/locus_motif_CG.pdf")
 # IUPAC motif filter (CHG context for 5mC)
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", ref_fasta = H$fa, motif = "CHG", labels = "MCF7"), "output/human/locus_motif_CHG.pdf")
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", ref_fasta = H$fa, motif = "CHG", bam_labels = "MCF7"), "output/human/locus_motif_CHG.pdf")
 cat(sprintf("expand_motif: DRACH -> %d literal 5-mers; resolve_motif(m6A) -> %s\n",
             length(expand_motif("DRACH")), resolve_motif("m6A")))
 # theme variants (explicit, one call each)
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", theme = "classic",  labels = "MCF7"), "output/human/locus_theme_classic.pdf")
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", theme = "bw",       labels = "MCF7"), "output/human/locus_theme_bw.pdf")
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", theme = "minimal",  labels = "MCF7"), "output/human/locus_theme_minimal.pdf")
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", theme = "dark",     labels = "MCF7"), "output/human/locus_theme_dark.pdf")
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", theme = "light",    labels = "MCF7"), "output/human/locus_theme_light.pdf")
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", theme = "void",     labels = "MCF7"), "output/human/locus_theme_void.pdf")
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", theme = "nanopre",  labels = "MCF7"), "output/human/locus_theme_nanopre.pdf")
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", theme = "track",    labels = "MCF7"), "output/human/locus_theme_track.pdf")
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", theme = "chrom",    labels = "MCF7"), "output/human/locus_theme_chrom.pdf")
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", theme = "classic",  bam_labels = "MCF7"), "output/human/locus_theme_classic.pdf")
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", theme = "bw",       bam_labels = "MCF7"), "output/human/locus_theme_bw.pdf")
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", theme = "minimal",  bam_labels = "MCF7"), "output/human/locus_theme_minimal.pdf")
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", theme = "dark",     bam_labels = "MCF7"), "output/human/locus_theme_dark.pdf")
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", theme = "light",    bam_labels = "MCF7"), "output/human/locus_theme_light.pdf")
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", theme = "void",     bam_labels = "MCF7"), "output/human/locus_theme_void.pdf")
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", theme = "nanopre",  bam_labels = "MCF7"), "output/human/locus_theme_nanopre.pdf")
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", theme = "track",    bam_labels = "MCF7"), "output/human/locus_theme_track.pdf")
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", theme = "chrom",    bam_labels = "MCF7"), "output/human/locus_theme_chrom.pdf")
 
 ## ---- smooth_window_size: prove the parameter is wired and effective ----
 ## (the dead --sliding-window-size flag was removed; the live flag is
 ##  --smooth-window-size, same semantics as its smoothwindowsize:
 ##  mod-call-space window width — larger value => smoother curve)
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", smooth_window_size = 5L, labels = "MCF7"),   "output/human/locus_smooth_w5.pdf")
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", smooth_window_size = 300L, labels = "MCF7"),  "output/human/locus_smooth_w300.pdf")
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", smooth_window_size = 5L, bam_labels = "MCF7"),   "output/human/locus_smooth_w5.pdf")
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", smooth_window_size = 300L, bam_labels = "MCF7"),  "output/human/locus_smooth_w300.pdf")
 # CLI form — exercises the --smooth-window-size flag end-to-end through ggMod_cli
 ggMod_cli(c(H$bam, H_REGION, "--mods", "5mC", "--smooth-window-size", "200", "--output", "output/human/cli_smooth_window.pdf"))
 # quantitative effect: roughness of the smoothed track must drop with a larger window
 .smooth_roughness <- function(sw) {
-  p <- plot_locus(H$bam, H_REGION, mods = "5mC", smooth_window_size = sw, output = NULL)
+  p <- plot_locus(H$bam, region = H_REGION, mods = "5mC", smooth_window_size = sw, output = NULL)
   pl <- if (inherits(p, "patchwork")) c(list(p), p$patches$plots) else list(p)
   for (g in pl) if (inherits(g, "ggplot")) for (l in g$layers) {
     d <- l$data
@@ -195,11 +195,11 @@ if (!is.na(.r300) && !is.na(.r5) && .r300 >= .r5)
 rm(.smooth_roughness, .r5, .r300)
 
 ## ---- unexercised styling/axis params (consolidated sweep) ----
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", labels = "MCF7",
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", bam_labels = "MCF7",
   gtf_file = H$gtf, genes = H_GENE, intron_color = "#888888", intron_linetype = "dashed",
   arrow_color = "#333333",
   unmeth_fill = "#1F77B4", meth_color = "#D62728", unmeth_size = 1.1,
-  ylim = c(-0.05, 0.6),
+  meth_ylim = c(-0.05, 0.6),
   highlight_regions = list(c(56178000, 56180000))),
   "output/human/locus_styling_sweep.pdf")
 
@@ -208,7 +208,7 @@ save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", labels = "MCF7",
 # (inst/extdata/variants.vcf.gz); shuffle_samples / include_unphased require an
 # HP-tagged (WhatsHap) BAM. Skip with a message if the fixtures appear later.
 if (!is.null(H$vcf) && file.exists(H$vcf)) {
-  save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", labels = "MCF7",
+  save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", bam_labels = "MCF7",
     vcf_file = H$vcf, splitvar = "rs_test", variant_palette = "Dark2",
     variant_size = 5), "output/human/locus_variants.pdf")
 } else {
@@ -216,12 +216,12 @@ if (!is.null(H$vcf) && file.exists(H$vcf)) {
 }
 
 # multi-sample (replicate the BAM as 3 virtual samples) + gene track
-save_plot(plot_locus(rep(H$bam, 3), H_REGION, mods = "5mC", labels = c("Rep1", "Rep2", "Rep3"), colors = c("#1F77B4", "#FF7F0E", "#2CA02C"), read_newstyle = TRUE, gtf_file = H$gtf), "output/human/locus_multisample.pdf")
+save_plot(plot_locus(rep(H$bam, 3), region = H_REGION, mods = "5mC", bam_labels = c("Rep1", "Rep2", "Rep3"), bam_colors = c("#1F77B4", "#FF7F0E", "#2CA02C"), read_newstyle = TRUE, gtf_file = H$gtf), "output/human/locus_multisample.pdf")
 # strand split: each sample becomes +/- virtual samples (reads + freq tracks)
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", split_strand = TRUE, labels = "MCF7"), "output/human/locus_split_strand.pdf")
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", split_strand = TRUE, bam_labels = "MCF7"), "output/human/locus_split_strand.pdf")
 # one-strand view + explicit strand palette (strand_show implies split_strand)
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", strand_show = "negative",
-  strand_colors = c("+" = "#2166AC", "-" = "#B2182B"), labels = "MCF7"),
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", strand_show = "negative",
+  strand_colors = c("+" = "#2166AC", "-" = "#B2182B"), bam_labels = "MCF7"),
   "output/human/locus_strand_show_negative.pdf")
 # per-sample VCF markers: two synthetic VCFs, one per replicated sample
 vcf_a <- tempfile(fileext = ".vcf"); vcf_b <- tempfile(fileext = ".vcf")
@@ -229,38 +229,38 @@ writeLines(c("##fileformat=VCFv4.2", "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tI
   "chr19\t56178000\tvA\tA\tG\t100\tPASS\t."), vcf_a)
 writeLines(c("##fileformat=VCFv4.2", "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO",
   "chr19\t56180000\tvB\tC\tT\t100\tPASS\t."), vcf_b)
-save_plot(plot_locus(rep(H$bam, 2), H_REGION, mods = "5mC", labels = c("Rep1", "Rep2"),
+save_plot(plot_locus(rep(H$bam, 2), region = H_REGION, mods = "5mC", bam_labels = c("Rep1", "Rep2"),
   vcf_file = c(vcf_a, vcf_b)), "output/human/locus_persample_vcf.pdf")
 # MOST COMPLETE locus: multi-sample + new the genome browser gene structure + every panel
 # (reads / mod-link / raw-prob / smoothed / coverage) + highlight + BED + newstyle
-save_plot(plot_locus(rep(H$bam, 2), H_REGION, mods = "5mC", labels = c("Rep1", "Rep2"), colors = c("#1F77B4", "#D62728"), gtf_file = H$gtf, genes = H_GENE, transcript_style = "expand", highlight_regions = "chr19:56178000-56180000", highlight_alpha = 0.25, show_raw_stat = TRUE, show_coverage = TRUE, coverage_bams = H$bam, read_newstyle = TRUE, bed_file = H$bed, bed_label = TRUE, smooth_func = "hanning", theme = "classic"), "output/human/locus_complete.pdf")
+save_plot(plot_locus(rep(H$bam, 2), region = H_REGION, mods = "5mC", bam_labels = c("Rep1", "Rep2"), bam_colors = c("#1F77B4", "#D62728"), gtf_file = H$gtf, genes = H_GENE, transcript_style = "expand", highlight_regions = "chr19:56178000-56180000", highlight_alpha = 0.25, show_raw_stat = TRUE, show_coverage = TRUE, coverage_bams = H$bam, read_newstyle = TRUE, bed_file = H$bed, bed_label = TRUE, smooth_func = "hanning", theme = "classic"), "output/human/locus_complete.pdf")
 
 ## ---- HUMAN / DNA BAM : phasing + remaining locus params ----------------------
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", phased = TRUE, color_by_hp = TRUE, color_by_phase = TRUE, phase_labels = c("H1", "H2"), phasediff = 0, ignore_ps = FALSE, include_unphased = TRUE, labels = "MCF7"), "output/human/locus_phasing.pdf")
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", min_mapq = 20, min_calls_per_read = 1, min_mods_frac = 0, max_mods_frac = 1, reads_mask = NULL, ylim = c(0, 1), show_gene = TRUE, stat_name = NULL, show_mod_align = TRUE, width = 10, height = 4, max_masked_frac = 0.5, labels = "MCF7"), "output/human/locus_misc_params.pdf")
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", smooth_csv = "output/human/locus_calls.csv", labels = "MCF7"), "output/human/locus_output_csv.pdf")
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", phased = TRUE, color_by_hp = TRUE, color_by_phase = TRUE, phase_labels = c("H1", "H2"), phasediff = 0, ignore_ps = FALSE, include_unphased = TRUE, bam_labels = "MCF7"), "output/human/locus_phasing.pdf")
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", min_mapq = 20, min_calls_per_read = 1, min_mods_frac = 0, max_mods_frac = 1, reads_mask = NULL, meth_ylim = c(0, 1), show_gene = TRUE, stat_name = NULL, show_mod_align = TRUE, width = 10, height = 4, max_masked_frac = 0.5, bam_labels = "MCF7"), "output/human/locus_misc_params.pdf")
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", smooth_csv = "output/human/locus_calls.csv", bam_labels = "MCF7"), "output/human/locus_output_csv.pdf")
 
 ## ---- remaining locus params: named/optional arguments --------------------------
 # Named input (bam_files) + ambiguous-call styling + read-cap
 save_plot(plot_locus(bam_files = H$bam, region = H_REGION, mods = "5mC",
   show_ambiguous = TRUE, amb_color = "#BDBDBD", amb_alpha = 0.6, amb_size = 0.9,
-  max_reads = 20, labels = "MCF7"), "output/human/locus_ambiguous_params.pdf")
+  max_reads = 20, bam_labels = "MCF7"), "output/human/locus_ambiguous_params.pdf")
 # exact modified-mark styling (size / alpha / canonical colour)
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC",
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC",
   meth_size = 1.4, meth_alpha = 0.7, meth_fill = "#D62728",
   unmeth_color = "#377EB8", unmeth_alpha = 0.5, marker_alpha = 0.9,
-  labels = "MCF7"), "output/human/locus_mark_size_alpha.pdf")
+  bam_labels = "MCF7"), "output/human/locus_mark_size_alpha.pdf")
 # coverage line style
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", coverage_bams = H$bam,
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", coverage_bams = H$bam,
   show_coverage = TRUE, coverage_linetype = "dashed", coverage_linewidth = 0.8,
-  coverage_nbins = 100, labels = "MCF7"), "output/human/locus_coverage_style.pdf")
+  coverage_nbins = 100, bam_labels = "MCF7"), "output/human/locus_coverage_style.pdf")
 # gene-label size override + cytoband ideogram strip on the locus plot
-save_plot(plot_locus(H$bam, H_REGION, mods = "5mC", gtf_file = H$gtf, genes = H_GENE,
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", gtf_file = H$gtf, genes = H_GENE,
   gene_label_size = 6, chr_axis = "ideogram", cytoband_file = H$cytoband,
-  chr_ticklabels_pos = "below", labels = "MCF7"), "output/human/locus_chr_axis_ideogram.pdf")
+  chr_ticklabels_pos = "below", bam_labels = "MCF7"), "output/human/locus_chr_axis_ideogram.pdf")
 # per-modification colours (registry override, multi-mod lanes below)
-save_plot(plot_locus(H$bam, H_REGION, mods = c("5mC", "5hmC"),
-  mod_colors = c("5mC" = "#E69F00", "5hmC" = "#56B4E9"), labels = "MCF7"),
+save_plot(plot_locus(H$bam, region = H_REGION, mods = c("5mC", "5hmC"),
+  mod_colors = c("5mC" = "#E69F00", "5hmC" = "#56B4E9"), bam_labels = "MCF7"),
   "output/human/locus_mod_colors.pdf")
 # `highlight` (deprecated alias of highlight_regions) is deliberately not run here
 # to keep the sweep warning-free — tests/testthat/test-pl-locus.R covers it.
@@ -269,8 +269,8 @@ save_plot(plot_locus(H$bam, H_REGION, mods = c("5mC", "5hmC"),
 # These two BAMs carry the current-spec lowercase Mm/Ml mod tags (not MM/ML),
 # exercising the tag coalescing in every read path. ATCC vs ECACC = the two
 # MCF7 sources compared over the GALP locus.
-save_plot(plot_locus(c(H2$atcc, H2$ecacc), H_REGION, mods = "5mC",
-  labels = c("ATCC", "ECACC"), colors = c("#1F77B4", "#D62728"),
+save_plot(plot_locus(c(H2$atcc, H2$ecacc), region = H_REGION, mods = "5mC",
+  bam_labels = c("ATCC", "ECACC"), bam_colors = c("#1F77B4", "#D62728"),
   gtf_file = H$gtf, genes = H_GENE, read_line_color = NULL),
   "output/human/mcf7_atcc_ecacc.pdf")
 ig_segs_h <- run_segmeth(c(H2$atcc, H2$ecacc), H$bed, mods = "5mC",
@@ -283,7 +283,7 @@ save_plot(plot_correlation(ig_segs_h, mod = "5mC", method = "pearson",
   min_calls = 1, show_values = TRUE), "output/human/mcf7_correlation.pdf")
 
 ## ---- HUMAN / DNA BAM : C/T substitution --------------------------------------
-save_plot(plot_locus(character(0), CT_REGION, ctbam_files = H$ct, labels = "NA12878"), "output/human/locus_ctbam.pdf")
+save_plot(plot_locus(character(0), region = CT_REGION, ctbam_files = H$ct, bam_labels = "NA12878"), "output/human/locus_ctbam.pdf")
 
 ## ---- HUMAN / DNA BAM : .modcalls round-trip (extract once, plot many) --------
 mc <- file.path("output/human", "MCF7.modcalls")
@@ -292,7 +292,7 @@ md <- read_mod_bam(H$bam, mods = "5mC", verbose = FALSE)
 write_modcalls(md, mc)
 write_modpos(summarize_mod_positions(md), file.path("output/human", "MCF7.modpos"))
 cat(sprintf("modcalls round-trip: %d calls\n", nrow(read_modcalls(mc, "chr19", 56172382, 56187168))))
-save_plot(plot_locus(character(0), H_REGION, modcalls = mc, mods = "5mC", gtf_file = H$gtf, labels = "MCF7"), "output/human/locus_modcalls.pdf")
+save_plot(plot_locus(character(0), region = H_REGION, modcalls = mc, mods = "5mC", gtf_file = H$gtf, bam_labels = "MCF7"), "output/human/locus_modcalls.pdf")
 
 ## ---- HUMAN / DNA BAM : run_segmeth + downstream plots ------------------------
 segs <- run_segmeth(c(H$bam, H$bam), H$bed, mods = "5mC", labels = c("S1", "S2"), verbose = FALSE)
@@ -366,14 +366,14 @@ clear_extract_cache()
 run_pipeline(H$bam, output_dir = "output/human/pipeline_out", mods = "5mC", verbose = FALSE)
 
 ## ---- HUMAN / dRNA (RNA mods: m6A/m5C/Inosine/pseU) ---------------------------
-save_plot(plot_locus(H$rna_bam, RNA_REGION, rna_mode = TRUE, mods = "m6A", gtf_file = H$gtf, genes = RNA_GENE, labels = "HG002"), "output/human/rna_locus_m6A.pdf")
+save_plot(plot_locus(H$rna_bam, region = RNA_REGION, rna_mode = TRUE, mods = "m6A", gtf_file = H$gtf, genes = RNA_GENE, bam_labels = "HG002"), "output/human/rna_locus_m6A.pdf")
 # exon-only mark filtering on/off (RNA mode + GTF)
-save_plot(plot_locus(H$rna_bam, RNA_REGION, rna_mode = TRUE, mods = "m6A", gtf_file = H$gtf, exon_filter = FALSE, labels = "HG002"), "output/human/rna_locus_exon_filter_off.pdf")
-save_plot(plot_locus(H$rna_bam, RNA_REGION, rna_mode = TRUE, mods = c("m6A", "m5C"), gtf_file = H$gtf, labels = "HG002"), "output/human/rna_locus_multi.pdf")
-save_plot(plot_locus(H$rna_bam, RNA_REGION, rna_mode = TRUE, mods = "Inosine", gtf_file = H$gtf, labels = "HG002"), "output/human/rna_locus_inosine.pdf")
-save_plot(plot_locus(H$rna_bam, RNA_REGION, rna_mode = TRUE, mods = "pseU", gtf_file = H$gtf, labels = "HG002"), "output/human/rna_locus_pseU.pdf")
-save_plot(plot_locus(bedmethyl_files = H$rna_bm, region = RNA_REGION, mods = "m6A", rna_mode = TRUE, gtf_file = H$gtf, labels = "HG002"), "output/human/rna_bedmethyl_m6A.pdf")
-save_plot(plot_locus(bedmethyl_files = H$rna_bm, region = RNA_REGION, mods = "Inosine", rna_mode = TRUE, gtf_file = H$gtf, labels = "HG002"), "output/human/rna_bedmethyl_inosine.pdf")
+save_plot(plot_locus(H$rna_bam, region = RNA_REGION, rna_mode = TRUE, mods = "m6A", gtf_file = H$gtf, exon_filter = FALSE, bam_labels = "HG002"), "output/human/rna_locus_exon_filter_off.pdf")
+save_plot(plot_locus(H$rna_bam, region = RNA_REGION, rna_mode = TRUE, mods = c("m6A", "m5C"), gtf_file = H$gtf, bam_labels = "HG002"), "output/human/rna_locus_multi.pdf")
+save_plot(plot_locus(H$rna_bam, region = RNA_REGION, rna_mode = TRUE, mods = "Inosine", gtf_file = H$gtf, bam_labels = "HG002"), "output/human/rna_locus_inosine.pdf")
+save_plot(plot_locus(H$rna_bam, region = RNA_REGION, rna_mode = TRUE, mods = "pseU", gtf_file = H$gtf, bam_labels = "HG002"), "output/human/rna_locus_pseU.pdf")
+save_plot(plot_locus(bedmethyl_files = H$rna_bm, region = RNA_REGION, mods = "m6A", rna_mode = TRUE, gtf_file = H$gtf, bam_labels = "HG002"), "output/human/rna_bedmethyl_m6A.pdf")
+save_plot(plot_locus(bedmethyl_files = H$rna_bm, region = RNA_REGION, mods = "Inosine", rna_mode = TRUE, gtf_file = H$gtf, bam_labels = "HG002"), "output/human/rna_bedmethyl_inosine.pdf")
 save_plot(plot_bigwig(H$rna_bw, region = RNA_REGION, bw_labels = "HG002 m6A", gtf_file = H$gtf, gene = RNA_GENE), "output/human/rna_bigwig_m6A.pdf")
 # chr_axis ideogram: p/q arm split with centromere tips, red window frame
 save_plot(plot_bigwig(H$rna_bw, region = RNA_REGION, bw_labels = "HG002 m6A",
@@ -389,39 +389,39 @@ save_plot(plot_circos(H$bam, H_REGION, labels = "MCF7", mods = "5mC", gene_ring_
 # ###########################################################################
 
 ## ---- MOUSE / DNA BAM : plot_locus (multi-sample Agrp) ------------------------
-save_plot(plot_locus(c(M$nc, M$ptfe), M_REGION, mods = "5mC", labels = c("NC", "PTFE_400"), colors = c("#1F77B4", "#D62728"), gtf_file = M$gtf, genes = M_GENE, highlight_regions = "chr8:105566698-105637393", highlight_alpha = 0.2, read_newstyle = TRUE), "output/mouse/locus_Agrp.pdf")
+save_plot(plot_locus(c(M$nc, M$ptfe), region = M_REGION, mods = "5mC", bam_labels = c("NC", "PTFE_400"), bam_colors = c("#1F77B4", "#D62728"), gtf_file = M$gtf, genes = M_GENE, highlight_regions = "chr8:105566698-105637393", highlight_alpha = 0.2, read_newstyle = TRUE), "output/mouse/locus_Agrp.pdf")
 # gene_biotype: drop Gm* pseudogenes, keep coding + lncRNA only
 # (unfiltered chr8 Agrp window: Atp6v0d1, Gm38250, Agrp, Gm45855, Ripor1, Mir1966, Gm5914, Gm38384, Ctcf)
-save_plot(plot_locus(M$nc, M_REGION, mods = "5mC", gtf_file = M$gtf, labels = "NC",
+save_plot(plot_locus(M$nc, region = M_REGION, mods = "5mC", gtf_file = M$gtf, bam_labels = "NC",
   gene_biotype = c("protein_coding", "lncRNA")), "output/mouse/locus_gene_biotype.pdf")
-save_plot(plot_locus(M$nc, M_REGION, mods = "5mC", gtf_file = M$gtf, labels = "NC",
+save_plot(plot_locus(M$nc, region = M_REGION, mods = "5mC", gtf_file = M$gtf, bam_labels = "NC",
   gene_biotype = "protein_coding"), "output/mouse/locus_gene_biotype_pc.pdf")
-save_plot(plot_locus(M$nc, M_REGION, mods = "5mC", ref_fasta = M$fa, motif = "CG", gtf_file = M$gtf, labels = "NC"), "output/mouse/locus_motif_CG.pdf")
+save_plot(plot_locus(M$nc, region = M_REGION, mods = "5mC", ref_fasta = M$fa, motif = "CG", gtf_file = M$gtf, bam_labels = "NC"), "output/mouse/locus_motif_CG.pdf")
 # two ways of narrowing the annotation: regex name/id exclusion and biotype keep
-save_plot(plot_locus(M$nc, M_REGION, mods = "5mC", gtf_file = M$gtf,
+save_plot(plot_locus(M$nc, region = M_REGION, mods = "5mC", gtf_file = M$gtf,
   exclude_genes = "^Gm[0-9]+$"), "output/mouse/locus_exclude_genes.pdf")
 # per-modification colours on the 5mC/5hmC/6mA lanes
-save_plot(plot_locus(M$nc, M_REGION, mods = c("5mC", "5hmC", "6mA"), gtf_file = M$gtf,
+save_plot(plot_locus(M$nc, region = M_REGION, mods = c("5mC", "5hmC", "6mA"), gtf_file = M$gtf,
   mod_colors = c("5mC" = "#E69F00", "5hmC" = "#56B4E9", "6mA" = "#0072B2"),
-  labels = "NC"), "output/mouse/locus_mod_colors_3lane.pdf")
+  bam_labels = "NC"), "output/mouse/locus_mod_colors_3lane.pdf")
 
 ## ---- MOUSE / interest-genes BAMs (NC / Treat1 / Treat2 over 26 gene loci) -----
 # The interest_genes BED + BAM trio cover the neuronal / neuropeptide gene
 # panel (Dlx1, Avp, Pomc, Npy, Th, Agrp, ...). Locus plots over a few genes
 # on different chromosomes (full mm10 GTF is tabix-indexed on first use).
-save_plot(plot_locus(c(M$ig_nc, M$ig_t1, M$ig_t2), "chr2:71523113-71538981",
-  mods = "5mC", labels = c("NC", "Treat1", "Treat2"),
-  colors = c("#4DAF4A", "#E41A1C", "#377EB8"),
+save_plot(plot_locus(c(M$ig_nc, M$ig_t1, M$ig_t2), region = "chr2:71523113-71538981",
+  mods = "5mC", bam_labels = c("NC", "Treat1", "Treat2"),
+  bam_colors = c("#4DAF4A", "#E41A1C", "#377EB8"),
   gtf_file = M$gtf_full, genes = "Dlx1", read_line_color = NULL),
   "output/mouse/interest_Dlx1.pdf")
-save_plot(plot_locus(c(M$ig_nc, M$ig_t1, M$ig_t2), "chr12:3949951-3965642",
-  mods = "5mC", labels = c("NC", "Treat1", "Treat2"),
-  colors = c("#4DAF4A", "#E41A1C", "#377EB8"),
+save_plot(plot_locus(c(M$ig_nc, M$ig_t1, M$ig_t2), region = "chr12:3949951-3965642",
+  mods = "5mC", bam_labels = c("NC", "Treat1", "Treat2"),
+  bam_colors = c("#4DAF4A", "#E41A1C", "#377EB8"),
   gtf_file = M$gtf_full, genes = "Pomc", read_line_color = NULL),
   "output/mouse/interest_Pomc.pdf")
-save_plot(plot_locus(c(M$ig_nc, M$ig_t1, M$ig_t2), "chr7:142887752-142936128",
-  mods = "5mC", labels = c("NC", "Treat1", "Treat2"),
-  colors = c("#4DAF4A", "#E41A1C", "#377EB8"),
+save_plot(plot_locus(c(M$ig_nc, M$ig_t1, M$ig_t2), region = "chr7:142887752-142936128",
+  mods = "5mC", bam_labels = c("NC", "Treat1", "Treat2"),
+  bam_colors = c("#4DAF4A", "#E41A1C", "#377EB8"),
   gtf_file = M$gtf_full, genes = "Th", read_line_color = NULL),
   "output/mouse/interest_Th.pdf")
 # Aggregate methylation over all 26 interest-gene intervals
@@ -541,31 +541,31 @@ save_plot(plot_circos_bigwig(c(M$chrm_gatc_f, M$chrm_gatc_r),
   bw_label_pos = "radial"), "output/mouse/circos_bigwig_gatc_bed.pdf")
 
 ## ---- MOUSE / bedMethyl (modkit pileup; NC/Treat1/Treat2 over Sox17) ----------
-save_plot(plot_locus(bedmethyl_files = M$bm_nc, region = BM_REGION, mods = "5mC", gtf_file = M$gtf1, labels = "NC"), "output/mouse/bedmethyl_single.pdf")
-save_plot(plot_locus(bedmethyl_files = c(M$bm_nc, M$bm_t1), region = BM_REGION, mods = "5mC", labels = c("NC", "Treat1"), gtf_file = M$gtf1), "output/mouse/bedmethyl_two.pdf")
-save_plot(plot_locus(bedmethyl_files = M$bm_nc, region = BM_REGION, mods = "5mC", smooth_window_size = 50, ylim = c(0, 1), gtf_file = M$gtf1, labels = "NC"), "output/mouse/bedmethyl_bin50.pdf")
+save_plot(plot_locus(bedmethyl_files = M$bm_nc, region = BM_REGION, mods = "5mC", gtf_file = M$gtf1, bam_labels = "NC"), "output/mouse/bedmethyl_single.pdf")
+save_plot(plot_locus(bedmethyl_files = c(M$bm_nc, M$bm_t1), region = BM_REGION, mods = "5mC", bam_labels = c("NC", "Treat1"), gtf_file = M$gtf1), "output/mouse/bedmethyl_two.pdf")
+save_plot(plot_locus(bedmethyl_files = M$bm_nc, region = BM_REGION, mods = "5mC", smooth_window_size = 50, meth_ylim = c(0, 1), gtf_file = M$gtf1, bam_labels = "NC"), "output/mouse/bedmethyl_bin50.pdf")
 # bedMethyl + per-sample coverage (derived from pileup counts; multi-file gives one line per sample)
 if (file.exists(M$bm_t1))
   save_plot(plot_locus(bedmethyl_files = c(M$bm_nc, M$bm_t1), region = BM_REGION, mods = "5mC",
-    labels = c("NC", "Treat1"), gtf_file = M$gtf1, show_coverage = TRUE),
+    bam_labels = c("NC", "Treat1"), gtf_file = M$gtf1, show_coverage = TRUE),
     "output/mouse/bedmethyl_coverage.pdf")
 if (file.exists(M$bm_t2))
-  save_plot(plot_locus(bedmethyl_files = c(M$bm_nc, M$bm_t1, M$bm_t2), region = BM_REGION, mods = "5mC", labels = c("NC", "T1", "T2"), gtf_file = M$gtf1), "output/mouse/bedmethyl_three.pdf")
+  save_plot(plot_locus(bedmethyl_files = c(M$bm_nc, M$bm_t1, M$bm_t2), region = BM_REGION, mods = "5mC", bam_labels = c("NC", "T1", "T2"), gtf_file = M$gtf1), "output/mouse/bedmethyl_three.pdf")
 
 ## ---- MOUSE / modkit extract calls (per-read text source; Sst locus) ----------
 # alone: a complete read-level source — reads panel + per-read smooth/coverage
 if (file.exists(M$ex_nc)) {
   save_plot(plot_locus(extract_files = M$ex_nc, region = EX_REGION, mods = "5mC",
-    gtf_file = M$gtf, labels = "NC"), "output/mouse/extract_alone.pdf")
+    gtf_file = M$gtf, bam_labels = "NC"), "output/mouse/extract_alone.pdf")
   # 3 mods stack into per-mod lanes; coverage derives from extract read spans
   save_plot(plot_locus(extract_files = M$ex_nc, region = EX_REGION,
-    mods = c("5mC", "5hmC", "6mA"), gtf_file = M$gtf, labels = "NC",
+    mods = c("5mC", "5hmC", "6mA"), gtf_file = M$gtf, bam_labels = "NC",
     show_coverage = TRUE), "output/mouse/extract_multimod_lanes.pdf")
   save_plot(plot_locus(extract_files = M$ex_nc, region = EX_REGION, mods = "5mC",
-    meth_thresh = 0.9, can_thresh = 0.95, gtf_file = M$gtf, labels = "NC"),
+    meth_thresh = 0.9, can_thresh = 0.95, gtf_file = M$gtf, bam_labels = "NC"),
     "output/mouse/extract_thresh.pdf")
   save_plot(plot_locus(extract_files = M$ex_nc, region = EX_REGION, mods = "5mC",
-    show_heatmap = TRUE, gtf_file = M$gtf, labels = "NC"),
+    show_heatmap = TRUE, gtf_file = M$gtf, bam_labels = "NC"),
     "output/mouse/extract_heatmap.pdf")
 }
 # paired with bedMethyl: reads panel from extract, aggregate smooth/coverage
@@ -573,11 +573,11 @@ if (file.exists(M$ex_nc)) {
 if (file.exists(M$ex_nc) && file.exists(M$ex_t1))
   save_plot(plot_locus(bedmethyl_files = c(M$bm2_nc, M$bm2_t1),
     extract_files = c(M$ex_nc, M$ex_t1), region = EX_REGION, mods = "5mC",
-    labels = c("NC", "Treat1"), gtf_file = M$gtf, show_coverage = TRUE),
+    bam_labels = c("NC", "Treat1"), gtf_file = M$gtf, show_coverage = TRUE),
     "output/mouse/bedmethyl_extract_paired.pdf")
 if (file.exists(M$ex_nc))
   save_plot(plot_locus(extract_files = M$ex_nc, region = EX_REGION, mods = "6mA",
-    gtf_file = M$gtf, labels = "NC"), "output/mouse/extract_6ma.pdf")
+    gtf_file = M$gtf, bam_labels = "NC"), "output/mouse/extract_6ma.pdf")
 
 ## ---- MOUSE / BED track + link track -----------------------------------------
 save_plot(plot_bed(c(M$bed1, M$bed2), bed_labels = c("RS2 peaks", "RS4 peaks"),
@@ -611,8 +611,8 @@ cat("calculate_bam_coverage:", length(calculate_bam_coverage(M$nc, "chr8", 10553
 ## ---- duplex dx tag (dorado) + csi index verification ------------------------
 # All reads in the NC BAM carry dx:i:0 (simplex), so "simplex" keeps everything
 # and "duplex" keeps none — proving the filter follows the tag.
-save_plot(plot_locus(M$nc, M_REGION, mods = "5mC", duplex = "simplex",
-  gtf_file = M$gtf, labels = "NC"), "output/mouse/locus_duplex_simplex.pdf")
+save_plot(plot_locus(M$nc, region = M_REGION, mods = "5mC", duplex = "simplex",
+  gtf_file = M$gtf, bam_labels = "NC"), "output/mouse/locus_duplex_simplex.pdf")
 cat("duplex filter:", nrow(read_mod_bam(M$nc, chroms = "chr8", max_reads = 200,
   mods = "5mC", duplex = "simplex", verbose = FALSE)), "simplex rows /",
   nrow(read_mod_bam(M$nc, chroms = "chr8", max_reads = 200, mods = "5mC",

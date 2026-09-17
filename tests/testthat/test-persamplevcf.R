@@ -27,8 +27,8 @@ test_that("plot_locus accepts one VCF per bam sample", {
   v1 <- .mk_vcf(c(105540000L, 105545000L))
   v2 <- .mk_vcf(c(105550000L))
   expect_message(
-    p <- plot_locus(c(NC_BAM, NC_BAM), "chr8:105535000-105650000",
-      mods = "5mC", labels = c("S1", "S2"), show_gene = FALSE,
+    p <- plot_locus(c(NC_BAM, NC_BAM), region = "chr8:105535000-105650000",
+      mods = "5mC", bam_labels = c("S1", "S2"), show_gene = FALSE,
       vcf_file = c(v1, v2)),
     "VCF")
   expect_s3_class(p, "ggplot")
@@ -39,8 +39,8 @@ test_that("plot_locus rejects mismatched vcf_file length", {
   skip_if_not(has_test_data, "Test BAM files not available")
   v1 <- .mk_vcf(c(105540000L))
   expect_error(
-    plot_locus(c(NC_BAM, NC_BAM), "chr8:105535000-105650000",
-      mods = "5mC", labels = c("S1", "S2"), show_gene = FALSE,
+    plot_locus(c(NC_BAM, NC_BAM), region = "chr8:105535000-105650000",
+      mods = "5mC", bam_labels = c("S1", "S2"), show_gene = FALSE,
       vcf_file = c(v1, v1, v1)),
     "n_samples")
   unlink(v1)
@@ -50,8 +50,8 @@ test_that("plot_locus single VCF still applies to all samples", {
   skip_if_not(has_test_data, "Test BAM files not available")
   v1 <- .mk_vcf(c(105540000L))
   expect_message(
-    p <- plot_locus(c(NC_BAM, NC_BAM), "chr8:105535000-105650000",
-      mods = "5mC", labels = c("S1", "S2"), show_gene = FALSE,
+    p <- plot_locus(c(NC_BAM, NC_BAM), region = "chr8:105535000-105650000",
+      mods = "5mC", bam_labels = c("S1", "S2"), show_gene = FALSE,
       vcf_file = v1),
     "VCF")
   expect_s3_class(p, "ggplot")
@@ -63,8 +63,8 @@ test_that("splitvar with multiple VCFs errors clearly", {
   v1 <- .mk_vcf(c(105540000L))
   v2 <- .mk_vcf(c(105540000L))
   expect_error(
-    plot_locus(c(NC_BAM, NC_BAM), "chr8:105535000-105650000",
-      mods = "5mC", labels = c("S1", "S2"), show_gene = FALSE,
+    plot_locus(c(NC_BAM, NC_BAM), region = "chr8:105535000-105650000",
+      mods = "5mC", bam_labels = c("S1", "S2"), show_gene = FALSE,
       vcf_file = c(v1, v2), splitvar = "v1"),
     "single")
   unlink(c(v1, v2))
