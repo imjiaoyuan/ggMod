@@ -568,12 +568,10 @@ normalize_ylim_windows <- function(ylim, bw_labels, what = "ylim") {
 #'   \code{heights_by_type}) instead of an assembled plot. Used by
 #'   \code{\link{plot_bigwig_grid}} to recompose regions into a flat design
 #'   matrix for cross-region alignment.
-#' @param ... Deprecated aliases (\code{sample_order}, \code{bed_color},
-#'   \code{chrom}/{\code{start}}/{\code{end}}, the pre-rename
-#'   \code{label_pos}/{\code{label_color}}/{\code{label_pos_ratio}},
+#' @param ... Deprecated aliases (\code{sample_order}, \code{bed_color}, the
+#'   pre-rename \code{label_pos}/{\code{label_color}}/{\code{label_pos_ratio}},
 #'   \code{track_space}, \code{heatmap}/{\code{heatmap_low}}/{\code{heatmap_high}},
-#'   \code{ticklabels_pos}, \code{gene_label_size}) for backward
-#'   compatibility.
+#'   \code{ticklabels_pos}) for backward compatibility.
 #'
 #' @return A ggplot2 object assembled by \code{patchwork}, with attributes
 #'   \code{width} and \code{height}.
@@ -732,21 +730,9 @@ plot_bigwig <- function(bw_files,
       warning("`ticklabels_pos` is deprecated; use `chr_ticklabels_pos`.")
       chr_ticklabels_pos <- dots$ticklabels_pos
     }
-    if (!is.null(dots$gene_label_size)) {
-      warning("`gene_label_size` is removed; gene labels auto-fit to the ",
-              "panel (font scales with `base_size`).")
-    }
-    # chrom/start/end folded into region
-    if (!is.null(dots$chrom) && !is.null(dots$start) && !is.null(dots$end) &&
-        is.null(region)) {
-      warning("`chrom`/`start`/`end` are removed; pass `region = ",
-              "\"chr:start-end\"` instead.", call. = FALSE)
-      region <- sprintf("%s:%s-%s", dots$chrom, dots$start, dots$end)
-    }
     known <- c("sample_order", "bed_color", "label_pos", "label_color",
                "label_pos_ratio", "track_space", "heatmap", "heatmap_low",
-               "heatmap_high", "ticklabels_pos", "gene_label_size",
-               "chrom", "start", "end")
+               "heatmap_high", "ticklabels_pos")
     unknown <- setdiff(names(dots), known)
     if (length(unknown) > 0L) {
       warning("Ignoring unknown plot_bigwig argument(s): ",

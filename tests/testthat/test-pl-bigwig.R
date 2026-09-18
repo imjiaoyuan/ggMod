@@ -361,7 +361,7 @@ test_that("motif strand split yields two rows and two colours", {
   expect_equal(td2$y_max, 1.2)
 })
 
-test_that("renamed/removed plot_bigwig params redirect with a warning", {
+test_that("renamed plot_bigwig params redirect with a warning", {
   fx <- bigwig_bedlink_fixtures()
   skip_if(is.null(fx), "bigwig/bed test data not available")
   expect_warning(
@@ -370,13 +370,19 @@ test_that("renamed/removed plot_bigwig params redirect with a warning", {
                 track_space = 0.4, ticklabels_pos = "above",
                 heatmap = TRUE, heatmap_low = "#FFF", heatmap_high = "#000"),
     "deprecated")
-  # chrom/start/end fold into region
+  # chrom/start/end are gone: the fold into `region` was dropped, so they now
+  # surface as unknown arguments rather than building a region behind our back
   parts <- strsplit(fx$region, ":")[[1]]
   coords <- as.integer(strsplit(parts[2], "-")[[1]])
+  expect_error(
+    suppressWarnings(
+      plot_bigwig(fx$bw[1], chrom = parts[1], start = coords[1],
+                  end = coords[2], show_gene_track = FALSE)),
+    "Region")
   expect_warning(
-    plot_bigwig(fx$bw[1], chrom = parts[1], start = coords[1],
-                end = coords[2], show_gene_track = FALSE),
-    "chrom")
+    plot_bigwig(fx$bw[1], region = fx$region, show_gene_track = FALSE,
+                chrom = parts[1], start = coords[1], end = coords[2]),
+    "unknown")
   # missing window errors
   expect_error(plot_bigwig(fx$bw[1], show_gene_track = FALSE), "Region")
 })

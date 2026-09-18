@@ -466,12 +466,10 @@ component panels (a list with \code{signal}, \code{gene}, \code{bed},
 \code{\link{plot_bigwig_grid}} to recompose regions into a flat design
 matrix for cross-region alignment.}
 
-\item{...}{Deprecated aliases (\code{sample_order}, \code{bed_color},
-\code{chrom}/{\code{start}}/{\code{end}}, the pre-rename
-\code{label_pos}/{\code{label_color}}/{\code{label_pos_ratio}},
+\item{...}{Deprecated aliases (\code{sample_order}, \code{bed_color}, the
+pre-rename \code{label_pos}/{\code{label_color}}/{\code{label_pos_ratio}},
 \code{track_space}, \code{heatmap}/{\code{heatmap_low}}/{\code{heatmap_high}},
-\code{ticklabels_pos}, \code{gene_label_size}) for backward
-compatibility.}
+\code{ticklabels_pos}) for backward compatibility.}
 }
 \value{
 A ggplot2 object assembled by \code{patchwork}, with attributes

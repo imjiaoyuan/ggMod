@@ -1262,7 +1262,7 @@ p <- plot_bigwig(mouse_bw, region = "chr8:105535000-105650000",
 | Argument | Default | Meaning / implementation |
 |---|---|---|
 | `bw_files` | — | bigWig paths, one track each |
-| `chrom/start/end` or `region` | `NULL` | Region as parts or `"chr:start-end"`; positional string wins |
+| `region` | `NULL` | The window as a `"chr:start-end"` string (the old `chrom`/`start`/`end` triple is gone; positional string wins) |
 | `gene` + `gtf_file` | `NULL` | Resolve region by gene name (`gtf_tag`); `upstream`/`downstream` extend it (ignored when a region is given) |
 | `bw_labels`, `bw_colors` | basenames, Set1 | Track labels/fills |
 | `bw_order` | `NULL` | Signal-track display order by label (top to bottom) |

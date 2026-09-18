@@ -133,13 +133,13 @@ test_that("plot_bigwig wires the chr panel with guards", {
     "H3K4me3.mP.rep1.rep2.merge.sort.bigwig")
   skip_if(!file.exists(bw), "mouse bigwig fixture missing")
 
-  # legacy arrow style: warns, falls back to the plain (no) axis
-  expect_warning(
-    panels <- plot_bigwig(bw, region = "chr8:46000000-46100000",
-                          chr_axis = "arrow", show_gene_track = FALSE,
-                          .return_panels = TRUE),
-    "removed")
-  expect_null(panels$chr)
+  # the legacy "arrow" style is gone from the parameter, not just deprecated:
+  # match.arg() rejects it instead of silently drawing a plain axis
+  expect_error(
+    plot_bigwig(bw, region = "chr8:46000000-46100000",
+                chr_axis = "arrow", show_gene_track = FALSE,
+                .return_panels = TRUE),
+    "should be one of")
 
   # ideogram without cytoband_file warns and draws no strip
   expect_warning(
