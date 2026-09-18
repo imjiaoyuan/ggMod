@@ -2243,7 +2243,7 @@ plot_locus <- function(
         # Auto marker size scales with read-panel density: fixed-mm dots over
         # rows that compress as total_rows grows merge into colour bands once
         # the dot outgrows its row (~sqrt keeps the shrink gentle; floor 0.5).
-        base <- if (n_samples == 1) 2.0 else 1.5
+        base <- if (n_samples == 1) 1.7 else 1.3
         min(base, max(0.5, base * sqrt(120 / max(total_rows, 120))))
       }, read_marker_alpha = read_marker_alpha,
       shape_family = read_marker_shape, meth_shape = meth_shape, unmeth_shape = unmeth_shape,
