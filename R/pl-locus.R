@@ -82,6 +82,8 @@
 #' @param ambig_color Color for ambiguous marks.
 #' @param ambig_size Point size for ambiguous marks (`NULL` = canonical size).
 #' @param ambig_alpha Transparency for ambiguous marks.
+#' @param ambig_shape Point shape for ambiguous marks (name or pch 0-25;
+#'   `NULL` = 19, the solid circle the panel drew before this became settable).
 #' @param read_linewidth Read backbone line width.
 #' @param read_line_alpha Read backbone transparency.
 #' @param read_line_type Read backbone line type: `"solid"`, `"dashed"`,
@@ -244,6 +246,9 @@
 #' @param exon_color_by Column whose values map to per-gene / per-transcript
 #'   colours: `"gene_name"`, `"gene_id"`, or `"transcript_name"`
 #'   (transcript-level only in expand mode).
+#' @param exon_color_palette Palette name for the `exon_color_by` colour map
+#'   (`NULL` = follow `gene_palette`, the locus default; `"Set2"` etc. are
+#'   palette names from `palette_colors()`).
 #' @param intron_width Intron line width.
 #' @param intron_color Intron line colour (`NULL` = inherit exon fill).
 #' @param intron_linetype Intron line style (`"solid"`, `"dashed"`, etc.).

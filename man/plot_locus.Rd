@@ -255,6 +255,9 @@ single colour makes every sample's canonical marks identical.}
 gray dots in the reads panel (default FALSE). Display-only: ambiguous
 calls never enter smoothed statistics, mod-space layout, or masking.}
 
+\item{ambig_shape}{Point shape for ambiguous marks (name or pch 0-25;
+`NULL` = 19, the solid circle the panel drew before this became settable).}
+
 \item{ambig_size}{Point size for ambiguous marks (`NULL` = canonical size).}
 
 \item{ambig_color}{Color for ambiguous marks.}
@@ -518,6 +521,10 @@ fills all exons (browser-style single colour). No outline is drawn.}
 \item{exon_color_by}{Column whose values map to per-gene / per-transcript
 colours: `"gene_name"`, `"gene_id"`, or `"transcript_name"`
 (transcript-level only in expand mode).}
+
+\item{exon_color_palette}{Palette name for the `exon_color_by` colour map
+(`NULL` = follow `gene_palette`, the locus default; `"Set2"` etc. are
+palette names from `palette_colors()`).}
 
 \item{intron_width}{Intron line width.}
 

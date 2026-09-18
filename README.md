@@ -1029,7 +1029,7 @@ plots). `region = "chr:start-end"` (1-based, inclusive).
 | `unmeth_color` | `NULL` | Single colour for all canonical marks (overrides the per-sample edge colour) |
 | `reads_mask` | `NULL` | Comma intervals `"start-end,..."` to grey out |
 | `read_newstyle` | `FALSE` | Accessible two-colour mode (magenta/blue, colour-blind safe) |
-| `newstyle_mark_size`, `newstyle_mark_alpha`, `newstyle_*_fill`, `newstyle_*_shape` | see signature | Colours/shapes/size for newstyle mode |
+| `newstyle_mark_size`, `newstyle_mark_alpha`, `newstyle_meth_fill`, `newstyle_unmeth_fill`, `newstyle_meth_shape`, `newstyle_unmeth_shape` | see signature | Mark size/transparency, per-class fills and exact pch overrides for `read_newstyle` mode (the shapes otherwise follow `read_marker_shape`) |
 
 Sample labels are not drawn: the `sample_box`/`sample_label_*` arguments are
 gone (26-9-10), and the sample legend under the figure carries the names.
@@ -1040,6 +1040,7 @@ gone (26-9-10), and the sample legend under the figure carries the names.
 |---|---|---|
 | `show_meth_smooth` | `TRUE` | Draw the smoothed fraction panel |
 | `show_meth_heatmap` | `FALSE` | Tile heatmap instead of lines |
+| `meth_ht_color`, `meth_ht_range` | `NULL`, `c(0, 1)` | Heatmap ramp colours and the value range it spans; `meth_ht_range = c(0, 0.2)` is the fix for a low-methylation track whose differences the default 0–1 range flattens away |
 | `smooth_window_size` | `NULL` (auto) | Main smoothing-strength knob: window in mod-space positions (bp bin width on the bedMethyl path); `NULL` = `auto_smooth_window_size()` = `0.0167 * sites + 18` (forced even), the same auto rule  uses, so the window is a fixed fraction of the called sites rather than a fixed genomic span; smoothing skips when the window reaches the data length. Jittery curve: double this first; sparse mods (6mA) want 200-500, dense CpG tracks ~30-60 |
 | `smooth_window_step` | `1` | Spacing of window centres (point density only, never smoothing strength); `size/2` = 50% overlap, `size` = non-overlapping |
 | `smooth_func` | `"hanning"` | Kernel convolved over the per-window `mod/(mod+can)` fractions: `hamming`/`bartlett`/`blackman`/`flat` (moving average, closest to its single-stage equal-weight average) |
@@ -1062,6 +1063,7 @@ gone (26-9-10), and the sample legend under the figure carries the names.
 | `show_coverage` | `FALSE` | Opt in to the coverage panel (drawn at the bottom of the figure since 26-9-10) |
 | `coverage_ylim_log` | `FALSE` | Log-transform coverage |
 | `coverage_nbins` | `500` | Number of coverage bins (`calculate_bam_coverage`); counts bins, not bases |
+| `coverage_smooth` | `3` | Centred moving-average width over the coverage counts; raw per-bin counts at `coverage_nbins = 500` render as a sawtooth, `0`/`FALSE` turns smoothing off, larger values give the -style envelope (points are averaged, never dropped) |
 | `coverage_ylim` | `NULL` | Coverage y-range `c(min, max)`; a single value sets the lower bound and the top follows the data (replaces `coverage_ymin`/`coverage_ymax`). The panel draws a left tick ladder (gridline + tick + label) over the visible range, like the frequency panel |
 | `coverage_linetype`, `coverage_linewidth` | `"solid"`, `0.4` | Coverage line style; colour always follows the sample |
 | `panel_ratios` | `NULL` | Relative panel heights in canonical order (gene, reads, mod-link, raw-stat, smooth, coverage) counting only the panels shown; 0.25 in per unit, gaps fixed. Fewer values than shown panels warns and keeps the defaults. Data-driven defaults render at double height (26-9-10: smooth bands read as thin ribbons at single height); explicit vectors pass through untouched |
@@ -1126,7 +1128,7 @@ CDS, thin UTR — UTR = exon \ CDS via `IRanges::setdiff`)
 |---|---|---|
 | `width`, `height` | `NULL` | Inches; `NULL` = auto from the region size and panel count (width capped at 16 in so labels keep their size), attached as attributes for `save_plot()` |
 | `theme` | `"classic"` | `bw`/`minimal`/`dark`/`light`/`void`/`nanopre`/`track`/`chrom`; every band draws its own frame, and no axis line is drawn (a theme axis line runs along the panel edge, which the left gutter stretches, so it used to overhang the frames) |
-| `x_axis_label*`, `x_axis_text*` | see signature | Axis title/tick styling |
+| `x_axis_label`, `x_axis_label_size`, `x_axis_text_size`, `x_axis_text_angle` | see signature | Axis title/tick styling; `x_axis_text_angle` rotates the tick labels |
 | `x_axis_breaks` | `NULL` | Tick positions |
 | `x_axis_pos` | `"top"` | -style top axis |
 | `rna_mode` | `FALSE` | RNA naming + exon filtering |
@@ -1280,8 +1282,8 @@ p <- plot_bigwig(mouse_bw, region = "chr8:105535000-105650000",
 | `transcript_style`, `transcript_show`, `gene_biotype`, `exclude_genes` | as `plot_locus` | Same gene-model engine; `transcript_show` accepts `transcript_id` too (UCSC RefSeq GTFs carry no `transcript_name`); gene labels auto-fit the row height |
 | `exon_height`, `exon_color`, `exon_color_by`, `exon_color_palette`, `intron_width`, `intron_color`, `intron_linetype`, `arrow_size`, `arrow_color`, `arrow_type`, `arrow_height_ratio`, `utr_height_ratio`, `gene_palette` | as `plot_locus` | Full gene-model styling; `exon_color = NULL` falls back to the `gene_palette` colours |
 | `bed_files`, `bed_labels`, `bed_colors`, `bed_order`, `bed_height`, `bed_space`, `bed_label_colors` | `NULL`, basenames, `"black"`, `NULL`, `0.1`, `0.2`, `"black"` | BED peak tracks below the signals, one slim row per file; `bed_order` lists labels top-to-bottom and colours follow their track; rows sit in a black-framed panel aligned to the signal tracks with labels in the shared left gutter |
-| `link_files`, `link_labels`, `link_colors`, `link_color_col`, `link_palette`, `link_linewidth`, `link_linetype`, `link_arc_height`, `link_space`, `link_order`, `link_arc_orient` | `NULL`, `link1...`, Set1, `"value"`, green-orange, `0.5`, `"solid"`, `0.5`, `0.2`, `NULL`, `"down"` | Chromatin links: file path(s) / data.frame(s), one arc row per input; arcs are normalized half-ellipses with a fixed apex; `link_order` lists labels top-to-bottom and `link_arc_orient` = `"down"` (arch) or `"up"` (valley); a numeric `link_color_col` (BED5 score aliases to `value`) maps arcs onto the `link_palette` gradient |
-| `motif_files`, `motif_labels`, `motif_strand_col`, `motif_height`, `motif_space`, `motif_colors` | `NULL`, basenames, `"strand"`, `0.5`, `0.2`, grey40 | Directional motif tracks: `+` points right and `-` points left; with `motif_strand_col` set and both strands present each file splits into two rows (`+` above `-`, coloured by strand; a named `motif_colors = c("+"=…, "-"=…)` overrides the red/blue default); `motif_strand_col = NULL` keeps one single-colour row per file |
+| `link_files`, `link_labels`, `link_colors`, `link_label_colors`, `link_color_col`, `link_palette`, `link_linewidth`, `link_linetype`, `link_arc_height`, `link_space`, `link_order`, `link_arc_orient` | `NULL`, `link1...`, Set1, `"black"`, `"value"`, green-orange, `0.5`, `"solid"`, `0.5`, `0.2`, `NULL`, `"down"` | Chromatin links: file path(s) / data.frame(s), one arc row per input; arcs are normalized half-ellipses with a fixed apex; `link_order` lists labels top-to-bottom and `link_arc_orient` = `"down"` (arch) or `"up"` (valley); a numeric `link_color_col` (BED5 score aliases to `value`) maps arcs onto the `link_palette` gradient |
+| `motif_files`, `motif_labels`, `motif_colors`, `motif_label_colors`, `motif_strand_col`, `motif_height`, `motif_space` | `NULL`, basenames, grey40, `"black"`, `"strand"`, `0.5`, `0.2` | Directional motif tracks: `+` points right and `-` points left; with `motif_strand_col` set and both strands present each file splits into two rows (`+` above `-`, coloured by strand; a named `motif_colors = c("+"=…, "-"=…)` overrides the red/blue default); `motif_strand_col = NULL` keeps one single-colour row per file |
 | `ht_matrix`, `ht_color`, `ht_color_range`, `ht_scale`, `ht_pos` | `NULL`, blue-red, `c(-2,0,2)`, `"row"`, `"right"` | RNA-seq expression heatmap beside the tracks; rows align with `bw_labels`; `read_expr_matrix()` loads tsv/csv |
 | `highlight_region`, `highlight_color`, `highlight_alpha` | `NULL`, `"#FFE066"`, `0.25` | Shaded intervals |
 
