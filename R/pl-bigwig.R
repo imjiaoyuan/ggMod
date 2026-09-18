@@ -763,12 +763,6 @@ plot_bigwig <- function(bw_files,
   theme <- match.arg(theme)
   ht_scale <- match.arg(ht_scale)
   ht_pos <- match.arg(ht_pos)
-  # Legacy "arrow" style was removed with the 26-9-5 revision: fall back to
-  # the plain axis instead of erroring on old scripts.
-  if (identical(chr_axis, "arrow")) {
-    warning("chr_axis = \"arrow\" was removed; using \"default\".")
-    chr_axis <- "default"
-  }
   chr_axis <- match.arg(chr_axis)
   chr_ticklabels_pos <- match.arg(chr_ticklabels_pos)
 
