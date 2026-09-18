@@ -99,11 +99,160 @@ dir.create("output/human", recursive = TRUE, showWarnings = FALSE)
 dir.create("output/mouse", recursive = TRUE, showWarnings = FALSE)
 dir.create("output/zebrafish", recursive = TRUE, showWarnings = FALSE)
 
+## ---- timing instrumentation (GG_MOD_RUN_TEST_TIMING=0 switches it off) -------
+# Every step appends one row to output/run_test_timing.tsv:
+#   * tgroup("<section>") starts a new section (the ## ---- headers below),
+#   * time_step("<label>", <expr>) times one non-plot step (readers, segmeth, ...),
+#   * the save_plot() wrapper times each plot's ggsave (render + write),
+#   * a task callback bills every other top-level expression's own time and
+#     subtracts the save_plot() work already logged on its own row, so plot
+#     construction is visible separately from rendering.
+# seconds is wall time (what a plot sweep is limited by), cpu_seconds user+sys
+# (the same getrusage counters `time` reports, jiffy resolution: ~6 ms steps
+# are 0.006-0.007 s, so sub-10 ms steps read 0). Both start AFTER R startup and
+# after this file is parsed (~3 s here), so the in-script total reads lower than
+# `time Rscript tests/run_test.R`; the report closes that gap with the kernel's
+# own process age from /proc, printed when available. .print_timing() at the
+# end prints the per-section and slowest-step summary.
+.timing <- new.env(parent = emptyenv())
+.timing$on    <- !identical(Sys.getenv("GG_MOD_RUN_TEST_TIMING", "1"), "0")
+.timing$file  <- "output/run_test_timing.tsv"
+.timing$group <- "setup"
+.timing$start <- proc.time()
+.timing$t0    <- Sys.time()   # wall-clock twin of $start, for comparing against
+                             # an external timestamp (bash time, date, /proc)
+
+.time_log <- function(step, secs, cpu = NA_real_) {
+  step <- gsub("[\t\r\n]+", " ", step)   # one row per line, even for multi-line steps
+  write.table(data.frame(group = .timing$group, step = step,
+                         seconds = round(secs, 3), cpu_seconds = round(cpu, 3)),
+              .timing$file, sep = "\t", row.names = FALSE, quote = FALSE,
+              append = file.exists(.timing$file),
+              col.names = !file.exists(.timing$file))
+}
+
+## open a new timing section (the TSV groups rows by section)
+tgroup <- function(label) .timing$group <- label
+
+## Process age from the kernel: /proc/self/stat field 22 is the process start
+## time in clock ticks since boot, /proc/uptime the boot-relative now. `age` is
+## seconds since fork (R startup + parse included) — the span `time`'s real
+## covers; captured at timer start it also quantifies the warm-up the internal
+## clock misses.
+proc_age <- function() {
+  if (!file.exists("/proc/self/stat")) return(NA_real_)   # non-Linux: no clock
+  v <- strsplit(sub("^.*\\) ", "", readLines("/proc/self/stat", warn = FALSE)), " ")[[1]]
+  started <- as.numeric(v[20]) / 100   # field 22 -> index 20 after pid+comm
+  up <- as.numeric(strsplit(readLines("/proc/uptime", warn = FALSE), " ")[[1]][1])
+  up - started
+}
+.timing$age0 <- if (.timing$on) proc_age() else NA_real_
+
+## time one step: time_step("segmeth", run_segmeth(...))
+time_step <- function(label, expr) {
+  if (!.timing$on) return(eval.parent(substitute(expr)))
+  t0 <- proc.time()
+  on.exit({
+    pt <- proc.time() - t0
+    # own row, and accumulate so the task callback below does not bill the same
+    # time again on the enclosing top-level expression
+    .timing$step_secs <- .timing$step_secs + pt[["elapsed"]]
+    .timing$step_cpu <- .timing$step_cpu + pt[["user.self"]] + pt[["sys.self"]]
+    .time_log(label, pt[["elapsed"]], pt[["user.self"]] + pt[["sys.self"]])
+  }, add = TRUE)
+  eval.parent(substitute(expr))
+}
+
+if (.timing$on) {
+  unlink(.timing$file)                    # fresh log per run
+  .save_plot_timed <- save_plot
+  .timing$plot_secs <- 0
+  .timing$plot_cpu <- 0
+  .timing$step_secs <- 0
+  .timing$step_cpu <- 0
+  .timing$seen_plot <- 0
+  .timing$seen_step <- 0
+  .timing$seen_plot_cpu <- 0
+  .timing$seen_step_cpu <- 0
+  save_plot <- function(plot, output, ...) {
+    t0 <- proc.time()
+    on.exit({
+      pt <- proc.time() - t0
+      .timing$plot_secs <- .timing$plot_secs + pt[["elapsed"]]
+      .timing$plot_cpu <- .timing$plot_cpu + pt[["user.self"]] + pt[["sys.self"]]
+      .time_log(sprintf("save_plot(%s)", basename(output)), pt[["elapsed"]],
+                pt[["user.self"]] + pt[["sys.self"]])
+    }, add = TRUE)
+    .save_plot_timed(plot, output, ...)
+  }
+  .timing$last <- proc.time()
+  .timing$rest_wall <- 0
+  .timing$rest_cpu <- 0
+  addTaskCallback(function(expr, value, ok, visible) {
+    now <- proc.time()
+    cpu_now <- now[["user.self"]] + now[["sys.self"]]
+    prev <- .timing$last
+    own <- (now[["elapsed"]] - prev[["elapsed"]]) -
+           ((.timing$plot_secs - .timing$seen_plot) + (.timing$step_secs - .timing$seen_step))
+    own_cpu <- cpu_now - (prev[["user.self"]] + prev[["sys.self"]]) -
+               (.timing$plot_cpu - .timing$seen_plot_cpu) -
+               (.timing$step_cpu - .timing$seen_step_cpu)
+    .timing$last <- now
+    .timing$seen_plot <- .timing$plot_secs
+    .timing$seen_step <- .timing$step_secs
+    .timing$seen_plot_cpu <- .timing$plot_cpu
+    .timing$seen_step_cpu <- .timing$step_cpu
+    if (own > 0.05) {  # skip the millisecond no-ops cluttering the report,
+      .time_log(substr(paste(deparse(expr), collapse = " "), 1, 100), own, own_cpu)
+    } else {           # but keep their time for the end-of-run reconciliation
+      .timing$rest_wall <- .timing$rest_wall + max(own, 0)
+      .timing$rest_cpu  <- .timing$rest_cpu + max(own_cpu, 0)
+    }
+    TRUE
+  })
+}
+
+.print_timing <- function() {
+  if (!.timing$on || !file.exists(.timing$file)) return(invisible(NULL))
+  tm <- read.delim(.timing$file, stringsAsFactors = FALSE)
+  tm$seconds <- as.numeric(tm$seconds)
+  tm$cpu_seconds <- as.numeric(tm$cpu_seconds)
+  pt <- proc.time() - .timing$start
+  total <- pt[["elapsed"]]
+  cpu <- pt[["user.self"]] + pt[["sys.self"]]
+  cat(sprintf("\nTiming: %.1f s wall, %.1f s cpu over %d steps -> %s\n",
+              total, cpu, nrow(tm), .timing$file))
+  # what the logged rows account for; the remainder is the sub-0.05 s steps
+  # (not logged, kept as running totals) plus the timer/callback bookkeeping
+  cat(sprintf(paste0("  logged %.1f s / %.1f s cpu;  sub-0.05 s steps %.1f s / %.1f s cpu",
+                     ";  bookkeeping %.2f s / %.2f s cpu\n"),
+              sum(tm$seconds), sum(tm$cpu_seconds, na.rm = TRUE),
+              .timing$rest_wall, .timing$rest_cpu,
+              total - sum(tm$seconds) - .timing$rest_wall,
+              cpu - sum(tm$cpu_seconds, na.rm = TRUE) - .timing$rest_cpu))
+  age <- proc_age()
+  if (!is.na(age))
+    cat(sprintf(paste0("  whole process: %.1f s since fork (R startup + parse ",
+                       "before the timer: %.1f s) -- compare with \"time\"\n"),
+                age, .timing$age0))
+  g <- aggregate(seconds ~ group, tm, sum)
+  g <- g[order(-g$seconds), , drop = FALSE]
+  cat("  by section:\n")
+  for (i in seq_len(nrow(g)))
+    cat(sprintf("  %8.1f s  %s\n", g$seconds[i], g$group[i]))
+  tm <- tm[order(-tm$seconds), , drop = FALSE]
+  cat("  slowest steps:\n")
+  for (i in seq_len(min(10L, nrow(tm))))
+    cat(sprintf("  %8.2f s  [%s] %s\n", tm$seconds[i], tm$group[i], tm$step[i]))
+  invisible(tm)
+}
+
 # ###########################################################################
 ##  HUMAN  (GRCh38)
 # ###########################################################################
 
 ## ---- HUMAN / DNA BAM : plot_locus (broad parameter sweep) --------------------
+tgroup("human: locus sweep")
 save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", bam_labels = "MCF7"), "output/human/locus_basic.pdf")
 # multi-mod single-sample: mods stack into separate lanes (one backbone block per mod)
 save_plot(plot_locus(H$bam, region = H_REGION, mods = c("5mC", "5hmC"), bam_labels = "MCF7"), "output/human/locus_multimod_lanes.pdf")
@@ -167,6 +316,7 @@ save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", theme = "track",   
 save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", theme = "chrom",    bam_labels = "MCF7"), "output/human/locus_theme_chrom.pdf")
 
 ## ---- smooth_window_size: prove the parameter is wired and effective ----
+tgroup("human: smooth_window_size")
 ## (the dead --sliding-window-size flag was removed; the live flag is
 ##  --smooth-window-size, same semantics as its smoothwindowsize:
 ##  mod-call-space window width — larger value => smoother curve)
@@ -175,6 +325,7 @@ save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", smooth_window_size 
 # CLI form — exercises the --smooth-window-size flag end-to-end through ggMod_cli
 ggMod_cli(c(H$bam, H_REGION, "--mods", "5mC", "--smooth-window-size", "200", "--output", "output/human/cli_smooth_window.pdf"))
 # quantitative effect: roughness of the smoothed track must drop with a larger window
+{
 .smooth_roughness <- function(sw) {
   p <- plot_locus(H$bam, region = H_REGION, mods = "5mC", smooth_window_size = sw, output = NULL)
   pl <- if (inherits(p, "patchwork")) c(list(p), p$patches$plots) else list(p)
@@ -193,8 +344,10 @@ cat(sprintf("smooth_window_size effect: roughness sw=5 -> %.4f, sw=300 -> %.4f (
 if (!is.na(.r300) && !is.na(.r5) && .r300 >= .r5)
   stop("smooth_window_size had no effect (sw=300 should be smoother than sw=5)")
 rm(.smooth_roughness, .r5, .r300)
+}
 
 ## ---- unexercised styling/axis params (consolidated sweep) ----
+tgroup("human: styling/axis sweep")
 save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", bam_labels = "MCF7",
   gtf_file = H$gtf, genes = H_GENE, intron_color = "#888888", intron_linetype = "dashed",
   arrow_color = "#333333",
@@ -204,6 +357,7 @@ save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", bam_labels = "MCF7"
   "output/human/locus_styling_sweep.pdf")
 
 ## ---- variant highlighting + phasing params: guarded (need dedicated fixtures) ----
+tgroup("human: variants/phasing sweep")
 # vcf_file / splitvar / variant_palette / variant_size require a bgzip+tabix VCF
 # (inst/extdata/variants.vcf.gz); shuffle_samples / include_unphased require an
 # HP-tagged (WhatsHap) BAM. Skip with a message if the fixtures appear later.
@@ -236,6 +390,7 @@ save_plot(plot_locus(rep(H$bam, 2), region = H_REGION, mods = "5mC", bam_labels 
 save_plot(plot_locus(rep(H$bam, 2), region = H_REGION, mods = "5mC", bam_labels = c("Rep1", "Rep2"), bam_colors = c("#1F77B4", "#D62728"), gtf_file = H$gtf, genes = H_GENE, transcript_style = "expand", highlight_regions = "chr19:56178000-56180000", highlight_alpha = 0.25, show_raw_stat = TRUE, show_coverage = TRUE, coverage_bams = H$bam, read_newstyle = TRUE, bed_file = H$bed, bed_label = TRUE, smooth_func = "hanning", theme = "classic"), "output/human/locus_complete.pdf")
 
 ## ---- HUMAN / DNA BAM : phasing + remaining locus params ----------------------
+tgroup("human: phasing + named args")
 save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", phased = TRUE, color_by_hp = TRUE, color_by_phase = TRUE, phase_labels = c("H1", "H2"), phasediff = 0, ignore_ps = FALSE, include_unphased = TRUE, bam_labels = "MCF7"), "output/human/locus_phasing.pdf")
 save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", min_mapq = 20, min_calls_per_read = 1, min_mods_frac = 0, max_mods_frac = 1, reads_mask = NULL, meth_ylim = c(0, 1), show_gene = TRUE, stat_name = NULL, show_mod_align = TRUE, width = 10, height = 4, max_masked_frac = 0.5, bam_labels = "MCF7"), "output/human/locus_misc_params.pdf")
 save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", smooth_csv = "output/human/locus_calls.csv", bam_labels = "MCF7"), "output/human/locus_output_csv.pdf")
@@ -266,6 +421,7 @@ save_plot(plot_locus(H$bam, region = H_REGION, mods = c("5mC", "5hmC"),
 # to keep the sweep warning-free — tests/testthat/test-pl-locus.R covers it.
 
 ## ---- HUMAN / MCF7 ATCC vs ECACC (lowercase Mm/Ml tag BAMs) -------------------
+tgroup("human: MCF7 ATCC vs ECACC")
 # These two BAMs carry the current-spec lowercase Mm/Ml mod tags (not MM/ML),
 # exercising the tag coalescing in every read path. ATCC vs ECACC = the two
 # MCF7 sources compared over the GALP locus.
@@ -273,8 +429,9 @@ save_plot(plot_locus(c(H2$atcc, H2$ecacc), region = H_REGION, mods = "5mC",
   bam_labels = c("ATCC", "ECACC"), bam_colors = c("#1F77B4", "#D62728"),
   gtf_file = H$gtf, genes = H_GENE, read_line_color = NULL),
   "output/human/mcf7_atcc_ecacc.pdf")
-ig_segs_h <- run_segmeth(c(H2$atcc, H2$ecacc), H$bed, mods = "5mC",
-  labels = c("ATCC", "ECACC"), verbose = FALSE)
+ig_segs_h <- time_step("run_segmeth(H2 ATCC+ECACC)",
+  run_segmeth(c(H2$atcc, H2$ecacc), H$bed, mods = "5mC",
+  labels = c("ATCC", "ECACC"), verbose = FALSE))
 write.table(ig_segs_h, "output/human/mcf7_segmeth.tsv", sep = "\t",
   row.names = FALSE, quote = FALSE)
 save_plot(plot_segplot(ig_segs_h, type = "strip", group_by_annotation = TRUE,
@@ -283,20 +440,26 @@ save_plot(plot_correlation(ig_segs_h, mod = "5mC", method = "pearson",
   min_calls = 1, show_values = TRUE), "output/human/mcf7_correlation.pdf")
 
 ## ---- HUMAN / DNA BAM : C/T substitution --------------------------------------
+tgroup("human: C/T substitution")
 save_plot(plot_locus(character(0), region = CT_REGION, ctbam_files = H$ct, bam_labels = "NA12878"), "output/human/locus_ctbam.pdf")
 
 ## ---- HUMAN / DNA BAM : .modcalls round-trip (extract once, plot many) --------
+tgroup("human: .modcalls round-trip")
 mc <- file.path("output/human", "MCF7.modcalls")
 unlink(mc, recursive = TRUE)
-md <- read_mod_bam(H$bam, mods = "5mC", verbose = FALSE)
+md <- time_step("read_mod_bam(MCF7, whole BAM)",
+  read_mod_bam(H$bam, mods = "5mC", verbose = FALSE))
 write_modcalls(md, mc)
 write_modpos(summarize_mod_positions(md), file.path("output/human", "MCF7.modpos"))
 cat(sprintf("modcalls round-trip: %d calls\n", nrow(read_modcalls(mc, "chr19", 56172382, 56187168))))
 save_plot(plot_locus(character(0), region = H_REGION, modcalls = mc, mods = "5mC", gtf_file = H$gtf, bam_labels = "MCF7"), "output/human/locus_modcalls.pdf")
 
 ## ---- HUMAN / DNA BAM : run_segmeth + downstream plots ------------------------
-segs <- run_segmeth(c(H$bam, H$bam), H$bed, mods = "5mC", labels = c("S1", "S2"), verbose = FALSE)
-segs_dmr <- run_segmeth(c(H$bam, H$bam), H$bed, mods = "5mC", labels = c("S1", "S2"), predict_dmr = TRUE, dmr_minreads = 5, dmr_minratio = 0.1, dmr_maxoverlap = 0.5, dmr_mindiff = 0.25, verbose = FALSE)
+tgroup("human: segmeth + downstream")
+segs <- time_step("run_segmeth(H$bam x2)",
+  run_segmeth(c(H$bam, H$bam), H$bed, mods = "5mC", labels = c("S1", "S2"), verbose = FALSE))
+segs_dmr <- time_step("run_segmeth(H$bam x2, predict_dmr)",
+  run_segmeth(c(H$bam, H$bam), H$bed, mods = "5mC", labels = c("S1", "S2"), predict_dmr = TRUE, dmr_minreads = 5, dmr_minratio = 0.1, dmr_maxoverlap = 0.5, dmr_mindiff = 0.25, verbose = FALSE))
 write.table(segs, "output/human/segmeth.tsv", sep = "\t", row.names = FALSE, quote = FALSE)
 write_segmeth(segs, "output/human/segmeth_write.tsv")
 # segplot — one call per type
@@ -309,14 +472,17 @@ save_plot(plot_scatter(segs_dmr, sampleA = "S1", sampleB = "S2", mod = "5mC", hi
 # correlation needs two DIFFERENT samples to show a gradient — plotting the
 # same BAM twice yields r = 1 everywhere (uniform tiles). The mouse NC/PTFE
 # comparison below provides genuinely different methylation.
-write_wgmeth(H$bam, mods = "5mC", window = 500, min_coverage = 5, format = "bedmethyl", output_path = "output/human/wgmeth.bedmethyl.tsv")
+time_step("write_wgmeth(H$bam)",
+  write_wgmeth(H$bam, mods = "5mC", window = 500, min_coverage = 5, format = "bedmethyl", output_path = "output/human/wgmeth.bedmethyl.tsv"))
 
 ## ---- HUMAN / DNA BAM : QC composite + individual QC --------------------------
-qc <- read_mod_bam(H$bam, chroms = "chr19", max_reads = 200, verbose = FALSE)
+tgroup("human: QC")
+qc <- time_step("read_mod_bam(qc, chr19, 200 reads)",
+  read_mod_bam(H$bam, chroms = "chr19", max_reads = 200, verbose = FALSE))
 plot_summary_composite(qc, type = "composition", output_dir = "output/human")
 plot_summary_composite(qc, type = "genomic", output_dir = "output/human")
 # per-read modification summary (fraction of reads with >= 1 mod)
-rs <- summarize_read_mods(qc, file = "output/human/read_summary.tsv")
+rs <- time_step("summarize_read_mods(qc)", summarize_read_mods(qc, file = "output/human/read_summary.tsv"))
 cat(sprintf("read summary: %.1f%% of %d reads carry >= 1 modified call\n",
             100 * rs$summary$frac_reads_with_mod, rs$summary$n_reads))
 save_plot(plot_mod_frequency(qc, top_n = 8), "output/human/qc_frequency.pdf")
@@ -328,6 +494,7 @@ save_plot(plot_metagene(qc, n_bins = 50), "output/human/qc_metagene.pdf")
 save_plot(plot_cooccurrence(qc), "output/human/qc_cooccurrence.pdf")
 
 ## ---- HUMAN / DNA BAM : layer-composable API ---------------------------------
+tgroup("human: layer API")
 prd <- prepare_per_read_data(md, "chr19", 56172382, 56187168)
 cfd <- create_frequency_data(md, 56172382, 56187168)
 cat(sprintf("layer API: %d reads, %d freq bins\n", prd$n_reads, nrow(cfd)))
@@ -343,6 +510,7 @@ save_plot(ggplot2::ggplot() + layer_coverage(calculate_bam_coverage(H$bam, "chr1
 save_plot(ggplot2::ggplot() + layer_mod_link(build_mod_space_link_data(build_mod_space_map(md$pos), 56172382, 56187168)) + ggplot2::theme_void(), "output/human/layer_mod_link.pdf")
 
 ## ---- HUMAN / xfm-modspace (transforms + smoothing utilities) ----------------
+tgroup("human: xfm-modspace")
 cat(sprintf("xfm: to_mod_space -> %d positions\n", length(to_mod_space(md$pos))))
 # methylation entropy (strand-split: a CpG's two positions live on different strands)
 ent <- methylation_entropy(md[md$call != "ambiguous", ], k = 4, by_strand = TRUE)
@@ -357,15 +525,18 @@ cat("auto_smooth_window_size(1000):", auto_smooth_window_size(1000), "\n")
 cat(sprintf("subsample_mod_space -> %d rows; mod_to_genomic -> %d mapped\n", nrow(subsample_mod_space(mmap, spacing = 5)), length(mod_to_genomic(head(mmap$mod_space_pos, 10), mmap))))
 
 ## ---- HUMAN / remaining themes / readers / utilities -------------------------
+tgroup("human: themes + pipeline")
 save_plot(custom_mod_plot(md, "chr19", 56172382, 56187168) + theme_ggmod(), "output/human/theme_ggmod.pdf")
 save_plot(custom_mod_plot(md, "chr19", 56172382, 56187168) + theme_track(), "output/human/theme_track.pdf")
 save_plot(custom_mod_plot(md, "chr19", 56172382, 56187168) + theme_chrom(), "output/human/theme_chrom.pdf")
 cat("read_modpos:", nrow(read_modpos(file.path("output", "human", "MCF7.modpos"), "chr19", 56172382, 56187168)), "rows\n")
 clear_bedmethyl_cache()
 clear_extract_cache()
-run_pipeline(H$bam, output_dir = "output/human/pipeline_out", mods = "5mC", verbose = FALSE)
+time_step("run_pipeline(H$bam)",
+  run_pipeline(H$bam, output_dir = "output/human/pipeline_out", mods = "5mC", verbose = FALSE))
 
 ## ---- HUMAN / dRNA (RNA mods: m6A/m5C/Inosine/pseU) ---------------------------
+tgroup("human: dRNA")
 save_plot(plot_locus(H$rna_bam, region = RNA_REGION, rna_mode = TRUE, mods = "m6A", gtf_file = H$gtf, genes = RNA_GENE, bam_labels = "HG002"), "output/human/rna_locus_m6A.pdf")
 # exon-only mark filtering on/off (RNA mode + GTF)
 save_plot(plot_locus(H$rna_bam, region = RNA_REGION, rna_mode = TRUE, mods = "m6A", gtf_file = H$gtf, exon_filter = FALSE, bam_labels = "HG002"), "output/human/rna_locus_exon_filter_off.pdf")
@@ -378,10 +549,14 @@ save_plot(plot_bigwig(H$rna_bw, region = RNA_REGION, bw_labels = "HG002 m6A", gt
 # chr_axis ideogram: p/q arm split with centromere tips, red window frame
 save_plot(plot_bigwig(H$rna_bw, region = RNA_REGION, bw_labels = "HG002 m6A",
   chr_axis = "ideogram", cytoband_file = H$cytoband), "output/human/rna_bigwig_chr_axis.pdf")
-write.table(run_segmeth(H$rna_bam, H$bed, rna_mode = TRUE, mods = "m5C", gtf_file = H$gtf, verbose = FALSE), "output/human/rna_segmeth.tsv", sep = "\t", row.names = FALSE, quote = FALSE)
-write_wgmeth(H$rna_bam, chroms = "chr19", rna_mode = TRUE, mods = "m5C", output_path = "output/human/rna_wgmeth.tsv")
+write.table(time_step("run_segmeth(H$rna_bam, rna)",
+  run_segmeth(H$rna_bam, H$bed, rna_mode = TRUE, mods = "m5C", gtf_file = H$gtf, verbose = FALSE)),
+  "output/human/rna_segmeth.tsv", sep = "\t", row.names = FALSE, quote = FALSE)
+time_step("write_wgmeth(H$rna_bam, rna)",
+  write_wgmeth(H$rna_bam, chroms = "chr19", rna_mode = TRUE, mods = "m5C", output_path = "output/human/rna_wgmeth.tsv"))
 
 ## ---- HUMAN / circos (polar, single region) -----------------------------------
+tgroup("human: circos")
 save_plot(plot_circos(H$bam, H_REGION, labels = "MCF7", mods = "5mC", gene_ring_show = TRUE, gtf_file = H$gtf, read_marker_size = 0.8, marker_alpha = 0.7), "output/human/circos.pdf")
 
 # ###########################################################################
@@ -389,6 +564,7 @@ save_plot(plot_circos(H$bam, H_REGION, labels = "MCF7", mods = "5mC", gene_ring_
 # ###########################################################################
 
 ## ---- MOUSE / DNA BAM : plot_locus (multi-sample Agrp) ------------------------
+tgroup("mouse: locus sweep")
 save_plot(plot_locus(c(M$nc, M$ptfe), region = M_REGION, mods = "5mC", bam_labels = c("NC", "PTFE_400"), bam_colors = c("#1F77B4", "#D62728"), gtf_file = M$gtf, genes = M_GENE, highlight_regions = "chr8:105566698-105637393", highlight_alpha = 0.2, read_newstyle = TRUE), "output/mouse/locus_Agrp.pdf")
 # gene_biotype: drop Gm* pseudogenes, keep coding + lncRNA only
 # (unfiltered chr8 Agrp window: Atp6v0d1, Gm38250, Agrp, Gm45855, Ripor1, Mir1966, Gm5914, Gm38384, Ctcf)
@@ -406,6 +582,7 @@ save_plot(plot_locus(M$nc, region = M_REGION, mods = c("5mC", "5hmC", "6mA"), gt
   bam_labels = "NC"), "output/mouse/locus_mod_colors_3lane.pdf")
 
 ## ---- MOUSE / interest-genes BAMs (NC / Treat1 / Treat2 over 26 gene loci) -----
+tgroup("mouse: interest genes")
 # The interest_genes BED + BAM trio cover the neuronal / neuropeptide gene
 # panel (Dlx1, Avp, Pomc, Npy, Th, Agrp, ...). Locus plots over a few genes
 # on different chromosomes (full mm10 GTF is tabix-indexed on first use).
@@ -425,13 +602,15 @@ save_plot(plot_locus(c(M$ig_nc, M$ig_t1, M$ig_t2), region = "chr7:142887752-1429
   gtf_file = M$gtf_full, genes = "Th", read_line_color = NULL),
   "output/mouse/interest_Th.pdf")
 # Aggregate methylation over all 26 interest-gene intervals
-ig_segs <- run_segmeth(c(M$ig_nc, M$ig_t1, M$ig_t2), M$ig_bed, mods = "5mC",
-  labels = c("NC", "Treat1", "Treat2"), verbose = FALSE)
+ig_segs <- time_step("run_segmeth(interest x3)",
+  run_segmeth(c(M$ig_nc, M$ig_t1, M$ig_t2), M$ig_bed, mods = "5mC",
+  labels = c("NC", "Treat1", "Treat2"), verbose = FALSE))
 write.table(ig_segs, "output/mouse/interest_segmeth.tsv", sep = "\t",
   row.names = FALSE, quote = FALSE)
 # two-sample DMR test (Fisher exact + BH, per mod) and KS between methylomes
-ig_pair <- run_segmeth(c(M$ig_nc, M$ig_t1), M$ig_bed, mods = "5mC",
-  labels = c("NC", "Treat1"), pairwise_test = TRUE, verbose = FALSE)
+ig_pair <- time_step("run_segmeth(interest x2, pairwise)",
+  run_segmeth(c(M$ig_nc, M$ig_t1), M$ig_bed, mods = "5mC",
+  labels = c("NC", "Treat1"), pairwise_test = TRUE, verbose = FALSE))
 write.table(ig_pair, "output/mouse/interest_pairwise_dmr.tsv", sep = "\t",
   row.names = FALSE, quote = FALSE)
 cat(sprintf("pairwise DMR: %d/%d intervals significant (NC vs Treat1, 5mC)\n",
@@ -439,7 +618,8 @@ cat(sprintf("pairwise DMR: %d/%d intervals significant (NC vs Treat1, 5mC)\n",
 print(ks_test_segmeth(ig_segs, "NC", "Treat1"))
 print(ks_test_segmeth(ig_segs, "Treat1", "Treat2"))
 # gene-body methylation profile with flanks (Agrp locus genes)
-mg_md <- read_mod_bam(M$nc, chroms = "chr8", max_reads = 3000, mods = "5mC", verbose = FALSE)
+mg_md <- time_step("read_mod_bam(mg, chr8, 3000 reads)",
+  read_mod_bam(M$nc, chroms = "chr8", max_reads = 3000, mods = "5mC", verbose = FALSE))
 mg_genes <- load_gtf_genes(M$gtf, "chr8", 105535000, 105650000)
 save_plot(plot_metagene_genes(mg_md, mg_genes, chrom = "chr8"),
           "output/mouse/metagene_genes.pdf")
@@ -455,14 +635,18 @@ save_plot(plot_scatter(ig_segs, sampleA = "NC", sampleB = "Treat1", mod = "5mC",
   "output/mouse/interest_scatter_NC_vs_Treat1.pdf")
 
 ## ---- MOUSE / DNA BAM : plot_haplotype (NC vs PTFE comparison) ----------------
+tgroup("mouse: haplotype")
 mk <- tempfile(fileext = ".bed")  # chr8 intervals (Agrp locus) for the two samples
 writeLines(c("chr8\t105535000\t105560000\tA", "chr8\t105560000\t105585000\tB", "chr8\t105585000\t105610000\tC"), mk)
-segs_nc <- run_segmeth(M$nc, mk, mods = "5mC", labels = "NC", verbose = FALSE)
-segs_ptfe <- run_segmeth(M$ptfe, mk, mods = "5mC", labels = "PTFE", verbose = FALSE)
+segs_nc <- time_step("run_segmeth(M$nc)",
+  run_segmeth(M$nc, mk, mods = "5mC", labels = "NC", verbose = FALSE))
+segs_ptfe <- time_step("run_segmeth(M$ptfe)",
+  run_segmeth(M$ptfe, mk, mods = "5mC", labels = "PTFE", verbose = FALSE))
 save_plot(plot_haplotype(segs_nc, segs_ptfe, label_a = "NC", label_b = "PTFE", mod = "5mC", min_calls = 1, highlight_asm = TRUE, asm_threshold = 0.3, palette = "Spectral", alpha = 0.6, size = 1.5), "output/mouse/haplotype.pdf")
-save_plot(plot_correlation(run_segmeth(c(M$nc, M$ptfe), mk, mods = "5mC", labels = c("NC", "PTFE"), verbose = FALSE), mod = "5mC", method = "pearson", min_calls = 1, show_values = TRUE, reorder = TRUE), "output/mouse/correlation.pdf")
+save_plot(plot_correlation(time_step("run_segmeth(NC+PTFE)", run_segmeth(c(M$nc, M$ptfe), mk, mods = "5mC", labels = c("NC", "PTFE"), verbose = FALSE)), mod = "5mC", method = "pearson", min_calls = 1, show_values = TRUE, reorder = TRUE), "output/mouse/correlation.pdf")
 
 ## ---- MOUSE / bigWig (all 6 are mm10; H3K4me3 over the Itfg1 locus) -----------
+tgroup("mouse: bigwig")
 save_plot(plot_bigwig(M$bw1, region = BW_REGION, bw_labels = "RS2"), "output/mouse/bigwig_single.pdf")
 save_plot(plot_bigwig(c(M$bw1, M$bw2), region = BW_REGION, bw_labels = c("RS2", "RS4"), bw_colors = c("#E41A1C", "#377EB8"), bw_alpha = 0.5, binSize = 200, baseline_width = 1.5), "output/mouse/bigwig_two_styled.pdf")
 save_plot(plot_bigwig(M$bw1, region = BW_REGION, bw_labels = "RS2", bw_ht = TRUE, bw_ht_low = "#FFFFFF", bw_ht_high = "#E41A1C"), "output/mouse/bigwig_heatmap.pdf")
@@ -522,6 +706,7 @@ save_plot(plot_bigwig(M$bw1, region = BW_REGION, bw_labels = "RS2",
   chr_ticklabels_pos = "above"), "output/mouse/bigwig_chr_axis_ticks_above.pdf")
 
 ## ---- MOUSE / circos bigwig (chrM rings; UCSC chrM vs Ensembl MT bridged) ----
+tgroup("mouse: circos bigwig")
 # strand-specific coverage: forward blue, reverse red; per-ring scale
 save_plot(plot_circos_bigwig(c(M$chrm_nc_f, M$chrm_nc_r, M$chrm_t1_f, M$chrm_t1_r),
   region = "chrM:1-16299", labels = c("NC fwd", "NC rev", "Treat1 fwd", "Treat1 rev"),
@@ -541,6 +726,7 @@ save_plot(plot_circos_bigwig(c(M$chrm_gatc_f, M$chrm_gatc_r),
   bw_label_pos = "radial"), "output/mouse/circos_bigwig_gatc_bed.pdf")
 
 ## ---- MOUSE / bedMethyl (modkit pileup; NC/Treat1/Treat2 over Sox17) ----------
+tgroup("mouse: bedMethyl")
 save_plot(plot_locus(bedmethyl_files = M$bm_nc, region = BM_REGION, mods = "5mC", gtf_file = M$gtf1, bam_labels = "NC"), "output/mouse/bedmethyl_single.pdf")
 save_plot(plot_locus(bedmethyl_files = c(M$bm_nc, M$bm_t1), region = BM_REGION, mods = "5mC", bam_labels = c("NC", "Treat1"), gtf_file = M$gtf1), "output/mouse/bedmethyl_two.pdf")
 save_plot(plot_locus(bedmethyl_files = M$bm_nc, region = BM_REGION, mods = "5mC", smooth_window_size = 50, meth_ylim = c(0, 1), gtf_file = M$gtf1, bam_labels = "NC"), "output/mouse/bedmethyl_bin50.pdf")
@@ -553,6 +739,7 @@ if (file.exists(M$bm_t2))
   save_plot(plot_locus(bedmethyl_files = c(M$bm_nc, M$bm_t1, M$bm_t2), region = BM_REGION, mods = "5mC", bam_labels = c("NC", "T1", "T2"), gtf_file = M$gtf1), "output/mouse/bedmethyl_three.pdf")
 
 ## ---- MOUSE / modkit extract calls (per-read text source; Sst locus) ----------
+tgroup("mouse: modkit extract")
 # alone: a complete read-level source — reads panel + per-read smooth/coverage
 if (file.exists(M$ex_nc)) {
   save_plot(plot_locus(extract_files = M$ex_nc, region = EX_REGION, mods = "5mC",
@@ -580,6 +767,7 @@ if (file.exists(M$ex_nc))
     gtf_file = M$gtf, bam_labels = "NC"), "output/mouse/extract_6ma.pdf")
 
 ## ---- MOUSE / BED track + link track -----------------------------------------
+tgroup("mouse: bed/link")
 save_plot(plot_bed(c(M$bed1, M$bed2), bed_labels = c("RS2 peaks", "RS4 peaks"),
   bed_height = 0.1, bed_space = 0.2), "output/mouse/bed_track.pdf")
 lk <- data.frame(start = c(4410000, 4490000, 4580000),
@@ -592,23 +780,26 @@ save_plot(plot_link(lk, link_labels = "loops", link_color_col = "value",
   "output/mouse/link_track.pdf")
 
 ## ---- MOUSE / composite (TE consensus) ---------------------------------------
+tgroup("mouse: composite (skipped — no fixture)")
 # plot_composite needs a TE-consensus FASTA (ref_fasta) + TE-interval BED,
 # which are not in test/, so it is omitted here.
 
 ## ---- readers (coverage of read_* params) ------------------------------------
-cat("read_mod_bam:", nrow(read_mod_bam(M$nc, chroms = "chr8", max_reads = 50, keep_ambiguous = TRUE, verbose = FALSE)), "rows\n")
-cat("read_rna_bam:", nrow(read_rna_bam(H$rna_bam, chroms = "chr1", max_reads = 50, exon_filter = TRUE, gtf_file = H$gtf, verbose = FALSE)), "rows\n")
-cat("read_ct_bam:", nrow(read_ct_bam(H$ct, chroms = "chr12", max_reads = 50, min_qual = 20, verbose = FALSE)), "rows\n")
-cat("read_bedmethyl:", nrow(read_bedmethyl(M$bm_nc, "chr1", 4485000, 4488000, mods = "5mC", min_coverage = 3, rna_mode = FALSE)), "rows\n")
+tgroup("mouse: readers")
+cat("read_mod_bam:", nrow(time_step("read_mod_bam(M$nc)", read_mod_bam(M$nc, chroms = "chr8", max_reads = 50, keep_ambiguous = TRUE, verbose = FALSE))), "rows\n")
+cat("read_rna_bam:", nrow(time_step("read_rna_bam(H$rna_bam)", read_rna_bam(H$rna_bam, chroms = "chr1", max_reads = 50, exon_filter = TRUE, gtf_file = H$gtf, verbose = FALSE))), "rows\n")
+cat("read_ct_bam:", nrow(time_step("read_ct_bam(H$ct)", read_ct_bam(H$ct, chroms = "chr12", max_reads = 50, min_qual = 20, verbose = FALSE))), "rows\n")
+cat("read_bedmethyl:", nrow(time_step("read_bedmethyl(M$bm_nc)", read_bedmethyl(M$bm_nc, "chr1", 4485000, 4488000, mods = "5mC", min_coverage = 3, rna_mode = FALSE))), "rows\n")
 if (file.exists(M$ex_nc)) {
-  exr <- read_modkit_extract(M$ex_nc, "chr16", 23885000, 23890000, mods = "5mC",
-    meth_thresh = 0.9, can_thresh = 0.95)
+  exr <- time_step("read_modkit_extract(M$ex_nc)", read_modkit_extract(M$ex_nc, "chr16", 23885000, 23890000, mods = "5mC",
+    meth_thresh = 0.9, can_thresh = 0.95))
   cat("read_modkit_extract:", exr$n_reads, "reads,", nrow(exr$meth), "calls\n")
 }
-cat("read_bigwig:", nrow(read_bigwig(M$bw1, "chr8", 85000000, 85100000)), "pts\n")
-cat("calculate_bam_coverage:", length(calculate_bam_coverage(M$nc, "chr8", 105535000, 105540000)), "bins\n")
+cat("read_bigwig:", nrow(time_step("read_bigwig(M$bw1)", read_bigwig(M$bw1, "chr8", 85000000, 85100000))), "pts\n")
+cat("calculate_bam_coverage:", length(time_step("calculate_bam_coverage(M$nc)", calculate_bam_coverage(M$nc, "chr8", 105535000, 105540000))), "bins\n")
 
 ## ---- duplex dx tag (dorado) + csi index verification ------------------------
+tgroup("mouse: duplex/csi")
 # All reads in the NC BAM carry dx:i:0 (simplex), so "simplex" keeps everything
 # and "duplex" keeps none — proving the filter follows the tag.
 save_plot(plot_locus(M$nc, region = M_REGION, mods = "5mC", duplex = "simplex",
@@ -622,10 +813,10 @@ if (nzchar(Sys.which("samtools"))) {
   csi_bam <- file.path(csi_dir, "csi.bam")
   file.copy(M$nc, csi_bam)
   system2("samtools", c("index", "--csi", shQuote(csi_bam)))
-  csi_md <- read_mod_bam(csi_bam, chroms = "chr8", max_reads = 200,
-    mods = "5mC", verbose = FALSE)
-  bai_md <- read_mod_bam(M$nc, chroms = "chr8", max_reads = 200,
-    mods = "5mC", verbose = FALSE)
+  csi_md <- time_step("read_mod_bam(csi-indexed)", read_mod_bam(csi_bam, chroms = "chr8", max_reads = 200,
+    mods = "5mC", verbose = FALSE))
+  bai_md <- time_step("read_mod_bam(bai-indexed)", read_mod_bam(M$nc, chroms = "chr8", max_reads = 200,
+    mods = "5mC", verbose = FALSE))
   cat(sprintf("csi index: %d rows via .csi, %d via .bai, identical: %s\n",
               nrow(csi_md), nrow(bai_md), identical(csi_md, bai_md)))
   if (!identical(csi_md, bai_md)) stop("csi-indexed BAM reads differ from .bai")
@@ -639,6 +830,7 @@ if (nzchar(Sys.which("samtools"))) {
 # ###########################################################################
 
 ## ---- ZEBRAFISH / bigWig (multi-leaf chrom B+ tree vs single-leaf) -----------
+tgroup("zebrafish: bigwig")
 # RNA short-read + PacBio long-read pools of the AB and TU strains
 save_plot(plot_bigwig(c(Z$rna_ab, Z$rna_tu, Z$pb_ab, Z$pb_tu), region = ZF_REGION,
   bw_labels = c("AB_RNA", "TU_RNA", "AB_Pacbio", "TU_Pacbio"),
@@ -650,3 +842,4 @@ save_plot(plot_bigwig(c(Z$rna_ab, Z$pb_ab), region = ZF_REGION,
   bw_colors = c("#4C72B0", "#55A868")), "output/zebrafish/bigwig_free_scale.pdf")
 
 cat("Done. Outputs under output/{human,mouse,zebrafish}/\n")
+.print_timing()
