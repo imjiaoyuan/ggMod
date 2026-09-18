@@ -19,9 +19,10 @@ layer_mod_marks(
   can_alpha = 0.3,
   can_color = "#999999",
   show_ambiguous = TRUE,
-  amb_color = "#999999",
-  amb_size = NULL,
-  amb_alpha = 0.5
+  ambig_shape = NULL,
+  ambig_color = "#999999",
+  ambig_size = NULL,
+  ambig_alpha = 0.5
 )
 }
 \arguments{
@@ -57,11 +58,13 @@ sample, using \code{sample_colors}).}
 \item{show_ambiguous}{Draw between-threshold ("ambiguous") marks as small
 gray dots (never used by statistics)}
 
-\item{amb_color}{Color for ambiguous marks}
+\item{ambig_shape}{Shape for ambiguous marks (NULL = pch 19).}
 
-\item{amb_size}{Point size for ambiguous marks (NULL = can_size)}
+\item{ambig_color}{Color for ambiguous marks}
 
-\item{amb_alpha}{Transparency for ambiguous marks}
+\item{ambig_size}{Point size for ambiguous marks (NULL = can_size)}
+
+\item{ambig_alpha}{Transparency for ambiguous marks}
 }
 \value{
 A ggplot2 layer object

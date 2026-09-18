@@ -108,11 +108,11 @@ render("locus-split-strand",
              gtf_file = human_gtf, split_strand = TRUE))
 render("locus-heatmap",
   plot_locus(human_bam, region = human_region, mods = "5mC", bam_labels = "MCF7",
-             gtf_file = human_gtf, show_heatmap = TRUE))
+             gtf_file = human_gtf, show_meth_heatmap = TRUE))
 render("locus-coverage",
   plot_locus(human_bam, region = human_region, mods = "5mC", bam_labels = "MCF7",
              gtf_file = human_gtf, coverage_bams = human_bam,
-             show_coverage = TRUE, log_coverage = TRUE))
+             show_coverage = TRUE, coverage_ylim_log = TRUE))
 render("locus-phased",
   plot_locus(human_bam, region = human_region, mods = "5mC", bam_labels = "MCF7",
              gtf_file = human_gtf, phased = TRUE))

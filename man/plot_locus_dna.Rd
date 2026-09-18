@@ -27,7 +27,7 @@ in the one function, so the wrappers can never drift from it.
 modifications, smoothed-frequency panel on). `plot_locus_rna()` sets
 `rna_mode = TRUE`: mod codes rename to m6A/m5C/..., the RNA colour/shape
 registries apply, exon-only GTF filtering turns on, and the smoothed panel
-defaults OFF (RNA mods are discrete sites; pass `show_smoothed = TRUE` to
+defaults OFF (RNA mods are discrete sites; pass `show_meth_smooth = TRUE` to
 force it back on).
 }
 \examples{

@@ -112,7 +112,7 @@ name you see. Numeric ChEBI codes (`21839` = 4mC, `17596` = Inosine,
 unambiguous. In RNA mode the smoothed panel is off by default — RNA
 modifications are discrete sites, so per-read marks draw directly and a
 smoothed frequency curve would be misleading (DNA plots keep it; pass
-`show_smoothed = TRUE` to force it back on).
+`show_meth_smooth = TRUE` to force it back on).
 
 The full registry table (MM token, ChEBI id, reference base), the
 dual-threshold call classification and what the locus "marks" counter
@@ -326,7 +326,7 @@ leaves under `output/webui_cache/` works the same way:
 md <- read_mod_bam(bam, "chr19", 56172382, 56187168)
 write_modcalls(md, "output/gapdh.modcalls")
 # later runs: re-plot from the extraction, no BAM needed
-plot_locus(modcalls = "output/gapdh.modcalls", region = "chr19:56172382-56187168")
+plot_locus(modcalls_dir = "output/gapdh.modcalls", region = "chr19:56172382-56187168")
 ```
 
 ```text
@@ -882,23 +882,23 @@ p <- plot_locus(bam, region = region, mods = "5mC", bam_labels = "MCF7",
 
 ![locus-split-strand](docs/assets/locus-split-strand.webp)
 
-`show_heatmap = TRUE` renders the smoothed panel as a per-sample tile
+`show_meth_heatmap = TRUE` renders the smoothed panel as a per-sample tile
 heatmap instead of lines:
 
 ```r
 p <- plot_locus(bam, region = region, mods = "5mC", bam_labels = "MCF7",
-                gtf_file = gtf, show_heatmap = TRUE)
+                gtf_file = gtf, show_meth_heatmap = TRUE)
 ```
 
 ![locus-heatmap](docs/assets/locus-heatmap.webp)
 
 `coverage_bams` adds a coverage track at the bottom of the figure (it
 defaults to the sample BAMs, so `show_coverage = TRUE` alone is enough;
-`log_coverage = TRUE` log-scales it):
+`coverage_ylim_log = TRUE` log-scales it):
 
 ```r
 p <- plot_locus(bam, region = region, mods = "5mC", bam_labels = "MCF7", gtf_file = gtf,
-                coverage_bams = bam, show_coverage = TRUE, log_coverage = TRUE)
+                coverage_bams = bam, show_coverage = TRUE, coverage_ylim_log = TRUE)
 ```
 
 ![locus-coverage](docs/assets/locus-coverage.webp)
@@ -1002,7 +1002,7 @@ plots). `region = "chr:start-end"` (1-based, inclusive).
 | `meth_thresh`, `can_thresh` | `0.8` | Dual-threshold classification; calls between them are ambiguous, drawn as gray reads-panel dots when `show_ambiguous = TRUE` and never counted in statistics. A single value applies to every mod; a case-insensitive **named** vector (`c("5mC" = 0.8, "6mA" = 0.3)`) gives each modification its own bar — the C classifier then runs at the loosest value and each call is re-labelled from its probability in R |
 | `exon_filter` | `TRUE` | With `rna_mode` + `gtf_file`, keep only calls inside annotated exons; `FALSE` keeps intronic calls too (gene track unaffected) |
 | `min_mapq` | `0` | Drop reads with MAPQ below this |
-| `min_calls_per_read` | `NULL` | Per-read call-count filter (`filter_by_read`) |
+| `min_mods_calls` | `NULL` | Per-read call-count filter (`filter_by_read`) |
 | `min_mods_frac`, `max_mods_frac` | `NULL` | Per-read modified-fraction bounds |
 | `duplex` | `"all"` | Dorado `dx` tag selection: `"duplex"`/`"simplex"` |
 | `x_axis_limits` | `NULL` | X-window `c(min, max)`; all layers pre-filter to it **before packing** (never rely on `coord_cartesian` clipping) |
@@ -1013,23 +1013,23 @@ plots). `region = "chr:start-end"` (1-based, inclusive).
 |---|---|---|
 | `show_mod_align` | `TRUE` | Show the reads panel (`FALSE` hides it entirely) |
 | `show_read_lines` | `TRUE` | Read backbone lines (`geom_segment` per read) |
-| `read_linewidth`, `read_alpha`, `read_line_type` | `0.7`, `0.55`, `"solid"` | Backbone style |
+| `read_linewidth`, `read_line_alpha`, `read_line_type` | `0.7`, `0.55`, `"solid"` | Backbone style |
 | `read_line_color` | `NULL` | Backbone colour override; `NULL` = per-sample palette |
 | `show_canonical` | `TRUE` | Draw canonical (hollow) marks |
 | `show_ambiguous` | `FALSE` | Draw between-threshold calls as small gray dots; display-only, never enters statistics (opt-in since 26-9-10) |
-| `amb_color`, `amb_size`, `amb_alpha` | `"#999999"`, `NULL`, `0.5` | Ambiguous mark style (`NULL` size = canonical size) |
-| `shape` | `"circle"` | Global mark shape family (`"triangle"`, `"square"`, `"diamond"`): modified marks take the filled variant, canonical the hollow one (19/1, 17/2, 15/0, 18/5) |
-| `meth_shape`, `unmeth_shape` | `NULL` | Exact pch override (integer 0-25 or name); `NULL` = follow the `shape` family |
+| `ambig_shape`, `ambig_color`, `ambig_size`, `ambig_alpha` | `NULL`, `"#999999"`, `NULL`, `0.5` | Ambiguous mark style (`NULL` shape = pch 19, `NULL` size = canonical size) |
+| `read_marker_shape` | `"circle"` | Global mark shape family (`"triangle"`, `"square"`, `"diamond"`): modified marks take the filled variant, canonical the hollow one (19/1, 17/2, 15/0, 18/5) |
+| `meth_shape`, `unmeth_shape` | `NULL` | Exact pch override (integer 0-25 or name); `NULL` = follow the `read_marker_shape` family |
 | `read_marker_size` | `NULL` | Mark size (auto-scales with rows when `NULL`) |
 | `max_reads` | `NULL` | Cap reads drawn per sample, leftmost first; the smoothed/coverage panels always use the full read set |
-| `marker_alpha` | `1` | Mark transparency |
+| `read_marker_alpha` | `1` | Mark transparency |
 | `meth_fill`, `meth_color` | `NULL`, `"#000000"` | Modified mark fill/colour; fill `NULL` follows `meth_color` |
-| `meth_size`, `meth_alpha` | `NULL` | Modified mark size/transparency; `NULL` follows `read_marker_size`/`marker_alpha` |
+| `meth_size`, `meth_alpha` | `NULL` | Modified mark size/transparency; `NULL` follows `read_marker_size`/`read_marker_alpha` |
 | `unmeth_fill`, `unmeth_size`, `unmeth_alpha` | `NA`, `NULL`, `0.45` | Canonical mark style (`NA` = hollow; `unmeth_size` `NULL` = 0.65 × the modified size) |
 | `unmeth_color` | `NULL` | Single colour for all canonical marks (overrides the per-sample edge colour) |
 | `reads_mask` | `NULL` | Comma intervals `"start-end,..."` to grey out |
 | `read_newstyle` | `FALSE` | Accessible two-colour mode (magenta/blue, colour-blind safe) |
-| `newstyle_*` | see signature | Colours/shapes/size for newstyle mode |
+| `newstyle_mark_size`, `newstyle_mark_alpha`, `newstyle_*_fill`, `newstyle_*_shape` | see signature | Colours/shapes/size for newstyle mode |
 
 Sample labels are not drawn: the `sample_box`/`sample_label_*` arguments are
 gone (26-9-10), and the sample legend under the figure carries the names.
@@ -1038,18 +1038,18 @@ gone (26-9-10), and the sample legend under the figure carries the names.
 
 | Argument | Default | Meaning / implementation |
 |---|---|---|
-| `show_smoothed` | `TRUE` | Draw the smoothed fraction panel |
-| `show_heatmap` | `FALSE` | Tile heatmap instead of lines |
+| `show_meth_smooth` | `TRUE` | Draw the smoothed fraction panel |
+| `show_meth_heatmap` | `FALSE` | Tile heatmap instead of lines |
 | `smooth_window_size` | `NULL` (auto) | Main smoothing-strength knob: window in mod-space positions (bp bin width on the bedMethyl path); `NULL` = `auto_smooth_window_size()` = `0.0167 * sites + 18` (forced even), the same auto rule  uses, so the window is a fixed fraction of the called sites rather than a fixed genomic span; smoothing skips when the window reaches the data length. Jittery curve: double this first; sparse mods (6mA) want 200-500, dense CpG tracks ~30-60 |
 | `smooth_window_step` | `1` | Spacing of window centres (point density only, never smoothing strength); `size/2` = 50% overlap, `size` = non-overlapping |
 | `smooth_func` | `"hanning"` | Kernel convolved over the per-window `mod/(mod+can)` fractions: `hamming`/`bartlett`/`blackman`/`flat` (moving average, closest to its single-stage equal-weight average) |
-| `smooth_alpha`, `smooth_linewidth` | `1`, `1` | Line style |
+| `smooth_line_alpha`, `smooth_linewidth` | `1`, `1` | Line style |
 | `mask_cutoff` | `1` | Min reads per position before the fraction is drawn (`mask_meth_frac`) |
 | `nomask` | `FALSE` | Disable low-coverage masking |
-| `min_calls` | `0` | Min calls per mod-space position |
-| `max_masked_frac` | `NULL` | Reject a sample window whose masked fraction exceeds this |
-| `ylim` | `NULL` | Frequency panel y-range `c(min, max)` like `plot_bigwig`; `NULL` = 0 to data max, negatives buy headroom. Ticks + labels span the full window including both endpoints (`c(0, 0.6)` prints 0.00 and 0.60); `NULL` rounds the top to 0.1 |
-| `smooth_csv` | `NULL` | Export the smoothed data as CSV |
+| `min_mods_coverage` | `0` | Min calls per mod-space position |
+| `max_mask_frac` | `NULL` | Reject a sample window whose masked fraction exceeds this |
+| `meth_ylim` | `NULL` | Frequency panel y-range `c(min, max)` like `plot_bigwig`; `NULL` = 0 to data max, negatives buy headroom. Ticks + labels span the full window including both endpoints (`c(0, 0.6)` prints 0.00 and 0.60); `NULL` rounds the top to 0.1 |
+| `meth_smooth_csv` | `NULL` | Export the smoothed data as CSV |
 
 **Panels**
 
@@ -1060,7 +1060,7 @@ gone (26-9-10), and the sample legend under the figure carries the names.
 | `stat_name` | `NULL` | Raw panel y-label (`NULL` = sample name) |
 | `coverage_bams` | `NULL` | Coverage BAM(s); `NULL` = the sample BAMs (so `show_coverage = TRUE` alone is enough) |
 | `show_coverage` | `FALSE` | Opt in to the coverage panel (drawn at the bottom of the figure since 26-9-10) |
-| `log_coverage` | `FALSE` | Log-transform coverage |
+| `coverage_ylim_log` | `FALSE` | Log-transform coverage |
 | `coverage_nbins` | `500` | Number of coverage bins (`calculate_bam_coverage`); counts bins, not bases |
 | `coverage_ylim` | `NULL` | Coverage y-range `c(min, max)`; a single value sets the lower bound and the top follows the data (replaces `coverage_ymin`/`coverage_ymax`). The panel draws a left tick ladder (gridline + tick + label) over the visible range, like the frequency panel |
 | `coverage_linetype`, `coverage_linewidth` | `"solid"`, `0.4` | Coverage line style; colour always follows the sample |
@@ -1072,8 +1072,8 @@ CDS, thin UTR — UTR = exon \ CDS via `IRanges::setdiff`)
 
 | Argument | Default | Meaning / implementation |
 |---|---|---|
-| `show_gene`, `gtf_file` | `TRUE`, `NULL` | Gene panel; GTF auto-indexed on first use |
-| `genes` | `NULL` | Keep only these gene names |
+| `show_gene_panel`, `gtf_file` | `TRUE`, `NULL` | Gene panel; GTF auto-indexed on first use |
+| `show_genes` | `NULL` | Keep only these gene names (the filter list; not a switch) |
 | `transcript_style` | `"collapse"` | `"expand"` shows one labelled row per isoform |
 | `transcript_show` | `NULL` | Transcript names to keep in expand mode (all by default) |
 | `gene_label` | `"gene_name"` | `gene_id`/`transcript_name`/`none` (`none` also hides the isoform labels expand mode draws) |
@@ -1085,6 +1085,7 @@ CDS, thin UTR — UTR = exon \ CDS via `IRanges::setdiff`)
 | `exon_height`, `utr_height_ratio` | `0.6`, `0.5` | CDS height = `exon_height` × row height; UTR = `utr_height_ratio` × CDS (auto-raised for hairline rows) |
 | `exon_color` | `NULL` | Exon fill colour (`NULL` = gene palette; no outline is drawn); `gene_color` wins over the palette for named genes |
 | `exon_color_by` | `NULL` | Map `gene_name`/`gene_id`/`transcript_name` to per-gene/transcript colours |
+| `exon_color_palette` | `NULL` | Palette for `exon_color_by`; `NULL` follows `gene_palette` |
 | `intron_width`, `intron_color`, `intron_linetype` | `0.5`, `NULL`, `"solid"` | Backbone style |
 | `arrow_size`, `arrow_color`, `arrow_type` | `1`, `NULL`, `"open"` | Strand chevrons; `arrow_size` is the overall scale (height and depth, open stroke width follows); `"closed"` = filled; `arrow_color` overrides the the genome browser white-on-CDS behaviour |
 | `arrow_height_ratio` | `0.1` | Chevron height as a fraction of the CDS block |

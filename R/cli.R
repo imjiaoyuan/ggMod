@@ -300,7 +300,7 @@ locus_specs <- function() {
       "C/T substitution BAM(s)",
       category = "Input"
     ),
-    flag_spec("--modcalls", "modcalls", "str", NULL,
+    flag_spec("--modcalls", "modcalls_dir", "str", NULL,
       "Path to .modcalls directory (pre-extracted mod data)",
       category = "Input"
     ),
@@ -350,11 +350,11 @@ locus_specs <- function() {
       "Read line width",
       validate = c(0, 10), category = "Basic"
     ),
-    flag_spec("--read-alpha", "read_alpha", "num", 0.55,
+    flag_spec("--read-alpha", "read_line_alpha", "num", 0.55,
       "Read transparency",
       validate = c(0, 1), category = "Basic"
     ),
-    flag_spec("--shape", "shape", "str", "circle",
+    flag_spec("--shape", "read_marker_shape", "str", "circle",
       "Mod mark shape family (filled=modified, hollow=canonical)",
       validate = c("circle", "triangle", "square", "diamond"),
       category = "Basic"
@@ -405,23 +405,23 @@ locus_specs <- function() {
       "Drop ambiguous calls entirely",
       category = "Smoothing"
     ),
-    flag_spec("--smoothed", "show_smoothed", "flag", NULL,
+    flag_spec("--smoothed", "show_meth_smooth", "flag", NULL,
       "Show smoothed meth panel (default: on for DNA, off with --rna)",
       category = "Smoothing"
     ),
-    flag_spec("--no-smoothed", "show_smoothed", "neg_flag", NULL,
+    flag_spec("--no-smoothed", "show_meth_smooth", "neg_flag", NULL,
       "Hide smoothed meth panel",
       category = "Smoothing"
     ),
-    flag_spec("--heatmap", "show_heatmap", "flag", FALSE,
+    flag_spec("--heatmap", "show_meth_heatmap", "flag", FALSE,
       "Show smoothed meth as heatmap (tile) instead of lines",
       category = "Smoothing"
     ),
-    flag_spec("--no-heatmap", "show_heatmap", "neg_flag", FALSE,
+    flag_spec("--no-heatmap", "show_meth_heatmap", "neg_flag", FALSE,
       "Show smoothed meth as lines (default)",
       category = "Smoothing"
     ),
-    flag_spec("--smooth-csv", "smooth_csv", "str", NULL,
+    flag_spec("--smooth-csv", "meth_smooth_csv", "str", NULL,
       "Export smoothed data to CSV",
       category = "Smoothing"
     ),
@@ -433,11 +433,11 @@ locus_specs <- function() {
       "Skip low-coverage masking",
       category = "Smoothing"
     ),
-    flag_spec("--min-calls", "min_calls", "int", 0L,
+    flag_spec("--min-calls", "min_mods_coverage", "int", 0L,
       "Min calls per mod-space position",
       validate = c(0, 1e6), category = "Smoothing"
     ),
-    flag_spec("--max-masked-frac", "max_masked_frac", "num", NULL,
+    flag_spec("--max-masked-frac", "max_mask_frac", "num", NULL,
       "Max fraction of masked positions per sample",
       validate = c(0, 1), category = "Smoothing"
     ),
@@ -481,7 +481,7 @@ locus_specs <- function() {
       "Draw the per-sample coverage panel",
       category = "Panels"
     ),
-    flag_spec("--log-coverage", "log_coverage", "flag", FALSE,
+    flag_spec("--log-coverage", "coverage_ylim_log", "flag", FALSE,
       "Log-transform coverage",
       category = "Panels"
     ),
@@ -542,7 +542,7 @@ locus_specs <- function() {
       "Highlight transparency",
       validate = c(0, 1), category = "Annotations"
     ),
-    flag_spec("--genes", "genes", "str_list", NULL,
+    flag_spec("--genes", "show_genes", "str_list", NULL,
       "Filter genes by name",
       category = "Annotations"
     ),
@@ -635,19 +635,23 @@ locus_specs <- function() {
       "Modification marker size",
       validate = c(0, 20), category = "Display"
     ),
-    flag_spec("--marker-alpha", "marker_alpha", "num", 1.0,
+    flag_spec("--marker-alpha", "read_marker_alpha", "num", 1.0,
       "Marker transparency",
       validate = c(0, 1), category = "Display"
     ),
-    flag_spec("--amb-color", "amb_color", "str", "#999999",
+    flag_spec("--amb-shape", "ambig_shape", "str", NULL,
+      "Ambiguous mark shape (name or pch 0-25; default 19)",
+      category = "Reads"
+    ),
+    flag_spec("--amb-color", "ambig_color", "str", "#999999",
       "Ambiguous marker color",
       category = "Display"
     ),
-    flag_spec("--amb-size", "amb_size", "num", NULL,
+    flag_spec("--amb-size", "ambig_size", "num", NULL,
       "Ambiguous mark size",
       validate = c(0, 20), category = "Display"
     ),
-    flag_spec("--amb-alpha", "amb_alpha", "num", 0.5,
+    flag_spec("--amb-alpha", "ambig_alpha", "num", 0.5,
       "Ambiguous mark transparency",
       validate = c(0, 1), category = "Display"
     ),
@@ -682,7 +686,7 @@ locus_specs <- function() {
       validate = c(0, 20), category = "Display"
     ),
     flag_spec("--meth-alpha", "meth_alpha", "num", NULL,
-      "Modified mark transparency (NULL follows marker_alpha)",
+      "Modified mark transparency (NULL follows read_marker_alpha)",
       validate = c(0, 1), category = "Display"
     ),
     flag_spec("--unmeth-color", "unmeth_color", "str", NULL,
@@ -729,7 +733,7 @@ locus_specs <- function() {
       "Mask read sub-intervals",
       category = "Display"
     ),
-    flag_spec("--smooth-alpha", "smooth_alpha", "num", 1.0,
+    flag_spec("--smooth-alpha", "smooth_line_alpha", "num", 1.0,
       "Smooth line transparency",
       validate = c(0, 1), category = "Display"
     ),
@@ -881,7 +885,7 @@ locus_specs <- function() {
       "Disable RNA exon-only mark filtering (gene track unaffected)",
       category = "Advanced"
     ),
-    flag_spec("--min-calls-per-read", "min_calls_per_read", "int", NULL,
+    flag_spec("--min-calls-per-read", "min_mods_calls", "int", NULL,
       "Min mod calls per read",
       validate = c(1, 1e6), category = "Advanced"
     ),
@@ -1029,7 +1033,7 @@ parse_locus_args <- function(args) {
   opt$ctbam_files <- NULL # pass separately
   bedmethyl_files <- opt$bedmethyl_files
   extract_files <- opt$extract_files
-  modcalls <- opt$modcalls
+  modcalls <- opt$modcalls_dir
   if ((is.null(bam_files) || length(bam_files) == 0) &&
       (is.null(ctbam_files) || length(ctbam_files) == 0) &&
       (is.null(modcalls) || nchar(modcalls) == 0) &&

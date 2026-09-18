@@ -9,11 +9,11 @@
 #' @param bam_files Character vector of BAM file paths with MM/ML tags.
 #' @param region Genomic region in `"chr:start-end"` format
 #'   (e.g. `"chr8:105535000-105650000"`).
-#' @param modcalls Path to a `.modcalls` directory produced earlier by
+#' @param modcalls_dir Path to a `.modcalls` directory produced earlier by
 #'   [write_modcalls()] (or the WebUI cache under `output/webui_cache/`):
 #'   re-plot the same data without touching the BAM — the "extract once, use
 #'   many times" path. Pass the directory itself, e.g.
-#'   `plot_locus(modcalls = "output/locus_modcalls", "chr19:...")`; the
+#'   `plot_locus(modcalls_dir = "output/locus_modcalls", "chr19:...")`; the
 #'   chromosome is read from the region string and only that chromosome's
 #'   `chrN.tsv.gz` is scanned.
 #'   When set, skips BAM reading and uses tabix random access instead.
@@ -21,7 +21,7 @@
 #'   per-position aggregate methylation (no per-read data). Each file is one
 #'   sample; reads/mod-link/raw-prob panels are disabled, smooth + coverage +
 #'   gene panels render. Mutually exclusive with `bam_files`/`ctbam_files`/
-#'   `modcalls`. See also [read_bedmethyl()].
+#'   `modcalls_dir`. See also [read_bedmethyl()].
 #'   Binned values are coverage-weighted (`sum(N_mod) / sum(N_valid)` per bin,
 #'   the convention), so a file whose per-position percentages are
 #'   mostly `0.00` plots near zero however many positions it holds — check
@@ -34,7 +34,7 @@
 #'   Paired with `bedmethyl_files` it adds the read-level panels on top while
 #'   the aggregate smooth/coverage tracks stay from bedMethyl; lengths must
 #'   match (or a single file is recycled). Mutually exclusive with
-#'   `bam_files`/`ctbam_files`/`modcalls`. See also [read_modkit_extract()].
+#'   `bam_files`/`ctbam_files`/`modcalls_dir`. See also [read_modkit_extract()].
 #' @param ctbam_files Character vector of C/T substitution BAM paths. A path
 #'   that is also in \code{bam_files} is simply flagged as bisulfite/EM-seq
 #'   data there (keeping its position, label and colour); a path that is not is
@@ -70,7 +70,7 @@
 #' @param bam_labels Sample display labels. Defaults to BAM filenames. (Was
 #'   `labels`; still accepted via `...` with a warning.)
 #' @param min_mapq Minimum mapping quality. Reads below this are filtered out.
-#' @param min_calls_per_read Minimum modification calls per read.
+#' @param min_mods_calls Minimum modification calls per read.
 #' @param min_mods_frac Minimum fraction of modified calls per read.
 #' @param max_mods_frac Maximum fraction of modified calls per read.
 #'
@@ -79,11 +79,11 @@
 #' @param show_ambiguous Show between-threshold ("ambiguous") marks as small
 #'   gray dots in the reads panel (default FALSE). Display-only: ambiguous
 #'   calls never enter smoothed statistics, mod-space layout, or masking.
-#' @param amb_color Color for ambiguous marks.
-#' @param amb_size Point size for ambiguous marks (`NULL` = canonical size).
-#' @param amb_alpha Transparency for ambiguous marks.
+#' @param ambig_color Color for ambiguous marks.
+#' @param ambig_size Point size for ambiguous marks (`NULL` = canonical size).
+#' @param ambig_alpha Transparency for ambiguous marks.
 #' @param read_linewidth Read backbone line width.
-#' @param read_alpha Read backbone transparency.
+#' @param read_line_alpha Read backbone transparency.
 #' @param read_line_type Read backbone line type: `"solid"`, `"dashed"`,
 #'   `"dotted"`, `"dotdash"`, `"longdash"` or `"twodash"` (applied to the
 #'   backbone segments; the modification marks on top stay unaffected).
@@ -93,13 +93,13 @@
 #' @param show_read_lines Draw read backbone lines.
 #' @param reads_mask Comma-separated intervals to mask reads (e.g.
 #'   `"1000-2000,3000-4000"`).
-#' @param shape Global marker shape family: `"circle"` (default), `"triangle"`,
+#' @param read_marker_shape Global marker shape family: `"circle"` (default), `"triangle"`,
 #'   `"square"` or `"diamond"`. Modified marks render as the filled variant,
 #'   canonical marks as the hollow one (circle = 19/1, triangle = 17/2,
 #'   square = 15/0, diamond = 18/5). `meth_shape`/`unmeth_shape` override with
 #'   exact pch values.
 #' @param read_marker_size Modification marker size. Auto if `NULL`.
-#' @param marker_alpha Marker transparency, applied to modified and canonical
+#' @param read_marker_alpha Marker transparency, applied to modified and canonical
 #'   marks alike; `meth_alpha`/`unmeth_alpha` override per group.
 #' @param read_newstyle Logical; accessible-chromatin colouring mode — modified
 #'   marks red filled, canonical marks blue hollow (see `newstyle_*` params).
@@ -111,17 +111,17 @@
 #'   (default 19, filled circle).
 #' @param newstyle_unmeth_shape Shape for canonical marks in `read_newstyle`
 #'   mode (default 1, hollow circle).
-#' @param newstyle_size Mark size in `read_newstyle` mode. `NULL` scales from
+#' @param newstyle_mark_size Mark size in `read_newstyle` mode. `NULL` scales from
 #'   `read_marker_size`.
-#' @param newstyle_alpha Mark transparency in `read_newstyle` mode.
+#' @param newstyle_mark_alpha Mark transparency in `read_newstyle` mode.
 #' @param meth_shape Shape for modified marks: a pch integer (0-25) or a name
 #'   (`"circle"`, `"triangle"`, `"square"`, `"diamond"`). `NULL` uses the
-#'   filled variant of the global `shape` family; with several mod types
+#'   filled variant of the global `read_marker_shape` family; with several mod types
 #'   shown together, `NULL` keeps the per-type registry shapes (with legend)
 #'   and an explicit value collapses them to one uniform mark.
 #' @param unmeth_shape Shape for canonical (unmodified) marks: a pch integer
 #'   (e.g. 1 hollow circle, 2 hollow triangle) or a name. `NULL` uses the
-#'   hollow variant of the global `shape` family.
+#'   hollow variant of the global `read_marker_shape` family.
 #' @param meth_fill Fill colour for modified marks (visible on fillable pch
 #'   21-25). `NULL` follows `meth_color`.
 #' @param unmeth_fill Fill colour for canonical marks; `NA` (default) keeps
@@ -129,19 +129,19 @@
 #' @param meth_color Colour for modified marks (default black).
 #' @param meth_size Size for modified marks. `NULL` uses `read_marker_size`
 #'   (scaled by 0.55, the -style dot). In `read_newstyle` mode
-#'   `newstyle_size` governs instead.
+#'   `newstyle_mark_size` governs instead.
 #' @param meth_alpha Transparency for modified marks. `NULL` follows
-#'   `marker_alpha`.
+#'   `read_marker_alpha`.
 #' @param unmeth_color Colour for the canonical (unmodified) mark edge. `NULL`
 #'   (default) uses each sample's own colour, matching the frequency panel; a
 #'   single colour makes every sample's canonical marks identical.
 #' @param unmeth_alpha Transparency for unmodified marks.
 #' @param unmeth_size Size for unmodified marks. `NULL` uses `read_marker_size`.
-#' @param show_smoothed Show smoothed frequency panel. Defaults to
+#' @param show_meth_smooth Show smoothed frequency panel. Defaults to
 #'   \code{TRUE} for DNA and \code{FALSE} in `rna_mode` (RNA modifications are
 #'   discrete sites, drawn directly as per-read marks; smoothing is
 #'   meaningless and DNA-only).
-#' @param show_heatmap When \code{TRUE}, render smoothed panel as heatmap
+#' @param show_meth_heatmap When \code{TRUE}, render smoothed panel as heatmap
 #'   (geom_tile) instead of line plot. Each sample gets a horizontal strip.
 #' @param smooth_window_size Smoothing window size: the main
 #'   smoothing-strength knob, counted in **called sites** (mod-space
@@ -169,7 +169,7 @@
 #'   `"blackman"`. Note  instead averages the per-call 0/1 series
 #'   with equal weights in a single stage, so curves differ slightly;
 #'   `smooth_func = "flat"` comes closest to its output.
-#' @param smooth_alpha Smoothed line transparency.
+#' @param smooth_line_alpha Smoothed line transparency.
 #' @param smooth_linewidth Smoothed line width.
 #' @param meth_ylim Frequency panel y-axis range as `c(min, max)` (like
 #'   `plot_bigwig`). `NULL` (default) spans 0 to the data maximum; a negative
@@ -177,11 +177,11 @@
 #'   Values outside the range are clamped flat.
 #' @param mask_cutoff Minimum reads per position for the smoothed panel.
 #' @param nomask Skip low-coverage masking entirely.
-#' @param max_masked_frac Maximum allowable masked fraction per window
+#' @param max_mask_frac Maximum allowable masked fraction per window
 #'   (0-1). Windows exceeding this are hidden in the smoothed panel.
 #'
 #' @param show_mod_link Show mod-space link panel.
-#' @param min_calls Minimum modification calls per mod-space position.
+#' @param min_mods_coverage Minimum modification calls per mod-space position.
 #'
 #' @param show_raw_stat Show the raw probability panel: one dot per mod call
 #'   (dot height = the call's ML probability) over faint reference lines at
@@ -195,7 +195,7 @@
 #'   sample BAMs themselves, drawing one coverage line per sample (
 #'   `--plot_coverage` style). Pass a vector to use separate BAMs (lines are
 #'   then labelled by file basename). Lines reuse the sample colours.
-#' @param log_coverage Log-transform coverage.
+#' @param coverage_ylim_log Log-transform coverage.
 #' @param show_coverage Draw the coverage panel (default FALSE — opt in, like
 #'    `-c`). With BAM input, coverage defaults to one line per
 #'   sample BAM; for bedMethyl input it derives per-sample coverage from the
@@ -215,16 +215,16 @@
 #'   smoothing off, larger values give the -style envelope. Points
 #'   are never removed, only averaged.
 #' @param meth_ht_color Colours for the smoothed-panel heatmap ramp
-#'   (`show_heatmap = TRUE`), e.g. `c("blue", "white", "red")`. `NULL` keeps
+#'   (`show_meth_heatmap = TRUE`), e.g. `c("blue", "white", "red")`. `NULL` keeps
 #'   the built-in cream-to-navy ramp.
 #' @param meth_ht_range Heatmap colour range as `c(min, max)`. `NULL` pins the
 #'   scale at `c(0, 1)`; on a low-methylation or single-mod track that range
 #'   flattens every difference away, so set e.g. `c(0, 0.2)`. Values outside
 #'   the range are squished to the end colours rather than dropped.
 #'
-#' @param show_gene Show gene annotation panel.
+#' @param show_gene_panel Show gene annotation panel.
 #' @param gtf_file Path to GTF/GFF annotation file (auto-indexed with tabix).
-#' @param genes Character vector of gene names to filter the gene track.
+#' @param show_genes Character vector of gene names to filter the gene track.
 #'   `NULL` shows all genes overlapping the region.
 #' @param hide_gene_labels Hide gene name labels.
 #' @param gene_label Column to use for gene labels (e.g. `"gene_name"`,
@@ -278,6 +278,10 @@
 #' @param bed_file Path to BED annotation track.
 #' @param bed_label Show BED annotation labels (default `TRUE`). The BED rows
 #'   sit at the TOP of the shared gene panel, above the gene/transcript rows.
+#' @param highlight Deprecated alias for `highlight_regions`; kept as a formal
+#'   only so old calls warn. A name that is not a formal would partial-match
+#'   `highlight_regions`/`highlight_color`/`highlight_alpha` and die with
+#'   "argument matches multiple formal arguments" before any of our code runs.
 #' @param highlight_regions Highlight regions: a character vector of
 #'   `"chr:start-end"` / `"start-end"` strings (or comma-separated within one
 #'   string), a BED file path, or a list of `c(start, end)` pairs. A `chr`
@@ -285,11 +289,6 @@
 #' @param highlight_color Highlight fill colour (default `"#FFE066"`, matching
 #'   `plot_bigwig`); a vector is recycled across regions.
 #' @param highlight_alpha Highlight fill transparency.
-#' @param highlight Deprecated alias for `highlight_regions`, kept only so
-#'   old scripts get a clear warning: without this formal argument R would
-#'   partial-match `highlight` against `highlight_regions`/`highlight_color`/
-#'   `highlight_alpha` and fail with "argument matches multiple formal
-#'   arguments". Values are appended to `highlight_regions`.
 #'
 #' @param ref_fasta Path to reference genome FASTA (indexed) for motif
 #'   verification.
@@ -323,7 +322,7 @@
 #' @param rna_mode Read BAMs as RNA modifications via [read_rna_bam()]:
 #'   renames mod codes to m6A/m5C/..., enables exon-only GTF filtering, and
 #'   turns the smoothed panel off by default (RNA mods are discrete sites,
-#'   drawn directly as per-read marks; pass `show_smoothed = TRUE` to
+#'   drawn directly as per-read marks; pass `show_meth_smooth = TRUE` to
 #'   override).
 #' @param exon_filter With `rna_mode` and a `gtf_file`, keep only modification
 #'   calls inside annotated exons (default). `FALSE` disables the mark
@@ -350,7 +349,7 @@
 #'   "all" (default), "duplex" or "simplex". No effect without the tag.
 #' @param width Plot width in inches. Auto if `NULL`.
 #' @param height Plot height in inches. Auto if `NULL`.
-#' @param smooth_csv Export smoothed data to CSV at this path (`"auto"`
+#' @param meth_smooth_csv Export smoothed data to CSV at this path (`"auto"`
 #'   derives the file name from the region).
 #' @param x_axis_limits X-axis window `c(min, max)`. `NULL` uses the queried
 #'   region bounds. A window wider than the region leaves blank margins on
@@ -418,65 +417,101 @@ plot_locus <- function(
   mod_colors = NULL,
   bam_colors = NULL,
   bam_labels = NULL,
-  meth_ylim = NULL,
+  modcalls_dir = NULL,
+  show_mod_align = TRUE,
+  read_marker_shape = c("circle", "triangle", "square", "diamond"),
   read_marker_size = NULL,
-  marker_alpha = 1.0,
+  read_marker_alpha = 1.0,
+  show_canonical = TRUE,
   meth_shape = NULL,
   unmeth_shape = NULL,
+  meth_size = NULL,
+  unmeth_size = NULL,
   meth_fill = NULL,
   unmeth_fill = NA,
   meth_color = "#000000",
   unmeth_color = NULL,
   meth_alpha = NULL,
   unmeth_alpha = 0.45,
-  meth_size = NULL,
-  unmeth_size = NULL,
-  show_canonical = TRUE,
   show_ambiguous = FALSE,
-  amb_color = "#999999",
-  amb_size = NULL,
-  amb_alpha = 0.5,
-  show_mod_link = TRUE,
-  show_raw_stat = FALSE,
-  show_smoothed = NULL,
-  show_heatmap = FALSE,
-  meth_ht_color = NULL,
-  meth_ht_range = NULL,
-  show_mod_align = TRUE,
-  show_coverage = FALSE,
+  ambig_shape = NULL,
+  ambig_size = NULL,
+  ambig_color = "#999999",
+  ambig_alpha = 0.5,
+  read_newstyle = FALSE,
+  newstyle_mark_size = NULL,
+  newstyle_mark_alpha = 0.8,
+  newstyle_meth_fill = "#DC267F",
+  newstyle_unmeth_fill = "#648FFF",
+  newstyle_meth_shape = 19L,
+  newstyle_unmeth_shape = 1L,
+  show_read_lines = TRUE,
+  read_line_type = "solid",
+  read_linewidth = 0.7,
+  read_line_color = NULL,
+  read_line_alpha = 0.55,
   min_mapq = 0L,
-  min_calls_per_read = NULL,
+  min_mods_calls = NULL,
+  min_mods_coverage = 0,
   min_mods_frac = NULL,
   max_mods_frac = NULL,
-  modcalls = NULL,
-  bedmethyl_files = NULL,
-  extract_files = NULL,
-  ctbam_files = NULL,
-  panel_ratios = NULL,
-  read_linewidth = 0.7,
-  read_alpha = 0.55,
-  shape = c("circle", "triangle", "square", "diamond"),
-  show_gene = TRUE,
-  smooth_window_size = NULL,
-  smooth_window_step = 1,
-  smooth_func = c("hanning", "hamming", "bartlett", "blackman", "flat"),
-  coverage_bams = NULL,
-  coverage_smooth = 3,
-  log_coverage = FALSE,
-  panel_label_size = 3.5,
-  bed_file = NULL,
-  bed_label = TRUE,
+  split_strand = FALSE,
+  strand_show = c("both", "positive", "negative"),
+  strand_colors = NULL,
   highlight_regions = NULL,
   highlight_color = "#FFE066",
   highlight_alpha = 0.25,
-  highlight = NULL,
-  genes = NULL,
-  hide_gene_labels = FALSE,
-  exon_height = 0.6,
-  utr_height_ratio = 0.5,
+  show_mod_link = TRUE,
+  show_raw_stat = FALSE,
+  stat_name = NULL,
+  show_meth_smooth = NULL,
+  meth_ylim = NULL,
+  smooth_func = c("hanning", "hamming", "bartlett", "blackman", "flat"),
+  smooth_linewidth = 1.0,
+  smooth_line_alpha = 1.0,
+  smooth_window_size = NULL,
+  smooth_window_step = 1,
+  meth_smooth_csv = NULL,
+  show_meth_heatmap = FALSE,
+  meth_ht_color = NULL,
+  meth_ht_range = NULL,
+  show_coverage = FALSE,
+  coverage_bams = NULL,
+  coverage_smooth = 3,
+  coverage_ylim = NULL,
+  coverage_ylim_log = FALSE,
+  coverage_nbins = 500L,
+  coverage_linetype = "solid",
+  coverage_linewidth = 0.4,
+  panel_ratios = NULL,
+  panel_label_size = 3.5,
+  chr_axis = c("default", "ideogram"),
+  cytoband_file = NULL,
+  chr_ticklabels_pos = c("below", "above", "none"),
+  x_axis_pos = c("top", "bottom"),
+  x_axis_label = NULL,
+  x_axis_limits = NULL,
+  x_axis_breaks = NULL,
+  x_axis_label_size = 10,
+  x_axis_text_size = 8,
+  x_axis_text_angle = 0,
+  bed_file = NULL,
+  bed_label = TRUE,
+  show_genes = NULL,
+  gene_color = NULL,
   gene_palette = "browser",
+  gene_label = "gene_name",
+  gene_biotype = NULL,
+  exclude_genes = NULL,
+  gene_label_size = NULL,
+  hide_gene_labels = FALSE,
+  show_gene_panel = TRUE,
+  transcript_style = "collapse",
+  transcript_show = NULL,
+  exon_height = 0.6,
   exon_color = NULL,
   exon_color_by = NULL,
+  exon_color_palette = NULL,
   intron_width = 0.5,
   intron_color = NULL,
   intron_linetype = "solid",
@@ -484,37 +519,16 @@ plot_locus <- function(
   arrow_color = NULL,
   arrow_type = "open",
   arrow_height_ratio = 0.1,
-  gene_label = "gene_name",
-  transcript_style = "collapse",
-  transcript_show = NULL,
-  gene_biotype = NULL,
-  exclude_genes = NULL,
-  gene_label_size = NULL,
-  max_reads = NULL,
-  gene_color = NULL,
-  show_read_lines = TRUE,
-  read_line_type = "solid",
-  read_line_color = NULL,
-  read_newstyle = FALSE,
-  newstyle_meth_fill = "#DC267F",
-  newstyle_unmeth_fill = "#648FFF",
-  newstyle_meth_shape = 19L,
-  newstyle_unmeth_shape = 1L,
-  newstyle_size = NULL,
-  newstyle_alpha = 0.8,
-  reads_mask = NULL,
-  smooth_alpha = 1.0,
-  smooth_linewidth = 1.0,
-  mask_cutoff = 1,
-  nomask = FALSE,
-  min_calls = 0,
-  split_strand = FALSE,
-  strand_show = c("both", "positive", "negative"),
-  strand_colors = NULL,
+  utr_height_ratio = 0.5,
   duplex = c("all", "duplex", "simplex"),
-  ref_fasta = NULL,
   motif = NULL,
+  ref_fasta = NULL,
   motif_size = NULL,
+  nomask = FALSE,
+  reads_mask = NULL,
+  mask_cutoff = 1,
+  max_mask_frac = NULL,
+  ctbam_files = NULL,
   phased = FALSE,
   color_by_hp = FALSE,
   phasediff = FALSE,
@@ -526,31 +540,21 @@ plot_locus <- function(
   splitvar = NULL,
   variant_palette = "Set1",
   variant_size = 4,
-  stat_name = NULL,
-  width = NULL,
-  height = NULL,
-  smooth_csv = NULL,
-  x_axis_limits = NULL,
-  x_axis_breaks = NULL,
-  x_axis_label = NULL,
-  x_axis_label_size = 10,
-  x_axis_text_size = 8,
-  x_axis_text_angle = 0,
-  x_axis_pos = c("top", "bottom"),
-  chr_axis = c("default", "ideogram"),
-  cytoband_file = NULL,
-  chr_ticklabels_pos = c("below", "above", "none"),
-  theme = c("classic", "bw", "minimal", "dark", "light", "void", "nanopre", "track", "chrom"),
-  coverage_nbins = 500L,
-  coverage_ylim = NULL,
-  coverage_linetype = "solid",
-  coverage_linewidth = 0.4,
-  max_masked_frac = NULL,
+  extract_files = NULL,
+  bedmethyl_files = NULL,
   rna_mode = FALSE,
   exon_filter = TRUE,
+  max_reads = NULL,
+  theme = c("classic", "bw", "minimal", "dark", "light", "void", "nanopre", "track", "chrom"),
+  width = NULL,
+  height = NULL,
+  # Deprecated alias kept as a formal only so
+  # `highlight =` warns instead of dying on R's partial matching (it matches
+  # highlight_regions/_color/_alpha ambiguously). See the removals table below.
+  highlight = NULL,
   ...
 ) {
-  shape <- match.arg(shape)
+  read_marker_shape <- match.arg(read_marker_shape)
   smooth_func <- match.arg(smooth_func)
   theme <- match.arg(theme)
   x_axis_pos <- match.arg(x_axis_pos)
@@ -574,10 +578,11 @@ plot_locus <- function(
   # 26-9-10 revision: renamed arguments still resolve through `...` with a
   # warning, so existing scripts keep plotting, but the signature and the docs
   # carry only the new names.
+
   renamed_locus <- c(
     plot_coverage    = "coverage_bams",
     coverage_binsize = "coverage_nbins",
-    output_csv       = "smooth_csv",
+    output_csv       = "meth_smooth_csv",
     x_limits         = "x_axis_limits",
     x_breaks         = "x_axis_breaks",
     x_axis_position  = "x_axis_pos",
@@ -586,6 +591,37 @@ plot_locus <- function(
   )
   for (old_name in intersect(names(dots_locus), names(renamed_locus))) {
     new_name <- renamed_locus[[old_name]]
+    warning("`", old_name, "` is deprecated; use `", new_name, "`.",
+            call. = FALSE)
+    if (is.null(get(new_name)))
+      assign(new_name, dots_locus[[old_name]])
+    dots_locus[[old_name]] <- NULL
+  }
+  # 27-9-18 naming pass: same three-step contract for the mark/coverage/gene
+  # families. The old spellings keep working through `...` for a while.
+  renamed_more <- c(
+    modcalls             = "modcalls_dir",
+    shape                = "read_marker_shape",
+    marker_alpha         = "read_marker_alpha",
+    amb_color            = "ambig_color",
+    amb_size             = "ambig_size",
+    amb_alpha            = "ambig_alpha",
+    newstyle_size        = "newstyle_mark_size",
+    newstyle_alpha       = "newstyle_mark_alpha",
+    read_alpha           = "read_line_alpha",
+    min_calls_per_read   = "min_mods_calls",
+    min_calls            = "min_mods_coverage",
+    show_smoothed        = "show_meth_smooth",
+    smooth_alpha         = "smooth_line_alpha",
+    smooth_csv           = "meth_smooth_csv",
+    show_heatmap         = "show_meth_heatmap",
+    log_coverage         = "coverage_ylim_log",
+    max_masked_frac      = "max_mask_frac",
+    genes                = "show_genes",
+    show_gene            = "show_gene_panel"
+  )
+  for (old_name in intersect(names(dots_locus), names(renamed_more))) {
+    new_name <- renamed_more[[old_name]]
     warning("`", old_name, "` is deprecated; use `", new_name, "`.",
             call. = FALSE)
     if (is.null(get(new_name)))
@@ -610,6 +646,12 @@ plot_locus <- function(
   labels <- bam_labels
   colors <- bam_colors
   ylim <- meth_ylim
+  # `highlight` is gone: fold it into highlight_regions with a warning.
+  if (!is.null(highlight)) {
+    warning("`highlight` is deprecated; use `highlight_regions` instead",
+            " (values are being merged into it)", call. = FALSE)
+    highlight_regions <- c(highlight_regions, highlight)
+  }
   # `hide_bed_label` was the inverse of the new `bed_label`
   if ("hide_bed_label" %in% names(dots_locus)) {
     warning("`hide_bed_label` is deprecated; use `bed_label` (inverted logic).",
@@ -683,16 +725,6 @@ plot_locus <- function(
     split_strand <- TRUE
   }
 
-  # Deprecated `highlight` must stay a named formal argument: without it, R
-  # partial-matches the name against highlight_regions/highlight_color/
-  # highlight_alpha and dies with "argument matches multiple formal arguments"
-  # before any of our code can explain the rename.
-  if (!is.null(highlight)) {
-    warning("`highlight` is deprecated; use `highlight_regions` instead",
-            " (values are being merged into it)")
-    highlight_regions <- c(highlight_regions, highlight)
-  }
-
   if (rna_mode) {
     .env_mod_colors <- RNA_MOD_COLORS
     .env_mod_shapes <- RNA_MOD_SHAPES
@@ -703,7 +735,7 @@ plot_locus <- function(
   # RNA modifications are discrete sparse sites (m6A/m5C): a smoothed
   # frequency curve is misleading, so the smooth panel defaults OFF in RNA
   # mode and per-read marks draw directly. DNA keeps the smooth panel.
-  show_smoothed <- show_smoothed %||% !rna_mode
+  show_meth_smooth <- show_meth_smooth %||% !rna_mode
   # mods accept canonical names, raw SAM codes and synonyms, any case
   mods <- canonical_mod_names(mods, rna_mode = rna_mode)
 
@@ -737,7 +769,7 @@ plot_locus <- function(
   n_samples <- length(bam_paths)
 
   # .modcalls mode: one virtual sample when no BAM files given
-  if (!is.null(modcalls) && n_samples == 0L) {
+  if (!is.null(modcalls_dir) && n_samples == 0L) {
     bam_paths <- "modcalls"
     n_samples <- 1L
   }
@@ -749,7 +781,7 @@ plot_locus <- function(
   use_bedmethyl <- !is.null(bedmethyl_files) && length(bedmethyl_files) > 0L
   use_extract <- !is.null(extract_files) && length(extract_files) > 0L
   if (use_bedmethyl) {
-    if (n_samples > 0L || !is.null(modcalls)) {
+    if (n_samples > 0L || !is.null(modcalls_dir)) {
       stop("bedmethyl_files cannot be combined with bam_files/ctbam_files/modcalls")
     }
     bam_paths <- bedmethyl_files
@@ -768,11 +800,11 @@ plot_locus <- function(
       show_mod_align <- FALSE
       show_mod_link <- FALSE
       show_raw_stat <- FALSE
-      show_heatmap <- FALSE
+      show_meth_heatmap <- FALSE
     }
   } else if (use_extract) {
     # extract alone: a complete read-level source, no BAM needed
-    if (n_samples > 0L || !is.null(modcalls)) {
+    if (n_samples > 0L || !is.null(modcalls_dir)) {
       stop("extract_files cannot be combined with bam_files/ctbam_files/modcalls")
     }
     if (phased)
@@ -855,8 +887,8 @@ plot_locus <- function(
   use_motif_filter <- !is.null(ref_fa) && !is.null(motif)
   # bedMethyl-only input is a per-position aggregate: it carries no reads and
   # no strand, so the filter cannot run. Say so instead of plotting unfiltered.
-  if (use_motif_filter && use_bedmethyl && !use_extract && is.null(modcalls)) {
-    warning("`motif` filtering needs per-read input (BAM/extract/modcalls); ",
+  if (use_motif_filter && use_bedmethyl && !use_extract && is.null(modcalls_dir)) {
+    warning("`motif` filtering needs per-read input (BAM/extract/.modcalls); ",
             "ignored for bedMethyl-only tracks.", call. = FALSE)
   }
 
@@ -1035,10 +1067,10 @@ plot_locus <- function(
 
   # .modcalls path: read pre-extracted data once, skip per-sample BAM scanning
   modcalls_data <- NULL
-  if (!is.null(modcalls)) {
-    if (!dir.exists(modcalls)) stop("modcalls directory not found: ", modcalls)
-    message(sprintf("[modcalls] %s (%s:%d-%d)", modcalls, chrom, r_start, r_end))
-    modcalls_data <- read_modcalls_region(modcalls, chrom, r_start, r_end, mods)
+  if (!is.null(modcalls_dir)) {
+    if (!dir.exists(modcalls_dir)) stop("modcalls directory not found: ", modcalls_dir)
+    message(sprintf("[modcalls] %s (%s:%d-%d)", modcalls_dir, chrom, r_start, r_end))
+    modcalls_data <- read_modcalls_region(modcalls_dir, chrom, r_start, r_end, mods)
   }
 
   # .bedMethyl path: build smooth + coverage panels directly from per-position
@@ -1393,7 +1425,7 @@ plot_locus <- function(
                       max_reads, n_reads_all))
     }
 
-    # Read packing: shared by BAM and .modcalls paths
+    # Read packing: shared by BAM and .modcalls_dir paths
     packed <- pack_reads(reads)
     packed$ypos <- packed$ypos + pack_base
     n_rows <- if (nrow(packed) > 0) max(packed$ypos) - pack_base + 1L else 0L
@@ -1415,10 +1447,10 @@ plot_locus <- function(
         code_map <- c("modified" = 1L, "canonical" = -1L, "ambiguous" = 0L)
         md$call_code <- code_map[as.character(md$call)]
         md$call_code[is.na(md$call_code)] <- 0L
-        if (!is.null(min_calls_per_read) || !is.null(min_mods_frac) ||
+        if (!is.null(min_mods_calls) || !is.null(min_mods_frac) ||
             !is.null(max_mods_frac)) {
           md <- filter_by_read(md,
-            min_calls = min_calls_per_read,
+            min_calls = min_mods_calls,
             min_frac  = min_mods_frac,
             max_frac  = max_mods_frac
           )
@@ -1565,18 +1597,18 @@ plot_locus <- function(
     )
   }
 
-  # min_calls (gxh 26-9-10): the threshold used to prune low-coverage positions
+  # min_mods_coverage (gxh 26-9-10): the threshold used to prune low-coverage positions
   # from the mod-space map / frequency track only, so the reads panel kept
   # drawing isolated single-read dots in regions the curve had already
   # discarded. Now the count is pooled across every sample in the plot
   # (ambiguous excluded — same counting as the mod-space filter) and the
   # positions are dropped from the reads panel and the statistics alike.
-  if (!is.null(min_calls) && min_calls > 1 && nrow(combined_meth) > 0) {
+  if (!is.null(min_mods_coverage) && min_mods_coverage > 1 && nrow(combined_meth) > 0) {
     call_tab <- table(combined_meth$pos[combined_meth$call != "ambiguous"])
-    keep_pos <- as.numeric(names(call_tab)[call_tab >= min_calls])
+    keep_pos <- as.numeric(names(call_tab)[call_tab >= min_mods_coverage])
     if (length(keep_pos) < length(call_tab)) {
-      message(sprintf("  min_calls=%d: dropped %d low-coverage position(s)",
-        as.integer(min_calls), length(call_tab) - length(keep_pos)))
+      message(sprintf("  min_mods_coverage=%d: dropped %d low-coverage position(s)",
+        as.integer(min_mods_coverage), length(call_tab) - length(keep_pos)))
       combined_meth <- combined_meth[
         combined_meth$call == "ambiguous" | combined_meth$pos %in% keep_pos, , drop = FALSE]
       for (s in seq_len(n_samples)) {
@@ -1599,7 +1631,7 @@ plot_locus <- function(
   }
 
   # Statistics read the non-ambiguous subset only: ambiguous calls draw in
-  # the reads panel but never alter mod-space layout, min_calls counting,
+  # the reads panel but never alter mod-space layout, min_mods_coverage counting,
   # smooth fractions, mask coverage, or panel structure. The full set (with
   # ambiguous rows) feeds the reads and raw-probability panels. Derived after
   # the orig_loc/mod_space init so the subset carries those columns.
@@ -1615,13 +1647,13 @@ plot_locus <- function(
   # dots, hollow canonical, per-block stacking) instead of the mod overlay.
   if (mod_lanes) multi_mod <- FALSE
 
-  if (nrow(stats_meth) > 0 && show_smoothed) {
+  if (nrow(stats_meth) > 0 && show_meth_smooth) {
     mod_positions <- sort(unique(stats_meth$pos))
     mod_map <- build_mod_space_map(mod_positions)
 
-    # Filter by min_calls — now using C for counting+filter+rank
-    if (min_calls > 0 && nrow(mod_map) > 0) {
-      ms <- mod_space_assign_cpp(stats_meth$pos, as.integer(min_calls))
+    # Filter by min_mods_coverage — now using C for counting+filter+rank
+    if (min_mods_coverage > 0 && nrow(mod_map) > 0) {
+      ms <- mod_space_assign_cpp(stats_meth$pos, as.integer(min_mods_coverage))
       mod_map <- data.frame(
         genomic_pos = ms$unique_positions,
         mod_space_pos = ms$mod_space_positions,
@@ -1743,25 +1775,25 @@ plot_locus <- function(
           sd
         })
         smooth_data <- do.call(rbind, unname(sd_split))
-        if (!is.null(max_masked_frac) && max_masked_frac < 1) {
+        if (!is.null(max_mask_frac) && max_mask_frac < 1) {
           # tapply over the precomputed character key always returns a named
           # vector (multi-column factors yield an unnamed matrix, which
           # silently dropped every group and emptied the panel)
           group_key <- do.call(paste, c(smooth_data[, split_cols, drop = FALSE], sep = "|"))
           masked <- tapply(smooth_data$meth_frac, group_key,
                            function(x) sum(is.na(x)) / length(x))
-          keep_groups <- names(masked)[masked <= max_masked_frac]
+          keep_groups <- names(masked)[masked <= max_mask_frac]
           smooth_data <- smooth_data[group_key %in% keep_groups, , drop = FALSE]
         }
         smooth_data <- smooth_data[!is.na(smooth_data$meth_frac), , drop = FALSE]
       }
 
       # Output CSV if requested
-      if (!is.null(smooth_csv) && !is.null(smooth_data) && nrow(smooth_data) > 0) {
-        csv_path <- if (identical(smooth_csv, "auto")) {
+      if (!is.null(meth_smooth_csv) && !is.null(smooth_data) && nrow(smooth_data) > 0) {
+        csv_path <- if (identical(meth_smooth_csv, "auto")) {
           paste0("ggmod_smoothed_", chrom, "_", r_start, "_", r_end, ".csv")
         } else {
-          smooth_csv
+          meth_smooth_csv
         }
         write.csv(smooth_data, csv_path, row.names = FALSE)
         message("Smoothed data written to: ", csv_path)
@@ -1773,9 +1805,9 @@ plot_locus <- function(
 
   # RNA exon regions are pre-loaded above (before the per-read loop).
 
-  if (show_gene) {
+  if (show_gene_panel) {
     if (!is.null(gtf_file)) {
-      gene_model <- load_gtf_genes(gtf_file, chrom, r_start, r_end, genes,
+      gene_model <- load_gtf_genes(gtf_file, chrom, r_start, r_end, show_genes,
         transcript_style = transcript_style,
         transcript_show = transcript_show, gene_biotype = gene_biotype,
         exclude_genes = exclude_genes)
@@ -1787,7 +1819,7 @@ plot_locus <- function(
       )
       if (length(auto_gtf) > 0) {
         message("Auto-detected GTF: ", auto_gtf[1])
-        gene_model <- load_gtf_genes(auto_gtf[1], chrom, r_start, r_end, genes,
+        gene_model <- load_gtf_genes(auto_gtf[1], chrom, r_start, r_end, show_genes,
           transcript_style = transcript_style,
           transcript_show = transcript_show, gene_biotype = gene_biotype,
           exclude_genes = exclude_genes)
@@ -1828,12 +1860,12 @@ plot_locus <- function(
           if (is.null(coverage_bams) && use_extract) {
             message("Computing coverage from extract reads: ", labels[ci])
             cdat <- extract_coverage(all_data[[ci]]$reads,
-              r_start, r_end, n_bins = coverage_nbins, log = log_coverage)
+              r_start, r_end, n_bins = coverage_nbins, log = coverage_ylim_log)
           } else {
             message("Computing coverage from: ", cover_bams[ci])
             cdat <- calculate_bam_coverage(
               cover_bams[ci], chrom, r_start, r_end,
-              n_bins = coverage_nbins, log = log_coverage
+              n_bins = coverage_nbins, log = coverage_ylim_log
             )
           }
           if (is.null(cdat)) next
@@ -1854,7 +1886,7 @@ plot_locus <- function(
   # Panel ratios (gene, reads, mod_link, raw_stat, smoothed, coverage)
   # Dynamically scaled to actual data density
   n_read_rows <- total_rows
-  n_genes_shown <- if (!is.null(gene_model) && show_gene) length(gene_model) else 0L
+  n_genes_shown <- if (!is.null(gene_model) && show_gene_panel) length(gene_model) else 0L
   # Rows in the gene panel: 1 per gene (collapse) or 1 per transcript (expand).
   # Drives the gene-panel height so multi-transcript genes get enough room.
   if (n_genes_shown > 0 && identical(transcript_style, "expand") &&
@@ -1874,7 +1906,7 @@ plot_locus <- function(
   ratios[2] <- if (show_mod_align) min(max(4, n_read_rows * 0.08), 30) else 0
   ratios[3] <- if (show_mod_link) 0.8 else 0
   ratios[4] <- if (show_raw_stat) 1.5 else 0
-  ratios[5] <- if (show_smoothed) max(3, n_samples * 0.8) else 0
+  ratios[5] <- if (show_meth_smooth) max(3, n_samples * 0.8) else 0
   ratios[6] <- if (!is.null(coverage_data)) 2 else 0
   # Apply user panel_ratios only when explicitly set and enough values provided
   if (!is.null(panel_ratios) && length(panel_ratios) >= sum(ratios > 0)) {
@@ -2012,7 +2044,7 @@ plot_locus <- function(
     smax <- if (is.null(ylim)) max(smooth_data$meth_frac, na.rm = TRUE) else ylim[2]
     if (is.na(smax) || smax <= y_lo) smax <- y_lo + 1
     smooth_data$meth_frac <- pmax(y_lo, pmin(smax, smooth_data$meth_frac))
-    if (!show_heatmap) {
+    if (!show_meth_heatmap) {
       smooth_data$yplot <- y_smooth_base +
         (smooth_data$meth_frac - y_lo) / (smax - y_lo) * smoothed_h
     }
@@ -2158,14 +2190,14 @@ plot_locus <- function(
   coverage_data <- clipped$coverage_data
   gene_model    <- clipped$gene_model
 
-  if (show_smoothed) {
+  if (show_meth_smooth) {
     sl <- panel_smooth(smooth_data, sample_order, labels, colors,
       r_start, r_end, y_smooth_base, y_smooth_base + smoothed_h,
       y_lo, smooth_ymax, smoothed_h,
       frame_xlim = eff_xlim, gutter = gutter,
       hilites = smooth_hilites, highlight_alpha = highlight_alpha,
-      show_heatmap = show_heatmap,
-      smooth_linewidth = smooth_linewidth, smooth_alpha = smooth_alpha,
+      show_meth_heatmap = show_meth_heatmap,
+      smooth_linewidth = smooth_linewidth, smooth_line_alpha = smooth_line_alpha,
       ht_color = meth_ht_color, ht_range = meth_ht_range,
       multi_mod = multi_mod, mod_colors = mod_colors)
     for (ly in sl) L[[length(L) + 1]] <- ly
@@ -2194,7 +2226,7 @@ plot_locus <- function(
       r_start, r_end, y_reads_base, y_reads_base + reads_h, reads_h,
       frame_xlim = eff_xlim, gutter = gutter,
       hilites = hilites, highlight_alpha = highlight_alpha,
-      read_linewidth = read_linewidth, read_alpha = read_alpha,
+      read_linewidth = read_linewidth, read_line_alpha = read_line_alpha,
       read_line_color = read_line_color, show_read_lines = show_read_lines,
       read_line_type = read_line_type,
       read_newstyle = read_newstyle,
@@ -2205,31 +2237,32 @@ plot_locus <- function(
       newstyle_unmeth_fill = newstyle_unmeth_fill,
       newstyle_meth_shape = newstyle_meth_shape,
       newstyle_unmeth_shape = newstyle_unmeth_shape,
-      newstyle_size = newstyle_size,
-      newstyle_alpha = newstyle_alpha,
+      newstyle_mark_size = newstyle_mark_size,
+      newstyle_mark_alpha = newstyle_mark_alpha,
       read_marker_size = read_marker_size %||% {
         # Auto marker size scales with read-panel density: fixed-mm dots over
         # rows that compress as total_rows grows merge into colour bands once
         # the dot outgrows its row (~sqrt keeps the shrink gentle; floor 0.5).
         base <- if (n_samples == 1) 2.0 else 1.5
         min(base, max(0.5, base * sqrt(120 / max(total_rows, 120))))
-      }, marker_alpha = marker_alpha,
-      shape_family = shape, meth_shape = meth_shape, unmeth_shape = unmeth_shape,
+      }, read_marker_alpha = read_marker_alpha,
+      shape_family = read_marker_shape, meth_shape = meth_shape, unmeth_shape = unmeth_shape,
       meth_color = meth_color, meth_fill = meth_fill,
       meth_size = meth_size, meth_alpha = meth_alpha,
       unmeth_fill = unmeth_fill, unmeth_color = unmeth_color,
       unmeth_alpha = unmeth_alpha,
       unmeth_size = unmeth_size,
       show_canonical = show_canonical,
-      show_ambiguous = show_ambiguous, amb_color = amb_color,
-      amb_size = amb_size, amb_alpha = amb_alpha,
+      show_ambiguous = show_ambiguous, ambig_shape = ambig_shape,
+      ambig_color = ambig_color,
+      ambig_size = ambig_size, ambig_alpha = ambig_alpha,
       variants = variants, variant_size = variant_size,
       panel_label_size = name_size$reads,
       no_text = is.na(name_size$reads))
     for (ly in rl) L[[length(L) + 1]] <- ly
   }
 
-  if ((!is.null(gene_model) && show_gene) || bed_only) {
+  if ((!is.null(gene_model) && show_gene_panel) || bed_only) {
     gl <- panel_genes(if (bed_only && is.null(gene_model)) list() else gene_model,
       bed_data,
       r_start, r_end, y_offsets[1], y_offsets[1] + gene_h, gene_h,
@@ -2241,6 +2274,7 @@ plot_locus <- function(
       utr_height_ratio = utr_eff_locus,
       gene_label_size = gene_label_size %||% gene_lbl_auto,
       exon_color_by = exon_color_by,
+      exon_color_palette = exon_color_palette,
       intron_color = intron_color, intron_width = intron_width,
       intron_linetype = intron_linetype,
       arrow_color = arrow_color, arrow_size = arrow_size,
@@ -2302,15 +2336,15 @@ plot_locus <- function(
   # Adaptive margins for text drawn outside panel edges (clip="off")
   left_texts <- character(0)
   left_sizes <- numeric(0)
-  if (show_smoothed) {
+  if (show_meth_smooth) {
     # Frequency tick labels (e.g., "0.00") at size=2.2, hjust=1
     left_texts <- c(left_texts, "0.00")
     left_sizes <- c(left_sizes, 2.2)
   }
   # Panel labels rotated 90° - horizontal extent ≈ text height, small
   {
-    if (show_smoothed)      { left_texts <- c(left_texts, ""); left_sizes <- c(left_sizes, panel_label_size) }
-    if (!is.null(gene_model) && show_gene) { left_texts <- c(left_texts, "Genes"); left_sizes <- c(left_sizes, panel_label_size) }
+    if (show_meth_smooth)      { left_texts <- c(left_texts, ""); left_sizes <- c(left_sizes, panel_label_size) }
+    if (!is.null(gene_model) && show_gene_panel) { left_texts <- c(left_texts, "Genes"); left_sizes <- c(left_sizes, panel_label_size) }
     if (!is.null(coverage_data)) { left_texts <- c(left_texts, "Coverage"); left_sizes <- c(left_sizes, panel_label_size) }
     if (show_mod_align)    { left_texts <- c(left_texts, "Reads"); left_sizes <- c(left_sizes, panel_label_size) }
     if (show_raw_stat)      { left_texts <- c(left_texts, ""); left_sizes <- c(left_sizes, panel_label_size) }
@@ -2574,7 +2608,7 @@ custom_mod_plot <- function(mod_data, chrom, start, end, ...) {
     layer_read_segments(prepared$reads,
       color = args$read_color %||% "#374151",
       linewidth = args$read_linewidth %||% 0.6,
-      alpha = args$read_alpha %||% 0.4
+      alpha = args$read_line_alpha %||% 0.4
     ) +
     # Add modification marks
     layer_mod_marks(prepared$mods,
@@ -2621,8 +2655,8 @@ custom_mod_plot <- function(mod_data, chrom, start, end, ...) {
 #' @param yb,yt Panel y bounds (bottom, top).
 #' @param ymin,smax Methylation fraction axis range.
 #' @param smoothed_h Panel height in plot units.
-#' @param show_heatmap If TRUE, render as geom_tile instead of geom_line.
-#' @param smooth_linewidth,smooth_alpha Line styling.
+#' @param show_meth_heatmap If TRUE, render as geom_tile instead of geom_line.
+#' @param smooth_linewidth,smooth_line_alpha Line styling.
 #' @param no_text If TRUE, suppress panel labels.
 #' @param gutter Left-gutter offsets (tick marks, ladder labels, panel names) as
 #'   fractions of the drawn span: `c(tick, text, name, name_ladder)`. `NULL`
@@ -2637,7 +2671,7 @@ panel_smooth <- function(smooth_data, sample_order, labels, colors,
     r_start, r_end, yb, yt, ymin, smax, smoothed_h,
     frame_xlim = NULL,
     hilites = NULL, highlight_alpha = 0.25,
-    show_heatmap = FALSE, smooth_linewidth = 1, smooth_alpha = 1,
+    show_meth_heatmap = FALSE, smooth_linewidth = 1, smooth_line_alpha = 1,
     ht_color = NULL, ht_range = NULL,
     multi_mod = FALSE, no_text = FALSE, mod_colors = MOD_COLORS,
     gutter = NULL) {
@@ -2660,7 +2694,7 @@ panel_smooth <- function(smooth_data, sample_order, labels, colors,
       x = fx1, xend = fx2, y = yb, yend = yb,
       color = "#666666", linewidth = 0.25)
 
-    if (show_heatmap) {
+    if (show_meth_heatmap) {
       hl <- layer_smoothed_heatmap(smooth_data, yb, yt,
         sample_order = sample_order,
         ht_color = ht_color, ht_range = ht_range)
@@ -2696,7 +2730,7 @@ panel_smooth <- function(smooth_data, sample_order, labels, colors,
                            y = .data$yplot,
                            color = .data$mod_name,
                            linetype = .data$sample),
-              linewidth = smooth_linewidth, alpha = smooth_alpha)
+              linewidth = smooth_linewidth, alpha = smooth_line_alpha)
           }
         }
         L[[length(L) + 1]] <- ggplot2::scale_color_manual(
@@ -2710,7 +2744,7 @@ panel_smooth <- function(smooth_data, sample_order, labels, colors,
             L[[length(L) + 1]] <- ggplot2::geom_line(
               data = sd_smooth,
               ggplot2::aes(x = .data$genomic_pos, y = .data$yplot, color = .data$sample),
-              linewidth = smooth_linewidth, alpha = smooth_alpha,
+              linewidth = smooth_linewidth, alpha = smooth_line_alpha,
               linetype = strand_linetype(labels[s]))
           }
         }
@@ -3055,6 +3089,8 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
 #' @param yb,yt Panel y bounds.
 #' @param gene_h Panel height in plot units.
 #' @param gene_palette Palette name for gene colors.
+#' @param exon_color_palette Palette for `exon_color_by`; `NULL` follows
+#'   `gene_palette` (the locus default).
 #' @param gene_color Named vector of gene-to-color mapping.
 #' @param exon_color Exon fill colour (NULL = gene palette).
 #' @param exon_height Exon rectangle height (as a fraction of the row height).
@@ -3088,6 +3124,7 @@ panel_genes <- function(gene_model, bed_data = NULL,
     exon_height = 0.6,
     utr_height_ratio = 0.5,
     exon_color_by = NULL,
+    exon_color_palette = NULL,
     intron_color = NULL, intron_width = 0.5,
     intron_linetype = "solid",
     arrow_color = NULL, arrow_size = 1,
@@ -3203,7 +3240,7 @@ panel_genes <- function(gene_model, bed_data = NULL,
     text_pos = text_pos, rel_text_dist = rel_text_dist,
     view_start = r_start, view_end = r_end,
     exon_color_by = exon_color_by,
-    exon_color_palette = gene_palette,
+    exon_color_palette = exon_color_palette %||% gene_palette,
     transcript_style = transcript_style,
     transcript_show = transcript_show,
     fill_override = gene_override,
@@ -3282,15 +3319,15 @@ panel_genes <- function(gene_model, bed_data = NULL,
 #' @param r_start,r_end Region bounds.
 #' @param yb,yt Panel y bounds.
 #' @param reads_h Panel height in plot units.
-#' @param read_linewidth,read_alpha,read_line_color,read_line_type Read backbone styling.
+#' @param read_linewidth,read_line_alpha,read_line_color,read_line_type Read backbone styling.
 #' @param show_read_lines If FALSE, hide read backbones.
-#' @param read_marker_size,marker_alpha Mod marker size and alpha.
-#' @param shape_family Global marker shape family (see `plot_locus(shape)`).
+#' @param read_marker_size,read_marker_alpha Mod marker size and alpha.
+#' @param shape_family Global marker shape family (see `plot_locus(read_marker_shape)`).
 #' @param meth_shape,unmeth_shape Exact pch override for modified / canonical
 #'   marks: pch integer or name; `NULL` uses the shape family variant.
 #' @param meth_color,meth_fill Uniform color/fill overrides for modified marks.
 #' @param meth_size,meth_alpha Modified mark size/alpha; `NULL` follows
-#'   `read_marker_size` (scaled by 0.55) and `marker_alpha`.
+#'   `read_marker_size` (scaled by 0.55) and `read_marker_alpha`.
 #' @param unmeth_fill,unmeth_color,unmeth_alpha,unmeth_size Canonical mark
 #'   styling (`unmeth_color` overrides the per-sample edge colour).
 #' @param show_canonical If FALSE, hide canonical marks.
@@ -3315,7 +3352,7 @@ panel_reads <- function(all_data, sample_order, labels, colors,
     r_start, r_end, yb, yt, reads_h,
     frame_xlim = NULL,
     hilites = NULL, highlight_alpha = 0.25,
-    read_linewidth = 0.6, read_alpha = 0.4,
+    read_linewidth = 0.6, read_line_alpha = 0.4,
     read_line_color = NULL, read_line_type = "solid",
     show_read_lines = TRUE,
     read_newstyle = FALSE,
@@ -3326,9 +3363,9 @@ panel_reads <- function(all_data, sample_order, labels, colors,
     newstyle_unmeth_fill = "#648FFF",
     newstyle_meth_shape = 19L,
     newstyle_unmeth_shape = 1L,
-    newstyle_size = NULL,
-    newstyle_alpha = 0.8,
-    read_marker_size = NULL, marker_alpha = 1,
+    newstyle_mark_size = NULL,
+    newstyle_mark_alpha = 0.8,
+    read_marker_size = NULL, read_marker_alpha = 1,
     shape_family = "circle",
     meth_shape = NULL, unmeth_shape = NULL,
     meth_color = "#000000", meth_fill = NULL,
@@ -3336,8 +3373,8 @@ panel_reads <- function(all_data, sample_order, labels, colors,
     unmeth_fill = NA, unmeth_color = NULL,
     unmeth_alpha = 0.45, unmeth_size = NULL,
     show_canonical = TRUE,
-    show_ambiguous = TRUE, amb_color = "#999999",
-    amb_size = NULL, amb_alpha = 0.5,
+    show_ambiguous = TRUE, ambig_shape = NULL, ambig_color = "#999999",
+    ambig_size = NULL, ambig_alpha = 0.5,
     sample_label_size = 7, sample_label_family = "",
     sample_label_face = "plain", sample_label_angle = 0,
     sample_label_position = "none",
@@ -3372,11 +3409,11 @@ panel_reads <- function(all_data, sample_order, labels, colors,
   marker_size <- read_marker_size %||% 2
   # -style proportionality: 5mC dots are the anchor size, canonical
   # marks sit at 0.65×. meth_size/unmeth_size override either one directly;
-  # meth_alpha defaults to marker_alpha and unmeth_alpha keeps its own grey-ish
+  # meth_alpha defaults to read_marker_alpha and unmeth_alpha keeps its own grey-ish
   # default (a solid black row would hide the reads underneath).
   m_size <- if (!is.null(meth_size)) meth_size else marker_size
   u_size <- if (!is.null(unmeth_size)) unmeth_size else marker_size * 0.65
-  m_alpha <- if (!is.null(meth_alpha)) meth_alpha else marker_alpha
+  m_alpha <- if (!is.null(meth_alpha)) meth_alpha else read_marker_alpha
 
 
   # Collect read backbones and mod marks across all samples
@@ -3437,7 +3474,7 @@ panel_reads <- function(all_data, sample_order, labels, colors,
           data = rd,
           color = samp_color,
           linewidth = backbone_lw,
-          alpha = read_alpha,
+          alpha = read_line_alpha,
           linetype = strand_linetype(rd$sample[1], read_line_type))
       }
     } else {
@@ -3446,7 +3483,7 @@ panel_reads <- function(all_data, sample_order, labels, colors,
         data = combined_reads,
         color = read_line_color,
         linewidth = backbone_lw,
-        alpha = read_alpha,
+        alpha = read_line_alpha,
         linetype = read_line_type)
     }
   }
@@ -3474,13 +3511,13 @@ panel_reads <- function(all_data, sample_order, labels, colors,
     }
 
     if (read_newstyle) {
-      ns_size <- newstyle_size %||% m_size
+      ns_size <- newstyle_mark_size %||% m_size
       meth_mod <- combined_marks[combined_marks$call == "modified", , drop = FALSE]
       if (nrow(meth_mod) > 0) {
         L[[length(L) + 1]] <- ggplot2::geom_point(
           data = meth_mod,
           ggplot2::aes(x = .data$pos, y = .data$yplot),
-          size = ns_size, alpha = newstyle_alpha,
+          size = ns_size, alpha = newstyle_mark_alpha,
           shape = newstyle_meth_shape,
           color = newstyle_meth_fill)
       }
@@ -3490,7 +3527,7 @@ panel_reads <- function(all_data, sample_order, labels, colors,
           L[[length(L) + 1]] <- ggplot2::geom_point(
             data = meth_can,
             ggplot2::aes(x = .data$pos, y = .data$yplot),
-            size = ns_size, alpha = newstyle_alpha * 0.4,
+            size = ns_size, alpha = newstyle_mark_alpha * 0.4,
             shape = newstyle_unmeth_shape,
             color = newstyle_unmeth_fill, stroke = 0.3)
         }
@@ -3501,8 +3538,8 @@ panel_reads <- function(all_data, sample_order, labels, colors,
           L[[length(L) + 1]] <- ggplot2::geom_point(
             data = meth_amb,
             ggplot2::aes(x = .data$pos, y = .data$yplot),
-            size = amb_size %||% ns_size, alpha = amb_alpha,
-            shape = 19L, color = amb_color)
+            size = ambig_size %||% ns_size, alpha = ambig_alpha,
+            shape = ambig_shape %||% 19L, color = ambig_color)
         }
       }
     } else {
@@ -3527,8 +3564,8 @@ panel_reads <- function(all_data, sample_order, labels, colors,
         L[[length(L) + 1]] <- ggplot2::geom_point(
           data = meth_amb,
           ggplot2::aes(x = .data$pos, y = .data$yplot),
-          size = amb_size %||% u_size, alpha = amb_alpha,
-          shape = 19L, color = amb_color)
+          size = ambig_size %||% u_size, alpha = ambig_alpha,
+          shape = ambig_shape %||% 19L, color = ambig_color)
       }
 
       # Step 2 — modified marks: filled, shape-differentiated by mod type when
@@ -3862,7 +3899,7 @@ merge_mod_colors <- function(defaults, mod_colors) {
 #' modifications, smoothed-frequency panel on). `plot_locus_rna()` sets
 #' `rna_mode = TRUE`: mod codes rename to m6A/m5C/..., the RNA colour/shape
 #' registries apply, exon-only GTF filtering turns on, and the smoothed panel
-#' defaults OFF (RNA mods are discrete sites; pass `show_smoothed = TRUE` to
+#' defaults OFF (RNA mods are discrete sites; pass `show_meth_smooth = TRUE` to
 #' force it back on).
 #'
 #' @param ... All [plot_locus()] arguments except `rna_mode`.

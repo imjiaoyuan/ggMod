@@ -140,7 +140,7 @@ test_that("plot_locus modcalls replay honors show_ambiguous", {
   on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
 
   for (sa in c(TRUE, FALSE)) {
-    p <- plot_locus(modcalls = tmp, region = "chr1:900-2300",
+    p <- plot_locus(modcalls_dir = tmp, region = "chr1:900-2300",
                     show_ambiguous = sa)
     expect_s3_class(p, "ggplot")
   }

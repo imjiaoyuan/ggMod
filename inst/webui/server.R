@@ -1372,7 +1372,7 @@ server <- function(input, output, session) {
         utr_height_ratio = num("utr_ratio", s$utr_height_ratio %||% d$utr_height_ratio),
         theme = pick("theme", s$theme %||% d$theme),
         color_preset = pick("color_preset", s$color_preset %||% d$color_preset),
-        show_gene = isTRUE(s$show_gene), show_smoothed = isTRUE(s$show_smoothed),
+        show_gene_panel = isTRUE(s$show_gene), show_meth_smooth = isTRUE(s$show_smoothed),
         show_read = isTRUE(s$show_read), show_canonical = isTRUE(s$show_canonical),
         show_ambiguous = isTRUE(pick("show_ambiguous", isTRUE(s$show_ambiguous))),
         exon_filter = isTRUE(pick("exon_filter", isTRUE(s$exon_filter))),

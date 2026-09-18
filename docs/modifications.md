@@ -151,8 +151,8 @@ Each mod call carries the mod-call probability `p` from the `ML` tag
 with defaults `meth_thresh = 0.8`, `can_thresh = 0.8`, so probabilities in
 (0.2, 0.8) are ambiguous. The CLI shorthand `--min-prob P` sets
 `meth_thresh = P, can_thresh = 1.0`, which removes the ambiguous band
-entirely. Ambiguous calls are drawn (gray, `amb_color`/`amb_size`/
-`amb_alpha`) when `show_ambiguous = TRUE`, the `plot_locus()` default; the
+entirely. Ambiguous calls are drawn (gray, `ambig_shape`/`ambig_color`/
+`ambig_size`/`ambig_alpha`) when `show_ambiguous = TRUE`, the `plot_locus()` default; the
 bare readers default to `keep_ambiguous = FALSE` and drop them at read time,
 so library callers must opt in. The raw probability panel
 (`show_raw_stat = TRUE`) shows the same `p` values as small red dots over
@@ -186,7 +186,7 @@ previously dropped in (0.2, 0.8) were suddenly retained.
   default on), because RNA reads align spliced and per-base marks outside
   exons are usually uninformative
 - the smoothed panel defaults off (RNA modifications are discrete sites;
-  pass `show_smoothed = TRUE` to force it back), and DNA-only machinery such
+  pass `show_meth_smooth = TRUE` to force it back), and DNA-only machinery such
   as CpG motif filtering does not apply
 
 ## Adding a new mod type

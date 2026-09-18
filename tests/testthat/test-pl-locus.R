@@ -277,41 +277,55 @@ test_that("gene_color also recolours matching BED row labels", {
   expect_true(any(grepl("red", cols(tinted))))
 })
 
-test_that("plot_locus argument order follows the 26-9-10 revision", {
-  # gxh 26-9-10 final list: colors/labels/ylim renamed to
-  # bam_colors/bam_labels/meth_ylim and repositioned with the mark-styling
-  # block; `...` stays last (and `highlight` is a deprecated formal kept
-  # only because R cannot partial-match it out of `...`).
+test_that("plot_locus argument order follows the 27-9-18 final list", {
+  # gxh 27-9-18: the atomic-input/mark-styling/read-styling/coverage/gene
+  # families were regrouped and the whole mark + coverage + gene vocabulary
+  # renamed (read_marker_shape, min_mods_coverage, show_meth_smooth, ...).
+  # `...` stays last; the pre-rename spellings keep working as deprecated
+  # aliases resolved in the `...` block.
   expected_head <- c(
-    "bam_files", "gtf_file", "region", "mods", "meth_thresh",
-    "can_thresh", "mod_colors", "bam_colors", "bam_labels", "meth_ylim",
-    "read_marker_size", "marker_alpha", "meth_shape", "unmeth_shape",
-    "meth_fill", "unmeth_fill", "meth_color", "unmeth_color", "meth_alpha",
-    "unmeth_alpha", "meth_size", "unmeth_size", "show_canonical",
-    "show_ambiguous", "amb_color", "amb_size", "amb_alpha", "show_mod_link",
-    "show_raw_stat", "show_smoothed", "show_heatmap", "meth_ht_color",
-    "meth_ht_range", "show_mod_align", "show_coverage", "min_mapq",
-    "min_calls_per_read", "min_mods_frac", "max_mods_frac", "modcalls",
-    "bedmethyl_files",
-    "extract_files", "ctbam_files", "panel_ratios", "read_linewidth",
-    "read_alpha", "shape", "show_gene", "smooth_window_size",
-    "smooth_window_step", "smooth_func", "coverage_bams", "coverage_smooth",
-    "log_coverage", "panel_label_size", "bed_file",
-    "bed_label", "highlight_regions", "highlight_color", "highlight_alpha",
-    "highlight", "genes", "hide_gene_labels", "exon_height",
-    "utr_height_ratio", "gene_palette", "exon_color", "exon_color_by",
-    "intron_width", "intron_color", "intron_linetype", "arrow_size",
-    "arrow_color", "arrow_type", "arrow_height_ratio", "gene_label",
-    "transcript_style", "transcript_show", "gene_biotype", "exclude_genes",
-    "gene_label_size", "max_reads", "gene_color", "show_read_lines",
-    "read_line_type", "read_line_color", "read_newstyle"
+    "bam_files", "gtf_file", "region", "mods", "meth_thresh", "can_thresh",
+    "mod_colors", "bam_colors", "bam_labels", "modcalls_dir", "show_mod_align",
+    "read_marker_shape", "read_marker_size", "read_marker_alpha",
+    "show_canonical", "meth_shape", "unmeth_shape", "meth_size",
+    "unmeth_size", "meth_fill", "unmeth_fill", "meth_color", "unmeth_color",
+    "meth_alpha", "unmeth_alpha", "show_ambiguous", "ambig_shape",
+    "ambig_size", "ambig_color", "ambig_alpha", "read_newstyle",
+    "newstyle_mark_size", "newstyle_mark_alpha", "newstyle_meth_fill",
+    "newstyle_unmeth_fill", "newstyle_meth_shape", "newstyle_unmeth_shape",
+    "show_read_lines", "read_line_type", "read_linewidth", "read_line_color",
+    "read_line_alpha", "min_mapq", "min_mods_calls", "min_mods_coverage",
+    "min_mods_frac", "max_mods_frac", "split_strand", "strand_show",
+    "strand_colors", "highlight_regions", "highlight_color", "highlight_alpha",
+    "show_mod_link", "show_raw_stat", "stat_name", "show_meth_smooth",
+    "meth_ylim", "smooth_func", "smooth_linewidth", "smooth_line_alpha",
+    "smooth_window_size", "smooth_window_step", "meth_smooth_csv",
+    "show_meth_heatmap", "meth_ht_color", "meth_ht_range", "show_coverage",
+    "coverage_bams", "coverage_smooth", "coverage_ylim", "coverage_ylim_log",
+    "coverage_nbins", "coverage_linetype", "coverage_linewidth",
+    "panel_ratios", "panel_label_size", "chr_axis", "cytoband_file",
+    "chr_ticklabels_pos", "x_axis_pos", "x_axis_label", "x_axis_limits",
+    "x_axis_breaks", "x_axis_label_size", "x_axis_text_size",
+    "x_axis_text_angle", "bed_file", "bed_label", "show_genes", "gene_color",
+    "gene_palette", "gene_label", "gene_biotype", "exclude_genes",
+    "gene_label_size", "hide_gene_labels", "show_gene_panel",
+    "transcript_style", "transcript_show", "exon_height", "exon_color",
+    "exon_color_by", "exon_color_palette", "intron_width", "intron_color",
+    "intron_linetype", "arrow_size", "arrow_color", "arrow_type",
+    "arrow_height_ratio", "utr_height_ratio", "duplex", "motif",
+    "ref_fasta", "motif_size", "nomask", "reads_mask", "mask_cutoff",
+    "max_mask_frac", "ctbam_files", "phased", "color_by_hp", "phasediff",
+    "ignore_ps", "color_by_phase", "phase_labels", "include_unphased",
+    "vcf_file", "splitvar", "variant_palette", "variant_size",
+    "extract_files", "bedmethyl_files", "rna_mode", "exon_filter",
+    "max_reads", "theme", "width", "height", "highlight", "..."
   )
   nm <- names(formals(plot_locus))
-  expect_identical(nm[seq_along(expected_head)], expected_head)
-  expect_identical(tail(nm, 8),
-                   c("coverage_nbins", "coverage_ylim", "coverage_linetype",
-                     "coverage_linewidth", "max_masked_frac", "rna_mode",
-                     "exon_filter", "..."))
+  expect_identical(nm, expected_head)
+  # `highlight` survives as the one trailing deprecated formal: without it R
+  # would partial-match it against the highlight_* formals and error out
+  # before plot_locus() can explain the rename.
+  expect_identical(nm[length(nm) - 1], "highlight")
 })
 
 test_that("strand split draws the minus track dashed", {
@@ -377,9 +391,9 @@ test_that("ref_fasta + motif keep only calls matching the reference context", {
   # webui's cached window path relies on this).
   dir <- file.path(tempdir(), "motif_modcalls")
   suppressWarnings(write_modcalls(read_mod_bam(NC_BAM, chroms = "chr8", verbose = FALSE), dir))
-  expect_lt(n_mod(plot_locus(modcalls = dir, region = region, mods = "5mC",
+  expect_lt(n_mod(plot_locus(modcalls_dir = dir, region = region, mods = "5mC",
                              ref_fasta = fa, motif = "CHG")),
-            n_mod(plot_locus(modcalls = dir, region = region, mods = "5mC")))
+            n_mod(plot_locus(modcalls_dir = dir, region = region, mods = "5mC")))
   # bedMethyl-only input is a per-position aggregate with no strand: warn
   bm <- "../../test/mouse/bedmethyl/Mouse_NC_dorado_1.0.2_5mC_5hmC_6mA_model_chr1_modkit_pileup_bedMethyl.gz"
   skip_if_not(file.exists(bm), "bedMethyl fixture not available")

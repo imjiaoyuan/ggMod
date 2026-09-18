@@ -45,9 +45,10 @@ pack_reads <- function(read_df) {
 #' @param can_color Color for canonical marks
 #' @param show_ambiguous Draw between-threshold ("ambiguous") marks as small
 #'   gray dots (never used by statistics)
-#' @param amb_color Color for ambiguous marks
-#' @param amb_size Point size for ambiguous marks (NULL = can_size)
-#' @param amb_alpha Transparency for ambiguous marks
+#' @param ambig_shape Shape for ambiguous marks (NULL = pch 19).
+#' @param ambig_color Color for ambiguous marks
+#' @param ambig_size Point size for ambiguous marks (NULL = can_size)
+#' @param ambig_alpha Transparency for ambiguous marks
 #' @return A ggplot2 layer object
 #' @export
 layer_mod_marks <- function(data, x = aes(x = pos), y = aes(y = yplot),
@@ -58,8 +59,9 @@ layer_mod_marks <- function(data, x = aes(x = pos), y = aes(y = yplot),
                             alpha = 0.7, can_alpha = 0.3,
                             can_color = "#999999",
                             show_ambiguous = TRUE,
-                            amb_color = "#999999",
-                            amb_size = NULL, amb_alpha = 0.5) {
+                            ambig_shape = NULL,
+                            ambig_color = "#999999",
+                            ambig_size = NULL, ambig_alpha = 0.5) {
   color_by <- match.arg(color_by)
 
   if (color_by == "sample" && !"sample" %in% names(data)) {
@@ -130,8 +132,9 @@ layer_mod_marks <- function(data, x = aes(x = pos), y = aes(y = yplot),
       layers[[length(layers) + 1]] <- ggplot2::geom_point(
         data = meth_amb,
         mapping = ggplot2::aes(x = pos, y = yplot),
-        shape = 19, size = amb_size %||% can_size, alpha = amb_alpha,
-        color = amb_color
+        shape = ambig_shape %||% 19, size = ambig_size %||% can_size,
+        alpha = ambig_alpha,
+        color = ambig_color
       )
     }
   }

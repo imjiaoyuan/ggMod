@@ -69,7 +69,7 @@ test_that("show_ambiguous leaves smoothed statistics unchanged", {
   on.exit(unlink(tmp), add = TRUE)
   for (i in 1:2) {
     plot_locus(NC_BAM, region = "chr8:105535000-105570000", mods = "5mC",
-               show_ambiguous = i == 1, smooth_csv = tmp[i])
+               show_ambiguous = i == 1, meth_smooth_csv = tmp[i])
   }
   expect_true(file.exists(tmp[1]) && file.exists(tmp[2]))
   expect_equal(read.csv(tmp[1]), read.csv(tmp[2]))

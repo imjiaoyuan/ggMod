@@ -18,7 +18,7 @@ panel_reads(
   hilites = NULL,
   highlight_alpha = 0.25,
   read_linewidth = 0.6,
-  read_alpha = 0.4,
+  read_line_alpha = 0.4,
   read_line_color = NULL,
   read_line_type = "solid",
   show_read_lines = TRUE,
@@ -31,10 +31,10 @@ panel_reads(
   newstyle_unmeth_fill = "#648FFF",
   newstyle_meth_shape = 19L,
   newstyle_unmeth_shape = 1L,
-  newstyle_size = NULL,
-  newstyle_alpha = 0.8,
+  newstyle_mark_size = NULL,
+  newstyle_mark_alpha = 0.8,
   read_marker_size = NULL,
-  marker_alpha = 1,
+  read_marker_alpha = 1,
   shape_family = "circle",
   meth_shape = NULL,
   unmeth_shape = NULL,
@@ -48,9 +48,10 @@ panel_reads(
   unmeth_size = NULL,
   show_canonical = TRUE,
   show_ambiguous = TRUE,
-  amb_color = "#999999",
-  amb_size = NULL,
-  amb_alpha = 0.5,
+  ambig_shape = NULL,
+  ambig_color = "#999999",
+  ambig_size = NULL,
+  ambig_alpha = 0.5,
   sample_label_size = 7,
   sample_label_family = "",
   sample_label_face = "plain",
@@ -80,13 +81,13 @@ panel_reads(
 
 \item{reads_h}{Panel height in plot units.}
 
-\item{read_linewidth, read_alpha, read_line_color, read_line_type}{Read backbone styling.}
+\item{read_linewidth, read_line_alpha, read_line_color, read_line_type}{Read backbone styling.}
 
 \item{show_read_lines}{If FALSE, hide read backbones.}
 
-\item{read_marker_size, marker_alpha}{Mod marker size and alpha.}
+\item{read_marker_size, read_marker_alpha}{Mod marker size and alpha.}
 
-\item{shape_family}{Global marker shape family (see `plot_locus(shape)`).}
+\item{shape_family}{Global marker shape family (see `plot_locus(read_marker_shape)`).}
 
 \item{meth_shape, unmeth_shape}{Exact pch override for modified / canonical
 marks: pch integer or name; `NULL` uses the shape family variant.}
@@ -94,7 +95,7 @@ marks: pch integer or name; `NULL` uses the shape family variant.}
 \item{meth_color, meth_fill}{Uniform color/fill overrides for modified marks.}
 
 \item{meth_size, meth_alpha}{Modified mark size/alpha; `NULL` follows
-`read_marker_size` (scaled by 0.55) and `marker_alpha`.}
+`read_marker_size` (scaled by 0.55) and `read_marker_alpha`.}
 
 \item{unmeth_fill, unmeth_color, unmeth_alpha, unmeth_size}{Canonical mark
 styling (`unmeth_color` overrides the per-sample edge colour).}

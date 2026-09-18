@@ -22,6 +22,7 @@ panel_genes(
   exon_height = 0.6,
   utr_height_ratio = 0.5,
   exon_color_by = NULL,
+  exon_color_palette = NULL,
   intron_color = NULL,
   intron_width = 0.5,
   intron_linetype = "solid",
@@ -64,6 +65,9 @@ panel_genes(
 \item{exon_height}{Exon rectangle height (as a fraction of the row height).}
 
 \item{exon_color_by}{Color exons by "gene_name", "gene_id", "transcript_name".}
+
+\item{exon_color_palette}{Palette for `exon_color_by`; `NULL` follows
+`gene_palette` (the locus default).}
 
 \item{intron_color, intron_width, intron_linetype}{Intron styling.}
 

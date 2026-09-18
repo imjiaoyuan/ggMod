@@ -749,7 +749,7 @@ map_error <- function(e, mode, s) {
 # Layer 1 (in memory): per (file, chrom, parse-params) parsed mod_data from
 #   read_mod_bam(). Layer 2 (disk): a bgzip+tabix .modcalls directory holding
 #   the current genomic window, written with write_modcalls() once per window
-#   and replayed with plot_locus(modcalls = <dir>), which fetches the window
+#   and replayed with plot_locus(modcalls_dir = <dir>), which fetches the window
 #   via Rsamtools tabix random access.
 #
 # Aesthetic-only changes (smooth kernel, window size, theme, colors, track
@@ -963,7 +963,7 @@ run_locus <- function(s, cache) {
     # Replay through the fast tabix path — no BAM access
     pchunk <- capture_msgs({
       ggMod::plot_locus(
-        modcalls = cache_dir,
+        modcalls_dir = cache_dir,
         region = paste0(parsed$chrom, ":", parsed$start, "-", parsed$end),
         mods = mods,
         bam_labels = labels,
@@ -978,8 +978,8 @@ run_locus <- function(s, cache) {
         theme = s$theme,
         chr_axis = s$chr_axis %||% "default",
         cytoband_file = cytoband_or_null(s),
-        show_gene = isTRUE(s$show_gene),
-        show_smoothed = isTRUE(s$show_smoothed),
+        show_gene_panel = isTRUE(s$show_gene),
+        show_meth_smooth = isTRUE(s$show_smoothed),
         show_read_lines = isTRUE(s$show_read),
         show_canonical = isTRUE(s$show_canonical),
         show_ambiguous = isTRUE(s$show_ambiguous),
@@ -1010,8 +1010,8 @@ run_locus <- function(s, cache) {
         theme = s$theme,
         chr_axis = s$chr_axis %||% "default",
         cytoband_file = cytoband_or_null(s),
-        show_gene = isTRUE(s$show_gene),
-        show_smoothed = isTRUE(s$show_smoothed),
+        show_gene_panel = isTRUE(s$show_gene),
+        show_meth_smooth = isTRUE(s$show_smoothed),
         show_read_lines = isTRUE(s$show_read),
         show_canonical = isTRUE(s$show_canonical),
         show_ambiguous = isTRUE(s$show_ambiguous),
@@ -1410,10 +1410,10 @@ build_locus_code <- function(s) {
     if (!identical(s$utr_height_ratio %||% 0.5, 0.5))
       paste0("utr_height_ratio = ", s$utr_height_ratio),
     paste0("theme = ", qq(s$theme)),
-    if (!isTRUE(s$show_gene)) "show_gene = FALSE",
-    if (!isTRUE(s$show_smoothed)) "show_smoothed = FALSE",
+    if (!isTRUE(s$show_gene)) "show_gene_panel = FALSE",
+    if (!isTRUE(s$show_smoothed)) "show_meth_smooth = FALSE",
     if (isTRUE(s$show_smoothed) && isTRUE(s$rna_mode))
-      "show_smoothed = TRUE",   # RNA default is off; make re-runs faithful
+      "show_meth_smooth = TRUE",   # RNA default is off; make re-runs faithful
     if (!isTRUE(s$show_read)) "show_read_lines = FALSE",
     if (!isTRUE(s$show_canonical)) "show_canonical = FALSE",
     if (isTRUE(s$show_ambiguous)) "show_ambiguous = TRUE",

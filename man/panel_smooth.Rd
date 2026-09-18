@@ -19,9 +19,9 @@ panel_smooth(
   frame_xlim = NULL,
   hilites = NULL,
   highlight_alpha = 0.25,
-  show_heatmap = FALSE,
+  show_meth_heatmap = FALSE,
   smooth_linewidth = 1,
-  smooth_alpha = 1,
+  smooth_line_alpha = 1,
   ht_color = NULL,
   ht_range = NULL,
   multi_mod = FALSE,
@@ -47,9 +47,9 @@ panel_smooth(
 
 \item{smoothed_h}{Panel height in plot units.}
 
-\item{show_heatmap}{If TRUE, render as geom_tile instead of geom_line.}
+\item{show_meth_heatmap}{If TRUE, render as geom_tile instead of geom_line.}
 
-\item{smooth_linewidth, smooth_alpha}{Line styling.}
+\item{smooth_linewidth, smooth_line_alpha}{Line styling.}
 
 \item{no_text}{If TRUE, suppress panel labels.}
 

@@ -78,6 +78,7 @@ otherwise               → "ambiguous"  (gray dots; --no-ambiguous drops them;
 | `--smooth-window-step` | int | 1 | Window-centre spacing (`size/2` = 50% overlap) |
 | `--raw-stat` / `--no-raw-stat` | flag | off | Per-read probability panel |
 | `--no-canonical` | neg_flag | — | Hide canonical marks |
+| `--amb-shape` | str | — | Ambiguous mark shape (name or pch 0–25; default 19) |
 | `--amb-color` | str | `#999999` | Ambiguous mark colour |
 | `--amb-size` | num | — | Ambiguous mark size |
 | `--amb-alpha` | num | 0.5 | Ambiguous mark transparency |
