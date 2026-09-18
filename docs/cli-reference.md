@@ -31,7 +31,7 @@ Rscript ggMod.R <bam1,bam2,...> --gene NAME --gtf annot.gtf [options]
 |--------|------|---------|-------------|
 | `<bams>` | str_list | — | BAM file(s), comma-separated (positional) |
 | `<region>` | str | — | `chr:start-end` (positional) |
-| `--ctbams` | str_list | — | C/T substitution BAM(s) (WGBS/EM-seq); a path also given to `--bams` keeps its position and is only flagged (its `--ctbam`), one not listed there is appended. CpG cytosines are located from the MD tag, so reads without MD are skipped. Each molecule is scored on its own cytosine (reference `C` for top-strand, the one paired with the reference `G` for bottom-strand, decided per read), so calls carry `strand = "+"`/`"-"` for the CpG's two cytosines |
+| `--ctbams` | str_list | — | C/T substitution BAM(s) (WGBS/EM-seq); a path also given to `--bams` keeps its position and is only flagged (its --ctbam spelling), one not listed there is appended. CpG cytosines are located from the MD tag, so reads without MD are skipped. Each molecule is scored on its own cytosine (reference `C` for top-strand, the one paired with the reference `G` for bottom-strand, decided per read), so calls carry `strand = "+"`/`"-"` for the CpG's two cytosines |
 | `--modcalls` | str | — | Pre-extracted `.modcalls` directory (tabix access, skips BAM read) |
 | `--bedMethyl` | str_list | — | modkit pileup `bedMethyl.gz` (per-position aggregate; smooth/coverage tracks, no reads panel) |
 | `--extractCalls` | str_list | — | modkit `extract calls` `.txt.gz` (per-read; alone = full read-level plot, with `--bedMethyl` = adds reads panel over aggregate tracks) |
@@ -145,6 +145,104 @@ browser-style gene track: `arrow_size` scales the strand chevrons overall
 | `--arrow-type` | str | open | `open` (hollow) or `closed` (filled) |
 | `--arrow-height-ratio` | num | 0.1 | Chevron height as a fraction of the CDS block |
 
+
+### Remaining options
+
+**Advanced**
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `--color-by-phase` | str | — | Color by phase group |
+| `--ignore-ps` | flag | off | Ignore PS tag |
+| `--include-unphased` | flag | off | Include unphased reads |
+| `--max-mod-frac` | num | — | Max modified fraction per read |
+| `--min-calls-per-read` | int | — | Min mod calls per read |
+| `--min-mod-frac` | num | — | Min modified fraction per read |
+| `--phase-labels` | str_list | — | HP label mapping (HP1=Name1,HP2=Name2) |
+| `--phasediff` | flag | off | Show phase difference curve |
+
+**Annotations**
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `--exclude-genes` | str_list | — | Drop genes whose name/id matches these regex patterns (comma-separated, e.g. ^Gm[0-9]+$) |
+| `--gene-color` | str | — | Gene-to-color mapping (Gene=#RRGGBB,...) |
+| `--gene-label-size` | num | — | Gene label font size in mm (default: auto-fit to the gene panel row height) |
+| `--genes` | str_list | — | Filter genes by name |
+| `--hide-gene-labels` | flag | off | Hide gene name labels |
+
+**Basic**
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `--panel-ratios` | num_list | — | Panel height ratios |
+| `--read-alpha` | num | 0.55 | Read transparency |
+| `--read-linewidth` | num | 0.7 | Read line width |
+
+**Display**
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `--newstyle-meth-fill` | str | #DC267F | Newstyle modified mark fill colour |
+| `--newstyle-unmeth-fill` | str | #648FFF | Newstyle canonical mark colour |
+| `--no-read-lines` | neg_flag | off | Hide read backbone lines |
+| `--read-line-color` | str | — | Read backbone colour override (default: per-sample colours) |
+| `--reads-mask` | str | — | Mask read sub-intervals |
+| `--show-read-lines` | flag | on | Draw read backbone lines |
+| `--smooth-alpha` | num | 1.0 | Smooth line transparency |
+| `--smooth-linewidth` | num | 1.0 | Smooth line width |
+| `--unmeth-size` | num | — | Unmodified mark size |
+
+**Output**
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `--chr-axis` | str | default | Chromosome axis strip on top |
+| `--chr-ticklabels-pos` | str | below | Ideogram tick-label position |
+| `--cytoband-file` | str | — | UCSC cytoBand.txt(.gz) for --chr-axis ideogram |
+| `--x-axis-label` | str | — | X-axis title |
+| `--x-axis-label-size` | num | 10 | X-axis title size |
+| `--x-axis-text-angle` | num | 0 | X-axis tick label angle |
+| `--x-axis-text-size` | num | 8 | X-axis tick label size |
+
+**Panels**
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `--coverage-smooth` | int | 3 | Coverage moving-average width (0 = raw polyline) |
+| `--meth-ht-color` | str_list | — | Heatmap ramp colours, e.g. blue,white,red |
+| `--meth-ht-range` | num_list | — | Heatmap colour range c(min,max), e.g. 0,0.3 |
+| `--raw-signal-label` | str | — | Raw signal y-axis label |
+| `--skip-align-plot` | flag | — | [deprecated] Hide the read alignment panel; use --no-mod-align |
+
+**Reads**
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `--max-reads` | int | — | Cap reads drawn in the reads panel per sample, leftmost first (default: all) |
+
+**Smoothing**
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `--canonical` | flag | on | Show unmodified marks |
+| `--mask-cutoff` | int | 1 | Min read coverage for smoothed panel |
+| `--max-masked-frac` | num | — | Max fraction of masked positions per sample |
+| `--min-calls` | int | 0 | Min calls per mod-space position |
+| `--no-smoothed` | neg_flag | — | Hide smoothed meth panel |
+| `--nomask` | flag | off | Skip low-coverage masking |
+| `--show-canonical` | flag | on | Show unmodified marks |
+| `--smoothed` | flag | — | Show smoothed meth panel (default: on for DNA, off with --rna) |
+
+**Variants**
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `--duplex` | str | all | Dorado duplex read selection (all/duplex/simplex) |
+| `--variant-palette` | str | Set1 | Variant marker color palette |
+| `--variant-size` | num | 4 | Size of variant markers |
+
+
 ### Examples
 
 ```bash
@@ -209,6 +307,22 @@ Rscript ggMod.R segmeth ctl.bam,treat.bam --intervals regions.bed --mods 5mC --p
 
 ---
 
+### Remaining options
+
+**DMR**
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `--pairwise-test` | flag | off | Two-sample DMR test (Fisher exact + effect size, needs 2 BAMs) |
+
+**Input**
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `--bams` | str_list | — | BAM files (comma-separated) |
+
+
+
 ## 3. Wgmeth mode
 
 Genome-wide per-site methylation → bedMethyl or DSS.
@@ -235,6 +349,14 @@ Rscript ggMod.R wgmeth sample.bam --mods 5mC --chroms chr8 --dss
 ```
 
 ---
+
+### Remaining options
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `--bam` | str | — | BAM file |
+
+
 
 ## 4. Bigwig mode
 
@@ -272,9 +394,9 @@ Rscript ggMod.R bigwig --bw bw1.bw --gene NAME --gtf annot.gtf [options]
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `--labels` | str_list | filename | Track labels |
-| `--colors` | str_list | auto | Fill colours |
-| `--alpha` | num | 0.7 | Fill transparency (0–1) |
+| `--bw-labels` | str_list | filename | Track labels |
+| `--bw-colors` | str_list | auto | Fill colours |
+| `--bw-alpha` | num | 0.7 | Fill transparency (0–1) |
 | `--bin-size` | int | auto | Bin size (0 = full resolution) |
 | `--ylim` | str_list | auto | Y range `min,max`, or per-track `label:min-max` pairs (unset tracks stay free) |
 | `--y-scale` | str | free | `free` (per-track) or `fixed` |
@@ -315,12 +437,48 @@ Rscript ggMod.R bigwig --bw bw1.bw --gene NAME --gtf annot.gtf [options]
 | `--arrow-height-ratio` | num | 0.1 | Chevron height as a fraction of the CDS block |
 | `--bw-ht` | flag | off | Render heatmap tiles instead of bars |
 | `--bw-ht-low` / `--bw-ht-high` | str | #FFF7EC / #1A1A6B | Heatmap colour range |
-| `--x-axis-size` / `--x-axis-angle` | num | — | X tick size / angle |
+| `--x-axis-angle` | num | 0 | X tick label rotation (degrees) |
 | `--x-axis-breaks` | str | — | X break interval or comma-sep positions |
 | `--theme` | str | classic | Same set as locus mode |
 | `--width` / `--height` | num | 10 / auto | Plot dimensions (inches) |
 | `--svg` | flag | off | SVG output |
 | `--output` | str | auto | Output file |
+
+
+### Remaining options
+
+**Annotations**
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `--bed-height` | num | 0.1 | BED track rectangle height as a fraction of a track row (default 0.1) |
+| `--bed-space` | num | 0.2 | Vertical gap between BED track rows (default 0.2) |
+| `--exclude-genes` | str_list | — | Drop genes whose name/id matches these regex patterns (comma-separated, e.g. ^Gm[0-9]+$) |
+| `--ht-color` | str_list | c("#2166AC", "#B2182B") | Expression heatmap gradient colours (low,high) |
+| `--ht-color-range` | num_list | c(-2, 0, 2) | Expression heatmap gradient breaks (e.g. -2,0,2) |
+| `--ht-matrix` | str | — | RNAseq expression matrix file (tsv/csv; row or column names must match track labels) |
+| `--ht-pos` | str | right | Expression heatmap placement beside the tracks |
+| `--ht-scale` | str | row | Expression heatmap scaling |
+| `--link-arc-height` | num | 0.5 | Link arc apex height as a fraction of a track row (default 0.5) |
+| `--link-color-col` | str | value | Numeric column for link colour mapping (default: value = BED5 score) |
+| `--link-colors` | str_list | — | Static colour per link track (comma-separated; default Set1 palette) |
+| `--link-labels` | str_list | — | Link track labels (comma-separated; default link1,link2,...) |
+| `--link-linetype` | str | solid | Link arc line type |
+| `--link-linewidth` | num | 0.5 | Link arc line width (default 0.5) |
+| `--link-palette` | str_list | — | Link signal gradient colours (2 = low,high; >2 = gradientn stops; default green-to-orange) |
+| `--link-space` | num | 0.2 | Vertical gap between link track rows (default 0.2) |
+
+**Display**
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `--bw-alpha` | num | 0.7 | Fill transparency (0-1) |
+| `--bw-colors` | str_list | — | Fill colours (comma-separated hex or names) |
+| `--bw-labels` | str_list | — | Display labels (comma-separated) |
+| `--grid` | flag | off | Show panel grid lines (default off: clean background) |
+| `--x-axis-pos` | str | bottom | X-axis position: bottom, top, or none |
+| `--x-label-pos` | str | bottom | X-axis label position: bottom, top, or none. 'top' promotes the x-label to a centred title and hides the region subtitle |
+
 
 ### Examples
 
@@ -428,3 +586,46 @@ Rscript ggMod.R metagene <dir1,dir2,...> --gtf GTF --chrom chr [options]
 | `--max-rows` | int | 2000 | Row cap (`dist()` is O(n²)); above it genes truncate in genomic order |
 | `--palette` | str | Blues | Fill palette |
 | `--output` | str | `metagene_<chrom>.pdf` | Output file; the extension picks the device, PNG advised above ~1000 genes |
+
+---
+
+## 8. Annotation mode
+
+Built-in genome annotation catalogue: download a GTF or a UCSC cytoBand once into the user cache, then point any other mode at it with `--genome` instead of `--gtf` / `--cytoband`.
+
+```bash
+Rscript ggMod.R annotation list [genome] [options]
+Rscript ggMod.R annotation install <genome> [options]
+Rscript ggMod.R annotation remove <genome>
+```
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `<action>` | str | — | `list`, `install` or `remove` (positional) |
+| `<genome>` | str | all | Assembly name, e.g. `hg38`; optional for `list` |
+| `--source` | str | any | Limit to a source: GENCODE, Ensembl, Ensembl Plants, UCSC |
+| `--version` | str | any | Limit to a release, e.g. `v49` |
+| `--type` | str | gtf | Resource type: `gtf` (gene annotation) or `cytoband` (ideogram axis) |
+| `--force` | flag | off | Re-download even when the annotation is already cached |
+| `--installed` | flag | off | List only annotations already in the local cache |
+| `--path` | flag | off | Print only the cached file path of the selected annotation (use in a command substitution) |
+
+Genomes are downloaded once and reused by every later run, so a GTF is never re-fetched or re-parsed per figure. The cache lives in `GG_MOD_ANNOTATION_DIR` when set, otherwise `tools::R_user_dir("ggMod", "cache")/annotations`.
+
+```bash
+# what is available, and what is already cached
+Rscript ggMod.R annotation list
+Rscript ggMod.R annotation list --installed
+
+# install an assembly's GTF, then use it without a --gtf path
+Rscript ggMod.R annotation install hg38
+Rscript ggMod.R bigwig bw.bw chr19:56172382-56187168 --genome hg38
+
+# a specific source, and the cytoband table for chr_axis = "ideogram"
+Rscript ggMod.R annotation install mm10 --source Ensembl
+Rscript ggMod.R annotation install hg38 --type cytoband
+
+# resolve a path for scripting, then drop a stale download
+GTF=$(Rscript ggMod.R annotation path hg38)
+Rscript ggMod.R annotation remove hg19
+```
