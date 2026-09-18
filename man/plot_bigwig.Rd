@@ -11,8 +11,8 @@ plot_bigwig(
   gene = NULL,
   upstream = 1000,
   downstream = 1000,
-  y_scale = c("free", "fixed"),
   ylim = NULL,
+  y_scale = c("free", "fixed"),
   ylim_pos_ratio = c(0.01, 0.8),
   bw_labels = NULL,
   bw_colors = NULL,
@@ -129,8 +129,6 @@ is given (default: 1000). Ignored when a region is supplied via
 is given (default: 1000). Ignored when a region is supplied via
 \code{region}.}
 
-\item{y_scale}{\code{"free"} (per-track) or \code{"fixed"} (shared scale).}
-
 \item{ylim}{Y-axis range. A length-2 numeric \code{c(min, max)} sets one
 shared window for every track (the view is clamped to it; negative values
 supported). A list sets per-track windows instead: unnamed elements map
@@ -141,6 +139,8 @@ Per-track windows imply \code{y_scale = "free"} (a warning is issued when
 \code{"fixed"}); windowed tracks report their window in the
 \code{show_ylim} range text. Not supported with \code{bw_ht} tiles
 (warns and is ignored).}
+
+\item{y_scale}{\code{"free"} (per-track) or \code{"fixed"} (shared scale).}
 
 \item{ylim_pos_ratio}{X,Y position of y-axis range text as fraction of
 panel (default: \code{c(0.01, 0.8)}).}
