@@ -8,10 +8,10 @@ Shiny app shipped inside the installed package and driving the **installed** lib
 optional Suggests, not hard deps). `AGENTS.md`, `docs/`, `test/` and `output/` are excluded
 from the package.
 
-⚠️ `docs/` is partially stale — `pipeline.md` and `modules.md` predate the CLI/API refactor;
-`cli-reference.md`, `data-requirements.md` and `modifications.md` (the full mod-registry
-reference) are current. `README.md` and the function help pages (`?plot_locus`, `?plot_bigwig`)
-are authoritative for the live API.
+`docs/` holds `cli-reference.md`, `data-requirements.md` and `modifications.md` (the full
+mod-registry reference); the older `pipeline.md`/`modules.md` were deleted rather than kept
+stale. `README.md` and the function help pages (`?plot_locus`, `?plot_bigwig`) are authoritative
+for the live API.
 
 ## Project Structure
 
