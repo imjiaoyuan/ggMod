@@ -578,6 +578,13 @@ plot_locus <- function(
   # 26-9-10 revision: renamed arguments still resolve through `...` with a
   # warning, so existing scripts keep plotting, but the signature and the docs
   # carry only the new names.
+  #
+  # Which names did the caller actually supply? `is.null(get(new))` is the
+  # wrong test for an alias whose target has a non-NULL default: the old value
+  # was silently dropped whenever the new default was not NULL (read_line_alpha
+  # = 0.55, show_gene_panel = TRUE, ambig_color = "#999999", ...).
+  supplied_locus <- names(match.call())[-1]
+  alias_wins <- function(new_name) !(new_name %in% supplied_locus)
 
   renamed_locus <- c(
     plot_coverage    = "coverage_bams",
@@ -593,7 +600,7 @@ plot_locus <- function(
     new_name <- renamed_locus[[old_name]]
     warning("`", old_name, "` is deprecated; use `", new_name, "`.",
             call. = FALSE)
-    if (is.null(get(new_name)))
+    if (alias_wins(new_name))
       assign(new_name, dots_locus[[old_name]])
     dots_locus[[old_name]] <- NULL
   }
@@ -624,7 +631,7 @@ plot_locus <- function(
     new_name <- renamed_more[[old_name]]
     warning("`", old_name, "` is deprecated; use `", new_name, "`.",
             call. = FALSE)
-    if (is.null(get(new_name)))
+    if (alias_wins(new_name))
       assign(new_name, dots_locus[[old_name]])
     dots_locus[[old_name]] <- NULL
   }
@@ -636,7 +643,7 @@ plot_locus <- function(
     if (pair[1] %in% names(dots_locus)) {
       warning("`", pair[1], "` is deprecated; use `", pair[2], "`.",
               call. = FALSE)
-      if (is.null(get(pair[2])))
+      if (alias_wins(pair[2]))
         assign(pair[2], dots_locus[[pair[1]]])
       dots_locus[[pair[1]]] <- NULL
     }
@@ -664,7 +671,7 @@ plot_locus <- function(
   if (any(c("coverage_ymin", "coverage_ymax") %in% names(dots_locus))) {
     warning("`coverage_ymin`/`coverage_ymax` are deprecated; use ",
             "`coverage_ylim = c(min, max)`.", call. = FALSE)
-    if (is.null(coverage_ylim))
+    if (alias_wins("coverage_ylim"))
       coverage_ylim <- c(dots_locus$coverage_ymin %||% NA_real_,
                          dots_locus$coverage_ymax %||% NA_real_)
     dots_locus[c("coverage_ymin", "coverage_ymax")] <- NULL
