@@ -1,6 +1,6 @@
 # CLI Reference
 
-ggMod has **7 modes**, run via `Rscript ggMod.R [subcommand] [options]`:
+ggMod has **8 modes**, run via `Rscript ggMod.R [subcommand] [options]`:
 
 | Mode | Command | Core function |
 |------|---------|---------------|
@@ -11,6 +11,7 @@ ggMod has **7 modes**, run via `Rscript ggMod.R [subcommand] [options]`:
 | Annotate | `Rscript ggMod.R annotate <regions> --gtf GTF` | `annotate_regions()` |
 | Enrich | `Rscript ggMod.R enrich <regions|annotated> [options]` | `enrich_features()` + friends |
 | Metagene | `Rscript ggMod.R metagene <modcalls_dirs>` | `plot_metagene_heatmap()` |
+| Browser | `Rscript ggMod.R browser --bams B --bw W <region>` | `plot_browser()` |
 
 Run `Rscript ggMod.R --help` or `Rscript ggMod.R <subcommand> --help` for the exhaustive flag list (locus alone has ~100 flags; the tables below cover the commonly used ones). Unrecognised flags and out-of-range values raise an error, not a silent skip.
 
@@ -98,6 +99,8 @@ otherwise               → "ambiguous"  (gray dots; --no-ambiguous drops them;
 | `--meth-fill` / `--meth-color` / `--unmeth-fill` | str | — / `#000000` / NA | Mark fill/colour overrides |
 | `--unmeth-color` | str | — | One colour for all canonical marks |
 | `--read-line-type` | str | solid | Read backbone line type (`solid`/`dashed`/`dotted`/`dotdash`/`longdash`/`twodash`) |
+| `--raster-reads` / `--no-raster-reads` | flag | off | Rasterise the reads panel (bitmap inside the PDF): identical look, far smaller file for deep data (a 20 MB figure drops to 1-3 MB). Frames, gutters, labels and all other panels stay vector |
+| `--raster-dpi` | int | 300 | Resolution for `--raster-reads` (72-1200) |
 | `--marker-alpha` / `--unmeth-alpha` | num | 1 / 0.45 | Modified / canonical mark transparency |
 | `--meth-size` / `--meth-alpha` | num | — | Modified mark size / transparency (unset follows `--read-marker-size` / `--marker-alpha`) |
 | `--unmeth-color` | str | — | One colour for all canonical marks |
@@ -501,6 +504,31 @@ Rscript ggMod.R bigwig H3K4me3.bw chr1:1000000-2000000 --bw-ht --bw-ht-high '#E4
 ```
 
 ---
+
+## 4b. Browser mode (integrated bigwig + locus)
+
+`plot_browser()`: one shared window, fixed top-to-bottom track order — chromosome ideogram, gene
+models, bigWig signal, BED/link/motif, then the locus read panels (reads, mod-links, raw
+probability, smoothed frequency, coverage). Assembles a `plot_bigwig()` block and a
+`plot_locus()` block; reads styling/threshold flags go to the locus block, `--bw-*` signal flags
+to the bigWig block.
+
+```bash
+Rscript ggMod.R browser --bams s1.bam,s2.bam --bw t1.bw,t2.bw \
+  --gtf annot.gtf --cytoband cytoBand.txt.gz chr19:56150000-56200000 --raster-reads
+```
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `--bams` / `--bw` | str_list | — | Reads block / signal block inputs (at least one required) |
+| `--cytoband` | str | — | UCSC cytoBand for the ideogram strip |
+| `--bw-height-ratio` | num | 1 | Signal-block height multiplier |
+| `--x-axis` | str | bottom | Shared coordinate axis side (`bottom`/`top`) |
+| `--raster-reads`, `--raster-dpi` | flag/int | off / 300 | Rasterise the reads panel (see locus mode) |
+| `--output` | str | auto | Output file |
+
+All locus and bigwig flags are accepted; each is routed to its own block (e.g. `--max-reads` →
+locus, `--y-scale` → bigwig). Shared parameters (`--gtf`, `--theme`, region) apply to both.
 
 ## 5. Annotate mode
 

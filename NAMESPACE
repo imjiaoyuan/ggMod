@@ -134,6 +134,9 @@ export(read_expr_matrix)
 export(plot_bigwig)
 export(plot_bigwig_grid)
 
+# Integrated browser (bigwig tracks + per-read locus)
+export(plot_browser)
+
 # BED track and link visualization
 export(plot_bed)
 export(plot_link)

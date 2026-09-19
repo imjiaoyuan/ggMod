@@ -93,6 +93,14 @@
 #'   colours, matching the frequency panel). Pass a single colour (e.g.
 #'   `"#555555"`) for uniform gray backbones.
 #' @param show_read_lines Draw read backbone lines.
+#' @param raster_reads Render the reads panel (backbones + mod marks) as a
+#'   bitmap inside the vector PDF. Deep data (many reads x many calls) paints
+#'   hundreds of thousands of vector objects into the file — 20+ MB PDFs that
+#'   editors struggle to open. Rasterising keeps the panel visually identical
+#'   while the file drops to 1-3 MB; frames, gutters, labels and every other
+#'   panel stay vector. Default FALSE (fully vector).
+#' @param raster_dpi Resolution of the rasterised reads panel (dots per inch,
+#'   default 300). Only used when `raster_reads = TRUE`.
 #' @param reads_mask Comma-separated intervals to mask reads (e.g.
 #'   `"1000-2000,3000-4000"`).
 #' @param read_marker_shape Global marker shape family: `"circle"` (default), `"triangle"`,
@@ -455,6 +463,8 @@ plot_locus <- function(
   read_linewidth = 0.7,
   read_line_color = NULL,
   read_line_alpha = 0.55,
+  raster_reads = FALSE,
+  raster_dpi = 300,
   min_mapq = 0L,
   min_mods_calls = NULL,
   min_mods_coverage = 0,
@@ -2270,7 +2280,8 @@ plot_locus <- function(
       ambig_size = ambig_size, ambig_alpha = ambig_alpha,
       variants = variants, variant_size = variant_size,
       panel_label_size = name_size$reads,
-      no_text = is.na(name_size$reads))
+      no_text = is.na(name_size$reads),
+      raster_reads = raster_reads, raster_dpi = raster_dpi)
     for (ly in rl) L[[length(L) + 1]] <- ly
   }
 
@@ -3351,6 +3362,9 @@ panel_genes <- function(gene_model, bed_data = NULL,
 #' @param variant_size Variant marker size.
 #' @param panel_label_size Panel label text size.
 #' @param no_text If TRUE, suppress panel labels.
+#' @param raster_reads Rasterise the panel's data ink (backbones + marks) into
+#'   a bitmap; see [plot_locus()].
+#' @param raster_dpi Raster resolution in dots per inch.
 #' @param gutter Left-gutter offsets (tick marks, ladder labels, panel names) as
 #'   fractions of the drawn span: `c(tick, text, name, name_ladder)`. `NULL`
 #'   falls back to `.LOCUS_GUTTER_DEFAULT` — the constants a 10-inch-wide
@@ -3392,7 +3406,8 @@ panel_reads <- function(all_data, sample_order, labels, colors,
     sample_label_position = "none",
     sample_label_hjust = 1, sample_label_vjust = 0.5,
     variants = NULL, variant_size = 4,
-    no_text = FALSE, gutter = NULL, panel_label_size = 2.8) {
+    no_text = FALSE, gutter = NULL, panel_label_size = 2.8,
+    raster_reads = FALSE, raster_dpi = 300) {
   L <- list()
   gutter <- gutter %||% .LOCUS_GUTTER_DEFAULT
 
@@ -3474,6 +3489,12 @@ panel_reads <- function(all_data, sample_order, labels, colors,
       xmin = h$start, xmax = h$end, ymin = yb, ymax = yt,
       fill = h$color, alpha = highlight_alpha)
   }
+
+  # Vector-range tracking: everything added between here and the end of the
+  # marks block (backbones + marks, plus the multi-mod shape scale) is data
+  # ink eligible for rasterisation; the frame rect and the rotated panel name
+  # after it stay vector so frames and labels never blur.
+  n_vec_start <- length(L) + 1
 
   # Read backbone lines
   if (show_read_lines && length(all_reads) > 0) {
@@ -3611,7 +3632,15 @@ panel_reads <- function(all_data, sample_order, labels, colors,
     }
   }
 
-  # Panel border
+  # Rasterise the data-ink range in one pass (see n_vec_start above)
+  if (isTRUE(raster_reads)) {
+    n_vec_end <- length(L)
+    for (li in seq.int(n_vec_start, max(n_vec_start - 1L, n_vec_end))) {
+      L[[li]] <- rasterize_layer(L[[li]], raster_dpi)
+    }
+  }
+
+  # Panel border (stays vector: frames and labels must never blur)
   L[[length(L) + 1]] <- ggplot2::annotate("rect",
     xmin = frame_xlim[1] %||% r_start, xmax = frame_xlim[2] %||% r_end,
     ymin = yb, ymax = yt,

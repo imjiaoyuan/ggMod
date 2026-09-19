@@ -354,6 +354,19 @@ locus_specs <- function() {
       "Read transparency",
       validate = c(0, 1), category = "Basic"
     ),
+    flag_spec("--raster-reads", "raster_reads", "flag", FALSE,
+      paste("Rasterise the reads panel (bitmap inside the PDF): same look,",
+            "much smaller file for deep data"),
+      category = "Basic"
+    ),
+    flag_spec("--no-raster-reads", "raster_reads", "neg_flag", FALSE,
+      "Keep the reads panel fully vector (default)",
+      category = "Basic"
+    ),
+    flag_spec("--raster-dpi", "raster_dpi", "int", 300L,
+      "Raster resolution for --raster-reads (dots per inch)",
+      validate = c(72, 1200), category = "Basic"
+    ),
     flag_spec("--shape", "read_marker_shape", "str", "circle",
       "Mod mark shape family (filled=modified, hollow=canonical)",
       validate = c("circle", "triangle", "square", "diamond"),
@@ -2552,19 +2565,134 @@ run_annotation_cli <- function(parsed) {
   }
 }
 
+# --- Browser mode (integrated bigwig + locus) -----------------------------
+
+browser_specs <- function() {
+  own <- list(
+    flag_spec("--bw", "bw_files", "str_list", NULL,
+      "BigWig files (comma-separated)", category = "Input"
+    ),
+    flag_spec("--region", "region", "str", NULL,
+      "browser-style region string (chr:start-end)", category = "Input"
+    ),
+    flag_spec("--cytoband", "cytoband_file", "str", NULL,
+      "UCSC cytoBand file for the ideogram strip", category = "Input"
+    ),
+    flag_spec("--bw-height-ratio", "bw_height_ratio", "num", 1,
+      "Signal-block height multiplier",
+      validate = c(0.1, 10), category = "Layout"
+    ),
+    flag_spec("--x-axis", "x_axis", "str", "bottom",
+      "Shared coordinate axis: bottom (default) or top",
+      validate = c("bottom", "top"), category = "Layout"
+    ),
+    flag_spec("--raster-reads", "raster_reads", "flag", FALSE,
+      paste("Rasterise the reads panel (bitmap inside the PDF): same look,",
+            "much smaller file for deep data"),
+      category = "Basic"
+    ),
+    flag_spec("--no-raster-reads", "raster_reads", "neg_flag", FALSE,
+      "Keep the reads panel fully vector (default)",
+      category = "Basic"
+    ),
+    flag_spec("--raster-dpi", "raster_dpi", "int", 300L,
+      "Raster resolution for --raster-reads (dots per inch)",
+      validate = c(72, 1200), category = "Basic"
+    )
+  )
+  # bigwig flags minus what the browser owns / what clashes with locus
+  bw_skip <- c("bw_files", "region", "gtf_file", "gene", "upstream",
+    "downstream", "show_genes", "output", "svg_output", "theme",
+    "chr_axis", "cytoband_file", "chr_ticklabels_pos")
+  bw <- Filter(function(s) !s$dest %in% bw_skip, bigwig_specs())
+  c(own, locus_specs(), bw)
+}
+
+print_browser_help <- function() {
+  format_help_from_specs(
+    title = "ggMod browser -- integrated bigwig + read-methylation browser",
+    usage = paste("Rscript ggMod.R browser [--bams bam1,bam2] [--bw bw1,bw2]",
+                  "chr19:56150000-56200000 [options]"),
+    specs = browser_specs(),
+    footer = paste0("Examples:\n",
+      "  Rscript ggMod.R browser --bams s.bam --bw t.bw chr19:56150000-56200000 --raster-reads\n",
+      "  Fixed track order: ideogram, genes, bigwig, bed/link/motif,\n",
+      "  reads, mod-links, raw, smooth, coverage")
+  )
+}
+
+parse_browser_args <- function(args) {
+  opt <- parse_flag_args(args, browser_specs(), start_idx = 1L)
+  # Positional region fallback (chr:start-end among the non-flag args)
+  if (is.null(opt$region) || is.na(opt$region) || !nzchar(opt$region)) {
+    cand <- args[grepl("^[A-Za-z0-9_.]+:[0-9,]+-[0-9,]+$", args)]
+    if (length(cand) == 0)
+      stop("Region required: pass chr:start-end or --region")
+    opt$region <- cand[1]
+  }
+  has_reads <- length(opt$bam_files %||% character(0)) > 0 ||
+    length(opt$ctbam_files %||% character(0)) > 0 ||
+    length(opt$extract_files %||% character(0)) > 0 ||
+    length(opt$bedmethyl_files %||% character(0)) > 0 ||
+    nchar(opt$modcalls_dir %||% "") > 0
+  if (!has_reads && length(opt$bw_files %||% character(0)) == 0) {
+    stop("No input: pass --bams (reads block) and/or --bw (signal block)")
+  }
+  output <- resolve_output_path(opt$output, opt$svg_output,
+                                default_stem = "ggmod_browser")
+  opt$output <- NULL
+  opt$svg_output <- NULL
+  # --mod-colors NAME=HEX pairs -> named vector (same as the locus mode)
+  if (!is.null(opt$mod_colors) && length(opt$mod_colors) > 0L &&
+      is.null(names(opt$mod_colors))) {
+    kv <- strsplit(opt$mod_colors, "=", fixed = TRUE)
+    if (all(lengths(kv) == 2L)) {
+      vals <- vapply(kv, `[`, character(1), 2L)
+      names(vals) <- vapply(kv, `[`, character(1), 1L)
+      opt$mod_colors <- vals
+    }
+  }
+
+  loc_formals <- names(formals(plot_locus))
+  bw_formals <- names(formals(plot_bigwig))
+  own <- c("bw_files", "region", "gtf_file", "cytoband_file", "chr_axis",
+    "chr_ticklabels_pos", "bw_height_ratio", "x_axis", "raster_reads",
+    "raster_dpi", "theme", "width", "height")
+  params <- list(region = opt$region)
+  locus_args <- list()
+  bigwig_args <- list()
+  for (nm in names(opt)) {
+    if (nm == "region") next
+    v <- opt[[nm]]
+    if (is.null(v)) next
+    if (nm %in% own) {
+      params[[nm]] <- v
+    } else if (nm %in% bw_formals && !nm %in% loc_formals) {
+      bigwig_args[[nm]] <- v
+    } else if (nm %in% loc_formals) {
+      locus_args[[nm]] <- v
+    }
+  }
+  params$bigwig_args <- bigwig_args
+  params$locus_args <- locus_args
+  params$output <- output
+  params
+}
+
 #' Run the ggMod CLI
 #'
 #' @param args Character vector of CLI arguments (default: commandArgs(TRUE))
 #' @return Invisibly returns NULL. Output is written to files.
 #' @export
 ggMod_cli <- function(args = commandArgs(trailingOnly = TRUE)) {
-  SUBCOMMANDS <- c("segmeth", "wgmeth", "bigwig",
+  SUBCOMMANDS <- c("segmeth", "wgmeth", "bigwig", "browser",
                    "annotate", "enrich", "metagene", "annotation")
 
   HELP_FUNS <- list(
     segmeth    = print_segmeth_help,
     wgmeth     = print_wgmeth_help,
     bigwig     = print_bigwig_help,
+    browser    = print_browser_help,
     annotate   = print_annotate_help,
     enrich     = print_enrich_help,
     metagene   = print_metagene_help,
@@ -2615,6 +2743,18 @@ ggMod_cli <- function(args = commandArgs(trailingOnly = TRUE)) {
     output <- parsed$output
     parsed$output <- NULL
     p <- do.call(plot_bigwig, parsed)
+    save_plot(p, output)
+
+  } else if (subcommand == "browser") {
+    parsed <- parse_browser_args(args)
+    output <- parsed$output
+    bigwig_args <- parsed$bigwig_args
+    locus_args <- parsed$locus_args
+    parsed$output <- NULL
+    parsed$bigwig_args <- NULL
+    parsed$locus_args <- NULL
+    p <- do.call(plot_browser, c(parsed,
+      list(bigwig_args = bigwig_args, locus_args = locus_args)))
     save_plot(p, output)
 
   } else if (subcommand == "annotate") {

@@ -63,7 +63,9 @@ panel_reads(
   variant_size = 4,
   no_text = FALSE,
   gutter = NULL,
-  panel_label_size = 2.8
+  panel_label_size = 2.8,
+  raster_reads = FALSE,
+  raster_dpi = 300
 )
 }
 \arguments{
@@ -123,6 +125,11 @@ the text it measures, so the gutter hugs the frame whatever the region
 size.}
 
 \item{panel_label_size}{Panel label text size.}
+
+\item{raster_reads}{Rasterise the panel's data ink (backbones + marks) into
+a bitmap; see [plot_locus()].}
+
+\item{raster_dpi}{Raster resolution in dots per inch.}
 }
 \value{
 A list of ggplot2 layers.

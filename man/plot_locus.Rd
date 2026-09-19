@@ -47,6 +47,8 @@ plot_locus(
   read_linewidth = 0.7,
   read_line_color = NULL,
   read_line_alpha = 0.55,
+  raster_reads = FALSE,
+  raster_dpi = 300,
   min_mapq = 0L,
   min_mods_calls = NULL,
   min_mods_coverage = 0,
@@ -297,6 +299,16 @@ colours, matching the frequency panel). Pass a single colour (e.g.
 `"#555555"`) for uniform gray backbones.}
 
 \item{read_line_alpha}{Read backbone transparency.}
+
+\item{raster_reads}{Render the reads panel (backbones + mod marks) as a
+bitmap inside the vector PDF. Deep data (many reads x many calls) paints
+hundreds of thousands of vector objects into the file — 20+ MB PDFs that
+editors struggle to open. Rasterising keeps the panel visually identical
+while the file drops to 1-3 MB; frames, gutters, labels and every other
+panel stay vector. Default FALSE (fully vector).}
+
+\item{raster_dpi}{Resolution of the rasterised reads panel (dots per inch,
+default 300). Only used when `raster_reads = TRUE`.}
 
 \item{min_mapq}{Minimum mapping quality. Reads below this are filtered out.}
 
