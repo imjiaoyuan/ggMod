@@ -1508,29 +1508,37 @@ plot_locus <- function(
       label = labels[s], color = colors[s], reads = packed,
       meth = meth_df, n_reads = nrow(reads), n_rows = n_rows
     )
-    # gxh 27-9-20: break the call counts down per modification type. One sample
-    # can carry several mods (5mC + 6mA) under independent thresholds, and a
-    # summed "N modified marks" hides which mod moved and by how much. The
-    # ambiguous count is printed only when that class is drawn (show_ambiguous).
+    # Break the call counts down per modification type, one line each. A single
+    # sample can carry several mods (5mC + 5hmC + 6mA) under independent
+    # thresholds, and a summed "N modified marks" reads as if all of them were
+    # the first mod - the counts have to say which mod they belong to. The
+    # requested mods come first (the order the user typed), then any extra the
+    # data carries. The ambiguous count is printed only when that class is
+    # drawn (show_ambiguous), and only for the mod it belongs to.
     if (nrow(meth_df) > 0 && "call" %in% names(meth_df)) {
-      mnames <- if ("mod_name" %in% names(meth_df))
-        as.character(meth_df$mod_name) else rep("", nrow(meth_df))
+      mnames <- if ("mod_name" %in% names(meth_df)) {
+        as.character(meth_df$mod_name)
+      } else if ("mod_code" %in% names(meth_df)) {
+        as.character(meth_df$mod_code)
+      } else {
+        rep("", nrow(meth_df))
+      }
+      mnames[is.na(mnames)] <- ""
       seen <- unique(mnames)
-      # requested mods first (the CLI order the user typed), then any extra
       seen <- c(intersect(mods, seen), setdiff(seen, mods))
-      parts <- vapply(seen, function(m) {
+      lines <- vapply(seen, function(m) {
         sel <- mnames == m
         mlabel <- if (nzchar(m)) paste0(m, " ") else ""
-        txt <- sprintf("%d %smodified marks, %d %scanonical marks",
+        txt <- sprintf("%d reads, %d %smodified marks, %d %scanonical marks",
+                       nrow(reads),
                        sum(meth_df$call[sel] == "modified"), mlabel,
                        sum(meth_df$call[sel] == "canonical"), mlabel)
         if (show_ambiguous)
-          txt <- paste0(txt, sprintf(", %d %sambiguous marks",
-                                     sum(meth_df$call[sel] == "ambiguous"), mlabel))
+          txt <- paste0(txt, sprintf("; %d ambiguous marks",
+                                     sum(meth_df$call[sel] == "ambiguous")))
         txt
       }, character(1))
-      counts_msg <- sprintf("  %d reads, %s", nrow(reads),
-                            paste(parts, collapse = "; "))
+      counts_msg <- paste0("  ", lines, collapse = "\n")
     } else {
       counts_msg <- sprintf("  %d reads, no modification calls", nrow(reads))
     }
