@@ -61,8 +61,11 @@ plot_locus(
   highlight_color = "#FFE066",
   highlight_alpha = 0.25,
   show_mod_link = TRUE,
-  show_raw_stat = FALSE,
-  stat_name = NULL,
+  show_mod_prob = FALSE,
+  mod_prob_size = NULL,
+  mod_prob_color = NULL,
+  mod_prob_alpha = NULL,
+  mod_prob_label = NULL,
   show_meth_smooth = NULL,
   meth_ylim = NULL,
   smooth_func = c("hanning", "hamming", "bartlett", "blackman", "flat"),
@@ -96,7 +99,7 @@ plot_locus(
   x_axis_text_angle = 0,
   bed_file = NULL,
   bed_label = TRUE,
-  show_genes = NULL,
+  gene_show = NULL,
   gene_color = NULL,
   gene_palette = "browser",
   gene_label = "gene_name",
@@ -351,14 +354,24 @@ prefix on a different chromosome is skipped with a warning.}
 
 \item{show_mod_link}{Show mod-space link panel.}
 
-\item{show_raw_stat}{Show the raw probability panel: one dot per mod call
+\item{show_mod_prob}{Show the raw probability panel: one dot per mod call
 (dot height = the call's ML probability) over faint reference lines at
 0/0.25/0.5/0.75/1 — a per-call view of the same data the dual thresholds
 classify. Dots sit on a diverging blue (0) to red (1) ramp by default, so
-the colour reads as the value; `panel_raw_prob(raw_color = <colour>)`
-uses one flat colour instead.}
+the colour reads as the value. `mod_prob_color` sets the ramp (or one flat
+colour), `mod_prob_size` the dot size and `mod_prob_alpha` the dot
+transparency.}
 
-\item{stat_name}{Label for the raw probability panel. `NULL` uses sample name.}
+\item{mod_prob_size}{Dot size for the probability panel (default 0.6).}
+
+\item{mod_prob_color}{Colour ramp for the probability dots: `NULL` keeps the
+diverging blue (0) to red (1) ramp, one colour draws every dot flat, a
+vector (e.g. `c("blue", "white", "red")`) interpolates a custom ramp.}
+
+\item{mod_prob_alpha}{Dot transparency. `NULL` (default) keeps the
+probability encoded as alpha; a value fixes one alpha for every dot.}
+
+\item{mod_prob_label}{Label for the probability panel. `NULL` uses "LLR/Prob".}
 
 \item{show_meth_smooth}{Show smoothed frequency panel. Defaults to
 \code{TRUE} for DNA and \code{FALSE} in `rna_mode` (RNA modifications are
@@ -395,7 +408,11 @@ with), which keeps the window a fixed fraction of the called sites
 instead of a fixed genomic span. Smoothing is skipped when the window
 reaches the data length. If the curve looks jittery, double this before
 touching anything else; sparse mods (e.g. 6mA) typically want 200-500, a
-dense CpG track ~30-60.}
+dense CpG track ~30-60. It is the hanning length applied ONCE on top of the
+per-site methylation fractions — the same stack  uses
+(`--slidingwindowsize` 2 window, then a `--smoothwindowsize` hanning
+convolution) — and the coverage track is convolved with the same window,
+so the curve and the coverage panel carry the same features.}
 
 \item{smooth_window_step}{Sliding window step: spacing of window centres in
 called sites. Only affects point density (and cost), never smoothing
@@ -443,7 +460,11 @@ with numeric labels are drawn in the left gutter.}
 
 \item{coverage_nbins}{Coverage track number of bins (default 500). This is a
 bin COUNT, not a bin width: raise it for a finer (noisier) polyline, lower
-it to smooth the shape.}
+it to smooth the shape. On the BAM/extract paths the depth is instead
+sampled AT the mod-space sites (its pileup over the coordinates
+the curve is drawn on) and convolved with the same window as the smooth
+curve, so the two panels line up; `coverage_nbins` then applies only where
+there is no site grid (bedMethyl input).}
 
 \item{coverage_linetype}{Coverage line type (`"solid"`, `"dashed"`, ...).}
 
@@ -492,7 +513,7 @@ comma-separated string. `NULL` derives them from the window.}
 \item{bed_label}{Show BED annotation labels (default `TRUE`). The BED rows
 sit at the TOP of the shared gene panel, above the gene/transcript rows.}
 
-\item{show_genes}{Character vector of gene names to filter the gene track.
+\item{gene_show}{Character vector of gene names to filter the gene track.
 `NULL` shows all genes overlapping the region.}
 
 \item{gene_color}{Named colour vector for gene-level colour mapping

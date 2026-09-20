@@ -13,7 +13,10 @@ panel_raw_prob(
   frame_xlim = NULL,
   hilites = NULL,
   highlight_alpha = 0.25,
-  stat_name = "LLR/Prob",
+  mod_prob_label = "LLR/Prob",
+  size = 0.6,
+  color = NULL,
+  alpha = NULL,
   no_text = FALSE,
   raw_color = "gradient",
   gutter = NULL,
@@ -27,13 +30,17 @@ panel_raw_prob(
 
 \item{yb, yt}{Panel y bounds.}
 
-\item{stat_name}{Y-axis label text.}
+\item{mod_prob_label}{Y-axis label text.}
+
+\item{size, color}{Dot size and colour (ramp if length >= 2, else flat) for the
+probability dots.}
+
+\item{alpha}{Dot transparency; `NULL` maps the probability onto alpha.}
 
 \item{no_text}{If TRUE, suppress label.}
 
-\item{raw_color}{Colour for the probability dots, or `"gradient"` for a
-diverging blue (0) to red (1) ramp keyed to the probability value
-(ggMod >= 26-9-10; the single red used to read as one value).}
+\item{raw_color}{Legacy colour argument, used only when `color` is `NULL`
+(`"gradient"` = the diverging blue (0) to red (1) ramp).}
 
 \item{gutter}{Left-gutter offsets (tick marks, ladder labels, panel names) as
 fractions of the drawn span: `c(tick, text, name, name_ladder)`. `NULL`

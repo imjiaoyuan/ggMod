@@ -4,19 +4,19 @@
 \alias{auto_smooth_window_size}
 \title{Auto-calculate smooth window size from mod-space size}
 \usage{
-auto_smooth_window_size(modspace_n, span_bp = NULL)
+auto_smooth_window_size(modspace_n)
 }
 \arguments{
 \item{modspace_n}{Number of unique mod-space positions}
-
-\item{span_bp}{Genomic span (bp) the window should cover; when the
-mod-space track is sparser than 1 site/bp the auto window is rescaled
-by the call density so it keeps covering roughly this span. `NULL`
-(default) uses the raw mod-space size.}
 }
 \value{
 Integer window size (always even)
 }
 \description{
-Auto-calculate smooth window size from mod-space size
+The window is counted in mod-space SITES and is its own
+`--smoothwindowsize` auto-set - `round(0.0167 * sites + 18)`, forced even -
+so the curve is smoothed exactly as far as  smooths it. The
+rule is scale-free: it is a fixed fraction of the called sites, so a dense
+CpG track and a sparse 6mA track both get a sensible window without any
+correction for how far apart the sites sit in bp.
 }

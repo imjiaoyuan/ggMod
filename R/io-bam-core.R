@@ -435,24 +435,40 @@ parse_read_mods <- function(seq, flag, mm_string, ml_values) {
 #'   no reads found.
 #' @export
 calculate_bam_coverage <- function(bam_path, chrom, start, end,
-                                   n_bins = 500L, log = FALSE) {
+                                   n_bins = 500L, log = FALSE,
+                                   positions = NULL) {
   if (length(bam_path) > 1) bam_path <- bam_path[1]
   sbp <- Rsamtools::ScanBamParam(
     what = c("pos", "qwidth"),
     which = GenomicRanges::GRanges(chrom, IRanges::IRanges(start, end))
   )
   chunk <- Rsamtools::scanBam(bam_path, param = sbp)[[1]]
-  positions <- chunk$pos
+  starts <- chunk$pos
   widths <- chunk$qwidth
-  if (length(positions) == 0) {
+  if (length(starts) == 0) {
     return(NULL)
   }
-  keep <- !is.na(positions) & !is.na(widths) &
-    positions + widths - 1L >= start & positions <= end
-  positions <- positions[keep]
+  keep <- !is.na(starts) & !is.na(widths) &
+    starts + widths - 1L >= start & starts <= end
+  starts <- starts[keep]
   widths <- widths[keep]
-  if (length(positions) == 0) {
+  if (length(starts) == 0) {
     return(NULL)
+  }
+  ends <- starts + widths - 1L
+
+  # Depth AT GIVEN POSITIONS —  reads its coverage with a pileup
+  # over the sites the methylation curve is drawn on (`bam_pileupcover`), so
+  # the two tracks share their features. depth(p) = #spans covering p, from one
+  # binary search per position over the sorted span edges.
+  if (!is.null(positions)) {
+    pos <- as.numeric(positions)
+    if (length(pos) == 0) return(NULL)
+    count <- findInterval(pos, sort(starts)) - findInterval(pos - 1, sort(ends))
+    out <- data.frame(pos = pos, count = as.numeric(count),
+                      stringsAsFactors = FALSE)
+    if (log) out$count <- log2(out$count + 1)
+    return(out)
   }
 
   n_bins <- max(1L, as.integer(n_bins))
@@ -465,9 +481,9 @@ calculate_bam_coverage <- function(bam_path, chrom, start, end,
   # and the panel disagrees with the reads drawn right above it. Difference
   # array over the read spans: O(reads + bins) instead of per-read bin loops.
   d <- numeric(n_bins + 1L)
-  d <- d + tabulate(bin_of(pmax(positions, start)), nbins = n_bins + 1L)
+  d <- d + tabulate(bin_of(pmax(starts, start)), nbins = n_bins + 1L)
   d <- d - tabulate(
-    pmin(bin_of(pmin(positions + widths - 1L, end)) + 1L, n_bins + 1L),
+    pmin(bin_of(pmin(ends, end)) + 1L, n_bins + 1L),
     nbins = n_bins + 1L)
   count <- cumsum(d)[seq_len(n_bins)]
 

@@ -123,28 +123,18 @@ mask_meth_frac <- function(data, cutoff = 20) {
 
 #' Auto-calculate smooth window size from mod-space size
 #'
+#' The window is counted in mod-space SITES and is its own
+#' `--smoothwindowsize` auto-set - `round(0.0167 * sites + 18)`, forced even -
+#' so the curve is smoothed exactly as far as  smooths it. The
+#' rule is scale-free: it is a fixed fraction of the called sites, so a dense
+#' CpG track and a sparse 6mA track both get a sensible window without any
+#' correction for how far apart the sites sit in bp.
+#'
 #' @param modspace_n Number of unique mod-space positions
-#' @param span_bp Genomic span (bp) the window should cover; when the
-#'   mod-space track is sparser than 1 site/bp the auto window is rescaled
-#'   by the call density so it keeps covering roughly this span. `NULL`
-#'   (default) uses the raw mod-space size.
 #' @return Integer window size (always even)
 #' @export
-auto_smooth_window_size <- function(modspace_n, span_bp = NULL) {
+auto_smooth_window_size <- function(modspace_n) {
   w <- round(0.0167 * modspace_n + 18)
-  # The window is counted in CALLED SITES, while the original rule was written
-  # for a genomic (bp) window. Applying it straight to the compressed
-  # mod-space axis over-smoothed sparse tracks ~N-fold (a 56-site window spans
-  # far more DNA than 56 bp), which is the flattened distribution the reviewer
-  # saw after the mod-space switch. Rescale by the call density
-  # (sites per bp) so the default window covers the SAME genomic span it used
-  # to: a 1 bp-spaced CpG track keeps the full  window, a sparse
-  # 6mA track gets a proportionally shorter one.
-  if (!is.null(span_bp) && is.finite(span_bp) && span_bp > 0) {
-    dens <- modspace_n / span_bp
-    if (is.finite(dens) && dens > 0 && dens < 1) w <- round(w * dens)
-  }
-  if (w < 2) w <- 2
   if (w %% 2 != 0) w <- w + 1
   as.integer(w)
 }

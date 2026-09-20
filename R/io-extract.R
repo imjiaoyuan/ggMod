@@ -209,8 +209,24 @@ extract_cache <- new.env(parent = emptyenv())
 # Coverage from extract read spans (no BAM to scan). Bins the region and
 # counts overlapping reads, mirroring calculate_bam_coverage()'s output shape.
 # @keywords internal
-extract_coverage <- function(reads_df, start, end, n_bins = 500L, log = FALSE) {
+extract_coverage <- function(reads_df, start, end, n_bins = 500L, log = FALSE,
+                            positions = NULL) {
   if (is.null(reads_df) || nrow(reads_df) == 0L) return(NULL)
+  # Depth AT GIVEN POSITIONS, mirroring calculate_bam_coverage(): the coverage
+  # track is sampled on the mod-space sites the smooth curve is drawn on, so
+  # the two panels share their features.
+  if (!is.null(positions)) {
+    pos <- as.numeric(positions)
+    if (length(pos) == 0) return(NULL)
+    s <- sort(pmax(reads_df$start, start))
+    e <- sort(pmin(reads_df$end, end))
+    out <- data.frame(
+      pos = pos,
+      count = as.numeric(findInterval(pos, s) - findInterval(pos - 1, e)),
+      stringsAsFactors = FALSE)
+    if (log) out$count <- log2(out$count + 1)
+    return(out)
+  }
   breaks <- seq(start, end + 1L, length.out = n_bins + 1L)
   nb <- length(breaks)
   bin_start <- as.integer(breaks[seq_len(nb - 1L)])

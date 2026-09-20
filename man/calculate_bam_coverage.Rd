@@ -4,7 +4,15 @@
 \alias{calculate_bam_coverage}
 \title{Calculate read coverage from a BAM file over a genomic region}
 \usage{
-calculate_bam_coverage(bam_path, chrom, start, end, n_bins = 500L, log = FALSE)
+calculate_bam_coverage(
+  bam_path,
+  chrom,
+  start,
+  end,
+  n_bins = 500L,
+  log = FALSE,
+  positions = NULL
+)
 }
 \arguments{
 \item{bam_path}{Path to indexed BAM file.}

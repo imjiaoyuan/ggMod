@@ -42,6 +42,16 @@ test_that("auto_smooth_window_size returns even integer", {
   expect_true(w >= 2)
 })
 
+test_that("auto_smooth_window_size follows its rule", {
+  # round(0.0167 * sites + 18), forced even - the rule  auto-sets
+  # its --smoothwindowsize with, in mod-space SITES and with no correction for
+  # how far apart the sites sit in bp (a density rescale collapsed the window
+  # to 2 on a dense CpG track, i.e. no convolution at all).
+  expect_equal(auto_smooth_window_size(100), 20)
+  expect_equal(auto_smooth_window_size(1584), 44)
+  expect_equal(auto_smooth_window_size(50464), 862)
+})
+
 test_that("slide_window computes methylation fractions", {
   meth_table <- data.frame(
     orig_loc = c(1, 1, 2, 2, 3, 3, 4, 4),
@@ -52,6 +62,13 @@ test_that("slide_window computes methylation fractions", {
   result <- slide_window(meth_table, "test", width = 4, step = 1)
   expect_type(result, "double")
   expect_true(length(result) > 0)
+})
+
+test_that("extract_coverage samples depth at given positions", {
+  reads <- data.frame(start = c(100, 120, 200), end = c(150, 260, 210))
+  cov <- extract_coverage(reads, 100, 300, positions = c(110, 130, 205))
+  expect_equal(cov$pos, c(110, 130, 205))
+  expect_equal(cov$count, c(1, 2, 2))
 })
 
 test_that("mask_meth_frac masks low-coverage positions", {

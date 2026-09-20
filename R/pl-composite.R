@@ -182,7 +182,7 @@ plot_composite <- function(
       if (sw_size %% 2 != 0) sw_size <- sw_size + 1
 
       windowed <- slide_window(meth_df, "composite",
-        width = sw_size, step = 2L, loc_col = "mod_space"
+        width = 10L, step = 2L, loc_col = "mod_space"
       )
       if (length(windowed) < sw_size) next
 

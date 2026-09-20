@@ -169,7 +169,11 @@
 #'   instead of a fixed genomic span. Smoothing is skipped when the window
 #'   reaches the data length. If the curve looks jittery, double this before
 #'   touching anything else; sparse mods (e.g. 6mA) typically want 200-500, a
-#'   dense CpG track ~30-60.
+#'   dense CpG track ~30-60. It is the hanning length applied ONCE on top of the
+#'   per-site methylation fractions — the same stack  uses
+#'   (`--slidingwindowsize` 2 window, then a `--smoothwindowsize` hanning
+#'   convolution) — and the coverage track is convolved with the same window,
+#'   so the curve and the coverage panel carry the same features.
 #' @param smooth_window_step Sliding window step: spacing of window centres in
 #'   called sites. Only affects point density (and cost), never smoothing
 #'   strength. 1 (default) evaluates every called site; `size/2` gives 50%
@@ -223,7 +227,11 @@
 #'   pileup counts. The panel is always the bottom track of the stack.
 #' @param coverage_nbins Coverage track number of bins (default 500). This is a
 #'   bin COUNT, not a bin width: raise it for a finer (noisier) polyline, lower
-#'   it to smooth the shape.
+#'   it to smooth the shape. On the BAM/extract paths the depth is instead
+#'   sampled AT the mod-space sites (its pileup over the coordinates
+#'   the curve is drawn on) and convolved with the same window as the smooth
+#'   curve, so the two panels line up; `coverage_nbins` then applies only where
+#'   there is no site grid (bedMethyl input).
 #' @param coverage_ylim Coverage track y-axis range `c(min, max)`, like `ylim`
 #'   (replaces the old `coverage_ymin`/`coverage_ymax`). `NULL` spans 0 to the
 #'   data maximum; `NA` in either slot leaves that end automatic. Tick lines
@@ -1718,6 +1726,23 @@ plot_locus <- function(
     if (!is.null(mod_map) && nrow(mod_map) > 0)
       stats_meth$mod_space <- combined_meth$mod_space[stats_idx]
 
+    # Hanning length shared by the smooth curve and the coverage track, in
+    # mod-space sites: its --smoothwindowsize (auto rule
+    # `0.0167 * sites + 18`, forced even). Sharing it is what makes the two
+    # panels agree —  convolving one and not the other is why its
+    # coverage lines up with the curve above it.
+    sw_size <- if (!is.null(mod_map) && nrow(mod_map) > 0) {
+      w <- if (is.null(smooth_window_size)) {
+        auto_smooth_window_size(nrow(mod_map))
+      } else {
+        as.integer(smooth_window_size)
+      }
+      if (w %% 2 != 0) w <- w + 1
+      w
+    } else {
+      NULL
+    }
+
     # Smoothing runs after mod-space assignment (either path above). Paired
     # bedMethyl+extract keeps the bedMethyl aggregate smooth track — the
     # recompute below would replace it with a threshold-dependent per-read
@@ -1725,23 +1750,17 @@ plot_locus <- function(
     if (!is.null(mod_map) && nrow(mod_map) > 0 &&
         !is.null(combined_meth$mod_space) &&
         !(use_bedmethyl && use_extract)) {
-      # Calculate smoothed meth fraction per sample
-      modspace_n <- nrow(mod_map)
-      sw_size <- if (is.null(smooth_window_size)) {
-        # The auto rule is written for a genomic (bp) window; mod-space sites
-        # are unevenly spaced, so hand the span in and let the helper rescale
-        # it by the call density. Without this the default over-smoothed
-        # sparse tracks relative to the pre-mod-space behaviour.
-        span <- local({
-          gp <- range(mod_map$genomic_pos)
-          if (all(is.finite(gp)) && gp[2] > gp[1]) gp[2] - gp[1] + 1L
-          else r_end - r_start + 1L
-        })
-        auto_smooth_window_size(modspace_n, span_bp = span)
-      } else {
-        as.integer(smooth_window_size)
-      }
-      if (sw_size %% 2 != 0) sw_size <- sw_size + 1
+      # Calculate smoothed meth fraction per sample. The stack mirrors
+      # its exactly: a per-site sliding window (`slide_window()` at
+      # its `--slidingwindowsize` locus default of 2, which over integer
+      # mod-space ranks selects that site and its neighbour) followed by ONE
+      # hanning convolution of `smooth_window_size` (`--smoothwindowsize`).
+      # Feeding the window size to BOTH steps double-smoothed the curve, and
+      # rescaling the auto window by call density instead collapsed it to 2 on
+      # a dense CpG track - where `smooth_np()` then returns its input
+      # untouched, so the panel drew raw per-site values (the jagged curve the
+      # reviewer compared against ).
+      slide_w <- 2L
 
       # Window centres are mod-space positions; every panel draws genomic x.
       center_genomic <- function(sm) {
@@ -1759,7 +1778,7 @@ plot_locus <- function(
           mod_col <- mod_color(mn)
           for (s in seq_len(n_samples)) {
             sm <- slide_window(cm_mod, labels[s],
-              width = sw_size, step = as.integer(smooth_window_step),
+              width = slide_w, step = as.integer(smooth_window_step),
               loc_col = "mod_space"
             )
             if (length(sm) > 0) {
@@ -1777,7 +1796,7 @@ plot_locus <- function(
       } else {
         for (s in seq_len(n_samples)) {
           sm <- slide_window(stats_meth, labels[s],
-            width = sw_size, step = as.integer(smooth_window_step),
+            width = slide_w, step = as.integer(smooth_window_step),
             loc_col = "mod_space"
           )
           if (length(sm) > 0) {
@@ -1898,21 +1917,34 @@ plot_locus <- function(
     if ((show_coverage || !is.null(coverage_bams)) && show_mod_align) {
       cover_bams <- if (!is.null(coverage_bams)) coverage_bams else bam_paths
       if (length(cover_bams) > 0) {
+        # Depth is sampled at the mod-space SITES and convolved with the same
+        # window as the smooth curve: its coverage track is a pileup
+        # over the coordinates the curve is drawn on (`bam_pileupcover`)
+        # followed by the same hanning convolution, which is why its two panels
+        # carry the same features. A per-region bin average cannot line up with
+        # the site curve.
+        site_pos <- if (!is.null(mod_map) && nrow(mod_map) > 0)
+          sort(unique(as.numeric(mod_map$genomic_pos))) else NULL
         cov_list <- list()
         for (ci in seq_along(cover_bams)) {
           # extract input: no BAM to scan — derive coverage from read spans
           if (is.null(coverage_bams) && use_extract) {
             message("Computing coverage from extract reads: ", labels[ci])
             cdat <- extract_coverage(all_data[[ci]]$reads,
-              r_start, r_end, n_bins = coverage_nbins, log = coverage_ylim_log)
+              r_start, r_end, n_bins = coverage_nbins, positions = site_pos,
+              log = coverage_ylim_log)
           } else {
             message("Computing coverage from: ", cover_bams[ci])
             cdat <- calculate_bam_coverage(
               cover_bams[ci], chrom, r_start, r_end,
-              n_bins = coverage_nbins, log = coverage_ylim_log
+              n_bins = coverage_nbins, positions = site_pos,
+              log = coverage_ylim_log
             )
           }
           if (is.null(cdat)) next
+          if (!is.null(site_pos) && !is.null(sw_size) && sw_size >= 3L &&
+              nrow(cdat) >= sw_size)
+            cdat$count <- smooth_np(cdat$count, sw_size, smooth_func)
           cdat$sample <- if (identical(cover_bams, bam_paths) && ci <= n_samples) {
             labels[ci]
           } else {
@@ -2504,8 +2536,8 @@ plot_locus <- function(
         angle = x_axis_text_angle,
         hjust = if (x_axis_text_angle != 0) 1 else 0.5
       ),
-      axis.ticks.x     = ggplot2::element_line(color = "#000000", linewidth = 0.25),
-      axis.ticks.x.top = ggplot2::element_line(color = "#000000", linewidth = 0.25),
+      axis.ticks.x     = ggplot2::element_line(color = "#000000", linewidth = 0.5),
+      axis.ticks.x.top = ggplot2::element_line(color = "#000000", linewidth = 0.5),
       axis.text.y      = ggplot2::element_blank(),
       axis.ticks.y     = ggplot2::element_blank(),
       panel.grid       = ggplot2::element_blank(),
@@ -2550,51 +2582,39 @@ plot_locus <- function(
                 "; no axis strip drawn.")
       }
     }
-    p_chr <- build_chr_axis_panel(
-      start = r_start, end = r_end,
-      cytoband = cytoband,
-      chr_ticklabels_pos = chr_ticklabels_pos,
-      base_size = 8)
+    p_chr <- NULL
+    if (!is.null(cytoband)) {
+      # The locus panel is wider than its frames: the left gutter (tick marks,
+      # ladder labels, panel names) is drawn as data layers LEFT of the frame,
+      # so a bar filling the strip's panel overhangs the frames by exactly that
+      # share - the reviewer's screenshot, where the karyotype lined up with
+      # the gutter ticks instead of the track borders. Measure the built panel
+      # rather than re-deriving the gutter share: margin nudging cannot work,
+      # because patchwork re-pads the panels to align them and swallows the
+      # offset. The strip then maps the chromosome onto the frame sub-interval.
+      x_rng <- ggplot2::ggplot_build(p)$layout$panel_params[[1]]$x.range
+      frame_frac <- c(
+        max(0, (eff_xlim[1] - x_rng[1]) / diff(x_rng)),
+        max(0, (x_rng[2] - eff_xlim[2]) / diff(x_rng)))
+      p_chr <- build_chr_axis_panel(
+        start = r_start, end = r_end,
+        cytoband = cytoband,
+        chr_ticklabels_pos = chr_ticklabels_pos,
+        base_size = 8,
+        frame_frac = frame_frac)
+    }
     if (!is.null(p_chr)) {
-      # The locus panel is inset by its plot margins PLUS the axis space
-      # ggplot reserves around it, so reusing only `left_margin_pt` left the
-      # ideogram bar overhanging the frames on both sides (the reviewer's
-      # screenshot: right edge aligned, left edge not). Measure the locus
-      # panel's real insets and hand them to the axis strip.
-      insets <- local({
-        grDevices::pdf(NULL)
-        on.exit(grDevices::dev.off(), add = TRUE)
-        g <- ggplot2::ggplotGrob(p)
-        w <- grid::convertWidth(g$widths, "pt", valueOnly = TRUE)
-        i <- which(g$layout$name == "panel")[1]
-        c(left = sum(w[seq_len(g$layout$l[i] - 1L)]),
-          right = sum(w) - sum(w[seq_len(g$layout$r[i])]))
-      })
-      if (!is.finite(insets[["left"]])) insets[["left"]] <- left_margin_pt
-      if (!is.finite(insets[["right"]])) insets[["right"]] <- right_margin_pt
-      # The locus x-scale carries no expansion, but the gutter layers (tick
-      # marks, ladder labels, panel names) are drawn LEFT of the frame at
-      # `r_start - gutter * span`, so the locus panel is wider than the region
-      # frames by exactly that share. The strip draws the WHOLE chromosome
-      # across its own panel, so handing it only the panel margins left the bar
-      # overhanging the frames by the gutter share - the reviewer's screenshot:
-      # the ideogram lined up with the axis ticks, not the track frames.
-      # Shrink the strip's panel by the same share (with `x_axis_limits` the
-      # coord crops to the frames and the gutter overflows instead, so the
-      # margins already match).
-      g_share <- if (is.null(x_axis_limits)) {
-        g <- max(gutter)
-        g / (1 + g)
-      } else {
-        0
-      }
-      panel_pt <- max(0, plot_w * 72 - insets[["left"]] - insets[["right"]])
+      # The strip carries no axis furniture of its own, so a small margin is
+      # all it needs; patchwork pads the narrower panel to align the two.
       p_chr <- p_chr + ggplot2::theme(
-        plot.margin = ggplot2::margin(t = 4, r = insets[["right"]], b = 2,
-                                      l = insets[["left"]] + panel_pt * g_share))
+        plot.margin = ggplot2::margin(t = 4, r = 2, b = 2, l = 2))
+      # The strip is sized to hold the Mb labels and a bar tall enough to read
+      # the cytobands (the reviewer asked for double the old slim band); the
+      # locus panels keep their own heights, so the figure only grows by the
+      # strip's extra inch.
       p <- patchwork::wrap_plots(p_chr, p, ncol = 1,
-                                 heights = c(1.1, 14))
-      plot_h <- plot_h + 0.9
+                                 heights = c(2.2, 14))
+      plot_h <- plot_h + 1.8
     }
   }
 
@@ -2919,12 +2939,13 @@ panel_raw_prob <- function(meth_data, r_start, r_end, yb, yt,
       ggplot2::aes(x = .data$pos, y = .data$y_rawstat, alpha = .data$probability)
     else
       ggplot2::aes(x = .data$pos, y = .data$y_rawstat)
-    L[[length(L) + 1]] <- if (length(cols) >= 2L)
-      ggplot2::geom_point(data = raw_data, mapping = mp, color = raw_data$dot_col,
-        size = size, shape = 19, alpha = alpha, show.legend = FALSE)
-    else
-      ggplot2::geom_point(data = raw_data, mapping = mp, color = cols,
-        size = size, shape = 19, alpha = alpha, show.legend = FALSE)
+    # `alpha = NULL` in the geom's own arguments counts as an empty aesthetic
+    # and makes ggplot2 warn on every draw, so it is only passed when set.
+    point_args <- list(data = raw_data, mapping = mp, size = size,
+                       shape = 19, show.legend = FALSE,
+                       color = if (length(cols) >= 2L) raw_data$dot_col else cols)
+    if (!is.null(alpha)) point_args$alpha <- alpha
+    L[[length(L) + 1]] <- do.call(ggplot2::geom_point, point_args)
   }
   L[[length(L) + 1]] <- ggplot2::annotate("rect",
     xmin = frame_xlim[1] %||% r_start, xmax = frame_xlim[2] %||% r_end,
@@ -3142,9 +3163,14 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
     L[[length(L) + 1]] <- ggplot2::annotate("text",
       x = locus_gutter_x(gutter[["text"]], frame_xlim, r_start, r_end),
       y = ty,
-      label = format(cov_ticks[i], big.mark = ",", scientific = FALSE,
-                     trim = TRUE),
-      size = 2.2, color = "#333333", hjust = 1)
+      # Round the labels - the raw data maximum used to print as "29.3333" -
+      # and hang the topmost one below its line: the band above draws its own
+      # bottom label ("0.00") on the same boundary, and the two used to
+      # overwrite each other in the gutter.
+      label = format(signif(cov_ticks[i], 3), big.mark = ",",
+                     scientific = FALSE, trim = TRUE),
+      size = 2.2, color = "#333333", hjust = 1,
+      vjust = if (i == length(cov_ticks)) 1 else 0.5)
   }
   if (!no_text) {
     L[[length(L) + 1]] <- ggplot2::annotate("text",
