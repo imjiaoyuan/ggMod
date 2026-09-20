@@ -46,7 +46,7 @@ plot_bigwig(
   col_space = 0.08,
   facet_yscale = c("free", "fixed"),
   region_colors = NULL,
-  show_genes = NULL,
+  gene_show = NULL,
   gene_biotype = NULL,
   exclude_genes = NULL,
   show_gene_track = TRUE,
@@ -245,7 +245,7 @@ Grid mode only.}
 \item{region_colors}{Optional per-region colours (mutually exclusive with
 \code{bw_colors}). Grid mode only.}
 
-\item{show_genes}{Character vector of gene names to display (NULL = all).}
+\item{gene_show}{Character vector of gene names to display (NULL = all).}
 
 \item{gene_biotype}{Keep only genes with these GTF \code{gene_biotype}
 values (e.g. \code{c("protein_coding","lncRNA")}); NULL keeps all.

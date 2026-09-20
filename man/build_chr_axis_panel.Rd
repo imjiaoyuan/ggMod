@@ -9,7 +9,8 @@ build_chr_axis_panel(
   end,
   cytoband = NULL,
   chr_ticklabels_pos = c("below", "above", "none"),
-  base_size = 10
+  base_size = 10,
+  frame_frac = c(0, 0)
 )
 }
 \arguments{
@@ -22,6 +23,13 @@ nothing).}
 \code{"none"}.}
 
 \item{base_size}{Base font size.}
+
+\item{frame_frac}{Frame inset from each panel edge, as a share of the panel
+width: `c(left, right)`. The strip's panel is patchwork-aligned with the
+track panels, but the track FRAMES are inset from them (the left gutter is
+drawn as data layers left of the frame), and the chromosome is mapped onto
+the frame sub-interval so bar and frames share edges. `c(0, 0)` fills the
+panel.}
 }
 \value{
 A ggplot (theme_void strip) or NULL when nothing can be drawn.

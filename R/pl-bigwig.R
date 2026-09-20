@@ -51,12 +51,19 @@ cytoband_colors <- function(stains) {
 #' @param chr_ticklabels_pos \code{"below"} (default), \code{"above"}, or
 #'   \code{"none"}.
 #' @param base_size Base font size.
+#' @param frame_frac Frame inset from each panel edge, as a share of the panel
+#'   width: `c(left, right)`. The strip's panel is patchwork-aligned with the
+#'   track panels, but the track FRAMES are inset from them (the left gutter is
+#'   drawn as data layers left of the frame), and the chromosome is mapped onto
+#'   the frame sub-interval so bar and frames share edges. `c(0, 0)` fills the
+#'   panel.
 #' @return A ggplot (theme_void strip) or NULL when nothing can be drawn.
 #' @keywords internal
 build_chr_axis_panel <- function(start, end,
                                  cytoband = NULL,
                                  chr_ticklabels_pos = c("below", "above", "none"),
-                                 base_size = 10) {
+                                 base_size = 10,
+                                 frame_frac = c(0, 0)) {
   chr_ticklabels_pos <- match.arg(chr_ticklabels_pos)
   if (is.null(cytoband)) return(NULL)
 
@@ -200,32 +207,49 @@ build_chr_axis_panel <- function(start, end,
   }
   # Tick marks start AT the bar edge: the old 0.03 gap left them hovering in the
   # white space below the chromosome instead of reading as its axis (the
-  # reviewer's "floating ticks" note).
+  # reviewer's "floating ticks" note). They are drawn heavy enough to read as
+  # ink - a 0.3 pt hairline antialiases to the dull grey the reviewer saw - and
+  # their labels are anchored by the near edge (`vjust`), not centred, so a
+  # short strip cannot push the text back onto the ticks.
   if (chr_ticklabels_pos == "below") {
     y_in <- bar_b
-    y_out <- bar_b - 0.13
-    y_lab <- bar_b - 0.27
+    y_out <- bar_b - 0.11
+    y_lab <- y_out - 0.05
+    lab_vjust <- 1
   } else {
     y_in <- bar_t
-    y_out <- bar_t + 0.13
-    y_lab <- bar_t + 0.27
+    y_out <- bar_t + 0.11
+    y_lab <- y_out + 0.05
+    lab_vjust <- 0
   }
   if (chr_ticklabels_pos != "none") {
     for (i in seq_along(ticks)) {
       p <- p +
         ggplot2::annotate("segment",
           x = ticks[i], xend = ticks[i], y = y_in, yend = y_out,
-          linewidth = 0.3, color = "#000000") +
+          linewidth = 0.5, color = "#000000") +
         ggplot2::annotate("text",
           x = ticks[i], y = y_lab, label = tick_lab[i],
           size = base_size / ggplot2::.pt * 0.85, color = "#000000",
-          vjust = 0.5)
+          vjust = lab_vjust)
     }
   }
 
+  # Widen the panel by the frame inset so the chromosome lands on the frame
+  # sub-interval: a bar filling the whole panel overhangs the track frames by
+  # the gutter share (3.8 percent on a 10-in figure - the reviewer's
+  # screenshot: the karyotype lined up with the gutter ticks, not the track
+  # borders). Nudging the plot margin cannot do this, because patchwork
+  # re-pads the panels to align them and swallows the offset.
+  frame_frac <- c(frame_frac, 0, 0)[1:2]
+  ff_l <- min(max(frame_frac[1], 0), 0.8)
+  ff_r <- min(max(frame_frac[2], 0), 0.8)
+  pad_l <- (ff_l / (1 - ff_l - ff_r)) * axis_span
+  pad_r <- (ff_r / (1 - ff_l - ff_r)) * axis_span
+
   p +
     ggplot2::coord_cartesian(
-      xlim = c(axis_start, axis_end), ylim = c(0, 1),
+      xlim = c(axis_start - pad_l, axis_end + pad_r), ylim = c(0, 1),
       expand = FALSE, clip = "off") +
     ggplot2::scale_x_continuous(expand = c(0, 0)) +
     ggplot2::theme_void() +
