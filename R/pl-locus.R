@@ -2466,7 +2466,13 @@ plot_locus <- function(
       labels = x_label_fmt,
       position = x_axis_pos
     ) +
-    ggplot2::scale_y_continuous(expand = c(0.01, 0.01)) +
+    # No expansion at the TOP of the y-scale: the 1 percent band used to sit
+    # between the panel edge and the top track frame, which is where the x-axis
+    # ticks attach - so the ticks hung in white space above the Genes frame
+    # instead of landing on it (the reviewer's "floating ticks"). The bottom
+    # keeps its slack so the last band's frame is not clipped.
+    ggplot2::scale_y_continuous(
+      expand = ggplot2::expansion(mult = c(0.01, 0))) +
     base_theme +
     ggplot2::theme(
       plot.title = ggplot2::element_text(
