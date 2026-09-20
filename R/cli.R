@@ -458,11 +458,11 @@ locus_specs <- function() {
     # param that plot_locus() does not accept (hard crash). The live flag is
     # --smooth-window-size above.
 
-    flag_spec("--raw-stat", "show_raw_stat", "flag", FALSE,
+    flag_spec("--raw-stat", "show_mod_prob", "flag", FALSE,
       "Show raw probability panel",
       category = "Panels"
     ),
-    flag_spec("--no-raw-stat", "show_raw_stat", "neg_flag", FALSE,
+    flag_spec("--no-raw-stat", "show_mod_prob", "neg_flag", FALSE,
       "Hide raw probability panel",
       category = "Panels"
     ),
@@ -498,9 +498,21 @@ locus_specs <- function() {
       "Log-transform coverage",
       category = "Panels"
     ),
-    flag_spec("--raw-signal-label", "stat_name", "str", NULL,
+    flag_spec("--raw-signal-label", "mod_prob_label", "str", NULL,
       "Raw signal y-axis label",
       category = "Panels"
+    ),
+    flag_spec("--mod-prob-size", "mod_prob_size", "num", NULL,
+      "Probability dot size (default 0.6)",
+      validate = c(0, 20), category = "Panels"
+    ),
+    flag_spec("--mod-prob-color", "mod_prob_color", "str_list", NULL,
+      "Probability dot colour(s): one flat colour or a ramp (e.g. blue,white,red)",
+      category = "Panels"
+    ),
+    flag_spec("--mod-prob-alpha", "mod_prob_alpha", "num", NULL,
+      "Probability dot transparency (unset = map probability to alpha)",
+      validate = c(0, 1), category = "Panels"
     ),
     flag_spec("--coverage-nbins", "coverage_nbins", "int", 500L,
       "Coverage bin count",
@@ -555,7 +567,7 @@ locus_specs <- function() {
       "Highlight transparency",
       validate = c(0, 1), category = "Annotations"
     ),
-    flag_spec("--genes", "show_genes", "str_list", NULL,
+    flag_spec("--genes", "gene_show", "str_list", NULL,
       "Filter genes by name",
       category = "Annotations"
     ),
@@ -645,7 +657,7 @@ locus_specs <- function() {
     ),
 
     flag_spec("--read-marker-size", "read_marker_size", "num", NULL,
-      "Modification marker size",
+      "Mark size anchor (modified dot 0.55x, canonical 0.65x; auto when unset)",
       validate = c(0, 20), category = "Display"
     ),
     flag_spec("--marker-alpha", "read_marker_alpha", "num", 1.0,
@@ -695,7 +707,7 @@ locus_specs <- function() {
       category = "Display"
     ),
     flag_spec("--meth-size", "meth_size", "num", NULL,
-      "Modified mark size (NULL follows read_marker_size)",
+      "Modified mark size (default 0.55 x read_marker_size)",
       validate = c(0, 20), category = "Display"
     ),
     flag_spec("--meth-alpha", "meth_alpha", "num", NULL,
@@ -711,7 +723,7 @@ locus_specs <- function() {
       validate = c(0, 1), category = "Display"
     ),
     flag_spec("--unmeth-size", "unmeth_size", "num", NULL,
-      "Unmodified mark size",
+      "Unmodified mark size (default 0.65 x read_marker_size)",
       validate = c(0, 20), category = "Display"
     ),
     flag_spec("--show-read-lines", "show_read_lines", "flag", TRUE,
@@ -1169,7 +1181,7 @@ bigwig_specs <- function() {
       "Downstream extension (bp); only used with --gene, ignored with a region",
       validate = c(0, 1e7), category = "Region"
     ),
-    flag_spec("--show-genes", "show_genes", "str_list", NULL,
+    flag_spec("--show-genes", "gene_show", "str_list", NULL,
       "Filter genes by name (comma-separated)",
       category = "Annotations"
     ),
@@ -1642,7 +1654,7 @@ parse_bigwig_args <- function(args) {
     gene              = opt$gene,
     upstream          = opt$upstream %||% 1000,
     downstream        = opt$downstream %||% 1000,
-    show_genes        = opt$show_genes,
+    gene_show        = opt$gene_show,
     show_gene_track   = opt$show_gene_track,
     gene_track_pos    = opt$gene_track_pos %||% "bottom",
     bed_files         = opt$bed_files,
@@ -2602,7 +2614,7 @@ browser_specs <- function() {
   )
   # bigwig flags minus what the browser owns / what clashes with locus
   bw_skip <- c("bw_files", "region", "gtf_file", "gene", "upstream",
-    "downstream", "show_genes", "output", "svg_output", "theme",
+    "downstream", "gene_show", "output", "svg_output", "theme",
     "chr_axis", "cytoband_file", "chr_ticklabels_pos")
   bw <- Filter(function(s) !s$dest %in% bw_skip, bigwig_specs())
   c(own, locus_specs(), bw)

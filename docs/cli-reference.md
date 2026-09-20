@@ -94,6 +94,7 @@ otherwise               → "ambiguous"  (gray dots; --no-ambiguous drops them;
 | `--coverage-linetype` / `--coverage-linewidth` | str / num | solid / 0.4 | Coverage line style |
 | `--no-gene` | flag | — | Hide gene panel |
 | `--read-newstyle` | flag | off | Accessible-chromatin mark colours |
+| `--read-marker-size` | num | — | Mark size anchor in mm (auto-scales with read density when unset); the filled modified dot is drawn at 0.55× it, the hollow canonical mark at 0.65× |
 | `--shape` | str | circle | Mark shape family (`circle`/`triangle`/`square`/`diamond`): modified = filled variant, canonical = hollow |
 | `--meth-shape` / `--unmeth-shape` | str | — | Exact pch override (name or 0–25) |
 | `--meth-fill` / `--meth-color` / `--unmeth-fill` | str | — / `#000000` / NA | Mark fill/colour overrides |
@@ -102,7 +103,7 @@ otherwise               → "ambiguous"  (gray dots; --no-ambiguous drops them;
 | `--raster-reads` / `--no-raster-reads` | flag | off | Rasterise the reads panel (bitmap inside the PDF): identical look, far smaller file for deep data (a 20 MB figure drops to 1-3 MB). Frames, gutters, labels and all other panels stay vector |
 | `--raster-dpi` | int | 300 | Resolution for `--raster-reads` (72-1200) |
 | `--marker-alpha` / `--unmeth-alpha` | num | 1 / 0.45 | Modified / canonical mark transparency |
-| `--meth-size` / `--meth-alpha` | num | — | Modified mark size / transparency (unset follows `--read-marker-size` / `--marker-alpha`) |
+| `--meth-size` / `--meth-alpha` | num | — | Modified mark size / transparency (unset follows `--read-marker-size` × 0.55 / `--marker-alpha`) |
 | `--unmeth-color` | str | — | One colour for all canonical marks |
 | `--strand-show` | str | both | `both`/`positive`/`negative` (implies `--split-strand`) |
 | `--strand-colors` | str_list | — | Strand palette for split mode |

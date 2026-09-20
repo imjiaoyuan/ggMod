@@ -63,9 +63,9 @@ plot_circos <- function(
     if (!is.null(dots$colors) && is.null(bw_colors)) {
       warning("`colors` is deprecated; use `bw_colors`."); bw_colors <- dots$colors
     }
-    if (!is.null(dots$show_genes) && missing(gene_ring_show)) {
-      warning("`show_genes` is deprecated; use `gene_ring_show`.")
-      gene_ring_show <- dots$show_genes
+    if (!is.null(dots$gene_show) && missing(gene_ring_show)) {
+      warning("`gene_show` is deprecated; use `gene_ring_show`.")
+      gene_ring_show <- dots$gene_show
     }
     if (!is.null(dots$genes) && is.null(gene_name)) {
       warning("`genes` is deprecated; use `gene_name`."); gene_name <- dots$genes
@@ -629,9 +629,9 @@ plot_circos_bigwig <- function(
       warning("`circos_linewidth` is deprecated; use `ring_linewidth`.")
       ring_linewidth <- dots$circos_linewidth
     }
-    if (!is.null(dots$show_genes) && missing(gene_ring_show)) {
-      warning("`show_genes` is deprecated; use `gene_ring_show`.")
-      gene_ring_show <- dots$show_genes
+    if (!is.null(dots$gene_show) && missing(gene_ring_show)) {
+      warning("`gene_show` is deprecated; use `gene_ring_show`.")
+      gene_ring_show <- dots$gene_show
     }
     if (!is.null(dots$genes) && is.null(gene_name)) {
       warning("`genes` is deprecated; use `gene_name`."); gene_name <- dots$genes

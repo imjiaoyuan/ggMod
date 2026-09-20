@@ -155,7 +155,7 @@ entirely. Ambiguous calls are drawn (gray, `ambig_shape`/`ambig_color`/
 `ambig_size`/`ambig_alpha`) when `show_ambiguous = TRUE`, the `plot_locus()` default; the
 bare readers default to `keep_ambiguous = FALSE` and drop them at read time,
 so library callers must opt in. The raw probability panel
-(`show_raw_stat = TRUE`) shows the same `p` values as small red dots over
+(`show_mod_prob = TRUE`) shows the same `p` values as small red dots over
 reference lines at 0/0.25/0.5/0.75/1, a per-call view of exactly what the
 thresholds cut.
 

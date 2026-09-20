@@ -201,21 +201,21 @@ build_chr_axis_panel <- function(start, end,
   if (chr_ticklabels_pos == "below") {
     y_in <- bar_b - 0.03
     y_out <- bar_b - 0.10
-    y_lab <- bar_b - 0.17
+    y_lab <- bar_b - 0.26
   } else {
     y_in <- bar_t + 0.03
     y_out <- bar_t + 0.10
-    y_lab <- bar_t + 0.17
+    y_lab <- bar_t + 0.26
   }
   if (chr_ticklabels_pos != "none") {
     for (i in seq_along(ticks)) {
       p <- p +
         ggplot2::annotate("segment",
           x = ticks[i], xend = ticks[i], y = y_in, yend = y_out,
-          linewidth = 0.3, color = "#555555") +
+          linewidth = 0.3, color = "#000000") +
         ggplot2::annotate("text",
           x = ticks[i], y = y_lab, label = tick_lab[i],
-          size = base_size / ggplot2::.pt * 0.85, color = "#333333",
+          size = base_size / ggplot2::.pt * 0.85, color = "#000000",
           vjust = 0.5)
     }
   }
@@ -408,7 +408,7 @@ normalize_ylim_windows <- function(ylim, bw_labels, what = "ylim") {
 #'   \code{"fixed"} (default \code{"free"}). Grid mode only.
 #' @param region_colors Optional per-region colours (mutually exclusive with
 #'   \code{bw_colors}). Grid mode only.
-#' @param show_genes Character vector of gene names to display (NULL = all).
+#' @param gene_show Character vector of gene names to display (NULL = all).
 #' @param gene_biotype Keep only genes with these GTF \code{gene_biotype}
 #'   values (e.g. \code{c("protein_coding","lncRNA")}); NULL keeps all.
 #'   Ignored with a warning when the GTF lacks the attribute.
@@ -618,7 +618,7 @@ plot_bigwig <- function(bw_files,
                         col_space = 0.08,
                         facet_yscale = c("free", "fixed"),
                         region_colors = NULL,
-                        show_genes = NULL,
+                        gene_show = NULL,
                         gene_biotype = NULL,
                         exclude_genes = NULL,
                         show_gene_track = TRUE,
@@ -786,7 +786,7 @@ plot_bigwig <- function(bw_files,
       theme = theme, ylim = ylim,
       highlight_region = highlight_region, highlight_color = highlight_color,
       highlight_alpha = highlight_alpha, bw_order = bw_order,
-      show_genes = show_genes, show_gene_track = show_gene_track,
+      gene_show = gene_show, show_gene_track = show_gene_track,
       gene_track_pos = gene_track_pos,
       gene_biotype = gene_biotype,
       exclude_genes = exclude_genes,
@@ -843,7 +843,7 @@ plot_bigwig <- function(bw_files,
     end   <- coords[2]
     if (!is.null(gene)) {
       # region wins for the window; gene is then only a display filter
-      if (is.null(show_genes)) show_genes <- gene
+      if (is.null(gene_show)) gene_show <- gene
     }
   }
 
@@ -1491,7 +1491,7 @@ plot_bigwig <- function(bw_files,
   n_tx <- 1L
   if (!is.null(gtf_file) && show_gene_track) {
     gene_model <- load_gtf_genes(gtf_file, chrom, start, end,
-                                  genes = show_genes,
+                                  genes = gene_show,
                                   transcript_style = transcript_style,
                                   transcript_show = transcript_show,
                                   gene_biotype = gene_biotype,
@@ -2166,7 +2166,7 @@ plot_bigwig_grid <- function(regions = NULL, genes = NULL,
     for (i in seq_len(n_regions)) {
       r <- region_list[[i]]
       gm <- load_gtf_genes(resolved_gtf, r$chrom, r$start, r$end,
-                           genes = dots$show_genes,
+                           genes = dots$gene_show,
                            gene_biotype = dots$gene_biotype,
                            exclude_genes = dots$exclude_genes)
       ks <- if (!is.null(gm)) {

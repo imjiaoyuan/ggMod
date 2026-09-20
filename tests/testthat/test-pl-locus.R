@@ -1,17 +1,24 @@
-# plot_locus parameter behavior: highlight deprecation + multi-region highlights
+# plot_locus parameter behavior: `highlight` removal + multi-region highlights
 
 NC_BAM <- "../../test/mouse/dna_bam/Mouse_PTFE_NC_dorado_1.0.2_5mC_5hmC_6mA_model_align_mm10_sort_Agrp_gene.bam"
 
 has_test_data <- file.exists(NC_BAM)
 
-test_that("deprecated highlight alias warns and still highlights", {
-  skip_if_not(has_test_data, "Test BAM files not available")
-  expect_warning(
-    p <- plot_locus(NC_BAM, region = "chr8:105535000-105570000", mods = "5mC",
+test_that("removed `highlight` errors as an ambiguous partial match", {
+  # The formal is gone; R matches it against the three `highlight_*` formals
+  # before the body runs, so the failure is loud (and needs no test data).
+  expect_error(
+    plot_locus("x.bam", region = "chr8:105535000-105570000", mods = "5mC",
       highlight = "105540000-105545000"),
-    "deprecated.*highlight_regions"
+    "matches multiple formal arguments"
   )
-  expect_s3_class(p, "ggplot")
+  # the supported spelling still parses: it gets past argument matching and
+  # dies later on the missing file instead of on the ambiguity
+  expect_error(
+    plot_locus("x.bam", region = "chr8:105535000-105570000", mods = "5mC",
+      highlight_regions = "105540000-105545000"),
+    "x[.]bam"
+  )
 })
 
 test_that("highlight_regions accepts multiple regions in one vector", {
@@ -244,6 +251,28 @@ test_that("rotated panel names are shrunk to fit their band", {
                                          mods = "5mC"), "Genes")))
 })
 
+test_that("mark sizes scale off the read_marker_size anchor", {
+  # gxh: the filled modified dot is 0.55 x the anchor and the hollow canonical
+  # mark 0.65 x (a 26-9-10 rewrite drew the modified dot at the full anchor,
+  # which made every mark family ~1.8x too large).
+  skip_if_not(has_test_data, "Test BAM files not available")
+  sizes <- function(p) {
+    vapply(p$layers, function(l) {
+      v <- l$aes_params$size
+      if (is.null(v)) NA_real_ else as.numeric(v)
+    }, numeric(1))
+  }
+  s <- sizes(plot_locus(NC_BAM, region = "chr8:105535000-105570000", mods = "5mC",
+                        read_marker_size = 2))
+  expect_true(any(abs(s - 1.1) < 1e-9))  # 2 * 0.55
+  expect_true(any(abs(s - 1.3) < 1e-9))  # 2 * 0.65
+  # an explicit per-group size wins over the anchor
+  s2 <- sizes(plot_locus(NC_BAM, region = "chr8:105535000-105570000", mods = "5mC",
+                         read_marker_size = 2, meth_size = 3, unmeth_size = 4))
+  expect_true(any(abs(s2 - 3) < 1e-9))
+  expect_true(any(abs(s2 - 4) < 1e-9))
+})
+
 test_that("panel gutter labels anchor on the drawn frame, not the region", {
   cov <- data.frame(pos = 105535000 + seq(0, 30000, by = 10), count = 5)
   # region is inside a wider x_axis_limits window: the tick marks and the
@@ -298,7 +327,8 @@ test_that("plot_locus argument order follows the 27-9-18 final list", {
     "min_mapq", "min_mods_calls", "min_mods_coverage",
     "min_mods_frac", "max_mods_frac", "split_strand", "strand_show",
     "strand_colors", "highlight_regions", "highlight_color", "highlight_alpha",
-    "show_mod_link", "show_raw_stat", "stat_name", "show_meth_smooth",
+    "show_mod_link", "show_mod_prob", "mod_prob_size", "mod_prob_color",
+    "mod_prob_alpha", "mod_prob_label", "show_meth_smooth",
     "meth_ylim", "smooth_func", "smooth_linewidth", "smooth_line_alpha",
     "smooth_window_size", "smooth_window_step", "meth_smooth_csv",
     "show_meth_heatmap", "meth_ht_color", "meth_ht_range", "show_coverage",
@@ -307,7 +337,7 @@ test_that("plot_locus argument order follows the 27-9-18 final list", {
     "panel_ratios", "panel_label_size", "chr_axis", "cytoband_file",
     "chr_ticklabels_pos", "x_axis_pos", "x_axis_label", "x_axis_limits",
     "x_axis_breaks", "x_axis_label_size", "x_axis_text_size",
-    "x_axis_text_angle", "bed_file", "bed_label", "show_genes", "gene_color",
+    "x_axis_text_angle", "bed_file", "bed_label", "gene_show", "gene_color",
     "gene_palette", "gene_label", "gene_biotype", "exclude_genes",
     "gene_label_size", "hide_gene_labels", "show_gene_panel",
     "transcript_style", "transcript_show", "exon_height", "exon_color",
@@ -319,14 +349,14 @@ test_that("plot_locus argument order follows the 27-9-18 final list", {
     "ignore_ps", "color_by_phase", "phase_labels", "include_unphased",
     "vcf_file", "splitvar", "variant_palette", "variant_size",
     "extract_files", "bedmethyl_files", "rna_mode", "exon_filter",
-    "max_reads", "theme", "width", "height", "highlight", "..."
+    "max_reads", "theme", "width", "height", "..."
   )
   nm <- names(formals(plot_locus))
   expect_identical(nm, expected_head)
-  # `highlight` survives as the one trailing deprecated formal: without it R
-  # would partial-match it against the highlight_* formals and error out
-  # before plot_locus() can explain the rename.
-  expect_identical(nm[length(nm) - 1], "highlight")
+  # `highlight` was dropped from the signature in this pass (its old meaning is
+  # covered by highlight_regions); it still resolves through `...` with a
+  # warning, so an old call warns instead of dying or being silently ignored.
+  expect_false("highlight" %in% nm)
 })
 
 test_that("strand split draws the minus track dashed", {

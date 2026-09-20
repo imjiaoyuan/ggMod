@@ -438,28 +438,42 @@ calculate_bam_coverage <- function(bam_path, chrom, start, end,
                                    n_bins = 500L, log = FALSE) {
   if (length(bam_path) > 1) bam_path <- bam_path[1]
   sbp <- Rsamtools::ScanBamParam(
-    what = c("pos"),
+    what = c("pos", "qwidth"),
     which = GenomicRanges::GRanges(chrom, IRanges::IRanges(start, end))
   )
   chunk <- Rsamtools::scanBam(bam_path, param = sbp)[[1]]
-  if (length(chunk$pos) == 0) {
+  positions <- chunk$pos
+  widths <- chunk$qwidth
+  if (length(positions) == 0) {
     return(NULL)
   }
-
-  positions <- chunk$pos
-  positions <- positions[positions >= start & positions <= end]
+  keep <- !is.na(positions) & !is.na(widths) &
+    positions + widths - 1L >= start & positions <= end
+  positions <- positions[keep]
+  widths <- widths[keep]
   if (length(positions) == 0) {
     return(NULL)
   }
 
-  n_bins <- min(n_bins, length(positions))
+  n_bins <- max(1L, as.integer(n_bins))
+  bin_w <- (end - start + 1) / n_bins
+  bin_of <- function(x) pmin(n_bins, pmax(1L, as.integer((x - start) %/% bin_w) + 1L))
 
-  # Call C implementation
-  cpp_result <- calculate_bam_coverage_cpp(positions, start, end, n_bins)
+  # Coverage is the number of reads whose SPAN covers the bin. Counting read
+  # START positions per bin (what this used to do) reports the read-start
+  # density, not the coverage: with ~150 bp reads a 40x region comes out at 4x,
+  # and the panel disagrees with the reads drawn right above it. Difference
+  # array over the read spans: O(reads + bins) instead of per-read bin loops.
+  d <- numeric(n_bins + 1L)
+  d <- d + tabulate(bin_of(pmax(positions, start)), nbins = n_bins + 1L)
+  d <- d - tabulate(
+    pmin(bin_of(pmin(positions + widths - 1L, end)) + 1L, n_bins + 1L),
+    nbins = n_bins + 1L)
+  count <- cumsum(d)[seq_len(n_bins)]
 
   result <- data.frame(
-    pos   = cpp_result[[1]],
-    count = cpp_result[[2]],
+    pos   = start + (seq_len(n_bins) - 0.5) * bin_w,
+    count = count,
     stringsAsFactors = FALSE
   )
   if (log) result$count <- log2(result$count + 1)

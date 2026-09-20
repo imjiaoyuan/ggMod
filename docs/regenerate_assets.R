@@ -102,7 +102,7 @@ render("locus-canonical",
              gtf_file = human_gtf, show_canonical = TRUE))
 render("locus-rawstat",
   plot_locus(human_bam, region = human_region, mods = "5mC", bam_labels = "MCF7",
-             gtf_file = human_gtf, show_raw_stat = TRUE))
+             gtf_file = human_gtf, show_mod_prob = TRUE))
 render("locus-split-strand",
   plot_locus(human_bam, region = human_region, mods = "5mC", bam_labels = "MCF7",
              gtf_file = human_gtf, split_strand = TRUE))

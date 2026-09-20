@@ -861,13 +861,13 @@ p <- plot_locus(bam, region = region, mods = "5mC", bam_labels = "MCF7",
 
 ![locus-canonical](docs/assets/locus-canonical.webp)
 
-`show_raw_stat = TRUE` inserts the raw-probability panel (per-call dot whose
+`show_mod_prob = TRUE` inserts the raw-probability panel (per-call dot whose
 colour rides a blue→red probability ramp, height = the call's ML
 probability, over labelled 0–1 axis ticks):
 
 ```r
 p <- plot_locus(bam, region = region, mods = "5mC", bam_labels = "MCF7",
-                gtf_file = gtf, show_raw_stat = TRUE)
+                gtf_file = gtf, show_mod_prob = TRUE)
 ```
 
 ![locus-rawstat](docs/assets/locus-rawstat.webp)
@@ -1020,12 +1020,12 @@ plots). `region = "chr:start-end"` (1-based, inclusive).
 | `ambig_shape`, `ambig_color`, `ambig_size`, `ambig_alpha` | `NULL`, `"#999999"`, `NULL`, `0.5` | Ambiguous mark style (`NULL` shape = pch 19, `NULL` size = canonical size) |
 | `read_marker_shape` | `"circle"` | Global mark shape family (`"triangle"`, `"square"`, `"diamond"`): modified marks take the filled variant, canonical the hollow one (19/1, 17/2, 15/0, 18/5) |
 | `meth_shape`, `unmeth_shape` | `NULL` | Exact pch override (integer 0-25 or name); `NULL` = follow the `read_marker_shape` family |
-| `read_marker_size` | `NULL` | Mark size (auto-scales with rows when `NULL`) |
+| `read_marker_size` | `NULL` | Mark size anchor in mm (auto-scales with rows when `NULL`); the filled modified dot is 0.55× it, the hollow canonical mark 0.65× |
 | `max_reads` | `NULL` | Cap reads drawn per sample, leftmost first; the smoothed/coverage panels always use the full read set |
 | `read_marker_alpha` | `1` | Mark transparency |
 | `meth_fill`, `meth_color` | `NULL`, `"#000000"` | Modified mark fill/colour; fill `NULL` follows `meth_color` |
-| `meth_size`, `meth_alpha` | `NULL` | Modified mark size/transparency; `NULL` follows `read_marker_size`/`read_marker_alpha` |
-| `unmeth_fill`, `unmeth_size`, `unmeth_alpha` | `NA`, `NULL`, `0.45` | Canonical mark style (`NA` = hollow; `unmeth_size` `NULL` = 0.65 × the modified size) |
+| `meth_size`, `meth_alpha` | `NULL` | Modified mark size/transparency; `NULL` follows `read_marker_size` × 0.55 / `read_marker_alpha` |
+| `unmeth_fill`, `unmeth_size`, `unmeth_alpha` | `NA`, `NULL`, `0.45` | Canonical mark style (`NA` = hollow; `unmeth_size` `NULL` = 0.65 × `read_marker_size`) |
 | `unmeth_color` | `NULL` | Single colour for all canonical marks (overrides the per-sample edge colour) |
 | `reads_mask` | `NULL` | Comma intervals `"start-end,..."` to grey out |
 | `read_newstyle` | `FALSE` | Accessible two-colour mode (magenta/blue, colour-blind safe) |
@@ -1057,8 +1057,8 @@ gone (26-9-10), and the sample legend under the figure carries the names.
 | Argument | Default | Meaning / implementation |
 |---|---|---|
 | `show_mod_link` | `TRUE` | Mod-space link panel (diagonals from reads to smooth) |
-| `show_raw_stat` | `FALSE` | Raw probability panel: one dot per call (height = ML probability, alpha tracks it) over labelled 0/0.25/0.5/0.75/1 axis ticks; dot colour rides a diverging blue (0) → red (1) ramp so the value reads from colour too (`raw_color` on `panel_raw_prob()` reverts to a flat colour) |
-| `stat_name` | `NULL` | Raw panel y-label (`NULL` = sample name) |
+| `show_mod_prob` | `FALSE` | Raw probability panel: one dot per call (height = ML probability, alpha tracks it) over labelled 0/0.25/0.5/0.75/1 axis ticks; dot colour rides a diverging blue (0) → red (1) ramp so the value reads from colour too (`raw_color` on `panel_raw_prob()` reverts to a flat colour) |
+| `mod_prob_label` | `NULL` | Raw panel y-label (`NULL` = sample name) |
 | `coverage_bams` | `NULL` | Coverage BAM(s); `NULL` = the sample BAMs (so `show_coverage = TRUE` alone is enough) |
 | `show_coverage` | `FALSE` | Opt in to the coverage panel (drawn at the bottom of the figure since 26-9-10) |
 | `coverage_ylim_log` | `FALSE` | Log-transform coverage |
@@ -1075,7 +1075,7 @@ CDS, thin UTR — UTR = exon \ CDS via `IRanges::setdiff`)
 | Argument | Default | Meaning / implementation |
 |---|---|---|
 | `show_gene_panel`, `gtf_file` | `TRUE`, `NULL` | Gene panel; GTF auto-indexed on first use |
-| `show_genes` | `NULL` | Keep only these gene names (the filter list; not a switch) |
+| `gene_show` | `NULL` | Keep only these gene names (the filter list; not a switch) |
 | `transcript_style` | `"collapse"` | `"expand"` shows one labelled row per isoform |
 | `transcript_show` | `NULL` | Transcript names to keep in expand mode (all by default) |
 | `gene_label` | `"gene_name"` | `gene_id`/`transcript_name`/`none` (`none` also hides the isoform labels expand mode draws) |
@@ -1277,7 +1277,7 @@ p <- plot_bigwig(mouse_bw, region = "chr8:105535000-105650000",
 
 | Argument | Default | Meaning / implementation |
 |---|---|---|
-| `gtf_file`, `show_genes` | `NULL` | Gene panel; gene-name filter |
+| `gtf_file`, `gene_show` | `NULL` | Gene panel; gene-name filter |
 | `show_gene_track`, `gene_track_pos` | `TRUE`, `"bottom"` | Panel on/off and position |
 | `transcript_style`, `transcript_show`, `gene_biotype`, `exclude_genes` | as `plot_locus` | Same gene-model engine; `transcript_show` accepts `transcript_id` too (UCSC RefSeq GTFs carry no `transcript_name`); gene labels auto-fit the row height |
 | `exon_height`, `exon_color`, `exon_color_by`, `exon_color_palette`, `intron_width`, `intron_color`, `intron_linetype`, `arrow_size`, `arrow_color`, `arrow_type`, `arrow_height_ratio`, `utr_height_ratio`, `gene_palette` | as `plot_locus` | Full gene-model styling; `exon_color = NULL` falls back to the `gene_palette` colours |

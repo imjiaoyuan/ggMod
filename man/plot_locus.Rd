@@ -148,7 +148,6 @@ plot_locus(
     "chrom"),
   width = NULL,
   height = NULL,
-  highlight = NULL,
   ...
 )
 }
@@ -213,7 +212,11 @@ canonical marks as the hollow one (circle = 19/1, triangle = 17/2,
 square = 15/0, diamond = 18/5). `meth_shape`/`unmeth_shape` override with
 exact pch values.}
 
-\item{read_marker_size}{Modification marker size. Auto if `NULL`.}
+\item{read_marker_size}{Modification marker size anchor, in mm. Auto if
+`NULL` (scales down with read-panel row density). The filled modified dot
+is drawn at 0.55× this anchor (the -style dot) and the hollow
+canonical mark at 0.65×, so one number moves the whole mark family;
+`meth_size`/`unmeth_size` override either one absolutely.}
 
 \item{read_marker_alpha}{Marker transparency, applied to modified and canonical
 marks alike; `meth_alpha`/`unmeth_alpha` override per group.}
@@ -656,11 +659,6 @@ left gutter stretches, and would overhang the frames.}
 \item{width}{Plot width in inches. Auto if `NULL`.}
 
 \item{height}{Plot height in inches. Auto if `NULL`.}
-
-\item{highlight}{Deprecated alias for `highlight_regions`; kept as a formal
-only so old calls warn. A name that is not a formal would partial-match
-`highlight_regions`/`highlight_color`/`highlight_alpha` and die with
-"argument matches multiple formal arguments" before any of our code runs.}
 
 \item{...}{Deprecated parameter aliases, resolved with a warning; any
 other name is an error.}

@@ -108,7 +108,11 @@
 #'   canonical marks as the hollow one (circle = 19/1, triangle = 17/2,
 #'   square = 15/0, diamond = 18/5). `meth_shape`/`unmeth_shape` override with
 #'   exact pch values.
-#' @param read_marker_size Modification marker size. Auto if `NULL`.
+#' @param read_marker_size Modification marker size anchor, in mm. Auto if
+#'   `NULL` (scales down with read-panel row density). The filled modified dot
+#'   is drawn at 0.55× this anchor (the -style dot) and the hollow
+#'   canonical mark at 0.65×, so one number moves the whole mark family;
+#'   `meth_size`/`unmeth_size` override either one absolutely.
 #' @param read_marker_alpha Marker transparency, applied to modified and canonical
 #'   marks alike; `meth_alpha`/`unmeth_alpha` override per group.
 #' @param read_newstyle Logical; accessible-chromatin colouring mode — modified
@@ -193,13 +197,20 @@
 #' @param show_mod_link Show mod-space link panel.
 #' @param min_mods_coverage Minimum modification calls per mod-space position.
 #'
-#' @param show_raw_stat Show the raw probability panel: one dot per mod call
+#' @param show_mod_prob Show the raw probability panel: one dot per mod call
 #'   (dot height = the call's ML probability) over faint reference lines at
 #'   0/0.25/0.5/0.75/1 — a per-call view of the same data the dual thresholds
 #'   classify. Dots sit on a diverging blue (0) to red (1) ramp by default, so
-#'   the colour reads as the value; `panel_raw_prob(raw_color = <colour>)`
-#'   uses one flat colour instead.
-#' @param stat_name Label for the raw probability panel. `NULL` uses sample name.
+#'   the colour reads as the value. `mod_prob_color` sets the ramp (or one flat
+#'   colour), `mod_prob_size` the dot size and `mod_prob_alpha` the dot
+#'   transparency.
+#' @param mod_prob_size Dot size for the probability panel (default 0.6).
+#' @param mod_prob_color Colour ramp for the probability dots: `NULL` keeps the
+#'   diverging blue (0) to red (1) ramp, one colour draws every dot flat, a
+#'   vector (e.g. `c("blue", "white", "red")`) interpolates a custom ramp.
+#' @param mod_prob_alpha Dot transparency. `NULL` (default) keeps the
+#'   probability encoded as alpha; a value fixes one alpha for every dot.
+#' @param mod_prob_label Label for the probability panel. `NULL` uses "LLR/Prob".
 #'
 #' @param coverage_bams BAM path(s) for the coverage track. Defaults to the
 #'   sample BAMs themselves, drawing one coverage line per sample (
@@ -234,7 +245,7 @@
 #'
 #' @param show_gene_panel Show gene annotation panel.
 #' @param gtf_file Path to GTF/GFF annotation file (auto-indexed with tabix).
-#' @param show_genes Character vector of gene names to filter the gene track.
+#' @param gene_show Character vector of gene names to filter the gene track.
 #'   `NULL` shows all genes overlapping the region.
 #' @param hide_gene_labels Hide gene name labels.
 #' @param gene_label Column to use for gene labels (e.g. `"gene_name"`,
@@ -291,10 +302,6 @@
 #' @param bed_file Path to BED annotation track.
 #' @param bed_label Show BED annotation labels (default `TRUE`). The BED rows
 #'   sit at the TOP of the shared gene panel, above the gene/transcript rows.
-#' @param highlight Deprecated alias for `highlight_regions`; kept as a formal
-#'   only so old calls warn. A name that is not a formal would partial-match
-#'   `highlight_regions`/`highlight_color`/`highlight_alpha` and die with
-#'   "argument matches multiple formal arguments" before any of our code runs.
 #' @param highlight_regions Highlight regions: a character vector of
 #'   `"chr:start-end"` / `"start-end"` strings (or comma-separated within one
 #'   string), a BED file path, or a list of `c(start, end)` pairs. A `chr`
@@ -477,8 +484,11 @@ plot_locus <- function(
   highlight_color = "#FFE066",
   highlight_alpha = 0.25,
   show_mod_link = TRUE,
-  show_raw_stat = FALSE,
-  stat_name = NULL,
+  show_mod_prob = FALSE,
+  mod_prob_size = NULL,
+  mod_prob_color = NULL,
+  mod_prob_alpha = NULL,
+  mod_prob_label = NULL,
   show_meth_smooth = NULL,
   meth_ylim = NULL,
   smooth_func = c("hanning", "hamming", "bartlett", "blackman", "flat"),
@@ -512,7 +522,7 @@ plot_locus <- function(
   x_axis_text_angle = 0,
   bed_file = NULL,
   bed_label = TRUE,
-  show_genes = NULL,
+  gene_show = NULL,
   gene_color = NULL,
   gene_palette = "browser",
   gene_label = "gene_name",
@@ -563,10 +573,6 @@ plot_locus <- function(
   theme = c("classic", "bw", "minimal", "dark", "light", "void", "nanopre", "track", "chrom"),
   width = NULL,
   height = NULL,
-  # Deprecated alias kept as a formal only so
-  # `highlight =` warns instead of dying on R's partial matching (it matches
-  # highlight_regions/_color/_alpha ambiguously). See the removals table below.
-  highlight = NULL,
   ...
 ) {
   read_marker_shape <- match.arg(read_marker_shape)
@@ -639,8 +645,11 @@ plot_locus <- function(
     show_heatmap         = "show_meth_heatmap",
     log_coverage         = "coverage_ylim_log",
     max_masked_frac      = "max_mask_frac",
-    genes                = "show_genes",
-    show_gene            = "show_gene_panel"
+    genes                = "gene_show",
+    show_genes           = "gene_show",
+    show_gene            = "show_gene_panel",
+    show_raw_stat        = "show_mod_prob",
+    stat_name            = "mod_prob_label"
   )
   for (old_name in intersect(names(dots_locus), names(renamed_more))) {
     new_name <- renamed_more[[old_name]]
@@ -668,12 +677,10 @@ plot_locus <- function(
   labels <- bam_labels
   colors <- bam_colors
   ylim <- meth_ylim
-  # `highlight` is gone: fold it into highlight_regions with a warning.
-  if (!is.null(highlight)) {
-    warning("`highlight` is deprecated; use `highlight_regions` instead",
-            " (values are being merged into it)", call. = FALSE)
-    highlight_regions <- c(highlight_regions, highlight)
-  }
+  # `highlight` was removed outright: R refuses to partial-match it against the
+  # three `highlight_*` formals ("matches multiple formal arguments"), so the
+  # call errors at matching time and a `...` fallback can never see it.
+  # `highlight_regions` is the only spelling.
   # `hide_bed_label` was the inverse of the new `bed_label`
   if ("hide_bed_label" %in% names(dots_locus)) {
     warning("`hide_bed_label` is deprecated; use `bed_label` (inverted logic).",
@@ -821,7 +828,7 @@ plot_locus <- function(
     if (!use_extract) {
       show_mod_align <- FALSE
       show_mod_link <- FALSE
-      show_raw_stat <- FALSE
+      show_mod_prob <- FALSE
       show_meth_heatmap <- FALSE
     }
   } else if (use_extract) {
@@ -1493,17 +1500,32 @@ plot_locus <- function(
       label = labels[s], color = colors[s], reads = packed,
       meth = meth_df, n_reads = nrow(reads), n_rows = n_rows
     )
-    # gxh 26-9-10: report reads + call counts per sample instead of the
-    # ambiguous "N marks, N rows". The ambiguous count is only meaningful (and
-    # only drawn) when show_ambiguous is on.
-    n_amb <- if (show_ambiguous && "call" %in% names(meth_df))
-      sum(meth_df$call == "ambiguous") else 0L
-    counts_msg <- sprintf("  %d reads, %d modified marks, %d canonical marks",
-      nrow(reads),
-      if ("call" %in% names(meth_df)) sum(meth_df$call == "modified") else 0L,
-      if ("call" %in% names(meth_df)) sum(meth_df$call == "canonical") else 0L)
-    if (show_ambiguous)
-      counts_msg <- paste0(counts_msg, sprintf(", %d ambiguous marks", n_amb))
+    # gxh 27-9-20: break the call counts down per modification type. One sample
+    # can carry several mods (5mC + 6mA) under independent thresholds, and a
+    # summed "N modified marks" hides which mod moved and by how much. The
+    # ambiguous count is printed only when that class is drawn (show_ambiguous).
+    if (nrow(meth_df) > 0 && "call" %in% names(meth_df)) {
+      mnames <- if ("mod_name" %in% names(meth_df))
+        as.character(meth_df$mod_name) else rep("", nrow(meth_df))
+      seen <- unique(mnames)
+      # requested mods first (the CLI order the user typed), then any extra
+      seen <- c(intersect(mods, seen), setdiff(seen, mods))
+      parts <- vapply(seen, function(m) {
+        sel <- mnames == m
+        mlabel <- if (nzchar(m)) paste0(m, " ") else ""
+        txt <- sprintf("%d %smodified marks, %d %scanonical marks",
+                       sum(meth_df$call[sel] == "modified"), mlabel,
+                       sum(meth_df$call[sel] == "canonical"), mlabel)
+        if (show_ambiguous)
+          txt <- paste0(txt, sprintf(", %d %sambiguous marks",
+                                     sum(meth_df$call[sel] == "ambiguous"), mlabel))
+        txt
+      }, character(1))
+      counts_msg <- sprintf("  %d reads, %s", nrow(reads),
+                            paste(parts, collapse = "; "))
+    } else {
+      counts_msg <- sprintf("  %d reads, no modification calls", nrow(reads))
+    }
     message(counts_msg)
   }
 
@@ -1829,7 +1851,7 @@ plot_locus <- function(
 
   if (show_gene_panel) {
     if (!is.null(gtf_file)) {
-      gene_model <- load_gtf_genes(gtf_file, chrom, r_start, r_end, show_genes,
+      gene_model <- load_gtf_genes(gtf_file, chrom, r_start, r_end, gene_show,
         transcript_style = transcript_style,
         transcript_show = transcript_show, gene_biotype = gene_biotype,
         exclude_genes = exclude_genes)
@@ -1841,7 +1863,7 @@ plot_locus <- function(
       )
       if (length(auto_gtf) > 0) {
         message("Auto-detected GTF: ", auto_gtf[1])
-        gene_model <- load_gtf_genes(auto_gtf[1], chrom, r_start, r_end, show_genes,
+        gene_model <- load_gtf_genes(auto_gtf[1], chrom, r_start, r_end, gene_show,
           transcript_style = transcript_style,
           transcript_show = transcript_show, gene_biotype = gene_biotype,
           exclude_genes = exclude_genes)
@@ -1927,7 +1949,7 @@ plot_locus <- function(
   ratios[1] <- if (n_gene_rows > 0) min(max(0.6, n_gene_rows * 0.5), 6) else 0
   ratios[2] <- if (show_mod_align) min(max(4, n_read_rows * 0.08), 30) else 0
   ratios[3] <- if (show_mod_link) 0.8 else 0
-  ratios[4] <- if (show_raw_stat) 1.5 else 0
+  ratios[4] <- if (show_mod_prob) 1.5 else 0
   ratios[5] <- if (show_meth_smooth) max(3, n_samples * 0.8) else 0
   ratios[6] <- if (!is.null(coverage_data)) 2 else 0
   # Apply user panel_ratios only when explicitly set and enough values provided
@@ -2088,7 +2110,7 @@ plot_locus <- function(
   }
 
   y_rawstat_base <- y_offsets[4]
-  if (show_raw_stat && nrow(combined_meth) > 0 && "probability" %in% names(combined_meth)) {
+  if (show_mod_prob && nrow(combined_meth) > 0 && "probability" %in% names(combined_meth)) {
     combined_meth$y_rawstat <- y_rawstat_base +
       combined_meth$probability * rawstat_h
   }
@@ -2134,7 +2156,7 @@ plot_locus <- function(
   # prints "0.00". Measuring the coverage band's own pretty()'d counts keeps
   # its name close to the frame instead of reserving room for a label it
   # never draws.
-  ladder_pt <- if (show_raw_stat) lab_pt("0.00", 2.2) else 0
+  ladder_pt <- if (show_mod_prob) lab_pt("0.00", 2.2) else 0
   if (!is.null(coverage_data) && nrow(coverage_data) > 0) {
     cov_ticks <- pretty(c(0, max(coverage_data$count, 1)), n = 5)
     ladder_pt <- max(ladder_pt, max(lab_pt(
@@ -2169,7 +2191,7 @@ plot_locus <- function(
     genes    = fit_name("Genes", gene_h),
     reads    = fit_name("Reads", reads_h, 2.8),
     coverage = fit_name("Coverage", coverage_h),
-    raw      = fit_name(stat_name %||% "LLR/Prob", rawstat_h, 2.8)
+    raw      = fit_name(mod_prob_label %||% "LLR/Prob", rawstat_h, 2.8)
   )
 
   L <- list()
@@ -2225,14 +2247,16 @@ plot_locus <- function(
     for (ly in sl) L[[length(L) + 1]] <- ly
   }
 
-  if (show_raw_stat && nrow(combined_meth) > 0) {
+  if (show_mod_prob && nrow(combined_meth) > 0) {
     rl <- panel_raw_prob(combined_meth, r_start, r_end,
       y_rawstat_base, y_rawstat_base + rawstat_h,
       frame_xlim = eff_xlim, gutter = gutter,
       hilites = hilites, highlight_alpha = highlight_alpha,
       panel_label_size = name_size$raw,
       no_text = is.na(name_size$raw),
-      stat_name = stat_name %||% "LLR/Prob")
+      mod_prob_label = mod_prob_label %||% "LLR/Prob",
+      size = mod_prob_size %||% 0.6,
+      color = mod_prob_color, alpha = mod_prob_alpha)
     for (ly in rl) L[[length(L) + 1]] <- ly
   }
 
@@ -2370,7 +2394,7 @@ plot_locus <- function(
     if (!is.null(gene_model) && show_gene_panel) { left_texts <- c(left_texts, "Genes"); left_sizes <- c(left_sizes, panel_label_size) }
     if (!is.null(coverage_data)) { left_texts <- c(left_texts, "Coverage"); left_sizes <- c(left_sizes, panel_label_size) }
     if (show_mod_align)    { left_texts <- c(left_texts, "Reads"); left_sizes <- c(left_sizes, panel_label_size) }
-    if (show_raw_stat)      { left_texts <- c(left_texts, ""); left_sizes <- c(left_sizes, panel_label_size) }
+    if (show_mod_prob)      { left_texts <- c(left_texts, ""); left_sizes <- c(left_sizes, panel_label_size) }
   }
   left_margin_pt <- 12L
   if (length(left_texts) > 0) {
@@ -2474,8 +2498,8 @@ plot_locus <- function(
         angle = x_axis_text_angle,
         hjust = if (x_axis_text_angle != 0) 1 else 0.5
       ),
-      axis.ticks.x     = ggplot2::element_line(color = "#666666", linewidth = 0.25),
-      axis.ticks.x.top = ggplot2::element_line(color = "#666666", linewidth = 0.25),
+      axis.ticks.x     = ggplot2::element_line(color = "#000000", linewidth = 0.25),
+      axis.ticks.x.top = ggplot2::element_line(color = "#000000", linewidth = 0.25),
       axis.text.y      = ggplot2::element_blank(),
       axis.ticks.y     = ggplot2::element_blank(),
       panel.grid       = ggplot2::element_blank(),
@@ -2546,8 +2570,8 @@ plot_locus <- function(
         plot.margin = ggplot2::margin(t = 4, r = insets[["right"]], b = 2,
                                       l = insets[["left"]]))
       p <- patchwork::wrap_plots(p_chr, p, ncol = 1,
-                                 heights = c(0.55, 14))
-      plot_h <- plot_h + 0.45
+                                 heights = c(1.1, 14))
+      plot_h <- plot_h + 0.9
     }
   }
 
@@ -2801,12 +2825,14 @@ panel_smooth <- function(smooth_data, sample_order, labels, colors,
 #' @param meth_data data.frame with pos, probability, y_rawstat columns.
 #' @param r_start,r_end Region bounds.
 #' @param yb,yt Panel y bounds.
-#' @param stat_name Y-axis label text.
+#' @param mod_prob_label Y-axis label text.
 #' @param no_text If TRUE, suppress label.
 #' @param panel_label_size Panel label text size.
-#' @param raw_color Colour for the probability dots, or `"gradient"` for a
-#'   diverging blue (0) to red (1) ramp keyed to the probability value
-#'   (ggMod >= 26-9-10; the single red used to read as one value).
+#' @param size,color Dot size and colour (ramp if length >= 2, else flat) for the
+#'   probability dots.
+#' @param alpha Dot transparency; `NULL` maps the probability onto alpha.
+#' @param raw_color Legacy colour argument, used only when `color` is `NULL`
+#'   (`"gradient"` = the diverging blue (0) to red (1) ramp).
 #' @param gutter Left-gutter offsets (tick marks, ladder labels, panel names) as
 #'   fractions of the drawn span: `c(tick, text, name, name_ladder)`. `NULL`
 #'   falls back to `.LOCUS_GUTTER_DEFAULT` — the constants a 10-inch-wide
@@ -2819,7 +2845,8 @@ panel_smooth <- function(smooth_data, sample_order, labels, colors,
 panel_raw_prob <- function(meth_data, r_start, r_end, yb, yt,
     frame_xlim = NULL,
     hilites = NULL, highlight_alpha = 0.25,
-    stat_name = "LLR/Prob", no_text = FALSE,
+    mod_prob_label = "LLR/Prob", size = 0.6, color = NULL, alpha = NULL,
+    no_text = FALSE,
     raw_color = "gradient", gutter = NULL, panel_label_size = 2.8) {
   L <- list()
   gutter <- gutter %||% .LOCUS_GUTTER_DEFAULT
@@ -2852,27 +2879,29 @@ panel_raw_prob <- function(meth_data, r_start, r_end, yb, yt,
 
   raw_data <- meth_data[!is.na(meth_data$y_rawstat), , drop = FALSE]
   if (nrow(raw_data) > 0) {
-    if (identical(raw_color, "gradient")) {
-      # Diverging blue (canonical/0) - red (modified/1) ramp: strong contrast
-      # so the dot colour itself carries the probability, not just its height.
-      # Colours are baked per point via I() (identity scale) because the figure's
-      # single colour aesthetic belongs to the sample legend — a ggplot colour
-      # scale here would collide with it (and a continuous one aborts the draw
-      # against the discrete sample scale).
-      ramp <- grDevices::colorRampPalette(c("#2166AC", "#F4A582", "#D7301F"))(101)
-      raw_data$dot_col <- I(ramp[pmin(101, pmax(1,
-        round(raw_data$probability * 100 + 1)))])
-      L[[length(L) + 1]] <- ggplot2::geom_point(
-        data = raw_data,
-        ggplot2::aes(x = .data$pos, y = .data$y_rawstat,
-                     color = .data$dot_col, alpha = .data$probability),
-        size = 0.6, shape = 19, show.legend = FALSE)
-    } else {
-      L[[length(L) + 1]] <- ggplot2::geom_point(
-        data = raw_data,
-        ggplot2::aes(x = .data$pos, y = .data$y_rawstat, alpha = .data$probability),
-        size = 0.6, shape = 19, color = raw_color)
-    }
+    # Dots are coloured by their probability (blue = canonical end, red =
+    # modified end) unless the caller pins one colour, so the colour itself
+    # carries the value, not just the height. Colours are baked per point via
+    # I() (identity scale) because the figure's single colour aesthetic belongs
+    # to the sample legend — a ggplot colour scale here would collide with it
+    # (and a continuous one aborts the draw against the discrete sample scale).
+    cols <- color %||% if (identical(raw_color, "gradient"))
+      c("#2166AC", "#F4A582", "#D7301F") else raw_color
+    if (length(cols) >= 2L)
+      raw_data$dot_col <- I(grDevices::colorRampPalette(cols)(101)[
+        pmin(101, pmax(1, round(raw_data$probability * 100 + 1)))])
+    # alpha unset = the probability is the transparency; set = one fixed value
+    # for every dot (the mapping is dropped with it).
+    mp <- if (is.null(alpha))
+      ggplot2::aes(x = .data$pos, y = .data$y_rawstat, alpha = .data$probability)
+    else
+      ggplot2::aes(x = .data$pos, y = .data$y_rawstat)
+    L[[length(L) + 1]] <- if (length(cols) >= 2L)
+      ggplot2::geom_point(data = raw_data, mapping = mp, color = raw_data$dot_col,
+        size = size, shape = 19, alpha = alpha, show.legend = FALSE)
+    else
+      ggplot2::geom_point(data = raw_data, mapping = mp, color = cols,
+        size = size, shape = 19, alpha = alpha, show.legend = FALSE)
   }
   L[[length(L) + 1]] <- ggplot2::annotate("rect",
     xmin = frame_xlim[1] %||% r_start, xmax = frame_xlim[2] %||% r_end,
@@ -2881,7 +2910,7 @@ panel_raw_prob <- function(meth_data, r_start, r_end, yb, yt,
   if (!no_text) {
     L[[length(L) + 1]] <- ggplot2::annotate("text",
       x = locus_gutter_x(gutter[["name_ladder"]], frame_xlim, r_start, r_end), y = (yb + yt) / 2,
-      label = stat_name, angle = 90, size = panel_label_size, color = "#333333",
+      label = mod_prob_label, angle = 90, size = panel_label_size, color = "#333333",
       hjust = 0.5)
   }
 
@@ -3434,11 +3463,13 @@ panel_reads <- function(all_data, sample_order, labels, colors,
   m_shape <- resolve_shape(meth_shape, fam[1])
   u_shape <- resolve_shape(unmeth_shape, fam[2])
   marker_size <- read_marker_size %||% 2
-  # -style proportionality: 5mC dots are the anchor size, canonical
-  # marks sit at 0.65×. meth_size/unmeth_size override either one directly;
-  # meth_alpha defaults to read_marker_alpha and unmeth_alpha keeps its own grey-ish
-  # default (a solid black row would hide the reads underneath).
-  m_size <- if (!is.null(meth_size)) meth_size else marker_size
+  # -style proportionality off one anchor: the filled modified dot
+  # is 0.55× (the documented `read_marker_size` scale), the hollow canonical
+  # mark 0.65× (a hollow glyph needs the extra mm to read). meth_size/
+  # unmeth_size override either one directly; meth_alpha defaults to
+  # read_marker_alpha and unmeth_alpha keeps its own grey-ish default (a solid
+  # black row would hide the reads underneath).
+  m_size <- if (!is.null(meth_size)) meth_size else marker_size * 0.55
   u_size <- if (!is.null(unmeth_size)) unmeth_size else marker_size * 0.65
   m_alpha <- if (!is.null(meth_alpha)) meth_alpha else read_marker_alpha
 
