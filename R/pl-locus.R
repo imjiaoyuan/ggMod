@@ -2566,9 +2566,26 @@ plot_locus <- function(
       })
       if (!is.finite(insets[["left"]])) insets[["left"]] <- left_margin_pt
       if (!is.finite(insets[["right"]])) insets[["right"]] <- right_margin_pt
+      # The locus x-scale carries no expansion, but the gutter layers (tick
+      # marks, ladder labels, panel names) are drawn LEFT of the frame at
+      # `r_start - gutter * span`, so the locus panel is wider than the region
+      # frames by exactly that share. The strip draws the WHOLE chromosome
+      # across its own panel, so handing it only the panel margins left the bar
+      # overhanging the frames by the gutter share - the reviewer's screenshot:
+      # the ideogram lined up with the axis ticks, not the track frames.
+      # Shrink the strip's panel by the same share (with `x_axis_limits` the
+      # coord crops to the frames and the gutter overflows instead, so the
+      # margins already match).
+      g_share <- if (is.null(x_axis_limits)) {
+        g <- max(gutter)
+        g / (1 + g)
+      } else {
+        0
+      }
+      panel_pt <- max(0, plot_w * 72 - insets[["left"]] - insets[["right"]])
       p_chr <- p_chr + ggplot2::theme(
         plot.margin = ggplot2::margin(t = 4, r = insets[["right"]], b = 2,
-                                      l = insets[["left"]]))
+                                      l = insets[["left"]] + panel_pt * g_share))
       p <- patchwork::wrap_plots(p_chr, p, ncol = 1,
                                  heights = c(1.1, 14))
       plot_h <- plot_h + 0.9
