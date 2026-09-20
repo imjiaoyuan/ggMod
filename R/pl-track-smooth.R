@@ -107,6 +107,8 @@ layer_raw_probability <- function(data, low_color = "#FFFFFF",
 #'   `low/mid/high` gradient of the heatmap fill.
 #' @param ht_range Authoritative `c(min, max)` fill limits; the default pins
 #'   `c(0, 1)`.
+#' @param x_col Column holding the tile x positions. [plot_locus()] passes
+#'   `"x_mod"` when the heatmap sits below the mod-link fan, i.e. in mod space.
 #' @return A list of ggplot2 layer objects
 #' @export
 layer_smoothed_heatmap <- function(smooth_data, y_base, y_top,
@@ -115,7 +117,8 @@ layer_smoothed_heatmap <- function(smooth_data, y_base, y_top,
                                     low_color = "#FFF7EC",
                                     high_color = "#1A1A6B",
                                     ht_color = NULL,
-                                    ht_range = NULL) {
+                                    ht_range = NULL,
+                                    x_col = "genomic_pos") {
   if (nrow(smooth_data) == 0) {
     return(list(ggplot2::geom_blank()))
   }
@@ -132,14 +135,14 @@ layer_smoothed_heatmap <- function(smooth_data, y_base, y_top,
   td$sample <- factor(td$sample, levels = samples)
   td$y_center <- y_base + (as.integer(td$sample) - 0.5) * strip_h
 
-  pos_diffs <- diff(sort(unique(td$genomic_pos)))
+  pos_diffs <- diff(sort(unique(td[[x_col]])))
   tile_w <- if (length(pos_diffs) > 0) min(pos_diffs, na.rm = TRUE) else 1
 
   list(
     ggplot2::geom_tile(
       data = td,
       mapping = ggplot2::aes(
-        x = .data$genomic_pos,
+        x = .data[[x_col]],
         y = .data$y_center,
         fill = .data$meth_frac
       ),

@@ -27,6 +27,7 @@ panel_smooth(
   multi_mod = FALSE,
   no_text = FALSE,
   mod_colors = MOD_COLORS,
+  x_col = "genomic_pos",
   gutter = NULL
 )
 }
@@ -52,6 +53,9 @@ panel_smooth(
 \item{smooth_linewidth, smooth_line_alpha}{Line styling.}
 
 \item{no_text}{If TRUE, suppress panel labels.}
+
+\item{x_col}{Column holding the drawn x positions (`"x_mod"` when the panel
+sits below the mod-link fan, i.e. in mod space); `"genomic_pos"` default.}
 
 \item{gutter}{Left-gutter offsets (tick marks, ladder labels, panel names) as
 fractions of the drawn span: `c(tick, text, name, name_ladder)`. `NULL`

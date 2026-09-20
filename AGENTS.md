@@ -331,7 +331,19 @@ limitsize = FALSE)`. Multi-panel composition via `patchwork`; QC composites via
   readers); `motif_style` = `"arrow"` (▶/◀) or `"rect"`, `motif_strand` = `"both"` splits into
   `+` (top) / `-` (bottom) rows, and `motif_colors` named `c("+"=…,"-"=…)` colours by strand.
 - locus: modified marks = filled, canonical = same-size hollow; read backbones default per-sample
-  colours; mod-link diagonals span the full reads→smooth gap. The left gutter (tick marks,
+  colours. The mod-link fan bridges two coordinate systems: its top edge is the called site's
+  genome position (docks with the reads panel above), its bottom edge `mod_frame_x()` — the rank
+  scaled onto the DRAWN frame — and the panels BELOW the fan (raw probability, smoothed frequency,
+  coverage) are drawn with that same map (`x_col = "x_mod"`), so every connector ends on the curve
+  point it describes. Mapping the rank into the smooth data's own extent (the old behaviour) leaned
+  the fan left at every CpG-density change — worst at the CGI, the densest stretch — and shifted it
+  bodily whenever that extent differed from the window (the webui's cached windows), which is what
+  the reviewer saw as "the links point at the wrong place". The fan is thinned to ~1 line per
+  1.5 pt (`panel_pt`): one connector per called site is moiré soup at 2000-site loci. The coverage
+  panel resamples its per-genomic-bin track onto the called sites (`coverage_to_mod_space()`), and
+  highlight boxes are mapped into the same space. With `show_mod_link = FALSE`, or without a
+  mod-space map (bedMethyl-only input), nothing is bridged and the whole figure stays genomic
+  (`x_col` keeps its `"genomic_pos"`/`"pos"` default). The left gutter (tick marks,
   ladder labels, panel names) is drawn as data layers left of the frame, so it is sized in POINTS
   from the plot width (`plot_w * 72 - margins`), not as a share of the span — a share stretched
   the panel and drifted the names off the frame as the region grew. `panel_*()` take a `gutter`

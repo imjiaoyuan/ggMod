@@ -21,7 +21,8 @@ panel_coverage(
   no_text = FALSE,
   panel_label_size = 3.5,
   cov_colors = NULL,
-  gutter = NULL
+  gutter = NULL,
+  x_col = "pos"
 )
 }
 \arguments{
@@ -47,6 +48,10 @@ falls back to `.LOCUS_GUTTER_DEFAULT` — the constants a 10-inch-wide
 figure used to get. [plot_locus()] derives them from the plot width and
 the text it measures, so the gutter hugs the frame whatever the region
 size.}
+
+\item{x_col}{Column holding the drawn x positions (`"x_mod"` when the panel
+sits below the mod-link fan, where the per-bin track has already been
+resampled onto the called sites); `"pos"` default.}
 }
 \value{
 A list of ggplot2 layers.

@@ -198,7 +198,11 @@
 #' @param max_mask_frac Maximum allowable masked fraction per window
 #'   (0-1). Windows exceeding this are hidden in the smoothed panel.
 #'
-#' @param show_mod_link Show mod-space link panel.
+#' @param show_mod_link Show the mod-space link fan. With it on (and a
+#'   mod-space map available) the panels BELOW the fan — raw probability,
+#'   smoothed frequency, coverage — are drawn in mod space, i.e. against the
+#'   fan's bottom edge rather than the genome, so each connector ends on the
+#'   curve point it describes. With it off the whole figure stays genomic.
 #' @param min_mods_coverage Minimum modification calls per mod-space position.
 #'
 #' @param show_mod_prob Show the raw probability panel: one dot per mod call
@@ -2157,7 +2161,7 @@ plot_locus <- function(
 
   y_modlink_base <- y_offsets[3]
   link_data <- build_locus_link_data(
-    mod_map = mod_map, smooth_data = smooth_data, show_mod_link = show_mod_link,
+    mod_map = mod_map, show_mod_link = show_mod_link,
     y_modlink_base = y_modlink_base, modlink_h = modlink_h, GAP = GAP,
     r_start = r_start, r_end = r_end
   )
@@ -2274,6 +2278,47 @@ plot_locus <- function(
   coverage_data <- clipped$coverage_data
   gene_model    <- clipped$gene_model
 
+  # Everything below the fan is drawn in mod space (its layout): the
+  # fan's bottom edge, the raw-probability dots, the frequency curve and the
+  # coverage envelope all use `mod_frame_x()`, so a connector ends on the curve
+  # point it describes. The genomic columns stay untouched — clipping, the
+  # smooth CSV export and the highlight ranges are genomic — and the panels take
+  # `x_col = "x_mod"`. Without a mod-space map (bedMethyl-only input) or with
+  # the link panel off there is no fan to bridge, and the whole figure stays
+  # genomic as before (gxh 26-9-20).
+  max_rank <- if (!is.null(mod_map) && nrow(mod_map) > 0)
+    max(mod_map$mod_space_pos, na.rm = TRUE) else NA_real_
+  aggregate_modspace <- isTRUE(show_mod_link) && is.finite(max_rank)
+  x_col_agg <- if (aggregate_modspace) "x_mod" else "genomic_pos"
+
+  if (aggregate_modspace) {
+    mod_x <- function(genomic_pos) {
+      mod_frame_x(mod_map$mod_space_pos[match(genomic_pos, mod_map$genomic_pos)],
+                  max_rank, r_start, r_end)
+    }
+    if (!is.null(smooth_data) && nrow(smooth_data) > 0)
+      smooth_data$x_mod <- mod_x(smooth_data$genomic_pos)
+    if (nrow(combined_meth) > 0)
+      combined_meth$x_mod <- mod_x(combined_meth$pos)
+    if (!is.null(coverage_data) && nrow(coverage_data) > 0)
+      coverage_data <- coverage_to_mod_space(coverage_data, mod_map, max_rank,
+                                             r_start, r_end)
+
+    # Highlight ranges enter the aggregate panels through the same map: in mod
+    # space the CGI occupies different coordinates than in the genome.
+    hilites_mod <- lapply(hilites, function(h) {
+      idx <- which(mod_map$genomic_pos >= h$start & mod_map$genomic_pos <= h$end)
+      if (length(idx) == 0L) return(NULL)
+      data.frame(
+        start = mod_frame_x(mod_map$mod_space_pos[min(idx)], max_rank, r_start, r_end),
+        end   = mod_frame_x(mod_map$mod_space_pos[max(idx)], max_rank, r_start, r_end),
+        color = h$color, stringsAsFactors = FALSE)
+    })
+    hilites_mod <- hilites_mod[!vapply(hilites_mod, is.null, logical(1))]
+  } else {
+    hilites_mod <- hilites
+  }
+
   if (show_meth_smooth) {
     sl <- panel_smooth(smooth_data, sample_order, labels, colors,
       r_start, r_end, y_smooth_base, y_smooth_base + smoothed_h,
@@ -2283,7 +2328,7 @@ plot_locus <- function(
       show_meth_heatmap = show_meth_heatmap,
       smooth_linewidth = smooth_linewidth, smooth_line_alpha = smooth_line_alpha,
       ht_color = meth_ht_color, ht_range = meth_ht_range,
-      multi_mod = multi_mod, mod_colors = mod_colors)
+      multi_mod = multi_mod, mod_colors = mod_colors, x_col = x_col_agg)
     for (ly in sl) L[[length(L) + 1]] <- ly
   }
 
@@ -2291,7 +2336,8 @@ plot_locus <- function(
     rl <- panel_raw_prob(combined_meth, r_start, r_end,
       y_rawstat_base, y_rawstat_base + rawstat_h,
       frame_xlim = eff_xlim, gutter = gutter,
-      hilites = hilites, highlight_alpha = highlight_alpha,
+      hilites = hilites_mod, highlight_alpha = highlight_alpha,
+      x_col = if (aggregate_modspace) "x_mod" else "pos",
       panel_label_size = name_size$raw,
       no_text = is.na(name_size$raw),
       mod_prob_label = mod_prob_label %||% "LLR/Prob",
@@ -2301,6 +2347,14 @@ plot_locus <- function(
   }
 
   if (show_mod_link && nrow(link_data) > 0) {
+    # One connector per called site is moire soup at a dense locus (1922 lines
+    # over a ~640 pt panel): thin them evenly, endpoints kept, so individual
+    # links stay readable — its --modspace spacing (auto there too).
+    max_links <- max(200L, as.integer(panel_pt / 1.5))
+    if (nrow(link_data) > max_links) {
+      link_data <- link_data[round(seq(1, nrow(link_data), length.out = max_links)), ,
+                             drop = FALSE]
+    }
     ll <- panel_mod_link(link_data, r_start, r_end,
       y_modlink_base, y_modlink_base + modlink_h,
       hilites = hilites, highlight_alpha = highlight_alpha)
@@ -2382,7 +2436,8 @@ plot_locus <- function(
     cl <- panel_coverage(coverage_data, r_start, r_end,
       y_coverage_base, y_coverage_base + coverage_h, coverage_h,
       frame_xlim = eff_xlim, gutter = gutter,
-      hilites = hilites, highlight_alpha = highlight_alpha,
+      hilites = hilites_mod, highlight_alpha = highlight_alpha,
+      x_col = if (aggregate_modspace) "x_mod" else "pos",
       coverage_ylim = coverage_ylim,
       coverage_linetype = coverage_linetype,
       coverage_linewidth = coverage_linewidth,
@@ -2746,6 +2801,8 @@ custom_mod_plot <- function(mod_data, chrom, start, end, ...) {
 #' Smoothed methylation fraction panel
 #'
 #' @param smooth_data data.frame with genomic_pos, meth_frac, sample, yplot columns.
+#' @param x_col Column holding the drawn x positions (`"x_mod"` when the panel
+#'   sits below the mod-link fan, i.e. in mod space); `"genomic_pos"` default.
 #' @param sample_order Character vector of sample display order.
 #' @param labels Named character vector mapping sample IDs to display labels.
 #' @param colors Named character vector mapping sample IDs to colors.
@@ -2772,6 +2829,7 @@ panel_smooth <- function(smooth_data, sample_order, labels, colors,
     show_meth_heatmap = FALSE, smooth_linewidth = 1, smooth_line_alpha = 1,
     ht_color = NULL, ht_range = NULL,
     multi_mod = FALSE, no_text = FALSE, mod_colors = MOD_COLORS,
+    x_col = "genomic_pos",
     gutter = NULL) {
   L <- list()
   gutter <- gutter %||% .LOCUS_GUTTER_DEFAULT
@@ -2795,7 +2853,7 @@ panel_smooth <- function(smooth_data, sample_order, labels, colors,
     if (show_meth_heatmap) {
       hl <- layer_smoothed_heatmap(smooth_data, yb, yt,
         sample_order = sample_order,
-        ht_color = ht_color, ht_range = ht_range)
+        ht_color = ht_color, ht_range = ht_range, x_col = x_col)
       for (hlayer in hl) L[[length(L) + 1]] <- hlayer
     } else {
       # Axis ticks from the FULL window inclusive of both endpoints (inner
@@ -2824,7 +2882,7 @@ panel_smooth <- function(smooth_data, sample_order, labels, colors,
             sd_smooth$yplot <- pmax(yb + smoothed_h * 0.04, pmin(yt - smoothed_h * 0.04, sd_smooth$yplot))
             L[[length(L) + 1]] <- ggplot2::geom_line(
               data = sd_smooth,
-              ggplot2::aes(x = .data$genomic_pos,
+              ggplot2::aes(x = .data[[x_col]],
                            y = .data$yplot,
                            color = .data$mod_name,
                            linetype = .data$sample),
@@ -2841,7 +2899,7 @@ panel_smooth <- function(smooth_data, sample_order, labels, colors,
             sd_smooth$yplot <- pmax(yb + smoothed_h * 0.04, pmin(yt - smoothed_h * 0.04, sd_smooth$yplot))
             L[[length(L) + 1]] <- ggplot2::geom_line(
               data = sd_smooth,
-              ggplot2::aes(x = .data$genomic_pos, y = .data$yplot, color = .data$sample),
+              ggplot2::aes(x = .data[[x_col]], y = .data$yplot, color = .data$sample),
               linewidth = smooth_linewidth, alpha = smooth_line_alpha,
               linetype = strand_linetype(labels[s]))
           }
@@ -2874,6 +2932,8 @@ panel_smooth <- function(smooth_data, sample_order, labels, colors,
 #' Raw probability / LLR panel
 #'
 #' @param meth_data data.frame with pos, probability, y_rawstat columns.
+#' @param x_col Column holding the drawn x positions (`"x_mod"` when the panel
+#'   sits below the mod-link fan); `"pos"` default.
 #' @param r_start,r_end Region bounds.
 #' @param yb,yt Panel y bounds.
 #' @param mod_prob_label Y-axis label text.
@@ -2898,7 +2958,8 @@ panel_raw_prob <- function(meth_data, r_start, r_end, yb, yt,
     hilites = NULL, highlight_alpha = 0.25,
     mod_prob_label = "LLR/Prob", size = 0.6, color = NULL, alpha = NULL,
     no_text = FALSE,
-    raw_color = "gradient", gutter = NULL, panel_label_size = 2.8) {
+    raw_color = "gradient", gutter = NULL, panel_label_size = 2.8,
+    x_col = "pos") {
   L <- list()
   gutter <- gutter %||% .LOCUS_GUTTER_DEFAULT
 
@@ -2944,9 +3005,9 @@ panel_raw_prob <- function(meth_data, r_start, r_end, yb, yt,
     # alpha unset = the probability is the transparency; set = one fixed value
     # for every dot (the mapping is dropped with it).
     mp <- if (is.null(alpha))
-      ggplot2::aes(x = .data$pos, y = .data$y_rawstat, alpha = .data$probability)
+      ggplot2::aes(x = .data[[x_col]], y = .data$y_rawstat, alpha = .data$probability)
     else
-      ggplot2::aes(x = .data$pos, y = .data$y_rawstat)
+      ggplot2::aes(x = .data[[x_col]], y = .data$y_rawstat)
     # `alpha = NULL` in the geom's own arguments counts as an empty aesthetic
     # and makes ggplot2 warn on every draw, so it is only passed when set.
     point_args <- list(data = raw_data, mapping = mp, size = size,
@@ -2979,6 +3040,10 @@ panel_raw_prob <- function(meth_data, r_start, r_end, yb, yt,
 #' with genomic positions while the bottom edge follows the compressed
 #' mod-space rank positions, creating the characteristic diagonal
 #' "fan" pattern.
+#'
+#' The bottom edge is `mod_frame_x()` — the same map the panels below the fan
+#' are drawn with — so a connector terminates on the point of the curve it
+#' refers to.
 #'
 #' @param link_data data.frame with x_top, x_bot, yb, yt columns.
 #' @param r_start,r_end Region bounds.
@@ -3038,6 +3103,9 @@ strand_linetype <- function(label, base = "solid") {
 #'
 #' @param coverage_data data.frame with pos, count, and optionally sample
 #'   columns (a sample column switches the panel to per-sample lines).
+#' @param x_col Column holding the drawn x positions (`"x_mod"` when the panel
+#'   sits below the mod-link fan, where the per-bin track has already been
+#'   resampled onto the called sites); `"pos"` default.
 #' @param r_start,r_end Region bounds.
 #' @param yb,yt Panel y bounds.
 #' @param coverage_h Panel height.
@@ -3061,7 +3129,8 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
     coverage_linetype = "solid", coverage_linewidth = 0.4,
     coverage_smooth = 3,
     no_text = FALSE,
-    panel_label_size = 3.5, cov_colors = NULL, gutter = NULL) {
+    panel_label_size = 3.5, cov_colors = NULL, gutter = NULL,
+    x_col = "pos") {
   L <- list()
   gutter <- gutter %||% .LOCUS_GUTTER_DEFAULT
 
@@ -3140,7 +3209,7 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
       sd <- cov_data[cov_data$sample == cs, , drop = FALSE]
       L[[length(L) + 1]] <- ggplot2::geom_line(
         data = sd,
-        ggplot2::aes(x = .data$pos, y = .data$yplot),
+        ggplot2::aes(x = .data[[x_col]], y = .data$yplot),
         color = cov_colors[[cs]], linewidth = coverage_linewidth,
         linetype = strand_linetype(cs, coverage_linetype), na.rm = TRUE)
     }
@@ -3148,11 +3217,11 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
     cov_col <- if (!is.null(cov_colors)) unname(cov_colors[1]) else palette_colors("mako", 1)[1]
     L[[length(L) + 1]] <- ggplot2::geom_area(
       data = cov_data,
-      ggplot2::aes(x = .data$pos, y = .data$yplot),
+      ggplot2::aes(x = .data[[x_col]], y = .data$yplot),
       fill = cov_col, alpha = 0.15)
     L[[length(L) + 1]] <- ggplot2::geom_line(
       data = cov_data,
-      ggplot2::aes(x = .data$pos, y = .data$yplot),
+      ggplot2::aes(x = .data[[x_col]], y = .data$yplot),
       color = cov_col, linewidth = coverage_linewidth,
       linetype = coverage_linetype)
   }
@@ -3849,10 +3918,16 @@ parse_locus_highlights <- function(highlight_regions = NULL,
 }
 
 
-# Build the mod-link fan: map mod-space ranks proportionally into the
-# smoothed-frequency x-range (so the fan aligns with the smooth curve) and
-# attach the link panel y-coordinates.
-build_locus_link_data <- function(mod_map, smooth_data, show_mod_link,
+# Build the mod-link fan: the top edge is the called site's genome position
+# (shared with the reads panel above), the bottom edge its mod-space rank on the
+# same frame (`mod_frame_x()`), which is exactly where the aggregate panels
+# below draw it (`x_col = "x_mod"`). Mapping the rank into the SMOOTH DATA's
+# extent instead — as this did — leaned the whole fan left wherever CpG density
+# departed from the regional average (worst at the CGI, where it is densest) and
+# shifted it bodily whenever that extent differed from the drawn window (the
+# webui's cached windows), so the connectors stopped pointing at the curve
+# points they describe (gxh 26-9-20).
+build_locus_link_data <- function(mod_map, show_mod_link,
                                   y_modlink_base, modlink_h, GAP,
                                   r_start, r_end) {
   if (!show_mod_link || is.null(mod_map) || nrow(mod_map) == 0) {
@@ -3861,28 +3936,38 @@ build_locus_link_data <- function(mod_map, smooth_data, show_mod_link,
       yt = numeric(0), yb = numeric(0)
     ))
   }
-  max_rank <- max(mod_map$mod_space_pos, na.rm = TRUE)
-  bot_min <- if (!is.null(smooth_data) && nrow(smooth_data) > 0) {
-    min(smooth_data$genomic_pos, na.rm = TRUE)
-  } else {
-    r_start
-  }
-  bot_max <- if (!is.null(smooth_data) && nrow(smooth_data) > 0) {
-    max(smooth_data$genomic_pos, na.rm = TRUE)
-  } else {
-    r_end
-  }
-  positions <- mod_map$genomic_pos
-  bot_map <- bot_min + (mod_map$mod_space_pos / max_rank) * (bot_max - bot_min)
-  names(bot_map) <- as.character(mod_map$genomic_pos)
-  x_bot <- bot_map[as.character(positions)]
   data.frame(
-    x_top = positions,
-    x_bot = x_bot,
+    x_top = mod_map$genomic_pos,
+    x_bot = mod_frame_x(mod_map$mod_space_pos,
+                        max(mod_map$mod_space_pos, na.rm = TRUE),
+                        r_start, r_end),
     yt    = y_modlink_base + modlink_h + GAP,
     yb    = y_modlink_base - GAP,
     stringsAsFactors = FALSE
   )
+}
+
+
+# Resample a per-genomic-bin coverage track onto the called sites: the coverage
+# panel sits below the fan, i.e. in mod space, where a genomic bin has no
+# position. One row per site, `pos` kept for ordering/`coverage_smooth` (both
+# monotone with the rank) and `x_mod` as the drawn x (gxh 26-9-20).
+coverage_to_mod_space <- function(cov_data, mod_map, max_rank, r_start, r_end) {
+  x_mod <- mod_frame_x(mod_map$mod_space_pos, max_rank, r_start, r_end)
+  samples <- if ("sample" %in% names(cov_data)) unique(as.character(cov_data$sample)) else ""
+  out <- lapply(samples, function(cs) {
+    d <- if (nzchar(cs)) cov_data[cov_data$sample == cs, , drop = FALSE] else cov_data
+    d <- d[order(d$pos), , drop = FALSE]
+    d <- d[!is.na(d$pos) & !is.na(d$count), , drop = FALSE]
+    count <- if (nrow(d) >= 2L) {
+      stats::approx(d$pos, d$count, xout = mod_map$genomic_pos, rule = 2)$y
+    } else {
+      rep(d$count, length.out = length(x_mod))
+    }
+    data.frame(pos = mod_map$genomic_pos, x_mod = x_mod, count = count,
+               sample = d$sample[1L] %||% cs, stringsAsFactors = FALSE)
+  })
+  do.call(rbind, out)
 }
 
 

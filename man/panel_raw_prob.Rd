@@ -20,7 +20,8 @@ panel_raw_prob(
   no_text = FALSE,
   raw_color = "gradient",
   gutter = NULL,
-  panel_label_size = 2.8
+  panel_label_size = 2.8,
+  x_col = "pos"
 )
 }
 \arguments{
@@ -50,6 +51,9 @@ the text it measures, so the gutter hugs the frame whatever the region
 size.}
 
 \item{panel_label_size}{Panel label text size.}
+
+\item{x_col}{Column holding the drawn x positions (`"x_mod"` when the panel
+sits below the mod-link fan); `"pos"` default.}
 }
 \value{
 A list of ggplot2 layers.

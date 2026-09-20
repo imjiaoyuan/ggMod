@@ -13,7 +13,8 @@ layer_smoothed_heatmap(
   low_color = "#FFF7EC",
   high_color = "#1A1A6B",
   ht_color = NULL,
-  ht_range = NULL
+  ht_range = NULL,
+  x_col = "genomic_pos"
 )
 }
 \arguments{
@@ -36,6 +37,9 @@ layer_smoothed_heatmap(
 
 \item{ht_range}{Authoritative `c(min, max)` fill limits; the default pins
 `c(0, 1)`.}
+
+\item{x_col}{Column holding the tile x positions. [plot_locus()] passes
+`"x_mod"` when the heatmap sits below the mod-link fan, i.e. in mod space.}
 }
 \value{
 A list of ggplot2 layer objects

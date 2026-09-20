@@ -113,3 +113,34 @@ test_that("subsample_mod_space handles empty map", {
   result <- subsample_mod_space(mod_map, spacing = 5)
   expect_equal(nrow(result), 0)
 })
+
+test_that("mod_frame_x maps ranks linearly onto the drawn frame", {
+  expect_equal(mod_frame_x(c(1, 2, 3, 4), 4, 1000, 1400),
+               c(1100, 1200, 1300, 1400))
+  expect_equal(mod_frame_x(2, 4, 0, 40), 20)
+  expect_equal(mod_frame_x(numeric(0), 4, 0, 10), numeric(0))
+  expect_equal(length(mod_frame_x(1:3, NA_real_, 0, 10)), 0)
+  expect_equal(length(mod_frame_x(1:3, 0, 0, 10)), 0)
+})
+
+test_that("mod-link fan bottoms use the frame, not the smooth-data extent", {
+  mod_map <- data.frame(genomic_pos = c(1000, 1100, 1300, 1400),
+                        mod_space_pos = 1:4)
+  ld <- ggMod:::build_locus_link_data(mod_map, TRUE, 2, 1, 0.1, 1000, 1400)
+  # top edge stays genomic (it docks with the reads panel)
+  expect_equal(ld$x_top, c(1000, 1100, 1300, 1400))
+  # bottom edge is the rank map onto the DRAWN frame: the panels below the fan
+  # are plotted with the same map, so a connector lands on its curve point
+  expect_equal(ld$x_bot, mod_frame_x(1:4, 4, 1000, 1400))
+  expect_equal(ld$x_bot, c(1100, 1200, 1300, 1400))
+  expect_equal(unique(ld$yt), 3.1)
+  expect_equal(unique(ld$yb), 1.9)
+  # a different window must move the bottom edge with it (the old code mapped
+  # into the smooth data's own extent and shifted the whole fan)
+  ld2 <- ggMod:::build_locus_link_data(mod_map, TRUE, 2, 1, 0.1, 1000, 2000)
+  expect_equal(ld2$x_bot, mod_frame_x(1:4, 4, 1000, 2000))
+  expect_false(isTRUE(all.equal(ld$x_bot, ld2$x_bot)))
+  # no map / fan off = no links
+  expect_equal(nrow(ggMod:::build_locus_link_data(mod_map, FALSE, 2, 1, 0.1, 1000, 1400)), 0)
+  expect_equal(nrow(ggMod:::build_locus_link_data(NULL, TRUE, 2, 1, 0.1, 1000, 1400)), 0)
+})

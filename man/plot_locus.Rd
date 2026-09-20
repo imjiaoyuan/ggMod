@@ -352,7 +352,11 @@ prefix on a different chromosome is skipped with a warning.}
 
 \item{highlight_alpha}{Highlight fill transparency.}
 
-\item{show_mod_link}{Show mod-space link panel.}
+\item{show_mod_link}{Show the mod-space link fan. With it on (and a
+mod-space map available) the panels BELOW the fan — raw probability,
+smoothed frequency, coverage — are drawn in mod space, i.e. against the
+fan's bottom edge rather than the genome, so each connector ends on the
+curve point it describes. With it off the whole figure stays genomic.}
 
 \item{show_mod_prob}{Show the raw probability panel: one dot per mod call
 (dot height = the call's ML probability) over faint reference lines at
