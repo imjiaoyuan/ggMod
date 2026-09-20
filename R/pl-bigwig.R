@@ -198,14 +198,17 @@ build_chr_axis_panel <- function(start, end,
   } else {
     scales::label_number(scale = 1e-3, accuracy = 1, suffix = " kb")(ticks)
   }
+  # Tick marks start AT the bar edge: the old 0.03 gap left them hovering in the
+  # white space below the chromosome instead of reading as its axis (the
+  # reviewer's "floating ticks" note).
   if (chr_ticklabels_pos == "below") {
-    y_in <- bar_b - 0.03
-    y_out <- bar_b - 0.10
-    y_lab <- bar_b - 0.26
+    y_in <- bar_b
+    y_out <- bar_b - 0.13
+    y_lab <- bar_b - 0.27
   } else {
-    y_in <- bar_t + 0.03
-    y_out <- bar_t + 0.10
-    y_lab <- bar_t + 0.26
+    y_in <- bar_t
+    y_out <- bar_t + 0.13
+    y_lab <- bar_t + 0.27
   }
   if (chr_ticklabels_pos != "none") {
     for (i in seq_along(ticks)) {
