@@ -77,7 +77,7 @@ otherwise               → "ambiguous"  (gray dots; --no-ambiguous drops them;
 | `--smooth-func` | str | hanning | `hanning`/`hamming`/`bartlett`/`blackman`/`flat` |
 | `--smooth-window-size` | int | auto | Smoothing window in **called sites** (mod-space positions; 2–10000). Omitted = `auto_smooth_window_size()` (0.0167 × sites + 18, forced even) |
 | `--smooth-window-step` | int | 1 | Window-centre spacing (`size/2` = 50% overlap) |
-| `--raw-stat` / `--no-raw-stat` | flag | off | Per-read probability panel |
+| `--show-mod-prob` / `--no-show-mod-prob` | flag | off | Per-read probability panel (`--raw-stat` / `--no-raw-stat` still accepted) |
 | `--no-canonical` | neg_flag | — | Hide canonical marks |
 | `--amb-shape` | str | — | Ambiguous mark shape (name or pch 0–25; default 19) |
 | `--amb-color` | str | `#999999` | Ambiguous mark colour |
@@ -216,7 +216,7 @@ browser-style gene track: `arrow_size` scales the strand chevrons overall
 | `--coverage-smooth` | int | 3 | Coverage moving-average width (0 = raw polyline) |
 | `--meth-ht-color` | str_list | — | Heatmap ramp colours, e.g. blue,white,red |
 | `--meth-ht-range` | num_list | — | Heatmap colour range c(min,max), e.g. 0,0.3 |
-| `--raw-signal-label` | str | — | Raw signal y-axis label |
+| `--mod-prob-label` | str | — | Probability panel y-axis label (`--raw-signal-label` still accepted) |
 | `--skip-align-plot` | flag | — | [deprecated] Hide the read alignment panel; use --no-mod-align |
 
 **Reads**
@@ -255,7 +255,7 @@ Rscript ggMod.R sample.bam chr8:105535000-105650000 --mods 5mC
 
 # Multi-sample, canonical marks + raw probability panel
 Rscript ggMod.R ctl.bam,treat.bam chr8:105535000-105650000 \
-    --mods 5mC --no-canonical --raw-stat \
+    --mods 5mC --no-canonical --show-mod-prob \
     --bam-labels ctl,treat --bam-colors '#1F77B4,#FF7F0E'
 
 # Gene lookup

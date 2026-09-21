@@ -458,11 +458,11 @@ locus_specs <- function() {
     # param that plot_locus() does not accept (hard crash). The live flag is
     # --smooth-window-size above.
 
-    flag_spec("--raw-stat", "show_mod_prob", "flag", FALSE,
+    flag_spec(c("--show-mod-prob", "--raw-stat"), "show_mod_prob", "flag", FALSE,
       "Show raw probability panel",
       category = "Panels"
     ),
-    flag_spec("--no-raw-stat", "show_mod_prob", "neg_flag", FALSE,
+    flag_spec(c("--no-show-mod-prob", "--no-raw-stat"), "show_mod_prob", "neg_flag", FALSE,
       "Hide raw probability panel",
       category = "Panels"
     ),
@@ -498,8 +498,8 @@ locus_specs <- function() {
       "Log-transform coverage",
       category = "Panels"
     ),
-    flag_spec("--raw-signal-label", "mod_prob_label", "str", NULL,
-      "Raw signal y-axis label",
+    flag_spec(c("--mod-prob-label", "--raw-signal-label"), "mod_prob_label", "str", NULL,
+      "Probability panel y-axis label (unset = the sample name)",
       category = "Panels"
     ),
     flag_spec("--mod-prob-size", "mod_prob_size", "num", NULL,
@@ -951,7 +951,7 @@ Examples:
   Rscript ggMod.R chr8:105535000-105650000 \\
       --bams test/NC.bam,test/PTFE.bam \\
       --mods 5mC --smooth-window-size 38 --smooth-func hanning \\
-      --show-canonical --raw-stat \\
+      --show-canonical --show-mod-prob \\
       --bam-labels 'NC,PTFE 400' --bam-colors '#1F77B4,#FF7F0E'
 
   # Gene lookup
