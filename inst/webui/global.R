@@ -21,76 +21,66 @@ CACHE_ROOT <- file.path(OUT_ROOT, "webui_cache")   # per-session tabix replay ca
 EXPORT_DIR <- file.path(OUT_ROOT, "webui")
 UPLOAD_DIR <- file.path(OUT_ROOT, "webui_uploads") # browser fileInput uploads land here (per session)
 
-# Browser file upload support. The app drives the native ggMod library on
-# server-side files, so clicking a fileInput uploads it to a per-session dir and
-# the resulting path is auto-filled into the (still editable) path field. Large
+# Browser file uploads. The app drives the native ggMod library on server-side
+# files, so clicking a fileInput uploads it to a per-session dir and the
+# resulting path is auto-filled into the (still editable) path field. Large
 # genomics files / index pairs are often better referenced by path, so the text
 # path field is kept alongside.
+# Uploads live on the LEFT panel only: every data group carries its own control
+# (`lp_` ids, see LP_GROUPS), so a file is added — and its track created — where
+# the track list is, and the inspector stays a pure settings surface.
 # No upload size cap: Shiny's default is 5 MB per request, far below any BAM /
 # bigWig. This must live in global.R (not app.R) because run_webui() and
 # shiny::runApp() use the classic two-file loader, which never sources app.R.
 options(shiny.maxRequestSize = Inf)
 
 # `text`/`state` are the fields the upload fills; `label` is shared by the
-# inspector picker and the left-panel button.
+# left-panel control and the "Add Data" menu entry that reveals it.
 UPLOAD_FIELDS <- list(
-  up_bam_files = list(text = "bam_files", state = "bam_files",    multiple = TRUE,
+  lp_up_bam_files = list(text = "bam_files", state = "bam_files",    multiple = TRUE,
                       label = "Upload BAM(s)"),
-  up_gtf_file  = list(text = "gtf_file",  state = "gtf_file",     multiple = FALSE,
+  lp_up_gtf_file  = list(text = "gtf_file",  state = "gtf_file",     multiple = FALSE,
                       label = "Upload GTF"),
-  up_ref_fasta = list(text = "ref_fasta", state = "ref_fasta",    multiple = FALSE,
+  lp_up_ref_fasta = list(text = "ref_fasta", state = "ref_fasta",    multiple = FALSE,
                       label = "Upload reference FASTA"),
-  up_bw_files  = list(text = "bw_files",  state = "bw_files",     multiple = TRUE,
+  lp_up_bw_files  = list(text = "bw_files",  state = "bw_files",     multiple = TRUE,
                       label = "Upload bigWig(s)"),
-  up_bw_gtf    = list(text = "bw_gtf",    state = "gtf_file",     multiple = FALSE,
+  lp_up_bw_gtf    = list(text = "bw_gtf",    state = "gtf_file",     multiple = FALSE,
                       label = "Upload GTF"),
-  up_bw_bed    = list(text = "bw_bed_files", state = "bed_files", multiple = TRUE,
+  lp_up_bw_bed    = list(text = "bw_bed_files", state = "bed_files", multiple = TRUE,
                       label = "Upload BED(s)"),
-  up_bw_links  = list(text = "bw_link_files", state = "link_files", multiple = TRUE,
+  lp_up_bw_links  = list(text = "bw_link_files", state = "link_files", multiple = TRUE,
                       label = "Upload link file(s)"),
-  up_bw_htmat  = list(text = "bw_ht_matrix", state = "ht_matrix", multiple = FALSE,
+  lp_up_bw_htmat  = list(text = "bw_ht_matrix", state = "ht_matrix", multiple = FALSE,
                       label = "Upload matrix"),
-  up_qc_bam    = list(text = "qc_bam",    state = "qc_bam",       multiple = FALSE,
+  lp_up_qc_bam    = list(text = "qc_bam",    state = "qc_bam",       multiple = FALSE,
                       label = "Upload BAM (QC)"),
-  up_cir_gtf   = list(text = "gtf_file",  state = "gtf_file",     multiple = FALSE,
+  lp_up_cir_gtf   = list(text = "gtf_file",  state = "gtf_file",     multiple = FALSE,
                       label = "Upload GTF"),
-  up_cir_bw    = list(text = "cir_bw_files", state = "cir_bw_files", multiple = TRUE,
+  lp_up_cir_bw    = list(text = "cir_bw_files", state = "cir_bw_files", multiple = TRUE,
                       label = "Upload bigWig(s)"),
-  up_cir_bed   = list(text = "cir_bed_files", state = "bed_files",  multiple = TRUE,
+  lp_up_cir_bed   = list(text = "cir_bed_files", state = "bed_files",  multiple = TRUE,
                       label = "Upload BED(s)"),
-  up_enr_regions = list(text = "enr_regions", state = "enr_regions", multiple = FALSE,
+  lp_up_enr_regions = list(text = "enr_regions", state = "enr_regions", multiple = FALSE,
                         label = "Upload regions"),
-  up_enr_gtf     = list(text = "enr_gtf",     state = "enr_gtf",     multiple = FALSE,
+  lp_up_enr_gtf     = list(text = "enr_gtf",     state = "enr_gtf",     multiple = FALSE,
                         label = "Upload GTF"),
-  up_enr_cpg     = list(text = "enr_cpg",     state = "enr_cpg",     multiple = FALSE,
+  lp_up_enr_cpg     = list(text = "enr_cpg",     state = "enr_cpg",     multiple = FALSE,
                         label = "Upload CpG BED"),
-  up_enr_bg      = list(text = "enr_bg",      state = "enr_bg",      multiple = FALSE,
+  lp_up_enr_bg      = list(text = "enr_bg",      state = "enr_bg",      multiple = FALSE,
                         label = "Upload background"),
-  up_cytoband    = list(text = "cytoband_file", state = "cytoband_file", multiple = FALSE,
+  lp_up_cytoband    = list(text = "cytoband_file", state = "cytoband_file", multiple = FALSE,
                         label = "Upload cytoband")
 )
 
-# Left-panel uploads. Every track group in the left panel carries its own
-# upload control, so a file can be added — and its track created — without
-# opening the inspector. A Shiny input id may appear only once in a page and
-# the inspector owns the `up_*` ids, so the left-panel copies get an `lp_`
-# prefix; the text input and state field are shared, so an upload from either
-# place lands in the same spot.
-LEFT_UPLOAD_FIELDS <- local({
-  out <- lapply(names(UPLOAD_FIELDS), function(id) {
-    meta <- UPLOAD_FIELDS[[id]]
-    meta$id <- paste0("lp_", id)
-    # The left panel is an *add* affordance: append to what is already listed
-    # instead of replacing it the way the inspector's picker does.
-    meta$append <- TRUE
-    meta
-  })
-  names(out) <- vapply(out, function(m) m$id, character(1))
+# Keyed by input id, which is what the observers iterate over. A group upload
+# is an *add* affordance: the stored paths are appended to what is already
+# listed, so clicking it twice never drops the first file.
+ALL_UPLOAD_FIELDS <- local({
+  out <- lapply(UPLOAD_FIELDS, function(meta) { meta$append <- TRUE; meta })
+  names(out) <- names(UPLOAD_FIELDS)
   out
 })
-
-# Keyed by input id, which is what the observers iterate over.
-ALL_UPLOAD_FIELDS <- c(UPLOAD_FIELDS, LEFT_UPLOAD_FIELDS)
 
 # Left-panel data groups, per mode. These are the groups an "Add Data" entry
 # belongs to, and the ones that can take an upload. Each spec is
@@ -134,6 +124,16 @@ LP_GROUPS <- list(
          fields = "gtf_file",     upload = "lp_up_cir_gtf"),
     list(title = "BED ring",     key = "bw_bed_files", always = TRUE,
          fields = "bed_files",    upload = "lp_up_cir_bed")
+  ),
+  multiomics = list(
+    list(title = "BAM samples", key = "bam_files", always = TRUE,
+         fields = "bam_files",  upload = "lp_up_bam_files"),
+    list(title = "BigWig",      key = "bw_files",  always = TRUE,
+         fields = "bw_files",   upload = "lp_up_bw_files"),
+    list(title = "Annotation",  key = "annot",     always = TRUE,
+         fields = "gtf_file",   upload = "lp_up_bw_gtf"),
+    list(title = "Ideogram",    key = "cytoband",  always = FALSE,
+         fields = "cytoband_file", upload = "lp_up_cytoband")
   ),
   qc = list(
     list(title = "QC figure", key = NULL, always = TRUE,
@@ -235,11 +235,12 @@ theme_select <- function(id, label, choices, selected) {
 
 # Mode id -> (nav label, inspector title)
 MODE_LABELS <- c(
-  locus   = "Genome Viewer",
-  bigwig  = "BigWig",
-  circos  = "Circos",
-  qc      = "QC",
-  enrich  = "Analysis"
+  locus      = "Genome Viewer",
+  multiomics = "MultiOmics",
+  bigwig     = "BigWig",
+  circos     = "Circos",
+  qc         = "QC",
+  enrich     = "Analysis"
 )
 
 # Package version, shown in the brand so a running app can always be matched
@@ -656,6 +657,10 @@ validate_mode_inputs <- function(mode, s) {
   if (mode == "locus") {
     paths <- c(paths, s$bam_files)
     g <- effective_gtf(s); if (nzchar(g)) paths <- c(paths, g)
+  } else if (mode == "multiomics") {
+    paths <- c(paths, s$bam_files, s$bw_files)
+    g <- effective_gtf(s); if (nzchar(g)) paths <- c(paths, g)
+    if (nzchar(s$cytoband_file %||% "")) paths <- c(paths, s$cytoband_file)
   } else if (mode == "bigwig") {
     paths <- c(paths, s$bw_files)
     g <- effective_gtf(s); if (nzchar(g)) paths <- c(paths, g)
@@ -685,7 +690,7 @@ validate_mode_inputs <- function(mode, s) {
   # C/T substitution BAMs are a FLAG on the BAM list, so an entry that is not in
   # that list would be silently ignored (and then fail later as "no MM/ML").
   #  exits for the same reason; say which path is unlisted.
-  if (mode == "locus") {
+  if (mode %in% c("locus", "multiomics")) {
     ct <- split_csv(s$ct_files %||% "")
     unlisted <- ct[!basename(ct) %in% basename(s$bam_files %||% character(0))]
     if (length(unlisted) > 0) {
@@ -697,9 +702,11 @@ validate_mode_inputs <- function(mode, s) {
     }
   }
 
-  # BAM index check (locus / qc)
-  if (mode %in% c("locus", "qc")) {
+  # BAM index check (locus / multiomics / qc)
+  if (mode %in% c("locus", "multiomics", "qc")) {
     bams <- if (mode == "qc") s$qc_bam else s$bam_files
+    # a multiomics run may carry only the signal block
+    bams <- bams[nzchar(bams)]
     for (b in bams) {
       ok <- file.exists(paste0(b, ".bai")) ||
             file.exists(sub("\\.bam$", ".bai", b)) ||
@@ -847,6 +854,7 @@ capture_msgs <- function(expr) {
 run_mode <- function(mode, s, cache) {
 
   if (mode == "locus")    return(run_locus(s, cache))
+  if (mode == "multiomics") return(run_multiomics(s))
   if (mode == "bigwig")   return(run_bigwig(s))
   if (mode == "circos")   return(run_circos(s))
   if (mode == "qc")       return(run_qc(s))
@@ -1066,6 +1074,81 @@ run_locus <- function(s, cache) {
                 length(entry$parsed),
                 sum(vapply(entry$parsed, nrow, integer(1))),
                 meta$chrom, source_note, fmt_span(meta$span)),
+              elapsed_ms = now_ms() - t0))
+}
+
+# --- MultiOmics ----------------------------------------------------------
+#
+# The integrated browser figure: one window with the bigWig block on top of the
+# locus block. The reads block is handed over as plot_multiomics(locus_args = )
+# instead of being replayed through the locus cache, because that cache holds a
+# single-sample .modcalls window while this figure owns both blocks — a cached
+# window would have to be re-driven for every bigWig-side change anyway.
+
+run_multiomics <- function(s) {
+  t0 <- now_ms()
+  v <- validate_mode_inputs("multiomics", s)
+  if (v$status != "OK") {
+    return(list(status = v$status, msg = v$msg, result = NULL,
+                elapsed_ms = now_ms() - t0))
+  }
+  parsed <- v$parsed
+  # `bam_files` / `bw_files` default to "" (an unfilled field), so drop the
+  # blanks before deciding which blocks the figure has
+  bams <- paths_of(s$bam_files)
+  bws  <- paths_of(s$bw_files)
+  if (length(bams) == 0L && length(bws) == 0L) {
+    return(list(status = "NO_INPUT", result = NULL, elapsed_ms = now_ms() - t0,
+      msg = paste("[ERROR: No input]",
+        "Add a BAM (reads block), a bigWig (signal block) or both.")))
+  }
+
+  mods <- if (nzchar(s$mods %||% "")) strsplit(s$mods, ",")[[1]] else NULL
+  locus_args <- list(
+    mods = mods,
+    rna_mode = isTRUE(s$rna_mode),
+    meth_thresh = s$meth_thresh, can_thresh = s$can_thresh,
+    min_mapq = s$min_mapq %||% 0L,
+    bam_colors = resolve_sample_colors(s)
+  )
+  if (length(split_csv(s$ct_files %||% ""))) {
+    locus_args$ctbam_files <- ctbam_subset(s, bams)
+  }
+
+  chunk <- capture_msgs({
+    args <- list(
+      region = paste0(parsed$chrom, ":", parsed$start, "-", parsed$end),
+      gtf_file = gtf_or_null(s),
+      cytoband_file = cytoband_or_null(s),
+      chr_axis = s$chr_axis %||% "default",
+      x_axis = s$x_axis %||% "bottom",
+      bw_height_ratio = s$bw_height_ratio %||% 1,
+      raster_reads = isTRUE(s$raster_reads),
+      theme = s$theme,
+      locus_args = locus_args
+    )
+    if (length(bams)) args$bam_files <- bams
+    if (length(bws)) args$bw_files <- bws
+    do.call(ggMod::plot_multiomics, args)
+  })
+  if (!chunk$ok) {
+    return(list(status = "ERROR", msg = map_error(chunk$error, "multiomics", s),
+                msgs = chunk$msgs, result = NULL, elapsed_ms = now_ms() - t0))
+  }
+  p <- chunk$value
+  attrs <- c(w = attr(p, "width") %||% 10, h = attr(p, "height") %||% 6)
+  meta <- list(
+    source = if (length(bams)) "bam" else "bigwig-only",
+    samples = length(bams),
+    tracks = length(bws),
+    chrom = parsed$chrom, start = parsed$start, end = parsed$end,
+    span = parsed$end - parsed$start + 1L,
+    mods = paste(mods %||% "any", collapse = ",")
+  )
+  return(list(status = "OK", result = list(kind = "plot", object = p, attrs = attrs),
+              meta = meta, msgs = chunk$msgs, warns = chunk$warns,
+              msg = sprintf("[OK] %d read sample(s), %d signal track(s) on %s | span %s",
+                meta$samples, meta$tracks, meta$chrom, fmt_span(meta$span)),
               elapsed_ms = now_ms() - t0))
 }
 
@@ -1617,13 +1700,53 @@ build_enrich_code <- function(s) {
   )
 }
 
+build_multiomics_code <- function(s) {
+  # Reads-block settings ride along inside locus_args, exactly as the run does.
+  locus_args <- c(
+    if (nzchar(s$mods %||% "")) paste0("mods = ", qq(s$mods)),
+    if (isTRUE(s$rna_mode)) "rna_mode = TRUE",
+    paste0("meth_thresh = ", s$meth_thresh),
+    paste0("can_thresh = ", s$can_thresh),
+    if (!identical(as.numeric(s$min_mapq %||% 0), 0))
+      paste0("min_mapq = ", s$min_mapq),
+    if (length(split_csv(s$ct_files %||% "")))
+      paste0("ctbam_files = c(",
+             paste(qq(split_csv(s$ct_files)), collapse = ", "), ")"),
+    if (!identical(s$color_preset, "default"))
+      paste0("bam_colors = ggMod::palette_colors(", qqq(s$color_preset), ", ",
+             length(s$bam_files), ")")
+  )
+  args <- c(
+    if (length(s$bam_files) == 1) paste0("bam_files = ", qq(s$bam_files))
+    else if (length(s$bam_files) > 1)
+      paste0("bam_files = c(", paste(qq(s$bam_files), collapse = ", "), ")"),
+    if (length(paths_of(s$bw_files)))
+      paste0("bw_files = c(", paste(qq(paths_of(s$bw_files)), collapse = ", "), ")"),
+    paste0("region = ", qq(s$region)),
+    gtf_code(s),
+    if (nzchar(s$cytoband_file %||% ""))
+      paste0("cytoband_file = ", qq(s$cytoband_file)),
+    paste0("chr_axis = ", qq(s$chr_axis %||% "default")),
+    paste0("x_axis = ", qq(s$x_axis %||% "bottom")),
+    if (!identical(as.numeric(s$bw_height_ratio %||% 1), 1))
+      paste0("bw_height_ratio = ", s$bw_height_ratio),
+    if (isTRUE(s$raster_reads)) "raster_reads = TRUE",
+    paste0("theme = ", qq(s$theme)),
+    if (length(locus_args))
+      paste0("locus_args = list(", paste(locus_args, collapse = ", "), ")")
+  )
+  paste0("p <- ggMod::plot_multiomics(\n  ",
+         paste(args, collapse = ",\n  "), "\n)")
+}
+
 build_code <- function(mode, s) {
   switch(mode,
-    "locus"   = build_locus_code(s),
-    "bigwig"  = build_bigwig_code(s),
-    "circos"  = build_circos_code(s),
-    "qc"      = paste(build_qc_code(s), collapse = "\n"),
-    "enrich"  = build_enrich_code(s),
+    "locus"      = build_locus_code(s),
+    "multiomics" = build_multiomics_code(s),
+    "bigwig"     = build_bigwig_code(s),
+    "circos"     = build_circos_code(s),
+    "qc"         = paste(build_qc_code(s), collapse = "\n"),
+    "enrich"     = build_enrich_code(s),
     "# select a mode"
   )
 }
@@ -1652,6 +1775,15 @@ default_state <- function() {
       show_ambiguous = FALSE, exon_filter = TRUE,
       show_mod_prob = FALSE, mod_prob_size = NA_real_, mod_prob_color = "",
       mod_prob_alpha = NA_real_, mod_prob_label = ""
+    ),
+    multiomics = list(
+      bam_files = "", bw_files = "", gtf_file = "", genome = "hg38",
+      annot_mode = "builtin", annot_source = "", annot_version = "",
+      cytoband_file = "", chr_axis = "default",
+      x_axis = "bottom", bw_height_ratio = 1, raster_reads = FALSE,
+      mods = "5mC", rna_mode = FALSE,
+      meth_thresh = 0.8, can_thresh = 0.8, min_mapq = 0L, ct_files = "",
+      color_preset = "default", theme = "classic"
     ),
     bigwig = list(
       bw_files = "", bw_labels = "", bw_colors = "",
@@ -1713,9 +1845,18 @@ example_state <- function(m) {
                                "HG002_barcode01.mods.m5C.bw")
     s$gtf_file <- test_fixture("human", "gtf",
                                "Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz")
+  } else if (m == "multiomics") {
+    # both blocks: the human BAM drives the reads block, the bigWig the signal
+    # block, over one shared window
+    s$bam_files <- test_fixture("human", "dna_bam",
+                                "MCF7_ATCC.modification_tags.caps_MM_ML.bam")
+    s$bw_files <- test_fixture("human", "bigwig",
+                               "HG002_barcode01.mods.m5C.bw")
+    s$gtf_file <- test_fixture("human", "gtf",
+                               "Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz")
   } else if (m == "qc") {
-    s$qc_bam <- test_fixture("human", "dna_bam",
-                             "MCF7_ATCC.modification_tags.caps_MM_ML.bam")
+    s$enr_gtf <- test_fixture("human", "gtf",
+                              "Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz")
   } else if (m == "enrich") {
     s$enr_gtf <- test_fixture("human", "gtf",
                               "Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz")

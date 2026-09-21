@@ -125,7 +125,7 @@ annot_status_card <- function(genome) {
 
 # The GTF/biotype block every gene-drawing mode shares. `text_id` keeps the
 # per-mode custom-path input names (gtf_file / bw_gtf) that collect_cfg reads.
-annot_fieldset <- function(s, text_id, upload_id) {
+annot_fieldset <- function(s, text_id) {
   shiny::tagList(
     fieldset("GENOME ANNOTATION",
       shiny::radioButtons("annot_mode", NULL,
@@ -146,7 +146,6 @@ annot_fieldset <- function(s, text_id, upload_id) {
             class = "nav-ghost btn-mini"))),
       shiny::conditionalPanel("input.annot_mode == 'custom'",
         inp_label("GTF file"),
-        upload_field(upload_id, "Upload GTF", multiple = FALSE),
         shiny::textInput(text_id, NULL, value = s$gtf_file %||% "",
                          width = "100%"))))
 }
@@ -234,10 +233,9 @@ build_inspector <- function(mode, s) {
       ipane("data",
         fieldset("DATA SOURCES",
           inp_label("BAM (comma-separated for multi-sample)"),
-          upload_field("up_bam_files", "Upload BAM(s)", multiple = TRUE),
           shiny::textInput("bam_files", NULL,
             value = paste(s$bam_files, collapse = ", "), width = "100%"),
-          annot_fieldset(s, "gtf_file", "up_gtf_file")
+          annot_fieldset(s, "gtf_file")
         ),
         fieldset("C/T SUBSTITUTION BAMs",
           inp_label("BAM path(s) that are bisulfite/EM-seq, not MM/ML"),
@@ -298,7 +296,6 @@ build_inspector <- function(mode, s) {
         ),
         fieldset("MOTIF FILTER (optional)",
           inp_label("Reference FASTA (indexed; with motif)"),
-          upload_field("up_ref_fasta", "Upload reference FASTA", multiple = FALSE),
           shiny::textInput("ref_fasta", NULL,
             value = s$ref_fasta %||% "", width = "100%"),
           shiny::div(class = "dual",
@@ -341,6 +338,62 @@ build_inspector <- function(mode, s) {
         )
       )
     )
+  } else if (mode == "multiomics") {
+    # The composed figure owns one window and stacks two blocks; each block keeps
+    # its own function's styling, so the inspector exposes what the composition
+    # itself decides plus the reads block's call settings.
+    list(
+      ipane("data",
+        fieldset("READS BLOCK",
+          inp_label("BAM file(s) — per-read calls (bottom block)"),
+          shiny::textInput("bam_files", NULL,
+            value = paste(s$bam_files, collapse = ", "), width = "100%")),
+        fieldset("SIGNAL BLOCK",
+          inp_label("BigWig files — top to bottom (top block)"),
+          shiny::textInput("bw_files", NULL,
+            value = paste(s$bw_files, collapse = ", "), width = "100%")),
+        annot_fieldset(s, "gtf_file")
+      ),
+      ipane("appearance", label = "Layout",
+        fieldset("SHARED FRAME",
+          shiny::div(class = "dual",
+            shiny::tags$span("axis",
+              theme_select("mx_xaxis", NULL, c("bottom", "top"),
+                s$x_axis %||% "bottom")),
+            shiny::tags$span("signal height",
+              shiny::numericInput("mx_h_ratio", NULL,
+                value = s$bw_height_ratio %||% 1, min = 0.1, max = 10,
+                step = 0.1, width = "90px"))),
+          chr_axis_fieldset(s)),
+        fieldset("THEME",
+          theme_select("mx_theme", NULL, THEMES_BIGWIG, s$theme %||% "classic"))
+      ),
+      ipane("scale", label = "Reads block",
+        fieldset("CALLS",
+          inp_label("Modifications (comma-separated)"),
+          shiny::textInput("mx_mods", NULL, value = s$mods %||% "5mC",
+                           width = "100%"),
+          shiny::div(class = "dual",
+            shiny::tags$span("meth thresh",
+              shiny::numericInput("mx_meth_thresh", NULL,
+                value = s$meth_thresh %||% d$meth_thresh, min = 0, max = 1,
+                step = 0.05, width = "90px")),
+            shiny::tags$span("canonical thresh",
+              shiny::numericInput("mx_can_thresh", NULL,
+                value = s$can_thresh %||% d$can_thresh, min = 0, max = 1,
+                step = 0.05, width = "90px"))),
+          shiny::div(class = "dual",
+            shiny::tags$span("min MAPQ",
+              shiny::numericInput("mx_min_mapq", NULL,
+                value = s$min_mapq %||% 0, min = 0, step = 1, width = "90px")),
+            shiny::tags$span("C/T BAMs",
+              shiny::textInput("mx_ct_files", NULL,
+                value = s$ct_files %||% "", width = "140px"))),
+          shiny::checkboxInput("mx_rna", "RNA mode", isTRUE(s$rna_mode))),
+        fieldset("RENDERING",
+          shiny::checkboxInput("mx_raster", "Rasterise the reads panel",
+                               isTRUE(s$raster_reads))))
+    )
   } else if (mode == "bigwig") {
     # Two levels, mirroring how the tracks are stacked: one "Global" tab for
     # everything the plot shares (region, highlight band, alpha, theme, bin
@@ -350,23 +403,19 @@ build_inspector <- function(mode, s) {
     c(list(ipane("global", label = "Global",
       fieldset("BIGWIG TRACKS",
         inp_label("BigWig files (comma-separated; order = track order)"),
-        upload_field("up_bw_files", "Upload bigWig(s)", multiple = TRUE),
         shiny::textInput("bw_files", NULL,
           value = paste(s$bw_files, collapse = ", "), width = "100%")),
-      annot_fieldset(s, "bw_gtf", "up_bw_gtf"),
+      annot_fieldset(s, "bw_gtf"),
       fieldset("BED TRACKS",
         inp_label("BED files (comma-separated, optional)"),
-        upload_field("up_bw_bed", "Upload BED(s)", multiple = TRUE),
         shiny::textInput("bw_bed_files", NULL,
           value = paste(s$bed_files %||% "", collapse = ", "), width = "100%")),
       fieldset("LINK TRACKS",
         inp_label("Link files (comma-separated, optional; BED5 score = value)"),
-        upload_field("up_bw_links", "Upload link file(s)", multiple = TRUE),
         shiny::textInput("bw_link_files", NULL,
           value = paste(s$link_files %||% "", collapse = ", "), width = "100%")),
       fieldset("EXPRESSION HEATMAP",
         inp_label("Matrix file (tsv/csv; row/column names = track labels)"),
-        upload_field("up_bw_htmat", "Upload matrix", multiple = FALSE),
         shiny::textInput("bw_ht_matrix", NULL,
           value = paste(s$ht_matrix %||% "", collapse = ", "), width = "100%"))
     ),
@@ -487,7 +536,6 @@ build_inspector <- function(mode, s) {
       ipane("data",
         fieldset("DATA SOURCES",
           inp_label("bigWig files (one ring each)"),
-          upload_field("up_cir_bw", "Upload bigWig(s)", multiple = TRUE),
           shiny::textInput("cir_bw_files", NULL,
             value = paste(s$cir_bw_files %||% "", collapse = ", "), width = "100%"),
           inp_label("Ring labels"),
@@ -496,10 +544,9 @@ build_inspector <- function(mode, s) {
           inp_label("Ring colours (comma-separated, optional)"),
           shiny::textInput("cir_colors", NULL, value = s$cir_colors %||% "",
                            width = "100%"),
-          annot_fieldset(s, "gtf_file", "up_cir_gtf")
+          annot_fieldset(s, "gtf_file")
         ),
         fieldset("BED RING",
-          upload_field("up_cir_bed", "Upload BED(s)", multiple = TRUE),
           shiny::textInput("cir_bed_files", NULL,
             value = paste(s$bed_files %||% "", collapse = ", "), width = "100%"),
           inp_label("BED labels / colours"),
@@ -576,7 +623,6 @@ build_inspector <- function(mode, s) {
       ipane("data",
         fieldset("DATA SOURCES",
           inp_label("BAM file"),
-          upload_field("up_qc_bam", "Upload BAM (QC)", multiple = FALSE),
           shiny::textInput("qc_bam", NULL, value = s$qc_bam %||% "", width = "100%"),
           inp_label("Max reads to parse"),
           shiny::numericInput("qc_maxreads", NULL, value = s$max_reads %||% 20000,
@@ -602,16 +648,12 @@ build_inspector <- function(mode, s) {
       ipane("data",
         fieldset("DATA SOURCES",
           inp_label("Regions (BED / dmr TSV / annotate TSV)"),
-          upload_field("up_enr_regions", "Upload regions", multiple = FALSE),
           shiny::textInput("enr_regions", NULL, value = s$enr_regions %||% "", width = "100%"),
           inp_label("GTF"),
-          upload_field("up_enr_gtf", "Upload GTF", multiple = FALSE),
           shiny::textInput("enr_gtf", NULL, value = s$enr_gtf %||% d$enr_gtf, width = "100%"),
           inp_label("Background regions (assayed space; enables feature enrichment)"),
-          upload_field("up_enr_bg", "Upload background", multiple = FALSE),
           shiny::textInput("enr_bg", NULL, value = s$enr_bg %||% "", width = "100%"),
           inp_label("CpG island BED (optional)"),
-          upload_field("up_enr_cpg", "Upload CpG BED", multiple = FALSE),
           shiny::textInput("enr_cpg", NULL, value = s$enr_cpg %||% "", width = "100%")
         )
       ),
@@ -722,6 +764,7 @@ server <- function(input, output, session) {
     state$code <- build_code(m, collect_cfg())
   }
   shiny::observeEvent(input$btn_nav_locus,   set_mode("locus"),   ignoreNULL = TRUE)
+  shiny::observeEvent(input$btn_nav_multiomics, set_mode("multiomics"), ignoreNULL = TRUE)
   shiny::observeEvent(input$btn_nav_bigwig,  set_mode("bigwig"),  ignoreNULL = TRUE)
   shiny::observeEvent(input$btn_nav_circos,  set_mode("circos"),  ignoreNULL = TRUE)
   shiny::observeEvent(input$btn_nav_qc,      set_mode("qc"),      ignoreNULL = TRUE)
@@ -901,11 +944,12 @@ server <- function(input, output, session) {
     target <- input$add_data_target
     if (is.null(target) || !nzchar(target)) return()
     want <- switch(target,
-      bam_files     = "locus",
+      bam_files     = if (identical(state$mode, "multiomics")) "multiomics" else "locus",
       motif         = "locus",
-      cytoband      = "locus",
-      annot         = if (state$mode %in% c("locus", "bigwig", "circos")) state$mode else "locus",
-      bw_files      = "bigwig",
+      cytoband      = if (identical(state$mode, "multiomics")) "multiomics" else "locus",
+      annot         = if (state$mode %in% c("locus", "multiomics", "bigwig", "circos"))
+                        state$mode else "locus",
+      bw_files      = if (identical(state$mode, "multiomics")) "multiomics" else "bigwig",
       bw_bed_files  = "bigwig",
       bw_link_files = "bigwig",
       bw_ht_matrix  = "bigwig",
@@ -1121,6 +1165,25 @@ server <- function(input, output, session) {
                         "GO" = "go", "KEGG" = "kegg", "GREAT" = "great",
                         "AI report" = "ai"),
             selected = s$enr_display %||% "features", width = "100%")))
+    } else if (state$mode == "multiomics") {
+      bams <- files_or_empty(s$bam_files)
+      boff <- s$bam_off %||% character(0)
+      brows <- lapply(seq_along(bams), function(i) trk_row(paste0("trk_bam_", i),
+        basename(bams[i]), !basename(bams[i]) %in% boff, DEFAULT_TRACK_COLORS[i]))
+      bws <- files_or_empty(s$bw_files)
+      woff <- s$bw_off %||% character(0)
+      wmeta <- bw_pill_meta(s, bws)
+      wrows <- lapply(seq_along(bws), function(i) trk_row(paste0("trk_bw_", i),
+        wmeta$labels[i], !basename(bws[i]) %in% woff, wmeta$colors[i]))
+      shiny::tagList(
+        trk_group("BAM samples", length(bams), brows),
+        trk_group("BigWig", length(bws), wrows),
+        trk_group("Annotation", length(files_or_empty(s$gtf_file)),
+          list(file_info(s$gtf_file,
+                         "Using the built-in annotation - upload a custom GTF"))),
+        trk_group("Ideogram", length(files_or_empty(s$cytoband_file)),
+          list(file_info(s$cytoband_file,
+                         "No cytoband file - the genome's built-in table is used"))))
     }
     })
   })
@@ -1163,8 +1226,8 @@ server <- function(input, output, session) {
       }
     })
   }
-  bind_file_group("trk_bam_", function() files_or_empty(state$s$bam_files), "bam_off", "locus")
-  bind_file_group("trk_bw_",  function() files_or_empty(state$s$bw_files), "bw_off", "bigwig")
+  bind_file_group("trk_bam_", function() files_or_empty(state$s$bam_files), "bam_off", c("locus", "multiomics"))
+  bind_file_group("trk_bw_",  function() files_or_empty(state$s$bw_files), "bw_off", c("bigwig", "multiomics"))
   bind_file_group("trk_bed_", function() files_or_empty(split_csv(state$s$bed_files %||% "")), "bed_off", "bigwig")
   bind_file_group("trk_link_", function() files_or_empty(split_csv(state$s$link_files %||% "")), "link_off", "bigwig")
   bind_file_group("trk_cir_bw_", function() files_or_empty(state$s$cir_bw_files), "cir_bw_off", "circos")
@@ -1197,6 +1260,14 @@ server <- function(input, output, session) {
                  if (isTRUE(s$show_smoothed)) list(ord_row(NULL, NULL, "Smoothed", FALSE)),
                  if (isTRUE(s$show_coverage)) list(ord_row(NULL, NULL, "Coverage", FALSE)))
       shiny::tagList(rows, fixed)
+    } else if (state$mode == "multiomics") {
+      # one order list, two blocks: the reads rows keep the reads order and the
+      # bigWig rows the signal order, both rewritten into their own file vector
+      bams <- files_or_empty(s$bam_files)
+      bws <- files_or_empty(s$bw_files)
+      shiny::tagList(
+        lapply(bams, function(f) ord_row("bam", basename(f), basename(f))),
+        lapply(bws, function(f) ord_row("bw", basename(f), basename(f))))
     } else if (state$mode == "bigwig") {
       bws <- files_or_empty(s$bw_files)
       meta <- bw_pill_meta(s, bws)
@@ -1400,6 +1471,28 @@ server <- function(input, output, session) {
         mod_prob_color = pick("mod_prob_color", s$mod_prob_color %||% ""),
         mod_prob_alpha = num("mod_prob_alpha", s$mod_prob_alpha %||% NA_real_),
         mod_prob_label = pick("mod_prob_label", s$mod_prob_label %||% ""))
+    } else if (mode == "multiomics") {
+      bam_raw <- split_csv(pick("bam_files", paste(s$bam_files, collapse = ", ")))
+      bw_raw <- split_csv(pick("bw_files", paste(s$bw_files, collapse = ", ")))
+      list(region = reg,
+        bam_files = apply_track_off(bam_raw, s$bam_off),
+        bw_files = apply_track_off(bw_raw, s$bw_off),
+        gtf_file = annot_gtf("gtf_file"),
+        genome = genome_sel,
+        annot_mode = annot_mode,
+        cytoband_file = s$cytoband_file %||% "",
+        chr_axis = s$chr_axis %||% "default",
+        x_axis = pick("mx_xaxis", s$x_axis %||% d$x_axis),
+        bw_height_ratio = num("mx_h_ratio", s$bw_height_ratio %||% d$bw_height_ratio),
+        raster_reads = isTRUE(pick("mx_raster", isTRUE(s$raster_reads))),
+        theme = pick("mx_theme", s$theme %||% d$theme),
+        mods = mods_of("mx_mods", s$mods %||% d$mods),
+        rna_mode = isTRUE(pick("mx_rna", isTRUE(s$rna_mode))),
+        meth_thresh = num("mx_meth_thresh", s$meth_thresh %||% d$meth_thresh),
+        can_thresh = num("mx_can_thresh", s$can_thresh %||% d$can_thresh),
+        min_mapq = num("mx_min_mapq", s$min_mapq %||% d$min_mapq),
+        ct_files = pick("mx_ct_files", s$ct_files %||% ""),
+        color_preset = s$color_preset %||% d$color_preset)
     } else if (mode == "bigwig") {
       bw_raw <- split_csv(pick("bw_files", paste(s$bw_files, collapse = ", ")))
       bw_eff <- apply_track_off(bw_raw, s$bw_off)
@@ -1726,6 +1819,20 @@ server <- function(input, output, session) {
       shiny::updateTextInput(session, "mod_prob_label", value = "")
       shiny::updateSelectInput(session, "theme", selected = d$theme)
       shiny::updateSelectInput(session, "color_preset", selected = d$color_preset)
+    } else if (prev_mode == "multiomics") {
+      shiny::updateTextInput(session, "bam_files", value = "")
+      shiny::updateTextInput(session, "bw_files", value = "")
+      shiny::updateTextInput(session, "gtf_file", value = d$gtf_file)
+      shiny::updateRadioButtons(session, "annot_mode", selected = d$annot_mode)
+      shiny::updateTextInput(session, "mx_mods", value = d$mods)
+      shiny::updateCheckboxInput(session, "mx_rna", value = FALSE)
+      shiny::updateNumericInput(session, "mx_meth_thresh", value = d$meth_thresh)
+      shiny::updateNumericInput(session, "mx_can_thresh", value = d$can_thresh)
+      shiny::updateNumericInput(session, "mx_min_mapq", value = d$min_mapq)
+      shiny::updateCheckboxInput(session, "mx_raster", value = FALSE)
+      shiny::updateSelectInput(session, "mx_xaxis", selected = d$x_axis)
+      shiny::updateNumericInput(session, "mx_h_ratio", value = d$bw_height_ratio)
+      shiny::updateSelectInput(session, "mx_theme", selected = d$theme)
     } else if (prev_mode == "bigwig") {
       shiny::updateTextInput(session, "bw_files", value = paste(d$bw_files, collapse = ", "))
       shiny::updateTextInput(session, "bw_gtf", value = d$gtf_file)
@@ -1935,7 +2042,8 @@ server <- function(input, output, session) {
       return(shiny::div(class = "log-empty", "Run once to populate the summary."))
     }
     file_paths <- switch(state$mode,
-      locus   = c(bam_files = "bam_files", gtf = "gtf_file"),
+      locus      = c(bam_files = "bam_files", gtf = "gtf_file"),
+      multiomics = c(bam = "bam_files", bigwig = "bw_files", gtf = "gtf_file"),
       bigwig  = c(bigwig = "bw_files", gtf = "gtf_file", bed = "bed_files",
                   links = "link_files", matrix = "ht_matrix"),
       qc      = c(bam = "qc_bam"),
@@ -1964,7 +2072,7 @@ server <- function(input, output, session) {
         shiny::tags$td(paste0(st$kind %||% "-", (st$msg %||% ""),
           if (!is.null(st$elapsed) && st$elapsed > 0)
             paste0(" (", sprintf("%.2f", st$elapsed / 1000), "s)") else ""))))
-    if (state$mode == "locus") {
+    if (state$mode %in% c("locus", "multiomics")) {
       meta_rows <- c(meta_rows, list(
         shiny::tags$tr(shiny::tags$th("mods"), shiny::tags$td(cfg$mods %||% "-")),
         shiny::tags$tr(shiny::tags$th("thresholds"),
@@ -2055,6 +2163,7 @@ server <- function(input, output, session) {
       shiny::p("Loads the built-in default configuration for a mode (uses the repo's test fixtures when present; otherwise fields start empty for you to fill)."),
       footer = shiny::tagList(
         shiny::actionButton("btn_ex_locus", "Genome Viewer", class = "nav-ghost"),
+        shiny::actionButton("btn_ex_multiomics", "MultiOmics", class = "nav-ghost"),
         shiny::actionButton("btn_ex_bigwig", "BigWig", class = "nav-ghost"),
         shiny::actionButton("btn_ex_qc", "QC", class = "nav-ghost"),
         shiny::actionButton("btn_ex_enrich", "Analysis", class = "nav-ghost"),
@@ -2075,6 +2184,7 @@ server <- function(input, output, session) {
     state$bump <- state$bump + 1L
   }
   shiny::observeEvent(input$btn_ex_locus,   ignoreNULL = TRUE, ex_load("locus"))
+  shiny::observeEvent(input$btn_ex_multiomics, ignoreNULL = TRUE, ex_load("multiomics"))
   shiny::observeEvent(input$btn_ex_bigwig,  ignoreNULL = TRUE, ex_load("bigwig"))
   shiny::observeEvent(input$btn_ex_qc,      ignoreNULL = TRUE, ex_load("qc"))
   shiny::observeEvent(input$btn_ex_enrich,  ignoreNULL = TRUE, ex_load("enrich"))

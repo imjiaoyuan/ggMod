@@ -27,7 +27,7 @@ Requirements: `shiny`, `DT` (both already installed alongside the package).
 ## Layout
 
 ```
-[ GGMOD | Genome Viewer | BigWig | Circos | QC | Analysis |  Help Examples Session Settings | Export png ]
+[ GGMOD | Genome Viewer | MultiOmics | BigWig | Circos | QC | Analysis |  Help Examples Session Settings | Export png ]
 [ View by (R)Region ( )Gene  [chr19:56,172,382-56,187,168] hg38  |< < > >| (+)(-) [50 kb]  Gene [..] Up/Dn [Go] Reset ]
 +----------------+----------------------------------------------------+--------------------------+
 | DATA & TRACKS  |  region · span · mode badge                        | TRACK INSPECTOR          |
@@ -39,7 +39,9 @@ Requirements: `shiny`, `DT` (both already installed alongside the package).
 +----------------+----------------------------------------------------+--------------------------+
 ```
 
-- **Nav tabs** = modes: Genome Viewer (`plot_locus`), BigWig (`plot_bigwig`),
+- **Nav tabs** = modes: Genome Viewer (`plot_locus`), MultiOmics
+  (`plot_multiomics` — the integrated browser figure: the bigWig block stacked
+  on the locus block over one window), BigWig (`plot_bigwig`),
   Circos (`plot_circos_bigwig`), QC (`read_mod_bam` + QC composites),
   Analysis (`annotate_regions` → enrichment → optional AI report). The old
   Multi-region (segmeth) tab was dropped — use `Rscript ggMod.R segmeth` for
@@ -50,8 +52,10 @@ Requirements: `shiny`, `DT` (both already installed alongside the package).
 - **Toolbar**: `View by Gene` resolves a gene symbol through the configured
   GTF (`query_gene_coords`) and jumps ±kb; the span dropdown recentres the
   window; Go (or Ctrl+Enter) executes.
-- **Track Inspector**: all per-mode settings in four tabs (Data / Scale /
-  Appearance / Labels) with browser file-upload pairs on every path field.
+- **Track Inspector**: all per-mode settings in tabs (Data / Layout / Reads
+  block / …). Uploads live in the LEFT panel only — every data group carries its
+  own file picker, so a file is added where its track appears and the inspector
+  stays a settings surface.
 - **Figure Settings** apply to the exported file (width/height/DPI/background);
   format sits next to the Export button (png/pdf/svg).
 - **Console**: lives inside the center column, under the canvas (canvas
