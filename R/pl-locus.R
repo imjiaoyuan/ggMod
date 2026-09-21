@@ -2878,13 +2878,25 @@ panel_smooth <- function(smooth_data, sample_order, labels, colors,
       for (ft in f_ticks) {
         fy_pos <- yb + (ft - ymin) / (smax - ymin) * smoothed_h
         fy_pos <- pmin(yt, pmax(yb, fy_pos))
-        L[[length(L) + 1]] <- ggplot2::geom_hline(yintercept = fy_pos, color = "#EEEEEE", linewidth = 0.15)
+        # Bounded to the frame instead of a panel-wide geom_hline: the panel is
+        # wider than the frame (the left gutter is drawn inside it), so a hline
+        # ran out past the frame and struck through the ladder labels
+        # (gxh 26-9-14).
+        L[[length(L) + 1]] <- ggplot2::annotate("segment",
+          x = fx1, xend = fx2, y = fy_pos, yend = fy_pos,
+          color = "#EEEEEE", linewidth = 0.15)
         L[[length(L) + 1]] <- ggplot2::annotate("segment",
           x = locus_gutter_x(gutter[["tick"]], frame_xlim, r_start, r_end),
           xend = locus_gutter_x(0, frame_xlim, r_start, r_end),
           y = fy_pos, yend = fy_pos, color = "#666666", linewidth = 0.25)
+        # The band boundary is shared with the neighbouring band, which prints
+        # its own edge label on it, so two numbers landed on top of each other
+        # (the raw-probability band's 0.00 under this band's 1.00). Nudge the
+        # top label half a text line into its own band instead of sitting it on
+        # the boundary (gxh 26-9-14).
+        label_y <- if (ft >= max(f_ticks) - 1e-9) fy_pos - 0.045 else fy_pos
         L[[length(L) + 1]] <- ggplot2::annotate("text",
-          x = locus_gutter_x(gutter[["text"]], frame_xlim, r_start, r_end), y = fy_pos,
+          x = locus_gutter_x(gutter[["text"]], frame_xlim, r_start, r_end), y = label_y,
           label = sprintf("%.2f", ft), hjust = 1, size = 2.2, color = "#333333")
       }
       if (multi_mod) {
@@ -2990,20 +3002,27 @@ panel_raw_prob <- function(meth_data, r_start, r_end, yb, yt,
   # 0-1 onto the yb-yt band, so the line at p sits at yb + p * (yt - yb).
   # Ticks + small numeric labels (outside the panel, in the left margin) make
   # the band readable as an axis rather than bare gridlines.
-  # 0.25 steps: with only 0/0.5/1 the band read as mostly empty next to the
-  # 0.05-stepped ladder the reference plots use
-  p_ticks <- seq(0, 1, 0.25)
+  p_ticks <- c(0, 0.5, 1)
   for (p in p_ticks) {
-    L[[length(L) + 1]] <- ggplot2::geom_hline(
-      yintercept = yb + p * (yt - yb),
+    L[[length(L) + 1]] <- ggplot2::annotate("segment",
+      x = frame_xlim[1] %||% r_start, xend = frame_xlim[2] %||% r_end,
+      y = yb + p * (yt - yb), yend = yb + p * (yt - yb),
       color = if (p == 0) "#BBBBBB" else "#EEEEEE", linewidth = 0.15)
     L[[length(L) + 1]] <- ggplot2::annotate("segment",
       x = locus_gutter_x(gutter[["tick"]], frame_xlim, r_start, r_end),
           xend = locus_gutter_x(0, frame_xlim, r_start, r_end),
       y = yb + p * (yt - yb), yend = yb + p * (yt - yb),
       color = "#666666", linewidth = 0.25)
+    # Edge labels are nudged half a text line into the band so they do not sit
+    # on the shared boundary line: 0.00 under the smoothed band's 1.00, 1.00
+    # against the link fan's frame above. Symmetric top and bottom, or the band
+    # reads lopsided (gxh 26-9-14).
+    label_y <- yb + p * (yt - yb)
+    if (p <= 1e-9) label_y <- yb + 0.045
+    if (p >= 1 - 1e-9) label_y <- yt - 0.045
     L[[length(L) + 1]] <- ggplot2::annotate("text",
-      x = locus_gutter_x(gutter[["text"]], frame_xlim, r_start, r_end), y = yb + p * (yt - yb),
+      x = locus_gutter_x(gutter[["text"]], frame_xlim, r_start, r_end),
+      y = label_y,
       label = sprintf("%.2f", p), hjust = 1, size = 2.2, color = "#333333")
   }
 
@@ -3207,8 +3226,9 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
                                cov_ticks <= cov_top + 1e-9])
   cov_tick_y <- pmin(yt, pmax(yb, yb + ((cov_ticks - cov_min) / cov_range) * coverage_h))
   for (ty in cov_tick_y) {
-    L[[length(L) + 1]] <- ggplot2::geom_hline(
-      yintercept = ty, color = "#EEEEEE", linewidth = 0.15)
+    L[[length(L) + 1]] <- ggplot2::annotate("segment",
+      x = frame_xlim[1] %||% r_start, xend = frame_xlim[2] %||% r_end,
+      y = ty, yend = ty, color = "#EEEEEE", linewidth = 0.15)
   }
 
   if ("sample" %in% names(cov_data) &&
