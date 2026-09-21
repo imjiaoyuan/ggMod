@@ -91,17 +91,24 @@ SEXP C_smooth_np_cpp(SEXP x_, SEXP window_len_, SEXP window_) {
     int valid_end   = data_end >= n ? n - 1 : data_end;
 
     if (valid_start > valid_end) {
-      out[i] = 0.0;
+      out[i] = NA_REAL;
       continue;
     }
 
     int w_start = valid_start - data_start;
     double w_sum = 0.0, weighted_sum = 0.0;
     for (int j = valid_start, wj = w_start; j <= valid_end; j++, wj++) {
+      // Window centres with no calls (slide_window() returns NA there) carry no
+      // information: dropping them and renormalising the weights keeps the
+      // curve where the neighbouring sites do have data. Letting NA feed the
+      // sum blanked every centre within half a window of one gap - with the
+      // auto window (tens of sites) that erased whole kilobases and left a
+      // handful of points that geom_line then joined with straight lines.
+      if (ISNAN(x[j])) continue;
       w_sum += w.data[wj];
       weighted_sum += x[j] * w.data[wj];
     }
-    out[i] = weighted_sum / w_sum;
+    out[i] = w_sum > 0.0 ? weighted_sum / w_sum : NA_REAL;
   }
 
   dv_free(&w);
