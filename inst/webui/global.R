@@ -581,6 +581,14 @@ csv_or_null <- function(x) {
   if (length(v)) v else NULL
 }
 
+# Numeric/string config fields are NA/"" when the user left them blank, but
+# plot_locus reads NULL as "argument not supplied".
+num_or_null <- function(x) if (length(x) == 1L && is.finite(x)) as.numeric(x) else NULL
+str_or_null <- function(x) {
+  x <- trimws(x %||% "")
+  if (nzchar(x)) x else NULL
+}
+
 # Path fields hold either a comma string (typed/default) or a character vector
 # (browser uploads write vectors into state) — normalize both to a vector.
 paths_of <- function(x) {
@@ -986,6 +994,11 @@ run_locus <- function(s, cache) {
         exon_filter = isTRUE(s$exon_filter),
         show_mod_link = isTRUE(s$show_link),
         show_coverage = isTRUE(s$show_coverage),
+        show_mod_prob = isTRUE(s$show_mod_prob),
+        mod_prob_label = str_or_null(s$mod_prob_label),
+        mod_prob_size = num_or_null(s$mod_prob_size),
+        mod_prob_color = csv_or_null(s$mod_prob_color),
+        mod_prob_alpha = num_or_null(s$mod_prob_alpha),
         coverage_bams = if (isTRUE(s$show_coverage)) bams else NULL,
         ref_fasta = ref_fa, motif = motif_s, motif_size = motif_n,
         bam_colors = resolve_sample_colors(s)
@@ -1018,6 +1031,11 @@ run_locus <- function(s, cache) {
         exon_filter = isTRUE(s$exon_filter),
         show_mod_link = isTRUE(s$show_link),
         show_coverage = isTRUE(s$show_coverage),
+        show_mod_prob = isTRUE(s$show_mod_prob),
+        mod_prob_label = str_or_null(s$mod_prob_label),
+        mod_prob_size = num_or_null(s$mod_prob_size),
+        mod_prob_color = csv_or_null(s$mod_prob_color),
+        mod_prob_alpha = num_or_null(s$mod_prob_alpha),
         coverage_bams = if (isTRUE(s$show_coverage)) bams else NULL,
         ref_fasta = ref_fa, motif = motif_s, motif_size = motif_n,
         min_mapq = s$min_mapq,
@@ -1419,6 +1437,16 @@ build_locus_code <- function(s) {
     if (isTRUE(s$show_ambiguous)) "show_ambiguous = TRUE",
     if (!isTRUE(s$exon_filter)) "exon_filter = FALSE",
     if (!isTRUE(s$show_link)) "show_mod_link = FALSE",
+    if (isTRUE(s$show_mod_prob)) "show_mod_prob = TRUE",
+    if (isTRUE(s$show_mod_prob) && length(num_or_null(s$mod_prob_size)))
+      paste0("mod_prob_size = ", s$mod_prob_size),
+    if (isTRUE(s$show_mod_prob) && length(csv_or_null(s$mod_prob_color)))
+      paste0("mod_prob_color = c(",
+             paste(qq(split_csv(s$mod_prob_color)), collapse = ", "), ")"),
+    if (isTRUE(s$show_mod_prob) && length(num_or_null(s$mod_prob_alpha)))
+      paste0("mod_prob_alpha = ", s$mod_prob_alpha),
+    if (isTRUE(s$show_mod_prob) && length(str_or_null(s$mod_prob_label)))
+      paste0("mod_prob_label = ", qq(s$mod_prob_label)),
     if (isTRUE(s$show_coverage)) "show_coverage = TRUE",
     if (!identical(s$color_preset, "default"))
       paste0("bam_colors = ggMod::palette_colors(", qqq(s$color_preset), ", ",
@@ -1621,7 +1649,9 @@ default_state <- function() {
       theme = "classic", color_preset = "default",
       show_gene = TRUE, show_smoothed = TRUE, show_read = TRUE,
       show_canonical = TRUE, show_link = TRUE, show_coverage = FALSE,
-      show_ambiguous = FALSE, exon_filter = TRUE
+      show_ambiguous = FALSE, exon_filter = TRUE,
+      show_mod_prob = FALSE, mod_prob_size = NA_real_, mod_prob_color = "",
+      mod_prob_alpha = NA_real_, mod_prob_label = ""
     ),
     bigwig = list(
       bw_files = "", bw_labels = "", bw_colors = "",

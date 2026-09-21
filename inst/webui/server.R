@@ -278,7 +278,23 @@ build_inspector <- function(mode, s) {
             shiny::tags$span("smooth span (blank = auto)",
               shiny::numericInput("smooth_window_size", NULL,
                 value = s$smooth_window_size %||% d$smooth_window_size,
-                min = 1, step = 50, width = "90px")))
+                min = 1, step = 50, width = "90px"))),
+          shiny::div(class = "dual",
+            shiny::tags$span("prob dot size (blank = 0.6)",
+              shiny::numericInput("mod_prob_size", NULL,
+                value = s$mod_prob_size %||% d$mod_prob_size,
+                min = 0, step = 0.1, width = "90px")),
+            shiny::tags$span("prob dot alpha (blank = map p)",
+              shiny::numericInput("mod_prob_alpha", NULL,
+                value = s$mod_prob_alpha %||% d$mod_prob_alpha,
+                min = 0, max = 1, step = 0.05, width = "90px"))),
+          shiny::div(class = "dual",
+            shiny::tags$span("prob dot colour (blank = blue-white-red)",
+              shiny::textInput("mod_prob_color", NULL,
+                value = s$mod_prob_color %||% "", width = "120px")),
+            shiny::tags$span("prob label (blank = LLR/Prob)",
+              shiny::textInput("mod_prob_label", NULL,
+                value = s$mod_prob_label %||% "", width = "120px"))),
         ),
         fieldset("MOTIF FILTER (optional)",
           inp_label("Reference FASTA (indexed; with motif)"),
@@ -1021,14 +1037,15 @@ server <- function(input, output, session) {
         trk_group("Annotation", length(files_or_empty(s$gtf_file)),
           list(file_info(s$gtf_file,
                          "Using the built-in annotation \u2014 upload a custom GTF"))),
-        trk_group("Tracks", 6,
+        trk_group("Tracks", 7,
           list(
             trk_row("trk_reads", "Reads (per-read dots)", s$show_read),
             trk_row("trk_smooth", "Smoothed methylation", s$show_smoothed),
             trk_row("trk_genes", "Genes (GTF)", s$show_gene),
             trk_row("trk_canonical", "Canonical contexts", s$show_canonical),
             trk_row("trk_cov", "Coverage", s$show_coverage),
-            trk_row("trk_link", "Modification links", s$show_link))))
+            trk_row("trk_link", "Modification links", s$show_link),
+            trk_row("trk_mod_prob", "Probability panel", s$show_mod_prob))))
     } else if (state$mode == "bigwig") {
       bws <- files_or_empty(s$bw_files)
       off <- s$bw_off %||% character(0)
@@ -1126,6 +1143,7 @@ server <- function(input, output, session) {
   bind_toggle("trk_canonical", "show_canonical", "locus")
   bind_toggle("trk_cov", "show_coverage", "locus")
   bind_toggle("trk_link", "show_link", "locus")
+  bind_toggle("trk_mod_prob", "show_mod_prob", "locus")
   bind_toggle("trk_genes", "show_gene_track", "bigwig")
   bind_toggle("trk_heatmap", "heatmap", "bigwig")
 
@@ -1376,7 +1394,12 @@ server <- function(input, output, session) {
         show_read = isTRUE(s$show_read), show_canonical = isTRUE(s$show_canonical),
         show_ambiguous = isTRUE(pick("show_ambiguous", isTRUE(s$show_ambiguous))),
         exon_filter = isTRUE(pick("exon_filter", isTRUE(s$exon_filter))),
-        show_link = isTRUE(s$show_link), show_coverage = isTRUE(s$show_coverage))
+        show_link = isTRUE(s$show_link), show_coverage = isTRUE(s$show_coverage),
+        show_mod_prob = isTRUE(s$show_mod_prob),
+        mod_prob_size = num("mod_prob_size", s$mod_prob_size %||% NA_real_),
+        mod_prob_color = pick("mod_prob_color", s$mod_prob_color %||% ""),
+        mod_prob_alpha = num("mod_prob_alpha", s$mod_prob_alpha %||% NA_real_),
+        mod_prob_label = pick("mod_prob_label", s$mod_prob_label %||% ""))
     } else if (mode == "bigwig") {
       bw_raw <- split_csv(pick("bw_files", paste(s$bw_files, collapse = ", ")))
       bw_eff <- apply_track_off(bw_raw, s$bw_off)
@@ -1697,6 +1720,10 @@ server <- function(input, output, session) {
       shiny::updateNumericInput(session, "motif_size", value = NA)
       shiny::updateSelectInput(session, "smooth_func", selected = d$smooth_func)
       shiny::updateNumericInput(session, "smooth_window_size", value = d$smooth_window_size)
+      shiny::updateNumericInput(session, "mod_prob_size", value = d$mod_prob_size)
+      shiny::updateNumericInput(session, "mod_prob_alpha", value = d$mod_prob_alpha)
+      shiny::updateTextInput(session, "mod_prob_color", value = "")
+      shiny::updateTextInput(session, "mod_prob_label", value = "")
       shiny::updateSelectInput(session, "theme", selected = d$theme)
       shiny::updateSelectInput(session, "color_preset", selected = d$color_preset)
     } else if (prev_mode == "bigwig") {
