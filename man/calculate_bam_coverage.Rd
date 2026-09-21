@@ -27,11 +27,14 @@ calculate_bam_coverage(
 the number of unique positions).}
 
 \item{log}{Logical; if TRUE, log2-transform coverage (default: FALSE).}
+
+\item{positions}{Positions to report the read depth at instead of the binned
+profile (`NULL` bins the region). The coverage panel uses them so the track
+sits on the sites the methylation curve is drawn on.}
 }
 \value{
-A data.frame with columns \code{pos} (bin midpoint) and
-  \code{count} (number of reads starting in the bin), or NULL if
-  no reads found.
+A data.frame with columns \code{pos} and \code{count} (reads whose
+  span covers the bin or position), or NULL if no reads found.
 }
 \description{
 Bins aligned read start positions to produce a coverage profile.
