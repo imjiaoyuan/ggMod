@@ -136,7 +136,7 @@ export(plot_bigwig)
 export(plot_bigwig_grid)
 
 # Integrated browser (bigwig tracks + per-read locus)
-export(plot_browser)
+export(plot_multiomics)
 
 # BED track and link visualization
 export(plot_bed)

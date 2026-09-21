@@ -78,7 +78,7 @@ Collate:
     pl-track-read.R
     pl-track-smooth.R
     pl-raster.R
-    pl-browser.R
+    pl-multiomics.R
     RcppExports.R
     cli.R
 Config/roxygen2/version: 8.1.0

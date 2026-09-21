@@ -2577,9 +2577,9 @@ run_annotation_cli <- function(parsed) {
   }
 }
 
-# --- Browser mode (integrated bigwig + locus) -----------------------------
+# --- MultiOmics mode (integrated bigwig + locus) -------------------------- #
 
-browser_specs <- function() {
+multiomics_specs <- function() {
   own <- list(
     flag_spec("--bw", "bw_files", "str_list", NULL,
       "BigWig files (comma-separated)", category = "Input"
@@ -2612,7 +2612,7 @@ browser_specs <- function() {
       validate = c(72, 1200), category = "Basic"
     )
   )
-  # bigwig flags minus what the browser owns / what clashes with locus
+  # bigwig flags minus what the multiomics layout owns / what clashes with locus
   bw_skip <- c("bw_files", "region", "gtf_file", "gene", "upstream",
     "downstream", "gene_show", "output", "svg_output", "theme",
     "chr_axis", "cytoband_file", "chr_ticklabels_pos")
@@ -2620,21 +2620,21 @@ browser_specs <- function() {
   c(own, locus_specs(), bw)
 }
 
-print_browser_help <- function() {
+print_multiomics_help <- function() {
   format_help_from_specs(
-    title = "ggMod browser -- integrated bigwig + read-methylation browser",
-    usage = paste("Rscript ggMod.R browser [--bams bam1,bam2] [--bw bw1,bw2]",
+    title = "ggMod multiomics -- integrated bigwig + read-methylation browser",
+    usage = paste("Rscript ggMod.R multiomics [--bams bam1,bam2] [--bw bw1,bw2]",
                   "chr19:56150000-56200000 [options]"),
-    specs = browser_specs(),
+    specs = multiomics_specs(),
     footer = paste0("Examples:\n",
-      "  Rscript ggMod.R browser --bams s.bam --bw t.bw chr19:56150000-56200000 --raster-reads\n",
+      "  Rscript ggMod.R multiomics --bams s.bam --bw t.bw chr19:56150000-56200000 --raster-reads\n",
       "  Fixed track order: ideogram, genes, bigwig, bed/link/motif,\n",
       "  reads, mod-links, raw, smooth, coverage")
   )
 }
 
-parse_browser_args <- function(args) {
-  opt <- parse_flag_args(args, browser_specs(), start_idx = 1L)
+parse_multiomics_args <- function(args) {
+  opt <- parse_flag_args(args, multiomics_specs(), start_idx = 1L)
   # Positional region fallback (chr:start-end among the non-flag args)
   if (is.null(opt$region) || is.na(opt$region) || !nzchar(opt$region)) {
     cand <- args[grepl("^[A-Za-z0-9_.]+:[0-9,]+-[0-9,]+$", args)]
@@ -2651,7 +2651,7 @@ parse_browser_args <- function(args) {
     stop("No input: pass --bams (reads block) and/or --bw (signal block)")
   }
   output <- resolve_output_path(opt$output, opt$svg_output,
-                                default_stem = "ggmod_browser")
+                                default_stem = "ggmod_multiomics")
   opt$output <- NULL
   opt$svg_output <- NULL
   # --mod-colors NAME=HEX pairs -> named vector (same as the locus mode)
@@ -2697,14 +2697,14 @@ parse_browser_args <- function(args) {
 #' @return Invisibly returns NULL. Output is written to files.
 #' @export
 ggMod_cli <- function(args = commandArgs(trailingOnly = TRUE)) {
-  SUBCOMMANDS <- c("segmeth", "wgmeth", "bigwig", "browser",
+  SUBCOMMANDS <- c("segmeth", "wgmeth", "bigwig", "multiomics",
                    "annotate", "enrich", "metagene", "annotation")
 
   HELP_FUNS <- list(
     segmeth    = print_segmeth_help,
     wgmeth     = print_wgmeth_help,
     bigwig     = print_bigwig_help,
-    browser    = print_browser_help,
+    multiomics = print_multiomics_help,
     annotate   = print_annotate_help,
     enrich     = print_enrich_help,
     metagene   = print_metagene_help,
@@ -2757,15 +2757,15 @@ ggMod_cli <- function(args = commandArgs(trailingOnly = TRUE)) {
     p <- do.call(plot_bigwig, parsed)
     save_plot(p, output)
 
-  } else if (subcommand == "browser") {
-    parsed <- parse_browser_args(args)
+  } else if (subcommand == "multiomics") {
+    parsed <- parse_multiomics_args(args)
     output <- parsed$output
     bigwig_args <- parsed$bigwig_args
     locus_args <- parsed$locus_args
     parsed$output <- NULL
     parsed$bigwig_args <- NULL
     parsed$locus_args <- NULL
-    p <- do.call(plot_browser, c(parsed,
+    p <- do.call(plot_multiomics, c(parsed,
       list(bigwig_args = bigwig_args, locus_args = locus_args)))
     save_plot(p, output)
 

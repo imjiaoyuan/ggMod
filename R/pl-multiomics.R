@@ -69,7 +69,7 @@
 #'   save with \code{\link{save_plot}()}.
 #' @seealso [plot_bigwig()], [plot_locus()], [plot_bigwig_grid()]
 #' @export
-plot_browser <- function(
+plot_multiomics <- function(
     region,
     bam_files = NULL,
     bw_files = NULL,
@@ -96,19 +96,24 @@ plot_browser <- function(
     region <- sprintf("%s:%s-%s", region[1], region[2], region[3])
   }
   if (!is.character(region) || length(region) != 1L || is.na(region)) {
-    stop("plot_browser() needs one shared window: region = \"chr:start-end\".")
+    stop("plot_multiomics() needs one shared window: region = \"chr:start-end\".")
   }
   parsed <- parse_interval(region)
   if (is.null(parsed) || is.null(parsed$chrom)) {
     stop("Invalid region format. Use: chr:start-end")
   }
 
-  if (is.null(bw_files) && is.null(bam_files) &&
-      !any(c("bam_files", "ctbam_files", "modcalls_dir", "extract_files",
-             "bedmethyl_files") %in% names(locus_args)) &&
-      !any(c("bam_files", "ctbam_files", "modcalls_dir", "extract_files",
-             "bedmethyl_files") %in% names(list(...)))) {
-    stop("plot_browser() needs data: pass bw_files (signal block), bam_files ",
+  # A reads block exists only when a reads source is actually named: locus_args
+  # carrying styling alone (a signal-only MultiOmics figure) must not force an
+  # empty reads panel, nor trip the "needs data" check below.
+  reads_src <- c("bam_files", "ctbam_files", "modcalls_dir", "extract_files",
+                 "bedmethyl_files")
+  has_bw <- length(bw_files) > 0 && any(nzchar(bw_files))
+  has_reads <- length(bam_files[nzchar(bam_files)]) > 0 ||
+    any(reads_src %in% c(names(locus_args), names(list(...))))
+
+  if (!has_bw && !has_reads) {
+    stop("plot_multiomics() needs data: pass bw_files (signal block), bam_files ",
          "(reads block) or a reads source inside locus_args.")
   }
 
@@ -145,7 +150,7 @@ plot_browser <- function(
 
   # -- Lower block: reads -> mod-link -> raw -> smooth -> coverage ---------
   dots <- list(...)
-  p_loc <- if (!is.null(bam_files) || length(locus_args) > 0 || length(dots) > 0) {
+  p_loc <- if (has_reads) {
     args <- list(
       bam_files = bam_files,
       region = region,
@@ -228,7 +233,7 @@ plot_browser <- function(
 #'
 #' Opens a throwaway pdf device, builds the grob and reports how much space
 #' the plot reserves left/right of, above/below its panel — margins plus any
-#' axis/label strips. Used by [plot_browser()] to equalise the flanks of the
+#' axis/label strips. Used by [plot_multiomics()] to equalise the flanks of the
 #' two stacked blocks.
 #' @param p A ggplot or patchwork object.
 #' @return Named list of insets in points, or NULL if measurement fails.

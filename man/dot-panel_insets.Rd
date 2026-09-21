@@ -15,7 +15,7 @@ Named list of insets in points, or NULL if measurement fails.
 \description{
 Opens a throwaway pdf device, builds the grob and reports how much space
 the plot reserves left/right of, above/below its panel — margins plus any
-axis/label strips. Used by [plot_browser()] to equalise the flanks of the
+axis/label strips. Used by [plot_multiomics()] to equalise the flanks of the
 two stacked blocks.
 }
 \keyword{internal}

@@ -11,7 +11,7 @@ ggMod has **8 modes**, run via `Rscript ggMod.R [subcommand] [options]`:
 | Annotate | `Rscript ggMod.R annotate <regions> --gtf GTF` | `annotate_regions()` |
 | Enrich | `Rscript ggMod.R enrich <regions|annotated> [options]` | `enrich_features()` + friends |
 | Metagene | `Rscript ggMod.R metagene <modcalls_dirs>` | `plot_metagene_heatmap()` |
-| Browser | `Rscript ggMod.R browser --bams B --bw W <region>` | `plot_browser()` |
+| MultiOmics | `Rscript ggMod.R multiomics --bams B --bw W <region>` | `plot_multiomics()` |
 
 Run `Rscript ggMod.R --help` or `Rscript ggMod.R <subcommand> --help` for the exhaustive flag list (locus alone has ~100 flags; the tables below cover the commonly used ones). Unrecognised flags and out-of-range values raise an error, not a silent skip.
 
@@ -506,16 +506,16 @@ Rscript ggMod.R bigwig H3K4me3.bw chr1:1000000-2000000 --bw-ht --bw-ht-high '#E4
 
 ---
 
-## 4b. Browser mode (integrated bigwig + locus)
+## 4b. MultiOmics mode (integrated bigwig + locus)
 
-`plot_browser()`: one shared window, fixed top-to-bottom track order — chromosome ideogram, gene
+`plot_multiomics()`: one shared window, fixed top-to-bottom track order — chromosome ideogram, gene
 models, bigWig signal, BED/link/motif, then the locus read panels (reads, mod-links, raw
 probability, smoothed frequency, coverage). Assembles a `plot_bigwig()` block and a
 `plot_locus()` block; reads styling/threshold flags go to the locus block, `--bw-*` signal flags
 to the bigWig block.
 
 ```bash
-Rscript ggMod.R browser --bams s1.bam,s2.bam --bw t1.bw,t2.bw \
+Rscript ggMod.R multiomics --bams s1.bam,s2.bam --bw t1.bw,t2.bw \
   --gtf annot.gtf --cytoband cytoBand.txt.gz chr19:56150000-56200000 --raster-reads
 ```
 
