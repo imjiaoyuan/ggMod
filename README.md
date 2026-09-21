@@ -1057,7 +1057,7 @@ gone (26-9-10), and the sample legend under the figure carries the names.
 | Argument | Default | Meaning / implementation |
 |---|---|---|
 | `show_mod_link` | `TRUE` | Mod-space link panel (diagonals from reads to smooth) |
-| `show_mod_prob` | `FALSE` | Raw probability panel: one dot per call (height = ML probability, alpha tracks it) over labelled 0/0.25/0.5/0.75/1 axis ticks; dot colour rides a diverging blue (0) → red (1) ramp so the value reads from colour too (`raw_color` on `panel_raw_prob()` reverts to a flat colour) |
+| `show_mod_prob` | `FALSE` | Raw probability panel: one dot per call (height = ML probability, alpha tracks it) over labelled 0/0.5/1 axis ticks; dot colour rides a diverging blue (0) → red (1) ramp so the value reads from colour too (`raw_color` on `panel_raw_prob()` reverts to a flat colour) |
 | `mod_prob_label` | `NULL` | Raw panel y-label (`NULL` = `"LLR/Prob"`) |
 | `mod_prob_size` | `NULL` | Dot size in the probability panel (`NULL` = 0.6) |
 | `mod_prob_color` | `NULL` | Dot colour: one flat colour, or a ramp for length >= 2 (`c("blue", "white", "red")` maps probability 0 → 1 across it). `NULL` keeps the built-in diverging blue (0) → red (1) ramp |

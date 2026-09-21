@@ -207,7 +207,7 @@
 #'
 #' @param show_mod_prob Show the raw probability panel: one dot per mod call
 #'   (dot height = the call's ML probability) over faint reference lines at
-#'   0/0.25/0.5/0.75/1 — a per-call view of the same data the dual thresholds
+#'   0/0.5/1 — a per-call view of the same data the dual thresholds
 #'   classify. Dots sit on a diverging blue (0) to red (1) ramp by default, so
 #'   the colour reads as the value. `mod_prob_color` sets the ramp (or one flat
 #'   colour), `mod_prob_size` the dot size and `mod_prob_alpha` the dot
@@ -2629,6 +2629,15 @@ plot_locus <- function(
 
   # Color legend — not shown (locus plot uses per-sample labels in reads panel)
 
+  # The region label heads the TRACKS, not the scale ladder. The left gutter
+  # (ladder labels, panel names) is drawn as data layers LEFT of the frame, so
+  # a default hjust = 0 title starts at the gutter's edge and reads as one more
+  # scale label; the frame — and with it the ideogram strip's chromosome bar —
+  # starts a fixed share into the panel, and hjust is measured in panel widths.
+  x_rng <- ggplot2::ggplot_build(p)$layout$panel_params[[1]]$x.range
+  p <- p + ggplot2::theme(plot.title = ggplot2::element_text(
+    hjust = max(0, (eff_xlim[1] - x_rng[1]) / diff(x_rng))))
+
   # -- Chromosome axis strip (ideogram) on top, patchwork-stacked. Same panel
   # builder as plot_bigwig; the whole-chromosome x-range deliberately differs
   # from the locus window, so a separate patchwork plot (not a layer) is the
@@ -2655,7 +2664,6 @@ plot_locus <- function(
       # rather than re-deriving the gutter share: margin nudging cannot work,
       # because patchwork re-pads the panels to align them and swallows the
       # offset. The strip then maps the chromosome onto the frame sub-interval.
-      x_rng <- ggplot2::ggplot_build(p)$layout$panel_params[[1]]$x.range
       frame_frac <- c(
         max(0, (eff_xlim[1] - x_rng[1]) / diff(x_rng)),
         max(0, (x_rng[2] - eff_xlim[2]) / diff(x_rng)))
@@ -2672,12 +2680,13 @@ plot_locus <- function(
       p_chr <- p_chr + ggplot2::theme(
         plot.margin = ggplot2::margin(t = 4, r = 2, b = 2, l = 2))
       # The strip is sized to hold the Mb labels and a bar tall enough to read
-      # the cytobands (the reviewer asked for double the old slim band); the
-      # locus panels keep their own heights, so the figure only grows by the
-      # strip's extra inch.
+      # the cytobands — the reviewer's double-height band overcorrected (it
+      # dwarfed the tracks) and is scaled back to ~0.6 of it; the locus panels
+      # keep their own heights, so the figure only grows by the strip's extra
+      # inch.
       p <- patchwork::wrap_plots(p_chr, p, ncol = 1,
-                                 heights = c(2.2, 14))
-      plot_h <- plot_h + 1.8
+                                 heights = c(1.35, 14))
+      plot_h <- plot_h + 1.1
     }
   }
 
@@ -2978,7 +2987,7 @@ panel_raw_prob <- function(meth_data, r_start, r_end, yb, yt,
   # 0-1 onto the yb-yt band, so the line at p sits at yb + p * (yt - yb).
   # Ticks + small numeric labels (outside the panel, in the left margin) make
   # the band readable as an axis rather than bare gridlines.
-  p_ticks <- pretty(c(0, 1), n = 4)
+  p_ticks <- c(0, 0.5, 1)
   for (p in p_ticks) {
     L[[length(L) + 1]] <- ggplot2::geom_hline(
       yintercept = yb + p * (yt - yb),

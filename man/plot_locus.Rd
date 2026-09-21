@@ -360,7 +360,7 @@ curve point it describes. With it off the whole figure stays genomic.}
 
 \item{show_mod_prob}{Show the raw probability panel: one dot per mod call
 (dot height = the call's ML probability) over faint reference lines at
-0/0.25/0.5/0.75/1 — a per-call view of the same data the dual thresholds
+0/0.5/1 — a per-call view of the same data the dual thresholds
 classify. Dots sit on a diverging blue (0) to red (1) ramp by default, so
 the colour reads as the value. `mod_prob_color` sets the ramp (or one flat
 colour), `mod_prob_size` the dot size and `mod_prob_alpha` the dot
