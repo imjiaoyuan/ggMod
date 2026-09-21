@@ -45,6 +45,19 @@ jobs:
           r-version: ${{ matrix.r }}
           use-public-rspm: ${{ matrix.os == 'ubuntu-latest' }}
 
+      # CRAN's macOS arm64 binaries have started shipping zstd-compressed (the
+      # extension is still .tgz), which the pak the action installs cannot
+      # unpack: its archive detection knows gzip/zip/bzip2/xz only, so the
+      # dependency install dies with "Cannot extract ... unknown archive type"
+      # on the first such build (knitr and xfun 1.52). Posit Package Manager
+      # rebuilds those versions as gzip, so take the macOS binaries from there —
+      # the repository the Linux jobs are already on.
+      - name: Use Posit Package Manager binaries on macOS
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          echo 'options(repos = c(CRAN = "https://packagemanager.posit.co/cran/latest"))' >> "$HOME/.Rprofile"
+
       - name: Set up R dependencies
         uses: r-lib/actions/setup-r-dependencies@v2
         with:
