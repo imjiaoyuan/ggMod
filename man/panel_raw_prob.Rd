@@ -31,6 +31,13 @@ panel_raw_prob(
 
 \item{yb, yt}{Panel y bounds.}
 
+\item{frame_xlim}{Drawn x limits of the frame; `NULL` = `c(r_start, r_end)`.}
+
+\item{hilites}{List of highlight regions (`start`, `end`, `color`) drawn
+behind the panel.}
+
+\item{highlight_alpha}{Fill transparency for `hilites`.}
+
 \item{mod_prob_label}{Y-axis label text.}
 
 \item{size, color}{Dot size and colour (ramp if length >= 2, else flat) for the

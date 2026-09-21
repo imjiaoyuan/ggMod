@@ -2936,6 +2936,10 @@ panel_smooth <- function(smooth_data, sample_order, labels, colors,
 #'   sits below the mod-link fan); `"pos"` default.
 #' @param r_start,r_end Region bounds.
 #' @param yb,yt Panel y bounds.
+#' @param frame_xlim Drawn x limits of the frame; `NULL` = `c(r_start, r_end)`.
+#' @param hilites List of highlight regions (`start`, `end`, `color`) drawn
+#'   behind the panel.
+#' @param highlight_alpha Fill transparency for `hilites`.
 #' @param mod_prob_label Y-axis label text.
 #' @param no_text If TRUE, suppress label.
 #' @param panel_label_size Panel label text size.
