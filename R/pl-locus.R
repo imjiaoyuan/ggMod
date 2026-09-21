@@ -1993,7 +1993,10 @@ plot_locus <- function(
   ratios[1] <- if (n_gene_rows > 0) min(max(0.6, n_gene_rows * 0.5), 6) else 0
   ratios[2] <- if (show_mod_align) min(max(4, n_read_rows * 0.08), 30) else 0
   ratios[3] <- if (show_mod_link) 0.8 else 0
-  ratios[4] <- if (show_mod_prob) 1.5 else 0
+  # Raw-probability band: the per-read probabilities sit in two clusters
+  # (called ~1.0 / uncalled ~0.2), so a tall band was mostly blank white in the
+  # middle (gxh 26-9-14); 1.0 unit keeps both clusters apart without the gap.
+  ratios[4] <- if (show_mod_prob) 0.8 else 0
   ratios[5] <- if (show_meth_smooth) max(3, n_samples * 0.8) else 0
   ratios[6] <- if (!is.null(coverage_data)) 2 else 0
   # Apply user panel_ratios only when explicitly set and enough values provided
@@ -2208,7 +2211,7 @@ plot_locus <- function(
   }
   name_half_pt <- panel_label_size * 2.8346 / 2   # rotated text, half height
   gutter <- c(
-    tick        = 3.5 * pt2x,                     # tick mark, ends at the frame
+    tick        = 1.75 * pt2x,                    # tick mark, ends at the frame
     text        = 5 * pt2x,                       # ladder label anchor (hjust = 1)
     name        = (5 + 2 + name_half_pt) * pt2x,  # name: clear of the ticks
     name_ladder = (5 + ladder_pt + 2 +
@@ -2987,7 +2990,9 @@ panel_raw_prob <- function(meth_data, r_start, r_end, yb, yt,
   # 0-1 onto the yb-yt band, so the line at p sits at yb + p * (yt - yb).
   # Ticks + small numeric labels (outside the panel, in the left margin) make
   # the band readable as an axis rather than bare gridlines.
-  p_ticks <- c(0, 0.5, 1)
+  # 0.25 steps: with only 0/0.5/1 the band read as mostly empty next to the
+  # 0.05-stepped ladder the reference plots use
+  p_ticks <- seq(0, 1, 0.25)
   for (p in p_ticks) {
     L[[length(L) + 1]] <- ggplot2::geom_hline(
       yintercept = yb + p * (yt - yb),
@@ -4001,7 +4006,7 @@ locus_gutter_x <- function(frac, frame_xlim = NULL, r_start, r_end) {
 # Fallback gutter fractions (shares of the span) for a panel function called
 # directly, outside `plot_locus()`, which cannot know the plot width. These are
 # the pre-26-9-14 constants, i.e. what a 10-in-wide figure used to get.
-.LOCUS_GUTTER_DEFAULT <- c(tick = 0.005, text = 0.008, name = 0.042,
+.LOCUS_GUTTER_DEFAULT <- c(tick = 0.0025, text = 0.008, name = 0.042,
                            name_ladder = 0.042)
 
 
