@@ -1930,17 +1930,24 @@ plot_bigwig <- function(bw_files,
     panels[[1]] <- panels[[1]] + ggplot2::labs(subtitle = region_label)
   }
 
-  # -- Hide x-axis on all but bottom panel --
-  if (length(panels) > 1) {
-    for (i in seq_len(length(panels) - 1)) {
-      panels[[i]] <- panels[[i]] +
-        ggplot2::theme(
-          axis.text.x  = ggplot2::element_blank(),
-          axis.ticks.x = ggplot2::element_blank(),
-          axis.title.x = ggplot2::element_blank(),
-          axis.line.x  = ggplot2::element_blank()
-        )
-    }
+  # -- x-axis ownership --
+  # The signal panel owns the coordinate axis: it is the one carrying the x
+  # scale with the region's breaks/labels (chr/gene/bed/link/motif are
+  # theme_void accessory strips). Blank the axis on every OTHER panel and let
+  # the signal panel's own theme place it per x_axis_pos.
+  # The old loop blanked panels 1..n-1 by INDEX ("hide on all but the bottom
+  # panel"), which blanked the signal panel itself whenever a gene/BED/link/
+  # motif row sat below it — so with a GTF, x_axis_pos = "top" and "bottom"
+  # rendered byte-identically, with no axis at all.
+  i_signal <- which(names(panels) == "signal")
+  for (i in setdiff(seq_along(panels), i_signal)) {
+    panels[[i]] <- panels[[i]] +
+      ggplot2::theme(
+        axis.text.x  = ggplot2::element_blank(),
+        axis.ticks.x = ggplot2::element_blank(),
+        axis.title.x = ggplot2::element_blank(),
+        axis.line.x  = ggplot2::element_blank()
+      )
   }
 
   # -- Final assembly --

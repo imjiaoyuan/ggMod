@@ -157,7 +157,12 @@ plot_multiomics <- function(
       gtf_file = gtf_file,
       # the ideogram already sits on the bigWig block
       chr_axis = "default",
-      x_axis_pos = if (x_axis == "bottom") "bottom" else "top",
+      # The axis belongs to the block it is drawn beside: the bigWig block owns
+      # the top of the figure, the locus block the bottom. The other block is
+      # told to draw none (plot_locus(x_axis_pos = "none")), or the coordinates
+      # render twice — x_axis = "top" used to print "chr19 (kb)" above the
+      # Genes panel as well as the bigWig block's own top axis.
+      x_axis_pos = if (x_axis == "bottom") "bottom" else "none",
       theme = theme,
       width = fig_width,
       raster_reads = raster_reads,
@@ -181,19 +186,8 @@ plot_multiomics <- function(
   } else {
     # One region label: the bigWig block's subtitle (top of figure) wins; the
     # locus title would repeat the coordinates mid-figure.
+    # The axis itself is settled above, by the x_axis_pos each block is given.
     p_loc <- p_loc + ggplot2::theme(plot.title = ggplot2::element_blank())
-    # The locus block owns the bottom axis when x_axis = "bottom"
-    if (x_axis == "bottom") {
-      p_bw <- p_bw & ggplot2::theme(
-        axis.text.x.bottom = ggplot2::element_blank(),
-        axis.ticks.x.bottom = ggplot2::element_blank(),
-        axis.title.x.bottom = ggplot2::element_blank())
-    } else {
-      p_loc <- p_loc + ggplot2::theme(
-        axis.text.x = ggplot2::element_blank(),
-        axis.ticks.x = ggplot2::element_blank(),
-        axis.title.x = ggplot2::element_blank())
-    }
 
     # Equalise the panel flanks: measure each block's real left/right panel
     # insets and pad the narrower side (same device-measured spacer trick the

@@ -486,3 +486,27 @@ test_that("per-track ylim overrides y_scale fixed and bw_ht with warnings", {
                    ylim = c(-2, 20))
   expect_s3_class(p, "ggplot")
 })
+
+test_that("the signal panel owns the x-axis, not the bottom-most panel", {
+  fx <- bigwig_bedlink_fixtures()
+  skip_if(is.null(fx), "bigwig/bed test data not available")
+
+  # The old code blanked panels 1..n-1 by INDEX ("hide on all but the bottom
+  # panel"), which blanked the signal panel itself whenever an accessory row
+  # (gene with a GTF, BED, link, motif) sat below it - so x_axis_pos = "top"
+  # and "bottom" rendered identically, with no axis anywhere.
+  blank <- function(p, el) inherits(ggplot2::calc_element(el, p$theme), "element_blank")
+  panels <- plot_bigwig(fx$bw[1:2], region = fx$region, bw_labels = c("RS2", "RS4"),
+                        bed_files = fx$bed[1:2], bed_labels = c("p2", "p4"),
+                        x_axis_pos = "bottom", .return_panels = TRUE)
+  expect_false(blank(panels$signal, "axis.text.x"))
+  expect_true(blank(panels$bed, "axis.text.x"))
+
+  # "none" blanks the signal panel's axis in both position variants, so a
+  # caller (plot_multiomics) can hand the axis to the other block.
+  quiet <- plot_bigwig(fx$bw[1:2], region = fx$region, bw_labels = c("RS2", "RS4"),
+                       show_gene_track = FALSE, x_axis_pos = "none",
+                       .return_panels = TRUE)
+  expect_true(blank(quiet$signal, "axis.text.x"))
+  expect_true(blank(quiet$signal, "axis.text.x.top"))
+})

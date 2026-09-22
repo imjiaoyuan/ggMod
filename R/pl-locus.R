@@ -393,7 +393,9 @@
 #' @param x_axis_label_size X-axis title font size.
 #' @param x_axis_text_size X-axis tick label font size.
 #' @param x_axis_text_angle X-axis tick label rotation angle.
-#' @param x_axis_pos X-axis position: `"bottom"` or `"top"`.
+#' @param x_axis_pos X-axis position: `"bottom"`, `"top"`, or `"none"`
+#'   (no coordinate axis; used by [plot_multiomics()] on the block that does
+#'   not own the shared axis, so the coordinates render once).
 #' @param chr_axis Chromosome axis strip on top: `"default"` (none) or
 #'   `"ideogram"` (whole-chromosome cytoband bar with the viewed window in a
 #'   red frame; same strip as [plot_bigwig()], needs `cytoband_file`).
@@ -525,7 +527,7 @@ plot_locus <- function(
   chr_axis = c("default", "ideogram"),
   cytoband_file = NULL,
   chr_ticklabels_pos = c("below", "above", "none"),
-  x_axis_pos = c("top", "bottom"),
+  x_axis_pos = c("top", "bottom", "none"),
   x_axis_label = NULL,
   x_axis_limits = NULL,
   x_axis_breaks = NULL,
@@ -2562,7 +2564,7 @@ plot_locus <- function(
       expand = c(0, 0),
       breaks = x_breaks_vals,
       labels = x_label_fmt,
-      position = x_axis_pos
+      position = if (x_axis_pos == "top") "top" else "bottom"
     ) +
     # No expansion at the TOP of the y-scale: the 1 percent band used to sit
     # between the panel edge and the top track frame, which is where the x-axis
@@ -2586,24 +2588,33 @@ plot_locus <- function(
       axis.line.x.bottom = ggplot2::element_blank(),
       axis.line.y        = ggplot2::element_blank(),
       axis.line.y.right  = ggplot2::element_blank(),
-      axis.title.x     = ggplot2::element_text(
-        size = x_axis_label_size, margin = ggplot2::margin(t = 4)
-      ),
-      axis.title.x.top = ggplot2::element_text(
-        size = x_axis_label_size, margin = ggplot2::margin(b = 4)
-      ),
-      axis.text.x      = ggplot2::element_text(
-        size = x_axis_text_size, color = "#333333",
-        angle = x_axis_text_angle,
-        hjust = if (x_axis_text_angle != 0) 1 else 0.5
-      ),
-      axis.text.x.top  = ggplot2::element_text(
-        size = x_axis_text_size, color = "#333333",
-        angle = x_axis_text_angle,
-        hjust = if (x_axis_text_angle != 0) 1 else 0.5
-      ),
-      axis.ticks.x     = ggplot2::element_line(color = "#000000", linewidth = 0.5),
-      axis.ticks.x.top = ggplot2::element_line(color = "#000000", linewidth = 0.5),
+      # Every x-axis element has a bottom and a .top variant and ggplot draws
+      # whichever matches the scale's position, so "none" must blank BOTH:
+      # blanking only the bottom ones left the top axis fully drawn.
+      axis.title.x     = if (x_axis_pos == "none") ggplot2::element_blank() else
+        ggplot2::element_text(
+          size = x_axis_label_size, margin = ggplot2::margin(t = 4)
+        ),
+      axis.title.x.top = if (x_axis_pos == "none") ggplot2::element_blank() else
+        ggplot2::element_text(
+          size = x_axis_label_size, margin = ggplot2::margin(b = 4)
+        ),
+      axis.text.x      = if (x_axis_pos == "none") ggplot2::element_blank() else
+        ggplot2::element_text(
+          size = x_axis_text_size, color = "#333333",
+          angle = x_axis_text_angle,
+          hjust = if (x_axis_text_angle != 0) 1 else 0.5
+        ),
+      axis.text.x.top  = if (x_axis_pos == "none") ggplot2::element_blank() else
+        ggplot2::element_text(
+          size = x_axis_text_size, color = "#333333",
+          angle = x_axis_text_angle,
+          hjust = if (x_axis_text_angle != 0) 1 else 0.5
+        ),
+      axis.ticks.x     = if (x_axis_pos == "none") ggplot2::element_blank() else
+        ggplot2::element_line(color = "#000000", linewidth = 0.5),
+      axis.ticks.x.top = if (x_axis_pos == "none") ggplot2::element_blank() else
+        ggplot2::element_line(color = "#000000", linewidth = 0.5),
       axis.text.y      = ggplot2::element_blank(),
       axis.ticks.y     = ggplot2::element_blank(),
       panel.grid       = ggplot2::element_blank(),

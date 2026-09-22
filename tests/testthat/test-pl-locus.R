@@ -184,6 +184,20 @@ test_that("the left gutter is sized from the plot width, not the span", {
   expect_lt((105200000 - pw$x.range[1]) / 700000, 0.02)
 })
 
+test_that("x_axis_pos = \"none\" suppresses both axis variants", {
+  skip_if_not(has_test_data, "Test BAM files not available")
+  p <- plot_locus(NC_BAM, region = "chr8:105535000-105570000", mods = "5mC",
+                  x_axis_pos = "none")
+  # ggplot draws whichever x-axis variant matches the scale's position, so
+  # "none" has to blank the bottom AND .top elements: blanking only one left
+  # the other axis fully drawn (plot_multiomics leans on this to give the
+  # shared axis to exactly one block).
+  for (el in c("axis.text.x", "axis.text.x.top", "axis.ticks.x",
+               "axis.ticks.x.top", "axis.title.x", "axis.title.x.top")) {
+    expect_s3_class(ggplot2::calc_element(el, p$theme), "element_blank")
+  }
+})
+
 test_that("no axis line is drawn beside the panel frames", {
   skip_if_not(has_test_data, "Test BAM files not available")
   # A theme axis line runs along the PANEL edge, and the left gutter stretches

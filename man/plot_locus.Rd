@@ -90,7 +90,7 @@ plot_locus(
   chr_axis = c("default", "ideogram"),
   cytoband_file = NULL,
   chr_ticklabels_pos = c("below", "above", "none"),
-  x_axis_pos = c("top", "bottom"),
+  x_axis_pos = c("top", "bottom", "none"),
   x_axis_label = NULL,
   x_axis_limits = NULL,
   x_axis_breaks = NULL,
@@ -494,7 +494,9 @@ red frame; same strip as [plot_bigwig()], needs `cytoband_file`).}
 \item{chr_ticklabels_pos}{Ideogram tick-label position: `"below"`,
 `"above"`, or `"none".}
 
-\item{x_axis_pos}{X-axis position: `"bottom"` or `"top"`.}
+\item{x_axis_pos}{X-axis position: `"bottom"`, `"top"`, or `"none"`
+(no coordinate axis; used by [plot_multiomics()] on the block that does
+not own the shared axis, so the coordinates render once).}
 
 \item{x_axis_label}{X-axis title. `NULL` uses default.}
 
