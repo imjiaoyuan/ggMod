@@ -585,6 +585,12 @@ csv_or_null <- function(x) {
 # Numeric/string config fields are NA/"" when the user left them blank, but
 # plot_locus reads NULL as "argument not supplied".
 num_or_null <- function(x) if (length(x) == 1L && is.finite(x)) as.numeric(x) else NULL
+# "0,0.4" -> c(0, 0.4) for the smoothed-heatmap fill limits; blank or malformed
+# stays NULL so plot_locus keeps its pinned default.
+num_pair_or_null <- function(x) {
+  rv <- suppressWarnings(as.numeric(split_csv(x %||% "")))
+  if (length(rv) == 2L && !anyNA(rv)) rv else NULL
+}
 str_or_null <- function(x) {
   x <- trimws(x %||% "")
   if (nzchar(x)) x else NULL
@@ -1007,6 +1013,9 @@ run_locus <- function(s, cache) {
         mod_prob_size = num_or_null(s$mod_prob_size),
         mod_prob_color = csv_or_null(s$mod_prob_color),
         mod_prob_alpha = num_or_null(s$mod_prob_alpha),
+        show_meth_heatmap = isTRUE(s$show_meth_heatmap),
+        meth_ht_color = csv_or_null(s$meth_ht_color),
+        meth_ht_range = num_pair_or_null(s$meth_ht_range),
         coverage_bams = if (isTRUE(s$show_coverage)) bams else NULL,
         ref_fasta = ref_fa, motif = motif_s, motif_size = motif_n,
         bam_colors = resolve_sample_colors(s)
@@ -1044,6 +1053,9 @@ run_locus <- function(s, cache) {
         mod_prob_size = num_or_null(s$mod_prob_size),
         mod_prob_color = csv_or_null(s$mod_prob_color),
         mod_prob_alpha = num_or_null(s$mod_prob_alpha),
+        show_meth_heatmap = isTRUE(s$show_meth_heatmap),
+        meth_ht_color = csv_or_null(s$meth_ht_color),
+        meth_ht_range = num_pair_or_null(s$meth_ht_range),
         coverage_bams = if (isTRUE(s$show_coverage)) bams else NULL,
         ref_fasta = ref_fa, motif = motif_s, motif_size = motif_n,
         min_mapq = s$min_mapq,
@@ -1530,6 +1542,13 @@ build_locus_code <- function(s) {
       paste0("mod_prob_alpha = ", s$mod_prob_alpha),
     if (isTRUE(s$show_mod_prob) && length(str_or_null(s$mod_prob_label)))
       paste0("mod_prob_label = ", qq(s$mod_prob_label)),
+    if (isTRUE(s$show_meth_heatmap)) "show_meth_heatmap = TRUE",
+    if (isTRUE(s$show_meth_heatmap) && length(csv_or_null(s$meth_ht_color)))
+      paste0("meth_ht_color = c(",
+             paste(qq(split_csv(s$meth_ht_color)), collapse = ", "), ")"),
+    if (isTRUE(s$show_meth_heatmap) && length(num_pair_or_null(s$meth_ht_range)))
+      paste0("meth_ht_range = c(",
+             paste(num_pair_or_null(s$meth_ht_range), collapse = ", "), ")"),
     if (isTRUE(s$show_coverage)) "show_coverage = TRUE",
     if (!identical(s$color_preset, "default"))
       paste0("bam_colors = ggMod::palette_colors(", qqq(s$color_preset), ", ",
@@ -1774,7 +1793,8 @@ default_state <- function() {
       show_canonical = TRUE, show_link = TRUE, show_coverage = FALSE,
       show_ambiguous = FALSE, exon_filter = TRUE,
       show_mod_prob = FALSE, mod_prob_size = NA_real_, mod_prob_color = "",
-      mod_prob_alpha = NA_real_, mod_prob_label = ""
+      mod_prob_alpha = NA_real_, mod_prob_label = "",
+      show_meth_heatmap = FALSE, meth_ht_color = "", meth_ht_range = ""
     ),
     multiomics = list(
       bam_files = "", bw_files = "", gtf_file = "", genome = "hg38",

@@ -293,6 +293,18 @@ build_inspector <- function(mode, s) {
             shiny::tags$span("prob label (blank = LLR/Prob)",
               shiny::textInput("mod_prob_label", NULL,
                 value = s$mod_prob_label %||% "", width = "120px"))),
+          shiny::checkboxInput("show_meth_heatmap",
+            "Smoothed panel as heatmap (Meth% tiles)",
+            isTRUE(s$show_meth_heatmap %||% d$show_meth_heatmap)),
+          shiny::div(class = "dual",
+            shiny::tags$span("ht colors (blank = ramp)",
+              shiny::textInput("meth_ht_color", NULL,
+                value = s$meth_ht_color %||% "", width = "120px",
+                placeholder = "blue,white,red")),
+            shiny::tags$span("ht range (blank = 0-1)",
+              shiny::textInput("meth_ht_range", NULL,
+                value = s$meth_ht_range %||% "", width = "120px",
+                placeholder = "0,0.4"))),
         ),
         fieldset("MOTIF FILTER (optional)",
           inp_label("Reference FASTA (indexed; with motif)"),
@@ -1470,7 +1482,11 @@ server <- function(input, output, session) {
         mod_prob_size = num("mod_prob_size", s$mod_prob_size %||% NA_real_),
         mod_prob_color = pick("mod_prob_color", s$mod_prob_color %||% ""),
         mod_prob_alpha = num("mod_prob_alpha", s$mod_prob_alpha %||% NA_real_),
-        mod_prob_label = pick("mod_prob_label", s$mod_prob_label %||% ""))
+        mod_prob_label = pick("mod_prob_label", s$mod_prob_label %||% ""),
+        show_meth_heatmap = isTRUE(pick("show_meth_heatmap",
+          isTRUE(s$show_meth_heatmap))),
+        meth_ht_color = pick("meth_ht_color", s$meth_ht_color %||% ""),
+        meth_ht_range = pick("meth_ht_range", s$meth_ht_range %||% ""))
     } else if (mode == "multiomics") {
       bam_raw <- split_csv(pick("bam_files", paste(s$bam_files, collapse = ", ")))
       bw_raw <- split_csv(pick("bw_files", paste(s$bw_files, collapse = ", ")))
@@ -1817,6 +1833,9 @@ server <- function(input, output, session) {
       shiny::updateNumericInput(session, "mod_prob_alpha", value = d$mod_prob_alpha)
       shiny::updateTextInput(session, "mod_prob_color", value = "")
       shiny::updateTextInput(session, "mod_prob_label", value = "")
+      shiny::updateCheckboxInput(session, "show_meth_heatmap", value = FALSE)
+      shiny::updateTextInput(session, "meth_ht_color", value = "")
+      shiny::updateTextInput(session, "meth_ht_range", value = "")
       shiny::updateSelectInput(session, "theme", selected = d$theme)
       shiny::updateSelectInput(session, "color_preset", selected = d$color_preset)
     } else if (prev_mode == "multiomics") {
