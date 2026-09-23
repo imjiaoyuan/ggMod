@@ -102,7 +102,7 @@ plot_bigwig(
   motif_label_colors = "black",
   grid = FALSE,
   theme = c("classic", "bw", "minimal", "gray", "dark", "light", "void", "nanopre",
-    "track"),
+    "track", "chrom"),
   width = 12,
   height = NULL,
   base_size = 10,
@@ -443,7 +443,8 @@ theme's native grid.}
 
 \item{theme}{ggplot2 theme name. Built-in: \code{"classic"} (default),
 \code{"bw"}, \code{"minimal"}, \code{"gray"}, \code{"dark"},
-\code{"light"}, \code{"void"}, \code{"nanopre"}, \code{"track"}.}
+\code{"light"}, \code{"void"}, \code{"nanopre"}, \code{"track"},
+\code{"chrom"}.}
 
 \item{width}{Plot width in inches (default: 12). Honoured by
 \code{\link{save_plot}} (see also \code{height}).}

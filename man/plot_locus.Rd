@@ -147,8 +147,8 @@ plot_locus(
   rna_mode = FALSE,
   exon_filter = TRUE,
   max_reads = NULL,
-  theme = c("classic", "bw", "minimal", "dark", "light", "void", "nanopre", "track",
-    "chrom"),
+  theme = c("classic", "bw", "minimal", "gray", "dark", "light", "void", "nanopre",
+    "track", "chrom"),
   width = NULL,
   height = NULL,
   ...
@@ -677,8 +677,8 @@ always showed the same left-hand block and looked like a rendering bug).
 The reads panel height follows the drawn count; aggregate panels
 (smooth/coverage/mod-space) always use the full read set.}
 
-\item{theme}{ggplot2 theme: `"bw"`, `"classic"`, `"minimal"`, `"dark"`,
-`"light"`, `"void"`, `"nanopre"`, `"track"`, or `"chrom"`. The theme owns
+\item{theme}{ggplot2 theme: `"bw"`, `"classic"`, `"minimal"`, `"gray"`,
+`"dark"`, `"light"`, `"void"`, `"nanopre"`, `"track"`, or `"chrom"`. The theme owns
 the panel border and the legend; each band draws its own frame, so no axis
 line is drawn — a theme axis line runs along the panel edge, which the
 left gutter stretches, and would overhang the frames.}

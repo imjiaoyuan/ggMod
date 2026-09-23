@@ -578,7 +578,8 @@ normalize_ylim_windows <- function(ylim, bw_labels, what = "ylim") {
 #'   theme's native grid.
 #' @param theme ggplot2 theme name. Built-in: \code{"classic"} (default),
 #'   \code{"bw"}, \code{"minimal"}, \code{"gray"}, \code{"dark"},
-#'   \code{"light"}, \code{"void"}, \code{"nanopre"}, \code{"track"}.
+#'   \code{"light"}, \code{"void"}, \code{"nanopre"}, \code{"track"},
+#'   \code{"chrom"}.
 #' @param width Plot width in inches (default: 12). Honoured by
 #'   \code{\link{save_plot}} (see also \code{height}).
 #' @param height Plot height in inches (default: auto). Honoured by
@@ -701,7 +702,8 @@ plot_bigwig <- function(bw_files,
                         motif_label_colors = "black",
                         grid = FALSE,
                         theme = c("classic", "bw", "minimal", "gray",
-                                  "dark", "light", "void", "nanopre", "track"),
+                                  "dark", "light", "void", "nanopre", "track",
+                                  "chrom"),
                         width = 12, height = NULL,
                         base_size = 10,
                         panel_ratio = NULL,
@@ -1419,7 +1421,8 @@ plot_bigwig <- function(bw_files,
     light    = ggplot2::theme_light(base_size = base_size),
     void     = ggplot2::theme_void(base_size = base_size),
     nanopre  = theme_ggmod("nanopre", base_size = base_size),
-    track    = theme_ggmod("track", base_size = base_size, grid = FALSE)
+    track    = theme_ggmod("track", base_size = base_size, grid = FALSE),
+    chrom    = theme_ggmod("chrom", base_size = base_size)
   )
 
   # Strip text: hidden for inside/none and for multi-colour strip (the manual
@@ -2364,8 +2367,9 @@ plot_bigwig_grid <- function(regions = NULL, genes = NULL,
 #' Normalises \code{highlight_region} to a data.frame with columns
 #' \code{xmin}, \code{xmax}, \code{color}, \code{alpha}.
 #'
-#' @param x A string \code{"start-end"}, a character vector of intervals,
-#'   or a data.frame with \code{xmin}/\code{xmax} columns.
+#' @param x A string \code{"start-end"} or \code{"chr:start-end"}, a
+#'   character vector of intervals, or a data.frame with \code{xmin}/
+#'   \code{xmax} columns.
 #' @param default_color Default fill colour.
 #' @param default_alpha Default alpha transparency.
 #' @return A data.frame with columns xmin, xmax, color, alpha, or NULL.
@@ -2380,7 +2384,16 @@ parse_highlight_regions <- function(x, default_color = "#FFE066",
     xmin <- integer(0)
     xmax <- integer(0)
     for (s in x) {
-      parts <- as.integer(strsplit(s, "[-:]")[[1]])
+      toks <- strsplit(trimws(s), "[-:]")[[1]]
+      # Drop an optional "chr" prefix ("chr1:100-200" -> "100-200") so the
+      # chromosome-qualified interval spelling matches locus'; the genomic
+      # x-range is already one chromosome, so the chrom part is only a label.
+      # Only drop when the first token is non-numeric (a bare "100-200" keeps
+      # its leading coordinate).
+      if (length(toks) >= 3 && grepl("[A-Za-z]", toks[1])) {
+        toks <- toks[-1]
+      }
+      parts <- suppressWarnings(as.integer(toks))
       if (length(parts) >= 2 && !any(is.na(parts))) {
         xmin <- c(xmin, parts[1])
         xmax <- c(xmax, parts[2])

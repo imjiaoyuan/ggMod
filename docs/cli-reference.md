@@ -525,11 +525,15 @@ Rscript ggMod.R multiomics --bams s1.bam,s2.bam --bw t1.bw,t2.bw \
 | `--cytoband` | str | — | UCSC cytoBand for the ideogram strip |
 | `--bw-height-ratio` | num | 1 | Signal-block height multiplier |
 | `--x-axis` | str | bottom | Shared coordinate axis side (`bottom`/`top`) |
-| `--raster-reads`, `--raster-dpi` | flag/int | off / 300 | Rasterise the reads panel (see locus mode) |
+| `--highlight-region` | str_list | — | Highlight interval(s) in BOTH blocks — `chr:start-end,...` or a BED path |
+| `--highlight-color` | str_list | `#FFE066` | Highlight fill colour(s), recycled across intervals |
+| `--highlight-alpha` | num | 0.25 | Highlight fill transparency (0-1) |
+| `--raster-reads`, `--raster-dpi` | flag/int | off / 300 | Rasterise the reads panel (forwarded to the locus block; see locus mode) |
 | `--output` | str | auto | Output file |
 
 All locus and bigwig flags are accepted; each is routed to its own block (e.g. `--max-reads` →
-locus, `--y-scale` → bigwig). Shared parameters (`--gtf`, `--theme`, region) apply to both.
+locus, `--y-scale` → bigwig). Shared parameters (`--gtf`, `--cytoband`, region, highlight,
+`--theme`) apply to both blocks; `--theme` takes one unified name (default `classic`).
 
 ## 5. Annotate mode
 

@@ -359,8 +359,8 @@
 #' @param exon_filter With `rna_mode` and a `gtf_file`, keep only modification
 #'   calls inside annotated exons (default). `FALSE` disables the mark
 #'   filter; the gene track is drawn from the GTF either way.
-#' @param theme ggplot2 theme: `"bw"`, `"classic"`, `"minimal"`, `"dark"`,
-#'   `"light"`, `"void"`, `"nanopre"`, `"track"`, or `"chrom"`. The theme owns
+#' @param theme ggplot2 theme: `"bw"`, `"classic"`, `"minimal"`, `"gray"`,
+#'   `"dark"`, `"light"`, `"void"`, `"nanopre"`, `"track"`, or `"chrom"`. The theme owns
 #'   the panel border and the legend; each band draws its own frame, so no axis
 #'   line is drawn — a theme axis line runs along the panel edge, which the
 #'   left gutter stretches, and would overhang the frames.
@@ -584,7 +584,8 @@ plot_locus <- function(
   rna_mode = FALSE,
   exon_filter = TRUE,
   max_reads = NULL,
-  theme = c("classic", "bw", "minimal", "dark", "light", "void", "nanopre", "track", "chrom"),
+  theme = c("classic", "bw", "minimal", "gray", "dark", "light", "void",
+            "nanopre", "track", "chrom"),
   width = NULL,
   height = NULL,
   ...
@@ -2472,6 +2473,7 @@ plot_locus <- function(
     bw       = ggplot2::theme_bw(base_size = 10),
     classic  = ggplot2::theme_classic(base_size = 10),
     minimal  = ggplot2::theme_minimal(base_size = 10),
+    gray     = ggplot2::theme_gray(base_size = 10),
     dark     = ggplot2::theme_dark(base_size = 10),
     light    = ggplot2::theme_light(base_size = 10),
     void     = ggplot2::theme_void(base_size = 10),

@@ -14,8 +14,9 @@ plot_multiomics(
   chr_ticklabels_pos = c("below", "above", "none"),
   bw_height_ratio = 1,
   x_axis = c("bottom", "top"),
-  raster_reads = FALSE,
-  raster_dpi = 300,
+  highlight_region = NULL,
+  highlight_color = "#FFE066",
+  highlight_alpha = 0.25,
   theme = "classic",
   width = NULL,
   height = NULL,
@@ -53,13 +54,19 @@ locus block keeps its own); raise it to give the signal tracks more room.}
 (default, under the locus block) or \code{"top"} (above the signal
 block). The other block's axis is dropped so coordinates render once.}
 
-\item{raster_reads}{Forwarded to \code{\link{plot_locus}()}: rasterise the
-reads panel inside the PDF (see there).}
+\item{highlight_region}{Genomic interval(s) highlighted in BOTH blocks
+(region string, character vector, data.frame, or a BED path). Forwarded
+as \code{highlight_region} to \code{\link{plot_bigwig}()} and as
+\code{highlight_regions} to \code{\link{plot_locus}()}.}
 
-\item{raster_dpi}{Resolution for \code{raster_reads}.}
+\item{highlight_color}{Fill colour for the highlighted interval(s).}
 
-\item{theme}{Theme name applied to both blocks (validated against
-\code{\link{plot_locus}()}'s set, which is a superset of bigwig's).}
+\item{highlight_alpha}{Fill transparency for the highlighted interval(s).}
+
+\item{theme}{Theme name applied to both blocks. One unified set:
+\code{"classic"} (default), \code{"bw"}, \code{"minimal"}, \code{"gray"},
+\code{"dark"}, \code{"light"}, \code{"void"}, \code{"nanopre"}, \code{"track"},
+\code{"chrom"}.}
 
 \item{width}{Figure width in inches; both blocks share it. \code{NULL}
 auto-fits from the region span the way \code{\link{plot_locus}()} does.}
@@ -102,8 +109,9 @@ passthrough lists or \code{...}:
 \itemize{
   \item \code{...} and \code{locus_args} — forwarded to
     \code{\link{plot_locus}()} (\code{mods}, thresholds, \code{show_*},
-    \code{max_reads}, \code{rna_mode}, ...). \code{chr_axis},
-    \code{cytoband_file} and \code{theme} are owned by the browser and
+    \code{max_reads}, \code{rna_mode}, \code{raster_reads},
+    \code{raster_dpi}, ...). \code{chr_axis}, \code{cytoband_file},
+    \code{theme} and the shared highlight are owned by the browser and
     cannot be overridden here.
   \item \code{bigwig_args} — forwarded to \code{\link{plot_bigwig}()}
     (\code{bw_labels}/\code{bw_colors}, \code{ylim}, \code{y_scale},

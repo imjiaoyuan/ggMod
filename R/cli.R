@@ -2598,26 +2598,39 @@ multiomics_specs <- function() {
       "Shared coordinate axis: bottom (default) or top",
       validate = c("bottom", "top"), category = "Layout"
     ),
-    flag_spec("--raster-reads", "raster_reads", "flag", FALSE,
-      paste("Rasterise the reads panel (bitmap inside the PDF): same look,",
-            "much smaller file for deep data"),
-      category = "Basic"
+    # One shared highlight for both blocks (bigwig spells it singular, locus
+    # plural — the browser owns the unified spelling and forwards both ways).
+    flag_spec("--highlight-region", "highlight_region", "str_list", NULL,
+      "Highlight intervals in both blocks (chr:start-end,... or a BED file)",
+      category = "Annotations"
     ),
-    flag_spec("--no-raster-reads", "raster_reads", "neg_flag", FALSE,
-      "Keep the reads panel fully vector (default)",
-      category = "Basic"
+    flag_spec("--highlight-color", "highlight_color", "str_list", "#FFE066",
+      "Highlight region colour(s) (recycled across intervals)",
+      category = "Annotations"
     ),
-    flag_spec("--raster-dpi", "raster_dpi", "int", 300L,
-      "Raster resolution for --raster-reads (dots per inch)",
-      validate = c(72, 1200), category = "Basic"
+    flag_spec("--highlight-alpha", "highlight_alpha", "num", 0.25,
+      "Highlight region transparency (0-1)",
+      validate = c(0, 1), category = "Annotations"
+    ),
+    flag_spec("--theme", "theme", "str", "classic",
+      paste("Unified ggplot2 theme for both blocks:",
+            "classic (default), bw, minimal, gray, dark, light, void,",
+            "nanopre, track, chrom"),
+      category = "Basic"
     )
   )
   # bigwig flags minus what the multiomics layout owns / what clashes with locus
   bw_skip <- c("bw_files", "region", "gtf_file", "gene", "upstream",
     "downstream", "gene_show", "output", "svg_output", "theme",
-    "chr_axis", "cytoband_file", "chr_ticklabels_pos")
+    "chr_axis", "cytoband_file", "chr_ticklabels_pos",
+    "highlight_region", "highlight_color", "highlight_alpha")
   bw <- Filter(function(s) !s$dest %in% bw_skip, bigwig_specs())
-  c(own, locus_specs(), bw)
+  # locus highlights are the plural spelling; the browser owns the singular
+  # one; theme is the browser-owned unified theme (default classic).
+  loc_skip <- c("highlight_regions", "highlight_color", "highlight_alpha",
+    "theme")
+  loc <- Filter(function(s) !s$dest %in% loc_skip, locus_specs())
+  c(own, loc, bw)
 }
 
 print_multiomics_help <- function() {
@@ -2633,11 +2646,40 @@ print_multiomics_help <- function() {
   )
 }
 
+# Tokens parse_flag_args would leave unconsumed: neither a flag name nor a
+# value eaten by one. The walk mirrors parse_flag_args' own consumption rule
+# (every type except flag/neg_flag takes the next argument as its value).
+positional_tokens <- function(args, specs, start_idx = 1L) {
+  flat <- list()
+  for (s in specs) {
+    if (inherits(s, "flag_spec")) flat[[length(flat) + 1L]] <- s
+    else if (is.list(s)) for (ss in s) flat[[length(flat) + 1L]] <- ss
+  }
+  flag_map <- list()
+  for (s in flat) for (f in s$flags) flag_map[[f]] <- s
+  keep <- logical(length(args))
+  i <- start_idx
+  while (i <= length(args)) {
+    if (args[i] %in% names(flag_map)) {
+      s <- flag_map[[args[i]]]
+      i <- if (s$type %in% c("flag", "neg_flag")) i + 1L else i + 2L
+    } else {
+      keep[i] <- TRUE
+      i <- i + 1L
+    }
+  }
+  args[keep]
+}
+
 parse_multiomics_args <- function(args) {
   opt <- parse_flag_args(args, multiomics_specs(), start_idx = 1L)
-  # Positional region fallback (chr:start-end among the non-flag args)
+  # Positional region fallback (chr:start-end among the non-flag args). Only
+  # tokens parse_flag_args would NOT consume qualify: a --highlight-region
+  # value like chr12:1-100 is itself region-shaped and used to satisfy the
+  # grep first (it sits earlier in argv), silently re-windowing the figure.
   if (is.null(opt$region) || is.na(opt$region) || !nzchar(opt$region)) {
-    cand <- args[grepl("^[A-Za-z0-9_.]+:[0-9,]+-[0-9,]+$", args)]
+    cand <- grep("^[A-Za-z0-9_.]+:[0-9,]+-[0-9,]+$",
+                 positional_tokens(args, multiomics_specs()), value = TRUE)
     if (length(cand) == 0)
       stop("Region required: pass chr:start-end or --region")
     opt$region <- cand[1]
@@ -2664,12 +2706,20 @@ parse_multiomics_args <- function(args) {
       opt$mod_colors <- vals
     }
   }
+  # Shared highlight: the browser owns one spelling that feeds both blocks.
+  # Resolve a single comma-carrying string; BED/file paths are read inside
+  # plot_multiomics() (it already parses the region for chrom/start/end).
+  if (!is.null(opt$highlight_region) && length(opt$highlight_region) == 1 &&
+      !is.na(opt$highlight_region) && grepl(",", opt$highlight_region)) {
+    opt$highlight_region <- unlist(strsplit(opt$highlight_region, ","))
+  }
 
   loc_formals <- names(formals(plot_locus))
   bw_formals <- names(formals(plot_bigwig))
   own <- c("bw_files", "region", "gtf_file", "cytoband_file", "chr_axis",
-    "chr_ticklabels_pos", "bw_height_ratio", "x_axis", "raster_reads",
-    "raster_dpi", "theme", "width", "height")
+    "chr_ticklabels_pos", "bw_height_ratio", "x_axis",
+    "highlight_region", "highlight_color", "highlight_alpha",
+    "theme", "width", "height")
   params <- list(region = opt$region)
   locus_args <- list()
   bigwig_args <- list()

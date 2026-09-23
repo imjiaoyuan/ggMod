@@ -7,8 +7,9 @@
 parse_highlight_regions(x, default_color = "#FFE066", default_alpha = 0.25)
 }
 \arguments{
-\item{x}{A string \code{"start-end"}, a character vector of intervals,
-or a data.frame with \code{xmin}/\code{xmax} columns.}
+\item{x}{A string \code{"start-end"} or \code{"chr:start-end"}, a
+character vector of intervals, or a data.frame with \code{xmin}/
+\code{xmax} columns.}
 
 \item{default_color}{Default fill colour.}
 

@@ -20,8 +20,9 @@
 #' \itemize{
 #'   \item \code{...} and \code{locus_args} — forwarded to
 #'     \code{\link{plot_locus}()} (\code{mods}, thresholds, \code{show_*},
-#'     \code{max_reads}, \code{rna_mode}, ...). \code{chr_axis},
-#'     \code{cytoband_file} and \code{theme} are owned by the browser and
+#'     \code{max_reads}, \code{rna_mode}, \code{raster_reads},
+#'     \code{raster_dpi}, ...). \code{chr_axis}, \code{cytoband_file},
+#'     \code{theme} and the shared highlight are owned by the browser and
 #'     cannot be overridden here.
 #'   \item \code{bigwig_args} — forwarded to \code{\link{plot_bigwig}()}
 #'     (\code{bw_labels}/\code{bw_colors}, \code{ylim}, \code{y_scale},
@@ -50,11 +51,16 @@
 #' @param x_axis Where the shared coordinate axis lives: \code{"bottom"}
 #'   (default, under the locus block) or \code{"top"} (above the signal
 #'   block). The other block's axis is dropped so coordinates render once.
-#' @param raster_reads Forwarded to \code{\link{plot_locus}()}: rasterise the
-#'   reads panel inside the PDF (see there).
-#' @param raster_dpi Resolution for \code{raster_reads}.
-#' @param theme Theme name applied to both blocks (validated against
-#'   \code{\link{plot_locus}()}'s set, which is a superset of bigwig's).
+#' @param highlight_region Genomic interval(s) highlighted in BOTH blocks
+#'   (region string, character vector, data.frame, or a BED path). Forwarded
+#'   as \code{highlight_region} to \code{\link{plot_bigwig}()} and as
+#'   \code{highlight_regions} to \code{\link{plot_locus}()}.
+#' @param highlight_color Fill colour for the highlighted interval(s).
+#' @param highlight_alpha Fill transparency for the highlighted interval(s).
+#' @param theme Theme name applied to both blocks. One unified set:
+#'   \code{"classic"} (default), \code{"bw"}, \code{"minimal"}, \code{"gray"},
+#'   \code{"dark"}, \code{"light"}, \code{"void"}, \code{"nanopre"}, \code{"track"},
+#'   \code{"chrom"}.
 #' @param width Figure width in inches; both blocks share it. \code{NULL}
 #'   auto-fits from the region span the way \code{\link{plot_locus}()} does.
 #' @param height Figure height in inches; \code{NULL} sums the blocks' auto
@@ -79,8 +85,9 @@ plot_multiomics <- function(
     chr_ticklabels_pos = c("below", "above", "none"),
     bw_height_ratio = 1,
     x_axis = c("bottom", "top"),
-    raster_reads = FALSE,
-    raster_dpi = 300,
+    highlight_region = NULL,
+    highlight_color = "#FFE066",
+    highlight_alpha = 0.25,
     theme = "classic",
     width = NULL,
     height = NULL,
@@ -101,6 +108,20 @@ plot_multiomics <- function(
   parsed <- parse_interval(region)
   if (is.null(parsed) || is.null(parsed$chrom)) {
     stop("Invalid region format. Use: chr:start-end")
+  }
+
+  # A highlight given as a BED-file path must be resolved once, because the
+  # bigwig block's parser only accepts region strings / a data.frame (locus
+  # reads a BED path itself). Read it into plain start/end pairs here so both
+  # blocks draw the same highlight.
+  if (is.character(highlight_region) && length(highlight_region) == 1 &&
+      !is.na(highlight_region) && file.exists(highlight_region)) {
+    bed_df <- read_bed_annotations(highlight_region, parsed$chrom,
+                                   parsed$start, parsed$end)
+    highlight_region <- if (nrow(bed_df) > 0) {
+      data.frame(xmin = bed_df$start, xmax = bed_df$end,
+                 stringsAsFactors = FALSE)
+    } else NULL
   }
 
   # A reads block exists only when a reads source is actually named: locus_args
@@ -133,6 +154,9 @@ plot_multiomics <- function(
       # coordinates render once: either above the signal block ("top") or,
       # when the locus block owns them, nowhere at all
       x_axis_pos = if (x_axis == "top") "top" else "none",
+      highlight_region = highlight_region,
+      highlight_color = highlight_color,
+      highlight_alpha = highlight_alpha,
       theme = theme,
       width = fig_width
     )
@@ -145,6 +169,9 @@ plot_multiomics <- function(
     args$theme <- theme
     args$width <- fig_width
     args$x_axis_pos <- if (x_axis == "top") "top" else "none"
+    args$highlight_region <- highlight_region
+    args$highlight_color <- highlight_color
+    args$highlight_alpha <- highlight_alpha
     do.call(plot_bigwig, args)
   } else NULL
 
@@ -163,10 +190,13 @@ plot_multiomics <- function(
       # render twice — x_axis = "top" used to print "chr19 (kb)" above the
       # Genes panel as well as the bigWig block's own top axis.
       x_axis_pos = if (x_axis == "bottom") "bottom" else "none",
+      # locus spells the highlight region plural; the browser exposes one
+      # unified highlight_* family on top of both spellings
+      highlight_regions = highlight_region,
+      highlight_color = highlight_color,
+      highlight_alpha = highlight_alpha,
       theme = theme,
-      width = fig_width,
-      raster_reads = raster_reads,
-      raster_dpi = raster_dpi
+      width = fig_width
     )
     # precedence: base < ... shorthand < locus_args (explicit list wins);
     # unnamed ... entries are dropped (nothing sensible to match them to)
@@ -176,6 +206,9 @@ plot_multiomics <- function(
     }
     for (nm in names(locus_args)) args[[nm]] <- locus_args[[nm]]
     args$chr_axis <- "default"  # browser-owned, not overridable
+    args$highlight_regions <- highlight_region
+    args$highlight_color <- highlight_color
+    args$highlight_alpha <- highlight_alpha
     do.call(plot_locus, args)
   } else NULL
 
@@ -196,14 +229,21 @@ plot_multiomics <- function(
     in_bw <- .panel_insets(p_bw)
     in_loc <- .panel_insets(p_loc)
     if (!is.null(in_bw) && !is.null(in_loc)) {
+      # Padding must ADD to the block's existing margins, not replace them:
+      # setting `margin(l = dl)` wholesale clobbers the current left margin (so
+      # a 40pt block padded by 156.8pt ended up at 156.8pt, still short of the
+      # 196.8pt target) and zeros the vertical margins. The current margin is
+      # re-read and the delta is added so the panel box lands exactly on the
+      # shared frame column.
       pad_flank <- function(p, have, want) {
         dl <- max(0, want$left - have$left)
         dr <- max(0, want$right - have$right)
         if (dl <= 0 && dr <= 0) return(p)
-        # `&` reaches every sub-plot of the (possibly nested) patchwork, and
-        # an equal shift on each keeps the block's own panels aligned
-        p & ggplot2::theme(plot.margin = ggplot2::margin(l = dl, r = dr,
-                                                         t = 0, b = 0))
+        cur <- p$theme$plot.margin
+        v <- if (is.null(cur)) rep(0, 4) else as.numeric(cur)  # t, r, b, l
+        p + ggplot2::theme(plot.margin = ggplot2::margin(
+          t = v[1], r = v[2] + dr, b = v[3], l = v[4] + dl
+        ))
       }
       want <- list(left = max(in_bw$left, in_loc$left),
                    right = max(in_bw$right, in_loc$right))
