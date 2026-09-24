@@ -818,9 +818,10 @@ locus_specs <- function() {
       "Output SVG format",
       category = "Output"
     ),
-    flag_spec("--theme", "theme", "str", "bw",
+    flag_spec("--theme", "theme", "str", "classic",
       "ggplot2 theme",
-      validate = c("bw", "classic", "minimal", "dark", "light", "void", "nanopre", "track", "chrom"),
+      validate = c("classic", "bw", "minimal", "gray", "dark", "light",
+                   "void", "nanopre", "track", "chrom"),
       category = "Output"
     ),
 

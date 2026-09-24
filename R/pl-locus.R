@@ -2590,6 +2590,12 @@ plot_locus <- function(
       axis.line.x.bottom = ggplot2::element_blank(),
       axis.line.y        = ggplot2::element_blank(),
       axis.line.y.right  = ggplot2::element_blank(),
+      # panel.border (bw/gray/light/dark) frames the whole panel, and the left
+      # gutter (tick/ladder/label bands) lives INSIDE it — the border reads as
+      # one giant outer box around the gutter, stacked on top of the per-band
+      # frames. Every band frames itself; blank the theme's border whatever
+      # the theme (gxh 26-9-24).
+      panel.border       = ggplot2::element_blank(),
       # Every x-axis element has a bottom and a .top variant and ggplot draws
       # whichever matches the scale's position, so "none" must blank BOTH:
       # blanking only the bottom ones left the top axis fully drawn.
