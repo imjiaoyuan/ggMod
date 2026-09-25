@@ -10,6 +10,12 @@ plot_metagene(mod_data, n_bins = 50, sample_colors = NULL, theme = "classic")
 \item{mod_data}{data.frame from read_mod_bam()}
 
 \item{n_bins}{Number of relative position bins}
+
+\item{sample_colors}{Named colour vector for the `sample` levels
+(combine_mod_data() input); single-sample data ignores it}
+
+\item{theme}{Theme name: classic (default, framed), bw, minimal, gray,
+dark, light, void, nanopre, track, chrom}
 }
 \value{
 A ggplot object

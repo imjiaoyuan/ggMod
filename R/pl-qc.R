@@ -520,6 +520,10 @@ plot_genome_track <- function(mod_data, chrom, start = NULL, end = NULL,
 #'
 #' @param mod_data data.frame from read_mod_bam()
 #' @param n_bins Number of relative position bins
+#' @param sample_colors Named colour vector for the `sample` levels
+#'   (combine_mod_data() input); single-sample data ignores it
+#' @param theme Theme name: classic (default, framed), bw, minimal, gray,
+#'   dark, light, void, nanopre, track, chrom
 #' @return A ggplot object
 #' @export
 plot_metagene <- function(mod_data, n_bins = 50, sample_colors = NULL,
