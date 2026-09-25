@@ -11,7 +11,11 @@ panel_mod_link(
   yb,
   yt,
   hilites = NULL,
-  highlight_alpha = 0.25
+  highlight_alpha = 0.25,
+  frame_xlim = NULL,
+  gutter = NULL,
+  panel_label_size = 2.2,
+  no_text = FALSE
 )
 }
 \arguments{
@@ -20,6 +24,16 @@ panel_mod_link(
 \item{r_start, r_end}{Region bounds.}
 
 \item{yb, yt}{Panel y bounds.}
+
+\item{frame_xlim}{Drawn x range; the frame rect and gutter labels anchor on
+it (falls back to `r_start`/`r_end`).}
+
+\item{gutter}{Left-gutter offsets (tick/text/name fractions of the span);
+`NULL` falls back to `.LOCUS_GUTTER_DEFAULT`.}
+
+\item{panel_label_size}{Font size for the rotated panel name.}
+
+\item{no_text}{If TRUE, suppress the panel name.}
 }
 \value{
 A list of ggplot2 layers.

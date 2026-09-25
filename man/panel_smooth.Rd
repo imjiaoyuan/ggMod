@@ -28,7 +28,8 @@ panel_smooth(
   no_text = FALSE,
   mod_colors = MOD_COLORS,
   x_col = "genomic_pos",
-  gutter = NULL
+  gutter = NULL,
+  track_labels = NULL
 )
 }
 \arguments{
@@ -63,6 +64,12 @@ falls back to `.LOCUS_GUTTER_DEFAULT` — the constants a 10-inch-wide
 figure used to get. [plot_locus()] derives them from the plot width and
 the text it measures, so the gutter hugs the frame whatever the region
 size.}
+
+\item{track_labels}{Right-aligned sample names drawn just left of the frame
+(one per sample, centred on the sample line's own y window): the label
+column a composer such as [plot_multiomics()] shares across every band.
+`NULL` (default) draws none. Length must match the samples; entries set
+to `""` or `NA` skip that sample's label.}
 }
 \value{
 A list of ggplot2 layers.

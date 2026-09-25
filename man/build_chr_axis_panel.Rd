@@ -7,6 +7,7 @@
 build_chr_axis_panel(
   start,
   end,
+  window = NULL,
   cytoband = NULL,
   chr_ticklabels_pos = c("below", "above", "none"),
   base_size = 10,
@@ -15,6 +16,10 @@ build_chr_axis_panel(
 }
 \arguments{
 \item{start, end}{Viewed window (1-based inclusive).}
+
+\item{window}{Optional drawn-frame window (`frame_xlim`); when given it
+replaces the red frame's nominal region, so the frame marks the window
+the composer's frames actually enclose.}
 
 \item{cytoband}{data.frame from \code{read_cytoband()} (NULL renders
 nothing).}

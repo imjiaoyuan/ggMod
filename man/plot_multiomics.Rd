@@ -17,7 +17,7 @@ plot_multiomics(
   highlight_region = NULL,
   highlight_color = "#FFE066",
   highlight_alpha = 0.25,
-  theme = "classic",
+  theme = NULL,
   width = NULL,
   height = NULL,
   bigwig_args = list(),
@@ -55,18 +55,24 @@ locus block keeps its own); raise it to give the signal tracks more room.}
 block). The other block's axis is dropped so coordinates render once.}
 
 \item{highlight_region}{Genomic interval(s) highlighted in BOTH blocks
-(region string, character vector, data.frame, or a BED path). Forwarded
+(region string, character vector, data.frame with \code{xmin}/\code{xmax}
+— or \code{start}/\code{end} — columns, or a BED path). One unified parse
+resolves every input form up front; the same interval list is forwarded
 as \code{highlight_region} to \code{\link{plot_bigwig}()} and as
-\code{highlight_regions} to \code{\link{plot_locus}()}.}
+\code{highlight_regions} to \code{\link{plot_locus}()}, so both blocks
+always draw identical highlights.}
 
 \item{highlight_color}{Fill colour for the highlighted interval(s).}
 
 \item{highlight_alpha}{Fill transparency for the highlighted interval(s).}
 
-\item{theme}{Theme name applied to both blocks. One unified set:
-\code{"classic"} (default), \code{"bw"}, \code{"minimal"}, \code{"gray"},
-\code{"dark"}, \code{"light"}, \code{"void"}, \code{"nanopre"}, \code{"track"},
-\code{"chrom"}.}
+\item{theme}{Deprecated. The blocks are no longer forced onto one theme —
+the signal block looks best on \code{"bw"} and the reads block on
+\code{"classic"} (each keeps its own function's default). Pass
+\code{bigwig_args$theme} / \code{locus_args$theme} to style them
+individually; passing \code{theme} here still warns, and its value seeds
+both blocks for backwards compatibility (an explicit
+\code{bigwig_args$theme} / \code{locus_args$theme} wins over it).}
 
 \item{width}{Figure width in inches; both blocks share it. \code{NULL}
 auto-fits from the region span the way \code{\link{plot_locus}()} does.}
@@ -97,12 +103,21 @@ browser only fixes the panel order, de-duplicates the region label / x-axis
 and aligns the two stacks.
 }
 \details{
-The two blocks are assembled as a nested patchwork: genomic absolute
-coordinates with \code{expand = c(0, 0)} on both sides make the panels
-align, and the frame flanks are equalised by measuring each block's real
-panel insets (the same device-measured spacer trick
-\code{\link{plot_locus}()} uses for its ideogram strip) and padding the
-narrower side's plot margins.
+The two blocks are assembled as a nested patchwork. Both blocks anchor
+their band frames on ONE shared frame window: the locus block is rendered
+first and its resolved frame window (the \code{eff_xlim} every band frame
+is drawn on) is forwarded as \code{frame_xlim} to the bigWig block, whose
+frames / gutter-label anchors / chr-axis window then inset from the panel
+edge by the same share — patchwork's panel alignment lands the two
+stacks' frames strictly coincident. Flank padding stays only as a
+device-measured guard for block-specific side strips.
+
+The left gutter is one shared label column: the bigWig tracks keep their
+right-aligned left-strip names and the locus block draws matching
+right-aligned sample names beside its smooth band (rotated panel names —
+Genes/Reads/... — are dropped, \code{gutter_labels = FALSE} is the
+composer default here; pass \code{gutter_labels = TRUE} through
+\code{locus_args} to restore them).
 
 Common parameters are exposed directly; everything else goes through the
 passthrough lists or \code{...}:
@@ -111,14 +126,24 @@ passthrough lists or \code{...}:
     \code{\link{plot_locus}()} (\code{mods}, thresholds, \code{show_*},
     \code{max_reads}, \code{rna_mode}, \code{raster_reads},
     \code{raster_dpi}, ...). \code{chr_axis}, \code{cytoband_file},
-    \code{theme} and the shared highlight are owned by the browser and
-    cannot be overridden here.
+    and the shared highlight are owned by the browser and
+    cannot be overridden here (each block's theme is its own since the
+    unified one was dropped — set it through \code{locus_args$theme}). With both blocks drawn the bigWig block
+    owns the gene models, so the locus Genes band is skipped unless
+    \code{show_gene_panel = TRUE} is passed here (a locus-only figure —
+    no \code{bw_files} — always keeps its Genes band). Default sample
+    labels are compacted from the BAM file names (shared leading/trailing
+    tokens dropped: \code{Mouse_NC_dorado_..._sort.bam} -> \code{NC})
+    and drawn right-aligned in the shared left label column beside the
+    smooth band; pass \code{bam_labels} to override.
   \item \code{bigwig_args} — forwarded to \code{\link{plot_bigwig}()}
     (\code{bw_labels}/\code{bw_colors}, \code{ylim}, \code{y_scale},
     \code{bed_files}, \code{link_files}, \code{motif_files}, ...).
     \code{region}, \code{gtf_file}, \code{chr_axis},
-    \code{cytoband_file}, \code{chr_ticklabels_pos}, \code{theme},
-    \code{width} and the x-axis placement are owned by the browser.
+    \code{cytoband_file}, \code{chr_ticklabels_pos},
+    \code{width} and the x-axis placement are owned by the browser
+    (each block's \code{theme} is its own since the unified one was
+    dropped).
 }
 }
 \seealso{

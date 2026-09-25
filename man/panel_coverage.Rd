@@ -22,7 +22,8 @@ panel_coverage(
   panel_label_size = 3.5,
   cov_colors = NULL,
   gutter = NULL,
-  x_col = "pos"
+  x_col = "pos",
+  track_labels = NULL
 )
 }
 \arguments{

@@ -377,8 +377,14 @@ build_inspector <- function(mode, s) {
                 value = s$bw_height_ratio %||% 1, min = 0.1, max = 10,
                 step = 0.1, width = "90px"))),
           chr_axis_fieldset(s)),
-        fieldset("THEME",
-          theme_select("mx_theme", NULL, THEMES_BIGWIG, s$theme %||% "classic"))
+        # one theme per block: the signal tracks read best on "bw", the
+        # reads block on "classic" — no unified theme any more (gxh 26-9-26)
+        fieldset("THEME (SIGNAL BLOCK)",
+          theme_select("mx_bw_theme", NULL, THEMES_BIGWIG,
+            s$bw_theme %||% "bw")),
+        fieldset("THEME (READS BLOCK)",
+          theme_select("mx_locus_theme", NULL, THEMES_LOCUS,
+            s$locus_theme %||% "classic"))
       ),
       ipane("scale", label = "Reads block",
         fieldset("CALLS",
@@ -1501,7 +1507,8 @@ server <- function(input, output, session) {
         x_axis = pick("mx_xaxis", s$x_axis %||% d$x_axis),
         bw_height_ratio = num("mx_h_ratio", s$bw_height_ratio %||% d$bw_height_ratio),
         raster_reads = isTRUE(pick("mx_raster", isTRUE(s$raster_reads))),
-        theme = pick("mx_theme", s$theme %||% d$theme),
+        bw_theme = pick("mx_bw_theme", s$bw_theme %||% d$bw_theme),
+        locus_theme = pick("mx_locus_theme", s$locus_theme %||% d$locus_theme),
         mods = mods_of("mx_mods", s$mods %||% d$mods),
         rna_mode = isTRUE(pick("mx_rna", isTRUE(s$rna_mode))),
         meth_thresh = num("mx_meth_thresh", s$meth_thresh %||% d$meth_thresh),
@@ -1851,7 +1858,8 @@ server <- function(input, output, session) {
       shiny::updateCheckboxInput(session, "mx_raster", value = FALSE)
       shiny::updateSelectInput(session, "mx_xaxis", selected = d$x_axis)
       shiny::updateNumericInput(session, "mx_h_ratio", value = d$bw_height_ratio)
-      shiny::updateSelectInput(session, "mx_theme", selected = d$theme)
+      shiny::updateSelectInput(session, "mx_bw_theme", selected = d$bw_theme)
+      shiny::updateSelectInput(session, "mx_locus_theme", selected = d$locus_theme)
     } else if (prev_mode == "bigwig") {
       shiny::updateTextInput(session, "bw_files", value = paste(d$bw_files, collapse = ", "))
       shiny::updateTextInput(session, "bw_gtf", value = d$gtf_file)
@@ -2096,7 +2104,15 @@ server <- function(input, output, session) {
         shiny::tags$tr(shiny::tags$th("mods"), shiny::tags$td(cfg$mods %||% "-")),
         shiny::tags$tr(shiny::tags$th("thresholds"),
           shiny::tags$td(paste0("meth >= ", cfg$meth_thresh, ", canonical >= ", cfg$can_thresh))),
-        shiny::tags$tr(shiny::tags$th("theme"), shiny::tags$td(cfg$theme %||% "-"))))
+        # one theme per block for multiomics, a single one for locus
+        if (state$mode == "multiomics") {
+          shiny::tags$tr(shiny::tags$th("themes"), shiny::tags$td(paste0(
+            "signal ", cfg$bw_theme %||% "-", " / reads ",
+            cfg$locus_theme %||% "-")))
+        } else {
+          shiny::tags$tr(shiny::tags$th("theme"),
+            shiny::tags$td(cfg$theme %||% "-"))
+        }))
     }
     if (!is.null(res) && !is.null(res$meta)) {
       meta_rows <- c(meta_rows, list(

@@ -31,8 +31,9 @@
 #'     \code{\link{plot_locus}()} (\code{mods}, thresholds, \code{show_*},
 #'     \code{max_reads}, \code{rna_mode}, \code{raster_reads},
 #'     \code{raster_dpi}, ...). \code{chr_axis}, \code{cytoband_file},
-#'     \code{theme} and the shared highlight are owned by the browser and
-#'     cannot be overridden here. With both blocks drawn the bigWig block
+#'     and the shared highlight are owned by the browser and
+#'     cannot be overridden here (each block's theme is its own since the
+#'     unified one was dropped — set it through \code{locus_args$theme}). With both blocks drawn the bigWig block
 #'     owns the gene models, so the locus Genes band is skipped unless
 #'     \code{show_gene_panel = TRUE} is passed here (a locus-only figure —
 #'     no \code{bw_files} — always keeps its Genes band). Default sample
@@ -44,8 +45,10 @@
 #'     (\code{bw_labels}/\code{bw_colors}, \code{ylim}, \code{y_scale},
 #'     \code{bed_files}, \code{link_files}, \code{motif_files}, ...).
 #'     \code{region}, \code{gtf_file}, \code{chr_axis},
-#'     \code{cytoband_file}, \code{chr_ticklabels_pos}, \code{theme},
-#'     \code{width} and the x-axis placement are owned by the browser.
+#'     \code{cytoband_file}, \code{chr_ticklabels_pos},
+#'     \code{width} and the x-axis placement are owned by the browser
+#'     (each block's \code{theme} is its own since the unified one was
+#'     dropped).
 #' }
 #'
 #' @param region browser-style region string \code{"chr:start-end"} (or a
@@ -76,10 +79,13 @@
 #'   always draw identical highlights.
 #' @param highlight_color Fill colour for the highlighted interval(s).
 #' @param highlight_alpha Fill transparency for the highlighted interval(s).
-#' @param theme Theme name applied to both blocks. One unified set:
-#'   \code{"classic"} (default), \code{"bw"}, \code{"minimal"}, \code{"gray"},
-#'   \code{"dark"}, \code{"light"}, \code{"void"}, \code{"nanopre"}, \code{"track"},
-#'   \code{"chrom"}.
+#' @param theme Deprecated. The blocks are no longer forced onto one theme —
+#'   the signal block looks best on \code{"bw"} and the reads block on
+#'   \code{"classic"} (each keeps its own function's default). Pass
+#'   \code{bigwig_args$theme} / \code{locus_args$theme} to style them
+#'   individually; passing \code{theme} here still warns, and its value seeds
+#'   both blocks for backwards compatibility (an explicit
+#'   \code{bigwig_args$theme} / \code{locus_args$theme} wins over it).
 #' @param width Figure width in inches; both blocks share it. \code{NULL}
 #'   auto-fits from the region span the way \code{\link{plot_locus}()} does.
 #' @param height Figure height in inches; \code{NULL} sums the blocks' auto
@@ -107,7 +113,7 @@ plot_multiomics <- function(
     highlight_region = NULL,
     highlight_color = "#FFE066",
     highlight_alpha = 0.25,
-    theme = "classic",
+    theme = NULL,
     width = NULL,
     height = NULL,
     bigwig_args = list(),
@@ -116,6 +122,25 @@ plot_multiomics <- function(
   chr_axis <- match.arg(chr_axis)
   chr_ticklabels_pos <- match.arg(chr_ticklabels_pos)
   x_axis <- match.arg(x_axis)
+
+  # Themes are per-block (gxh 26-9-26): the signal block reads best on the
+  # "bw" theme, the reads block on "classic" — one unified name always
+  # short-changed one of them, so the outer parameter is gone. A stale caller
+  # still gets its intent honoured instead of a silent revert: an explicit
+  # theme here seeds BOTH blocks (legacy behaviour), but a block that already
+  # carries its own theme through the passthrough lists wins over it.
+  if (!is.null(theme) && !(length(theme) == 1L && is.character(theme) &&
+                           is.na(theme))) {
+    if (length(theme) != 1L || !is.character(theme) || is.na(theme) ||
+        !nzchar(theme)) {
+      stop("theme must be a single theme name (or NULL)")
+    }
+    warning("plot_multiomics(theme=) is deprecated: the bigwig block defaults ",
+            "to theme \"bw\" and the locus block to \"classic\". Set ",
+            "bigwig_args$theme / locus_args$theme instead.", call. = FALSE)
+    if (is.null(bigwig_args$theme)) bigwig_args$theme <- theme
+    if (is.null(locus_args$theme)) locus_args$theme <- theme
+  }
 
   # Region: accept "chr:start-end" or c(chrom, start, end)
   if (is.character(region) && length(region) == 3L) {
@@ -193,7 +218,9 @@ plot_multiomics <- function(
       highlight_regions = highlight_region,
       highlight_color = highlight_color,
       highlight_alpha = highlight_alpha,
-      theme = theme,
+      # theme is NOT forced here: the locus block keeps plot_locus()'s own
+      # default ("classic"), overridable via locus_args$theme (or the
+      # deprecated outer theme=, which seeds it above when set)
       width = fig_width
     )
     # precedence: base < ... shorthand < locus_args (explicit list wins);
@@ -248,7 +275,10 @@ plot_multiomics <- function(
       highlight_region = highlight_region,
       highlight_color = highlight_color,
       highlight_alpha = highlight_alpha,
-      theme = theme,
+      # The signal block's default theme: "bw" (the tracks' grey panel grid
+      # reads better for signal than classic's bare white). Overridable via
+      # bigwig_args$theme (or the deprecated outer theme=).
+      theme = bigwig_args$theme %||% "bw",
       width = fig_width
     )
     for (nm in names(bigwig_args)) args[[nm]] <- bigwig_args[[nm]]
@@ -257,7 +287,7 @@ plot_multiomics <- function(
     args$chr_ticklabels_pos <- chr_ticklabels_pos
     args$cytoband_file <- cytoband_file
     args$region <- region
-    args$theme <- theme
+    # theme stays whatever bigwig_args carried (default "bw", seeded above)
     args$width <- fig_width
     args$x_axis_pos <- if (x_axis == "top") "top" else "none"
     args$highlight_region <- highlight_region

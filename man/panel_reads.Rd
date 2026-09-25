@@ -59,6 +59,7 @@ panel_reads(
   sample_label_position = "none",
   sample_label_hjust = 1,
   sample_label_vjust = 0.5,
+  track_labels = NULL,
   variants = NULL,
   variant_size = 4,
   no_text = FALSE,

@@ -87,6 +87,7 @@ plot_locus(
   coverage_linewidth = 0.4,
   panel_ratios = NULL,
   panel_label_size = 3.5,
+  gutter_labels = TRUE,
   chr_axis = c("default", "ideogram"),
   cytoband_file = NULL,
   chr_ticklabels_pos = c("below", "above", "none"),
@@ -484,6 +485,11 @@ no-op (defaults are kept), so check the count when a change seems
 ignored.}
 
 \item{panel_label_size}{Panel label text size (default 3.5).}
+
+\item{gutter_labels}{Draw the rotated panel names (Genes/Reads/...) in the
+left gutter. Composers such as [plot_multiomics()] turn these off when the
+gutter instead carries right-aligned sample/track names for every band
+(matches the bigWig tracks' label column).}
 
 \item{chr_axis}{Chromosome axis strip on top: `"default"` (none) or
 `"ideogram"` (whole-chromosome cytoband bar with the viewed window in a

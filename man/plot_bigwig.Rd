@@ -107,6 +107,7 @@ plot_bigwig(
   height = NULL,
   base_size = 10,
   panel_ratio = NULL,
+  frame_xlim = NULL,
   .return_panels = FALSE,
   ...
 )
@@ -459,6 +460,13 @@ text are derived from this.}
 \item{panel_ratio}{Numeric vector of relative panel heights (signal, and any
 of bed/link/motif/gene in display order). \code{NULL} (default) uses auto
 ratios.}
+
+\item{frame_xlim}{Drawn-frame x window in genomic coordinates. The frames,
+gutter-label anchors and chr-axis window are anchored to this window
+while the data keeps the full \code{region}, so a composer
+(\code{\link{plot_multiomics}}) hands the same frame window to every
+block and the frames land strictly coincident under patchwork's panel
+alignment. \code{NULL} (default) = the region itself.}
 
 \item{.return_panels}{Internal. When \code{TRUE}, return the un-assembled
 component panels (a list with \code{signal}, \code{gene}, \code{bed},

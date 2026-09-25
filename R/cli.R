@@ -2612,12 +2612,6 @@ multiomics_specs <- function() {
     flag_spec("--highlight-alpha", "highlight_alpha", "num", 0.25,
       "Highlight region transparency (0-1)",
       validate = c(0, 1), category = "Annotations"
-    ),
-    flag_spec("--theme", "theme", "str", "classic",
-      paste("Unified ggplot2 theme for both blocks:",
-            "classic (default), bw, minimal, gray, dark, light, void,",
-            "nanopre, track, chrom"),
-      category = "Basic"
     )
   )
   # bigwig flags minus what the multiomics layout owns / what clashes with locus
@@ -2627,7 +2621,8 @@ multiomics_specs <- function() {
     "highlight_region", "highlight_color", "highlight_alpha")
   bw <- Filter(function(s) !s$dest %in% bw_skip, bigwig_specs())
   # locus highlights are the plural spelling; the browser owns the singular
-  # one; theme is the browser-owned unified theme (default classic).
+  # one; theme is per-block (bigwig "bw" / locus "classic"), reached through
+  # --bigwig-args/--locus-args styling flags, not a shared flag.
   loc_skip <- c("highlight_regions", "highlight_color", "highlight_alpha",
     "theme")
   loc <- Filter(function(s) !s$dest %in% loc_skip, locus_specs())
@@ -2720,7 +2715,7 @@ parse_multiomics_args <- function(args) {
   own <- c("bw_files", "region", "gtf_file", "cytoband_file", "chr_axis",
     "chr_ticklabels_pos", "bw_height_ratio", "x_axis",
     "highlight_region", "highlight_color", "highlight_alpha",
-    "theme", "width", "height")
+    "width", "height")
   params <- list(region = opt$region)
   locus_args <- list()
   bigwig_args <- list()

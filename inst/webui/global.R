@@ -1126,6 +1126,10 @@ run_multiomics <- function(s) {
   if (length(split_csv(s$ct_files %||% ""))) {
     locus_args$ctbam_files <- ctbam_subset(s, bams)
   }
+  # one theme per block: signal reads best on "bw", reads on "classic" —
+  # each rides inside its block's passthrough list (the unified theme= is
+  # deprecated and would warn)
+  locus_args$theme <- s$locus_theme %||% "classic"
 
   chunk <- capture_msgs({
     args <- list(
@@ -1136,7 +1140,7 @@ run_multiomics <- function(s) {
       x_axis = s$x_axis %||% "bottom",
       bw_height_ratio = s$bw_height_ratio %||% 1,
       raster_reads = isTRUE(s$raster_reads),
-      theme = s$theme,
+      bigwig_args = list(theme = s$bw_theme %||% "bw"),
       locus_args = locus_args
     )
     if (length(bams)) args$bam_files <- bams
@@ -1735,6 +1739,10 @@ build_multiomics_code <- function(s) {
       paste0("bam_colors = ggMod::palette_colors(", qqq(s$color_preset), ", ",
              length(s$bam_files), ")")
   )
+  # reads-block theme rides inside locus_args (the top-level theme= is
+  # deprecated); only emitted when off the classic default
+  if (!identical(s$locus_theme %||% "classic", "classic"))
+    locus_args <- c(locus_args, paste0("theme = ", qq(s$locus_theme)))
   args <- c(
     if (length(s$bam_files) == 1) paste0("bam_files = ", qq(s$bam_files))
     else if (length(s$bam_files) > 1)
@@ -1750,7 +1758,10 @@ build_multiomics_code <- function(s) {
     if (!identical(as.numeric(s$bw_height_ratio %||% 1), 1))
       paste0("bw_height_ratio = ", s$bw_height_ratio),
     if (isTRUE(s$raster_reads)) "raster_reads = TRUE",
-    paste0("theme = ", qq(s$theme)),
+    # one theme per block: the signal block's rides inside bigwig_args, the
+    # reads block's joins the locus_args list assembled above
+    if (!identical(s$bw_theme %||% "bw", "bw"))
+      paste0("bigwig_args = list(theme = ", qq(s$bw_theme), ")"),
     if (length(locus_args))
       paste0("locus_args = list(", paste(locus_args, collapse = ", "), ")")
   )
@@ -1803,7 +1814,9 @@ default_state <- function() {
       x_axis = "bottom", bw_height_ratio = 1, raster_reads = FALSE,
       mods = "5mC", rna_mode = FALSE,
       meth_thresh = 0.8, can_thresh = 0.8, min_mapq = 0L, ct_files = "",
-      color_preset = "default", theme = "classic"
+      color_preset = "default",
+      # one theme per block (gxh 26-9-26): signal "bw", reads "classic"
+      bw_theme = "bw", locus_theme = "classic"
     ),
     bigwig = list(
       bw_files = "", bw_labels = "", bw_colors = "",
