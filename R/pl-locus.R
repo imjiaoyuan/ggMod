@@ -2001,7 +2001,14 @@ plot_locus <- function(
   # middle (gxh 26-9-14); 1.0 unit keeps both clusters apart without the gap.
   ratios[4] <- if (show_mod_prob) 0.8 else 0
   ratios[5] <- if (show_meth_smooth) max(3, n_samples * 0.8) else 0
-  ratios[6] <- if (!is.null(coverage_data)) 2 else 0
+  # Coverage default = the smooth panel's height (gxh 26-9-25): the 2-unit
+  # band read as a squeezed afterthought under its neighbours and the
+  # 5-value panel_ratios vector was the only way to even them out. Without a
+  # smooth panel to mirror, keep a fixed 3-unit band (the old absolute height
+  # plus the growth the match implies).
+  ratios[6] <- if (!is.null(coverage_data)) {
+    if (ratios[5] > 0) ratios[5] else 3
+  } else 0
   # Apply user panel_ratios only when explicitly set and enough values provided
   if (!is.null(panel_ratios) && length(panel_ratios) >= sum(ratios > 0)) {
     ri <- 1
@@ -2241,7 +2248,8 @@ plot_locus <- function(
     genes    = fit_name("Genes", gene_h),
     reads    = fit_name("Reads", reads_h, 2.8),
     coverage = fit_name("Coverage", coverage_h),
-    raw      = fit_name(mod_prob_label %||% "LLR/Prob", rawstat_h, 2.8)
+    raw      = fit_name(mod_prob_label %||% "LLR/Prob", rawstat_h, 2.8),
+    link     = fit_name("Links", modlink_h)
   )
 
   L <- list()
@@ -2363,7 +2371,10 @@ plot_locus <- function(
     }
     ll <- panel_mod_link(link_data, r_start, r_end,
       y_modlink_base, y_modlink_base + modlink_h,
-      hilites = hilites, highlight_alpha = highlight_alpha)
+      hilites = hilites, highlight_alpha = highlight_alpha,
+      frame_xlim = eff_xlim, gutter = gutter,
+      panel_label_size = name_size$link,
+      no_text = is.na(name_size$link))
     for (ly in ll) L[[length(L) + 1]] <- ly
   }
 
@@ -3104,11 +3115,20 @@ panel_raw_prob <- function(meth_data, r_start, r_end, yb, yt,
 #' @param link_data data.frame with x_top, x_bot, yb, yt columns.
 #' @param r_start,r_end Region bounds.
 #' @param yb,yt Panel y bounds.
+#' @param frame_xlim Drawn x range; the frame rect and gutter labels anchor on
+#'   it (falls back to `r_start`/`r_end`).
+#' @param gutter Left-gutter offsets (tick/text/name fractions of the span);
+#'   `NULL` falls back to `.LOCUS_GUTTER_DEFAULT`.
+#' @param panel_label_size Font size for the rotated panel name.
+#' @param no_text If TRUE, suppress the panel name.
 #' @return A list of ggplot2 layers.
 #' @export
 #' @keywords internal
 panel_mod_link <- function(link_data, r_start, r_end, yb, yt,
-    hilites = NULL, highlight_alpha = 0.25) {
+    hilites = NULL, highlight_alpha = 0.25,
+    frame_xlim = NULL, gutter = NULL,
+    panel_label_size = 2.2, no_text = FALSE) {
+  gutter <- gutter %||% .LOCUS_GUTTER_DEFAULT
   L <- list()
 
   if (nrow(link_data) > 0) {
@@ -3139,6 +3159,21 @@ panel_mod_link <- function(link_data, r_start, r_end, yb, yt,
                      color = I(.data$hl_color)),
         alpha = 0.8, linewidth = 0.3)
     }
+  }
+
+  # Panel frame + rotated name. Every band frames itself (the theme's border
+  # is blanked); the fan was the one band left open, which read as a hole in
+  # the stack under theme_bw (gxh 26-9-25).
+  L[[length(L) + 1]] <- ggplot2::annotate("rect",
+    xmin = frame_xlim[1] %||% r_start, xmax = frame_xlim[2] %||% r_end,
+    ymin = yb, ymax = yt,
+    fill = NA, color = "#444444", linewidth = 0.3)
+  if (!no_text) {
+    L[[length(L) + 1]] <- ggplot2::annotate("text",
+      x = locus_gutter_x(gutter[["name"]], frame_xlim, r_start, r_end),
+      y = (yb + yt) / 2,
+      label = "Links", angle = 90, size = panel_label_size,
+      color = "#333333", hjust = 0.5)
   }
 
   L
