@@ -3703,6 +3703,18 @@ panel_reads <- function(all_data, sample_order, labels, colors,
       xmin = h$start, xmax = h$end, ymin = yb, ymax = yt,
       fill = h$color, alpha = highlight_alpha)
   }
+  # Emit the opacity-state reset unconditionally when rasterising: the base
+  # pdf() device's fill-opacity (`ca`) survives across layers, so ANY
+  # preceding translucent fill (highlight rects here, or one in an earlier
+  # panel) would silently multiply the raster images' pixels and wash the
+  # whole reads panel out. The zero-area opaque fill forces ca=1 first; a
+  # no-op grob on cairo/screen devices. See raster_state_reset().
+  if (isTRUE(raster_reads)) {
+    L[[length(L) + 1]] <- raster_state_reset(
+      (frame_xlim[1] %||% r_start) + ((frame_xlim[2] %||% r_end) -
+        (frame_xlim[1] %||% r_start)) * 1e-5,
+      yb + (yt - yb) * 0.5)
+  }
 
   # Vector-range tracking: everything added between here and the end of the
   # marks block (backbones + marks, plus the multi-mod shape scale) is data
@@ -3846,7 +3858,8 @@ panel_reads <- function(all_data, sample_order, labels, colors,
     }
   }
 
-  # Rasterise the data-ink range in one pass (see n_vec_start above)
+  # Rasterise the data-ink range in one pass (see n_vec_start above); the
+  # opacity reset sits before it (after the highlight rects)
   if (isTRUE(raster_reads)) {
     n_vec_end <- length(L)
     for (li in seq.int(n_vec_start, max(n_vec_start - 1L, n_vec_end))) {
