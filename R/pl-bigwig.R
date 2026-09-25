@@ -46,6 +46,9 @@ cytoband_colors <- function(stains) {
 #' neither ticks nor letters.
 #'
 #' @param start,end Viewed window (1-based inclusive).
+#' @param window Optional drawn-frame window (`frame_xlim`); when given it
+#'   replaces the red frame's nominal region, so the frame marks the window
+#'   the composer's frames actually enclose.
 #' @param cytoband data.frame from \code{read_cytoband()} (NULL renders
 #'   nothing).
 #' @param chr_ticklabels_pos \code{"below"} (default), \code{"above"}, or
@@ -60,6 +63,7 @@ cytoband_colors <- function(stains) {
 #' @return A ggplot (theme_void strip) or NULL when nothing can be drawn.
 #' @keywords internal
 build_chr_axis_panel <- function(start, end,
+                                 window = NULL,
                                  cytoband = NULL,
                                  chr_ticklabels_pos = c("below", "above", "none"),
                                  base_size = 10,
@@ -183,7 +187,16 @@ build_chr_axis_panel <- function(start, end,
 
   # Viewed window: red frame on the chromosome, only when the window is
   # narrower than the axis span (a full-chromosome view is already the whole
-  # bar). A minimum box width keeps narrow windows visible.
+  # bar). A minimum box width keeps narrow windows visible. `window` (the
+  # caller's frame_xlim) overrides the nominal region so the frame matches
+  # the track frames when a composer draws the data wider than the frames.
+  if (!is.null(window)) {
+    win_s <- suppressWarnings(min(as.numeric(window), na.rm = TRUE))
+    win_e <- suppressWarnings(max(as.numeric(window), na.rm = TRUE))
+    if (is.finite(win_s) && is.finite(win_e) && win_e > win_s) {
+      start <- win_s; end <- win_e
+    }
+  }
   if (start - axis_start + (axis_end - end) > 0.005 * axis_span) {
     win_c <- (start + end) / 2
     win_w <- max(end - start, 0.008 * axis_span)
@@ -590,6 +603,12 @@ normalize_ylim_windows <- function(ylim, bw_labels, what = "ylim") {
 #' @param panel_ratio Numeric vector of relative panel heights (signal, and any
 #'   of bed/link/motif/gene in display order). \code{NULL} (default) uses auto
 #'   ratios.
+#' @param frame_xlim Drawn-frame x window in genomic coordinates. The frames,
+#'   gutter-label anchors and chr-axis window are anchored to this window
+#'   while the data keeps the full \code{region}, so a composer
+#'   (\code{\link{plot_multiomics}}) hands the same frame window to every
+#'   block and the frames land strictly coincident under patchwork's panel
+#'   alignment. \code{NULL} (default) = the region itself.
 #' @param .return_panels Internal. When \code{TRUE}, return the un-assembled
 #'   component panels (a list with \code{signal}, \code{gene}, \code{bed},
 #'   \code{link}, \code{motif} ggplots plus \code{region_label} and
@@ -707,6 +726,7 @@ plot_bigwig <- function(bw_files,
                         width = 12, height = NULL,
                         base_size = 10,
                         panel_ratio = NULL,
+                        frame_xlim = NULL,
                         .return_panels = FALSE,
                         ...) {
   if (length(bw_files) == 0) stop("No bigwig files provided.")
@@ -891,6 +911,22 @@ plot_bigwig <- function(bw_files,
   }
 
   region_width <- end - start + 1L
+
+  # Frame window: like plot_locus's frame_xlim, an inset window the frames /
+  # gutter labels / chr-axis window are anchored to while the data keeps the
+  # full region. Composers (plot_multiomics) set it to the same frame window
+  # they give the locus block so patchwork's panel alignment lands both
+  # blocks' frames strictly coincident. Default = the data window.
+  if (!is.null(frame_xlim)) {
+    frame_xlim <- as.numeric(frame_xlim)
+    if (length(frame_xlim) != 2L || anyNA(frame_xlim) ||
+        frame_xlim[1] >= frame_xlim[2]) {
+      stop("frame_xlim must be a numeric c(min, max) with min < max.")
+    }
+    frame_xlim <- range(frame_xlim)
+  } else {
+    frame_xlim <- c(start, end)
+  }
 
   if (is.null(binSize) || binSize <= 0) {
     bins <- min(max(region_width, 1L), 10000L)
@@ -1382,8 +1418,10 @@ plot_bigwig <- function(bw_files,
 
   # Keep a fixed ~5pt gutter between the strip labels' right edge and the
   # panel border; x is genomic, so convert through the panel width in pt.
+  # Anchored on the frame window: plot_multiomics sets frame_xlim so this gap
+  # matches the locus block's gutter at the same panel width (gxh 26-9-25).
   panel_w_pt <- max(72, width * 72 - margin_l - margin_r)
-  strip_gap_x <- 5 / panel_w_pt * (end - start)
+  strip_gap_x <- 5 / panel_w_pt * (frame_xlim[2] - frame_xlim[1])
 
   # -- Multi-colour strip labels (native strip text supports only one colour) --
   if (multi_color_strip) {
@@ -1466,12 +1504,17 @@ plot_bigwig <- function(bw_files,
     (if (x_label_pos == "bottom" && !x_label_is_region)
       ggplot2::xlab(x_label) else NULL) +
     ggplot2::coord_cartesian(
-      xlim = c(start, end),
+      xlim = frame_xlim,
       ylim = if (y_scale == "fixed" || global_ylim) c(y_min, y_max) else NULL,
       expand = FALSE, clip = "off"
     ) +
+    # expand = c(0.045, 0): a ~+/- 4.5 percent expansion offsets the drawn
+    # panel edge from the frame box by frame_frac of the span (gxh 26-9-24),
+    # so a shared composer hands every block the same frame window and
+    # patchwork's panel alignment keeps the frames strictly coincident
+    # while each function still reads its own full region.
     ggplot2::scale_x_continuous(
-      expand = c(0, 0),
+      expand = c(0.045, 0),
       position = if (x_axis_pos == "top") "top" else "bottom",
       breaks = if (is.null(x_axis_breaks)) {
         ggplot2::waiver()
@@ -1669,10 +1712,11 @@ plot_bigwig <- function(bw_files,
           size = max(base_size / ggplot2::.pt * 0.8, 1.8)
         ) +
         ggplot2::annotate(
-          "rect", xmin = start, xmax = end, ymin = 0, ymax = bed_y_max,
+          "rect", xmin = frame_xlim[1], xmax = frame_xlim[2],
+          ymin = 0, ymax = bed_y_max,
           fill = NA, color = "black", linewidth = 0.35) +
         ggplot2::coord_cartesian(
-          xlim = c(start, end),
+          xlim = frame_xlim,
           ylim = c(0, bed_y_max),
           expand = FALSE, clip = "off"
         ) +
@@ -1746,11 +1790,11 @@ plot_bigwig <- function(bw_files,
             size = max(base_size / ggplot2::.pt * 0.8, 1.8)
           ) +
           ggplot2::annotate(
-            "rect", xmin = start, xmax = end, ymin = 0,
-            ymax = link_tracks$y_max,
+            "rect", xmin = frame_xlim[1], xmax = frame_xlim[2],
+            ymin = 0, ymax = link_tracks$y_max,
             fill = NA, color = "black", linewidth = 0.35) +
           ggplot2::coord_cartesian(
-            xlim = c(start, end), ylim = c(0, link_tracks$y_max),
+            xlim = frame_xlim, ylim = c(0, link_tracks$y_max),
             expand = FALSE, clip = "off"
           ) +
           ggplot2::scale_x_continuous(expand = c(0, 0)) +
@@ -1796,11 +1840,11 @@ plot_bigwig <- function(bw_files,
             color = motif_label_colors,
             size = max(base_size / ggplot2::.pt * 0.8, 1.8)) +
           ggplot2::annotate(
-            "rect", xmin = start, xmax = end, ymin = 0,
-            ymax = motif_tracks$y_max,
+            "rect", xmin = frame_xlim[1], xmax = frame_xlim[2],
+            ymin = 0, ymax = motif_tracks$y_max,
             fill = NA, color = "black", linewidth = 0.35) +
           ggplot2::coord_cartesian(
-            xlim = c(start, end), ylim = c(0, motif_tracks$y_max),
+            xlim = frame_xlim, ylim = c(0, motif_tracks$y_max),
             expand = FALSE, clip = "off") +
           ggplot2::scale_x_continuous(expand = c(0, 0)) +
           ggplot2::theme_void() +
@@ -1827,6 +1871,7 @@ plot_bigwig <- function(bw_files,
     }
     p_chr <- build_chr_axis_panel(
       start = start, end = end,
+      window = frame_xlim,
       cytoband = cytoband,
       chr_ticklabels_pos = chr_ticklabels_pos,
       base_size = base_size)

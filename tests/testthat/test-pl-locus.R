@@ -348,7 +348,7 @@ test_that("plot_locus argument order follows the 27-9-18 final list", {
     "show_meth_heatmap", "meth_ht_color", "meth_ht_range", "show_coverage",
     "coverage_bams", "coverage_smooth", "coverage_ylim", "coverage_ylim_log",
     "coverage_nbins", "coverage_linetype", "coverage_linewidth",
-    "panel_ratios", "panel_label_size", "chr_axis", "cytoband_file",
+    "panel_ratios", "panel_label_size", "gutter_labels", "chr_axis", "cytoband_file",
     "chr_ticklabels_pos", "x_axis_pos", "x_axis_label", "x_axis_limits",
     "x_axis_breaks", "x_axis_label_size", "x_axis_text_size",
     "x_axis_text_angle", "bed_file", "bed_label", "gene_show", "gene_color",

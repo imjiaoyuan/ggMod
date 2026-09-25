@@ -8,12 +8,21 @@
 #' browser only fixes the panel order, de-duplicates the region label / x-axis
 #' and aligns the two stacks.
 #'
-#' The two blocks are assembled as a nested patchwork: genomic absolute
-#' coordinates with \code{expand = c(0, 0)} on both sides make the panels
-#' align, and the frame flanks are equalised by measuring each block's real
-#' panel insets (the same device-measured spacer trick
-#' \code{\link{plot_locus}()} uses for its ideogram strip) and padding the
-#' narrower side's plot margins.
+#' The two blocks are assembled as a nested patchwork. Both blocks anchor
+#' their band frames on ONE shared frame window: the locus block is rendered
+#' first and its resolved frame window (the \code{eff_xlim} every band frame
+#' is drawn on) is forwarded as \code{frame_xlim} to the bigWig block, whose
+#' frames / gutter-label anchors / chr-axis window then inset from the panel
+#' edge by the same share — patchwork's panel alignment lands the two
+#' stacks' frames strictly coincident. Flank padding stays only as a
+#' device-measured guard for block-specific side strips.
+#'
+#' The left gutter is one shared label column: the bigWig tracks keep their
+#' right-aligned left-strip names and the locus block draws matching
+#' right-aligned sample names beside its smooth band (rotated panel names —
+#' Genes/Reads/... — are dropped, \code{gutter_labels = FALSE} is the
+#' composer default here; pass \code{gutter_labels = TRUE} through
+#' \code{locus_args} to restore them).
 #'
 #' Common parameters are exposed directly; everything else goes through the
 #' passthrough lists or \code{...}:
@@ -28,8 +37,9 @@
 #'     \code{show_gene_panel = TRUE} is passed here (a locus-only figure —
 #'     no \code{bw_files} — always keeps its Genes band). Default sample
 #'     labels are compacted from the BAM file names (shared leading/trailing
-#'     tokens dropped: \code{Mouse_NC_dorado_..._sort.bam} -> \code{NC});
-#'     pass \code{bam_labels} to override.
+#'     tokens dropped: \code{Mouse_NC_dorado_..._sort.bam} -> \code{NC})
+#'     and drawn right-aligned in the shared left label column beside the
+#'     smooth band; pass \code{bam_labels} to override.
 #'   \item \code{bigwig_args} — forwarded to \code{\link{plot_bigwig}()}
 #'     (\code{bw_labels}/\code{bw_colors}, \code{ylim}, \code{y_scale},
 #'     \code{bed_files}, \code{link_files}, \code{motif_files}, ...).
@@ -58,9 +68,12 @@
 #'   (default, under the locus block) or \code{"top"} (above the signal
 #'   block). The other block's axis is dropped so coordinates render once.
 #' @param highlight_region Genomic interval(s) highlighted in BOTH blocks
-#'   (region string, character vector, data.frame, or a BED path). Forwarded
+#'   (region string, character vector, data.frame with \code{xmin}/\code{xmax}
+#'   — or \code{start}/\code{end} — columns, or a BED path). One unified parse
+#'   resolves every input form up front; the same interval list is forwarded
 #'   as \code{highlight_region} to \code{\link{plot_bigwig}()} and as
-#'   \code{highlight_regions} to \code{\link{plot_locus}()}.
+#'   \code{highlight_regions} to \code{\link{plot_locus}()}, so both blocks
+#'   always draw identical highlights.
 #' @param highlight_color Fill colour for the highlighted interval(s).
 #' @param highlight_alpha Fill transparency for the highlighted interval(s).
 #' @param theme Theme name applied to both blocks. One unified set:
@@ -116,19 +129,24 @@ plot_multiomics <- function(
     stop("Invalid region format. Use: chr:start-end")
   }
 
-  # A highlight given as a BED-file path must be resolved once, because the
-  # bigwig block's parser only accepts region strings / a data.frame (locus
-  # reads a BED path itself). Read it into plain start/end pairs here so both
-  # blocks draw the same highlight.
-  if (is.character(highlight_region) && length(highlight_region) == 1 &&
-      !is.na(highlight_region) && file.exists(highlight_region)) {
-    bed_df <- read_bed_annotations(highlight_region, parsed$chrom,
-                                   parsed$start, parsed$end)
-    highlight_region <- if (nrow(bed_df) > 0) {
-      data.frame(xmin = bed_df$start, xmax = bed_df$end,
-                 stringsAsFactors = FALSE)
-    } else NULL
-  }
+  # Highlights are resolved ONCE here via the locus parser (which handles
+  # every input form the unified parameter documents): region string,
+  # character vector, BED path, data.frame (xmin/xmax or start/end columns)
+  # and list of pairs. A data.frame used to fall through to the locus block's
+  # string-oriented reader and come out garbled — the outermost highlight
+  # silently vanished (gxh 26-9-25). Both blocks receive the same
+  # already-parsed interval list.
+  hl <- parse_locus_highlights(highlight_region, highlight_color,
+                               chrom = parsed$chrom,
+                               r_start = parsed$start, r_end = parsed$end)
+  highlight_region <- if (length(hl) > 0) {
+    data.frame(
+      xmin  = vapply(hl, function(h) h$start, numeric(1)),
+      xmax  = vapply(hl, function(h) h$end, numeric(1)),
+      color = vapply(hl, function(h) h$color, character(1)),
+      alpha = highlight_alpha,
+      stringsAsFactors = FALSE)
+  } else NULL
 
   # A reads block exists only when a reads source is actually named: locus_args
   # carrying styling alone (a signal-only MultiOmics figure) must not force an
@@ -148,41 +166,15 @@ plot_multiomics <- function(
   span_kb <- (parsed$end - parsed$start + 1L) / 1e3
   fig_width <- width %||% max(10, min(16, span_kb / 8))
 
-  # -- Upper block: ideogram -> genes -> signal -> bed/link/motif ----------
-  p_bw <- if (!is.null(bw_files) && length(bw_files) > 0) {
-    args <- list(
-      bw_files = bw_files,
-      region = region,
-      gtf_file = gtf_file,
-      cytoband_file = cytoband_file,
-      chr_axis = chr_axis,
-      chr_ticklabels_pos = chr_ticklabels_pos,
-      # coordinates render once: either above the signal block ("top") or,
-      # when the locus block owns them, nowhere at all
-      x_axis_pos = if (x_axis == "top") "top" else "none",
-      highlight_region = highlight_region,
-      highlight_color = highlight_color,
-      highlight_alpha = highlight_alpha,
-      theme = theme,
-      width = fig_width
-    )
-    for (nm in names(bigwig_args)) args[[nm]] <- bigwig_args[[nm]]
-    # browser-owned, not overridable
-    args$chr_axis <- chr_axis
-    args$chr_ticklabels_pos <- chr_ticklabels_pos
-    args$cytoband_file <- cytoband_file
-    args$region <- region
-    args$theme <- theme
-    args$width <- fig_width
-    args$x_axis_pos <- if (x_axis == "top") "top" else "none"
-    args$highlight_region <- highlight_region
-    args$highlight_color <- highlight_color
-    args$highlight_alpha <- highlight_alpha
-    do.call(plot_bigwig, args)
-  } else NULL
-
-  # -- Lower block: reads -> mod-link -> raw -> smooth -> coverage ---------
+  # -- Lower block first: reads -> mod-link -> raw -> smooth -> coverage ---
+  # The locus block is built BEFORE the bigWig block because its resolved
+  # frame window (eff_xlim, the eff_xlim of every band frame) is forwarded
+  # to the bigWig block's new frame_xlim, so both blocks' frames anchor on
+  # the same data window and patchwork's panel alignment lands them
+  # strictly coincident (gxh 26-9-25; the old margin-based flank padding
+  # never quite met in the middle).
   dots <- list(...)
+  frame_window <- NULL
   p_loc <- if (has_reads) {
     args <- list(
       bam_files = bam_files,
@@ -220,9 +212,14 @@ plot_multiomics <- function(
     # same models right below (Pomc twice). The band survives only as the
     # sole gene owner (locus-only figure) or on an explicit
     # show_gene_panel = TRUE from the caller.
-    if (!is.null(p_bw) && !isTRUE(args$show_gene_panel)) {
+    if (!is.null(bw_files) && length(bw_files) > 0 &&
+        !isTRUE(args$show_gene_panel)) {
       args$show_gene_panel <- FALSE
     }
+    # Left gutter becomes one shared label column (right-aligned sample /
+    # track names beside every band, matching the bigWig tracks) — the
+    # rotated Genes/Reads/... panel names are the composer's to own.
+    if (is.null(args$gutter_labels)) args$gutter_labels <- FALSE
     # Default sample labels: full nanopore filenames overflow the shared
     # bottom legend. Compact the BAM basenames once here (explicit
     # bam_labels from the caller already sit in args and win; other reads
@@ -230,7 +227,46 @@ plot_multiomics <- function(
     if (is.null(args$bam_labels) && any(nzchar(args$bam_files %||% character()))) {
       args$bam_labels <- .compact_sample_labels(args$bam_files)
     }
-    do.call(plot_locus, args)
+    loc <- do.call(plot_locus, args)
+    # Recover the frame window the locus block actually drew its frames on.
+    frame_window <- attr(loc, "frame_xlim")
+    loc
+  } else NULL
+
+  # -- Upper block: ideogram -> genes -> signal -> bed/link/motif ----------
+  p_bw <- if (!is.null(bw_files) && length(bw_files) > 0) {
+    args <- list(
+      bw_files = bw_files,
+      region = region,
+      gtf_file = gtf_file,
+      cytoband_file = cytoband_file,
+      chr_axis = chr_axis,
+      chr_ticklabels_pos = chr_ticklabels_pos,
+      # coordinates render once: either above the signal block ("top") or,
+      # when the locus block owns them, nowhere at all
+      x_axis_pos = if (x_axis == "top") "top" else "none",
+      highlight_region = highlight_region,
+      highlight_color = highlight_color,
+      highlight_alpha = highlight_alpha,
+      theme = theme,
+      width = fig_width
+    )
+    for (nm in names(bigwig_args)) args[[nm]] <- bigwig_args[[nm]]
+    # browser-owned, not overridable
+    args$chr_axis <- chr_axis
+    args$chr_ticklabels_pos <- chr_ticklabels_pos
+    args$cytoband_file <- cytoband_file
+    args$region <- region
+    args$theme <- theme
+    args$width <- fig_width
+    args$x_axis_pos <- if (x_axis == "top") "top" else "none"
+    args$highlight_region <- highlight_region
+    args$highlight_color <- highlight_color
+    args$highlight_alpha <- highlight_alpha
+    # Same frame window as the locus block (see above): frames anchor on it
+    # instead of the nominal region, so both frames share one column.
+    if (!is.null(frame_window)) args$frame_xlim <- frame_window
+    do.call(plot_bigwig, args)
   } else NULL
 
   if (is.null(p_bw)) {
@@ -245,8 +281,9 @@ plot_multiomics <- function(
 
     # Equalise the panel flanks: measure each block's real left/right panel
     # insets and pad the narrower side (same device-measured spacer trick the
-    # locus ideogram strip uses). Only left/right matter — the shared frame
-    # column must line up; vertical padding is each block's own business.
+    # locus ideogram strip uses). With the shared frame window both blocks'
+    # margins are derived from the same formula and this is a no-op, but it
+    # stays as a belt-and-braces guard for block-specific strips (ht_matrix).
     in_bw <- .panel_insets(p_bw)
     in_loc <- .panel_insets(p_loc)
     if (!is.null(in_bw) && !is.null(in_loc)) {
