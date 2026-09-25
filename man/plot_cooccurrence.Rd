@@ -8,6 +8,12 @@ plot_cooccurrence(mod_data, sample_colors = NULL, theme = "classic")
 }
 \arguments{
 \item{mod_data}{data.frame from read_mod_bam()}
+
+\item{sample_colors}{Named colour vector for the `sample` levels
+(combine_mod_data() input); single-sample data ignores it}
+
+\item{theme}{Theme name: classic (default, framed), bw, minimal, gray,
+dark, light, void, nanopre, track, chrom}
 }
 \value{
 A ggplot object
