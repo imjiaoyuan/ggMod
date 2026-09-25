@@ -486,6 +486,7 @@ rs <- time_step("summarize_read_mods(qc)", summarize_read_mods(qc, file = "outpu
 cat(sprintf("read summary: %.1f%% of %d reads carry >= 1 modified call\n",
             100 * rs$summary$frac_reads_with_mod, rs$summary$n_reads))
 save_plot(plot_mod_frequency(qc, top_n = 8), "output/human/qc_frequency.pdf")
+save_plot(plot_mod_frequency(qc, top_n = 8, theme = "bw"), "output/human/qc_frequency_theme_bw.pdf")
 save_plot(plot_mod_density(qc, separate = TRUE), "output/human/qc_density.pdf")
 save_plot(plot_mod_composition(qc), "output/human/qc_composition.pdf")
 save_plot(plot_mod_landscape(qc, bin_width = 100000, chroms = "chr19"), "output/human/qc_landscape.pdf")
@@ -654,6 +655,15 @@ save_plot(plot_genome_track(qc_comb, chrom = "chr12", start = 3949951, end = 396
   bin_width = 200, smooth_method = "none"), "output/mouse/qc_ms_genome_track.pdf")
 save_plot(plot_metagene(qc_comb), "output/mouse/qc_ms_metagene.pdf")
 save_plot(plot_cooccurrence(qc_comb), "output/mouse/qc_ms_cooccurrence.pdf")
+# sample_colors maps BY NAME — reverse the order to prove labels drive the
+# assignment, not positions
+save_plot(plot_mod_density(qc_comb,
+  sample_colors = c(Treat2 = "#377EB8", Treat1 = "#E41A1C", NC = "#4DAF4A")),
+  "output/mouse/qc_ms_density_named_colors.pdf")
+# theme switch on a second function + single-sample default check
+save_plot(plot_genome_track(qc_comb, chrom = "chr12", start = 3949951,
+  end = 3965642, bin_width = 200, smooth_method = "loess", theme = "bw"),
+  "output/mouse/qc_ms_genome_track_bw.pdf")
 save_plot(plot_mod_density(qc_comb, theme = "bw"), "output/mouse/qc_ms_theme_bw.pdf")
 plot_summary_composite(qc_comb, type = "composition", output_dir = "output/mouse")
 plot_summary_composite(qc_comb, type = "genomic", output_dir = "output/mouse")
