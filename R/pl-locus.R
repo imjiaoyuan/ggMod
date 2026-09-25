@@ -3162,16 +3162,22 @@ panel_mod_link <- function(link_data, r_start, r_end, yb, yt,
   }
 
   # Panel frame + rotated name. Every band frames itself (the theme's border
-  # is blanked); the fan was the one band left open, which read as a hole in
-  # the stack under theme_bw (gxh 26-9-25).
+  # is blanked). The fan's connectors deliberately OVERFLOW the band by the
+  # inter-panel GAP on both ends — their whole point is to bridge the reads
+  # panel above to the aggregate panels below — so the frame anchors on the
+  # INK extent, not the band: it sits flush against the neighbours' frames and
+  # no line pokes outside it (a band-tight frame left the connector ends
+  # crossing the border into the gaps, gxh 26-9-25).
+  fyb <- if (nrow(link_data) > 0) min(link_data$yb) else yb
+  fyt <- if (nrow(link_data) > 0) max(link_data$yt) else yt
   L[[length(L) + 1]] <- ggplot2::annotate("rect",
     xmin = frame_xlim[1] %||% r_start, xmax = frame_xlim[2] %||% r_end,
-    ymin = yb, ymax = yt,
+    ymin = fyb, ymax = fyt,
     fill = NA, color = "#444444", linewidth = 0.3)
   if (!no_text) {
     L[[length(L) + 1]] <- ggplot2::annotate("text",
       x = locus_gutter_x(gutter[["name"]], frame_xlim, r_start, r_end),
-      y = (yb + yt) / 2,
+      y = (fyb + fyt) / 2,
       label = "Links", angle = 90, size = panel_label_size,
       color = "#333333", hjust = 0.5)
   }
