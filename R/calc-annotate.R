@@ -6,11 +6,14 @@
 # conventions of those two readers.
 
 
-#' Read a regions file (BED or headered TSV)
+#' Read a regions file (BED, headered TSV or modkit dmr output)
 #'
 #' BED files (plain or gzipped) stream through \code{read_bed_annotations()};
-#' anything else is read as a headered TSV and validated later by
-#' \code{coerce_regions()} (segmeth/dmr_test exports, chrom/start/end tables).
+#' modkit dmr pair/multi outputs (by their `chrom\tstart\tend\tname\tscore`
+#' header or the 14-column headerless schema) parse through
+#' \code{read_modkit_dmr()}; anything else is read as a headered TSV and
+#' validated later by \code{coerce_regions()} (segmeth/dmr_test exports,
+#' chrom/start/end tables).
 #'
 #' @param path File path.
 #' @return data.frame with at least chrom/start/end columns.
@@ -26,7 +29,39 @@ read_regions_file <- function(path) {
                       start = df$start, end = df$end,
                       stringsAsFactors = FALSE))
   }
+  if (looks_like_modkit_dmr(path)) {
+    # modkit dmr output: use the reader so region_id keeps the dmr `name`;
+    # the tidy table has one row per (region, mod) -- annotation wants regions
+    df <- read_modkit_dmr(path)
+    df <- df[!duplicated(df$region_id), , drop = FALSE]
+    return(df[, c("region_id", "chrom", "start", "end"), drop = FALSE])
+  }
   utils::read.delim(path, check.names = FALSE, stringsAsFactors = FALSE)
+}
+
+# Sniff a (headered or headerless) modkit dmr table without parsing the whole
+# file: score+strand columns at 5/6, per-sample counts columns after them.
+# Segments files are NOT dmr tables (they route to read_modkit_segments()).
+# @keywords internal
+looks_like_modkit_dmr <- function(path) {
+  con <- gzfile(path, "rt")
+  on.exit(close(con), add = TRUE)
+  lines <- readLines(con, n = 3L, warn = FALSE)
+  lines <- lines[nzchar(trimws(lines))]
+  if (length(lines) == 0L) return(FALSE)
+  hdr <- lines[1L]
+  if (startsWith(hdr, "#") || startsWith(hdr, "chrom")) {
+    cols <- trimws(strsplit(sub("^#\\s*", "", hdr), "\t", fixed = TRUE)[[1]])
+    # `(^|_)a_counts` covers both the documented bare `a_counts` header and
+    # the sample-prefixed multi variant (`sampleA_a_counts`)
+    return(length(cols) >= 14L &&
+             all(c("chrom", "start", "end", "score", "strand") %in% cols) &&
+             any(grepl("(^|_)a_counts$", cols)) &&
+             any(grepl("(^|_)b_counts$", cols)))
+  }
+  f <- strsplit(hdr, "\t", fixed = TRUE)[[1]]
+  length(f) >= 14L &&
+    any(grepl("_a_counts$", f)) && any(grepl("_b_counts$", f))
 }
 
 #' Coerce region input into the canonical annotation table

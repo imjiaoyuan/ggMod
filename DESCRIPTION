@@ -44,6 +44,7 @@ Collate:
     io-extract.R
     io-parse.R
     io-vcf.R
+    io-dmr.R
     mod-motif.R
     mod-threshold.R
     mod-classify.R
@@ -70,6 +71,7 @@ Collate:
     pl-motif.R
     pl-qc.R
     pl-scatter.R
+    pl-dmr.R
     pl-scoredist.R
     pl-segplot.R
     pl-themes.R

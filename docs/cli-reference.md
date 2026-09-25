@@ -558,7 +558,7 @@ Rscript ggMod.R annotate <regions.bed|dmr.tsv> --gtf GTF [options]
 | `--no-dedup` | flag | FALSE | Keep per-mod rows (long `dmr_test()` tables annotate per row) |
 | `--output` | str | `annotate_<stem>.tsv` | Output TSV |
 
-Long-format inputs deduplicate to unique regions first. The feature column follows the region annotator precedence (Promoter > 5'UTR > 3'UTR > Exon > Intron > Downstream > Distal Intergenic); the feature summary also prints to the console.
+Long-format inputs deduplicate to unique regions first. The feature column follows the region annotator precedence (Promoter > 5'UTR > 3'UTR > Exon > Intron > Downstream > Distal Intergenic); the feature summary also prints to the console. Modkit `dmr` region tables (`modkit dmr -o regions.tsv`, with or without `--header`, bare `a_counts` or sample-prefixed `sampleA_a_counts` columns) are auto-detected and read via `read_modkit_dmr()`. Related library functions: `read_modkit_dmr()` (tidy long table), `read_modkit_segments()` (`--segment` output), `plot_dmr_volcano()` (effect-vs-significance volcano) and `plot_annotation_bar()` (feature-category bars over `summarize_region_features()` output).
 
 ---
 

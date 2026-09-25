@@ -2,7 +2,7 @@
 % Please edit documentation in R/calc-annotate.R
 \name{read_regions_file}
 \alias{read_regions_file}
-\title{Read a regions file (BED or headered TSV)}
+\title{Read a regions file (BED, headered TSV or modkit dmr output)}
 \usage{
 read_regions_file(path)
 }
@@ -14,7 +14,10 @@ data.frame with at least chrom/start/end columns.
 }
 \description{
 BED files (plain or gzipped) stream through \code{read_bed_annotations()};
-anything else is read as a headered TSV and validated later by
-\code{coerce_regions()} (segmeth/dmr_test exports, chrom/start/end tables).
+modkit dmr pair/multi outputs (by their `chrom\tstart\tend\tname\tscore`
+header or the 14-column headerless schema) parse through
+\code{read_modkit_dmr()}; anything else is read as a headered TSV and
+validated later by \code{coerce_regions()} (segmeth/dmr_test exports,
+chrom/start/end tables).
 }
 \keyword{internal}
