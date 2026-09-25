@@ -23,7 +23,13 @@
 #'     \code{max_reads}, \code{rna_mode}, \code{raster_reads},
 #'     \code{raster_dpi}, ...). \code{chr_axis}, \code{cytoband_file},
 #'     \code{theme} and the shared highlight are owned by the browser and
-#'     cannot be overridden here.
+#'     cannot be overridden here. With both blocks drawn the bigWig block
+#'     owns the gene models, so the locus Genes band is skipped unless
+#'     \code{show_gene_panel = TRUE} is passed here (a locus-only figure —
+#'     no \code{bw_files} — always keeps its Genes band). Default sample
+#'     labels are compacted from the BAM file names (shared leading/trailing
+#'     tokens dropped: \code{Mouse_NC_dorado_..._sort.bam} -> \code{NC});
+#'     pass \code{bam_labels} to override.
 #'   \item \code{bigwig_args} — forwarded to \code{\link{plot_bigwig}()}
 #'     (\code{bw_labels}/\code{bw_colors}, \code{ylim}, \code{y_scale},
 #'     \code{bed_files}, \code{link_files}, \code{motif_files}, ...).
@@ -209,6 +215,21 @@ plot_multiomics <- function(
     args$highlight_regions <- highlight_region
     args$highlight_color <- highlight_color
     args$highlight_alpha <- highlight_alpha
+    # Gene models: with the bigWig block present the ideogram -> genes ->
+    # signal stack already draws them, and the locus Genes band repeated the
+    # same models right below (Pomc twice). The band survives only as the
+    # sole gene owner (locus-only figure) or on an explicit
+    # show_gene_panel = TRUE from the caller.
+    if (!is.null(p_bw) && !isTRUE(args$show_gene_panel)) {
+      args$show_gene_panel <- FALSE
+    }
+    # Default sample labels: full nanopore filenames overflow the shared
+    # bottom legend. Compact the BAM basenames once here (explicit
+    # bam_labels from the caller already sit in args and win; other reads
+    # sources keep plot_locus' own defaults).
+    if (is.null(args$bam_labels) && any(nzchar(args$bam_files %||% character()))) {
+      args$bam_labels <- .compact_sample_labels(args$bam_files)
+    }
     do.call(plot_locus, args)
   } else NULL
 
@@ -293,4 +314,32 @@ plot_multiomics <- function(
   }, error = function(e) NULL)
   if (!is.null(out) && !all(vapply(out, is.finite, logical(1)))) return(NULL)
   out
+}
+
+# Compact raw file paths into short legend labels: strip the extension, then
+# drop the tokens every name shares from the left and right
+# (Mouse_NC_dorado_5mC_..._sort.bam / Mouse_Treat1_... / Mouse_Treat2_... ->
+# NC / Treat1 / Treat2). Full nanopore filenames overflow the shared bottom
+# legend of the assembled MultiOmics figure. Falls back to the plain
+# basenames when the trim would collapse or merge them.
+.compact_sample_labels <- function(paths) {
+  paths <- paths[!is.na(paths) & nzchar(paths)]
+  if (length(paths) == 0) return(character(0))
+  base <- sub("\\.[^.]+$", "", basename(paths))
+  if (length(base) == 1) return(base)
+  trim_side <- function(ts, from_start) {
+    repeat {
+      if (any(lengths(ts) <= 1L)) break
+      edge <- vapply(ts, function(x) if (from_start) x[1L] else x[length(x)], "")
+      if (length(unique(edge)) != 1L || !nzchar(edge[1L])) break
+      ts <- lapply(ts, function(x) if (from_start) x[-1L] else x[-length(x)])
+    }
+    ts
+  }
+  toks <- trim_side(trim_side(strsplit(base, "[._ -]+"), TRUE), FALSE)
+  short <- vapply(toks, paste, "", collapse = "_")
+  if (any(!nzchar(short)) || length(unique(short)) < length(unique(base))) {
+    short <- base
+  }
+  short
 }
