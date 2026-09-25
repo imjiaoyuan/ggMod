@@ -618,6 +618,34 @@ cat(sprintf("pairwise DMR: %d/%d intervals significant (NC vs Treat1, 5mC)\n",
             sum(ig_pair$dmr_5mC_sig == "Y", na.rm = TRUE), nrow(ig_pair)))
 print(ks_test_segmeth(ig_segs, "NC", "Treat1"))
 print(ks_test_segmeth(ig_segs, "Treat1", "Treat2"))
+# DMR downstream: dmr_test long table -> volcano; annotate -> feature bars.
+# Two mods widen the table (26 x 2 rows) so the volcano splits by mod colour.
+ig_pair2 <- time_step("run_segmeth(interest x2, pairwise 2 mods)",
+  run_segmeth(c(M$ig_nc, M$ig_t1), M$ig_bed, mods = c("5mC", "6mA"),
+  labels = c("NC", "Treat1"), pairwise_test = TRUE, verbose = FALSE))
+ig_dmrs <- time_step("dmr_test(NC vs Treat1)", dmr_test(ig_pair2, "NC", "Treat1"))
+write.table(ig_dmrs, "output/mouse/interest_dmr_test.tsv", sep = "\t",
+            row.names = FALSE, quote = FALSE)
+save_plot(plot_dmr_volcano(ig_dmrs, label_top = 5),
+          "output/mouse/interest_dmr_volcano.pdf")
+ig_ann <- time_step("annotate_regions(dmr_test table)",
+  annotate_regions(ig_dmrs, gtf_file = M$gtf_full, verbose = FALSE))
+write.table(ig_ann, "output/mouse/interest_dmr_annotated.tsv", sep = "\t",
+            row.names = FALSE, quote = FALSE)
+ig_feats <- summarize_region_features(ig_ann)
+print(ig_feats)
+save_plot(plot_annotation_bar(ig_feats),
+          "output/mouse/interest_annotation_bar.pdf")
+# modkit dmr segments: synthetic 16-col file through the real reader + volcano
+mkseg <- "output/mouse/interest_modkit_segments.bed"
+writeLines(c(
+  "chr12\t3949950\t3951000\tdifferent\t42.7\t18\t12\t21.1\t80\t80.0\t0.211\t0.800\t-0.589\t1.1\t0.8\t1.3",
+  "chr7\t142887751\t142889000\tsame\t1.1\t9\t5\t80.0\t5\t94.7\t0.800\t0.947\t0.147\t-0.9\t-1.1\t-0.7"),
+  mkseg)
+mk_segdf <- read_modkit_segments(mkseg)
+save_plot(plot_dmr_volcano(mk_segdf, title = "modkit dmr segments"),
+          "output/mouse/interest_modkit_segments_volcano.pdf")
+unlink(mkseg)
 # gene-body methylation profile with flanks (Agrp locus genes)
 mg_md <- time_step("read_mod_bam(mg, chr8, 3000 reads)",
   read_mod_bam(M$nc, chroms = "chr8", max_reads = 3000, mods = "5mC", verbose = FALSE))
