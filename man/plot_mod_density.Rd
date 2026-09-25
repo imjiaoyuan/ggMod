@@ -4,12 +4,25 @@
 \alias{plot_mod_density}
 \title{Plot modification probability distributions}
 \usage{
-plot_mod_density(mod_data, separate = TRUE)
+plot_mod_density(
+  mod_data,
+  separate = TRUE,
+  sample_colors = NULL,
+  theme = "classic"
+)
 }
 \arguments{
-\item{mod_data}{data.frame from read_mod_bam()}
+\item{mod_data}{data.frame from read_mod_bam(); with several samples
+(combine_mod_data()) each sample draws its own density, coloured by
+`sample_colors` (facet columns stay per-modification)}
 
 \item{separate}{If TRUE, use separate facets per modification type}
+
+\item{sample_colors}{Named colour vector for the `sample` levels (default:
+`palette_colors("Set1", n)`); single-sample data keeps the mod colours}
+
+\item{theme}{Theme name: classic (default, framed), bw, minimal, gray,
+dark, light, void, nanopre, track, chrom}
 }
 \value{
 A ggplot object

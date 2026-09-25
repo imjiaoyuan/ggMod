@@ -201,3 +201,107 @@ test_that("save_plot saves composition and genomic plots", {
   expect_gt(length(list.files(tmp_dir)), 0)
   unlink(tmp_dir, recursive = TRUE)
 })
+
+# ── multi-sample QC (combine_mod_data + sample column) ──
+
+make_mod_data2 <- function(n = 20) {
+  # fixed, small per-sample frame with two mods and real-mod names only
+  data.frame(
+    read_id = rep(paste0("read", 1:(n/2)), each = 2),
+    chr = rep("chr1", n),
+    pos = as.integer(seq(1000, by = 500, length.out = n)),
+    call = rep(c("modified", "canonical"), length.out = n),
+    mod_name = rep(c("5mC", "5hmC"), each = n/2),
+    probability = runif(n, 0, 1),
+    read_pos = seq_len(n),
+    strand = rep(c("+", "-"), length.out = n),
+    stringsAsFactors = FALSE
+  )
+}
+
+test_that("combine_mod_data stacks with sample factor", {
+  a <- make_mod_data2(); b <- make_mod_data2()
+  comb <- combine_mod_data(A = a, B = b)
+  expect_s3_class(comb, "data.frame")
+  expect_true("sample" %in% names(comb))
+  expect_setequal(levels(comb$sample), c("A", "B"))
+  expect_equal(nrow(comb), nrow(a) + nrow(b))
+  # positional inputs get Sample1..SampleN names
+  comb2 <- combine_mod_data(a, b)
+  expect_setequal(levels(comb2$sample), c("Sample1", "Sample2"))
+  # explicit samples override
+  comb3 <- combine_mod_data(a, b, samples = c("NC", "Treat"))
+  expect_setequal(levels(comb3$sample), c("NC", "Treat"))
+  # a bare list works too
+  comb4 <- combine_mod_data(list(X = a, Y = b))
+  expect_setequal(levels(comb4$sample), c("X", "Y"))
+  expect_error(combine_mod_data(a, b, samples = "only-one"), "samples length")
+  expect_error(combine_mod_data(A = a, A = b), "duplicate")
+})
+
+test_that("combine_mod_data unions columns and S3-dispatches", {
+  a <- make_mod_data2(); b <- make_mod_data2()
+  b$extra <- 42
+  comb <- combine_mod_data(A = a, B = b)
+  expect_true("extra" %in% names(comb))
+  expect_true(all(is.na(comb$extra[comb$sample == "A"])))
+  # classed input dispatches to the combine_mod_data methods
+  class(comb) <- c("combine_mod_data", "data.frame")
+  expect_s3_class(plot_mod_frequency(comb), "ggplot")
+  expect_s3_class(plot_mod_density(comb), "ggplot")
+})
+
+test_that("plot_mod_frequency handles sample dodge/stack/facet", {
+  comb <- combine_mod_data(A = make_mod_data2(20), B = make_mod_data2(20))
+  for (sm in c("dodge", "stack", "facet")) {
+    expect_s3_class(suppressWarnings(plot_mod_frequency(comb, sample = sm)),
+                    "ggplot")
+  }
+  # unknown sample mode errors via match.arg
+  expect_error(plot_mod_frequency(comb, sample = "bogus"), "should be one of")
+})
+
+test_that("multi-sample density/landscape/track/metagene/cooccurrence", {
+  comb <- combine_mod_data(A = make_mod_data2(40), B = make_mod_data2(40),
+                           C = make_mod_data2(40))
+  expect_s3_class(plot_mod_density(comb), "ggplot")
+  expect_s3_class(
+    plot_mod_density(comb, sample_colors = c(A = "red", B = "blue", C = "green")),
+    "ggplot")
+  expect_s3_class(plot_mod_landscape(comb, bin_width = 1e5, chroms = "chr1"),
+                  "ggplot")
+  expect_s3_class(plot_genome_track(comb, chrom = "chr1"), "ggplot")
+  expect_s3_class(plot_metagene(comb, n_bins = 20), "ggplot")
+  expect_s3_class(plot_cooccurrence(comb), "ggplot")
+})
+
+test_that("sample_colors matches by name and warns on unknown labels", {
+  comb <- combine_mod_data(A = make_mod_data2(20), B = make_mod_data2(20))
+  # reversed named vector still assigns correctly by label
+  p1 <- plot_mod_density(comb, sample_colors = c(B = "blue", A = "red"))
+  expect_s3_class(p1, "ggplot")
+  # a named vector missing a level is a hard error (ambiguous partial mapping)
+  expect_error(
+    plot_mod_density(comb, sample_colors = c(A = "red", ZZZ = "blue")),
+    "misses levels")
+})
+
+test_that("qc_theme dispatches across themes", {
+  p <- ggplot2::ggplot() + qc_theme("classic")
+  expect_s3_class(p, "ggplot")
+  expect_s3_class(ggplot2::ggplot() + qc_theme("bw"), "ggplot")
+  expect_s3_class(ggplot2::ggplot() + qc_theme("dark"), "ggplot")
+  expect_s3_class(ggplot2::ggplot() + qc_theme("minimal"), "ggplot")
+  expect_error(ggplot2::ggplot() + qc_theme("nope"), "Unknown theme")
+})
+
+test_that("QC functions accept theme switch", {
+  md <- make_mod_data2(40)
+  for (th in c("classic", "bw", "minimal")) {
+    expect_s3_class(plot_mod_frequency(md, theme = th), "ggplot")
+    expect_s3_class(plot_mod_density(md, theme = th), "ggplot")
+  }
+  expect_s3_class(plot_mod_landscape(md, bin_width = 1e5, chroms = "chr1",
+                                     theme = "bw"), "ggplot")
+  expect_s3_class(plot_metagene(md, theme = "bw"), "ggplot")
+})

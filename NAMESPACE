@@ -27,6 +27,7 @@ export(load_gtf_genes)
 
 # Summary visualization functions
 export(plot_mod_frequency)
+export(combine_mod_data)
 export(plot_mod_density)
 export(plot_mod_composition)
 export(plot_mod_landscape)

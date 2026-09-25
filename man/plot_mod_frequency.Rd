@@ -2,14 +2,47 @@
 % Please edit documentation in R/pl-qc.R
 \name{plot_mod_frequency}
 \alias{plot_mod_frequency}
+\alias{plot_mod_frequency.combine_mod_data}
+\alias{plot_mod_density.combine_mod_data}
 \title{Plot modification frequency per chromosome}
 \usage{
-plot_mod_frequency(mod_data, top_n = NULL)
+plot_mod_frequency(
+  mod_data,
+  top_n = NULL,
+  sample = c("dodge", "stack", "facet", NULL),
+  theme = "classic"
+)
+
+plot_mod_frequency.combine_mod_data(
+  mod_data,
+  top_n = NULL,
+  sample = c("dodge", "stack", "facet", NULL),
+  theme = "classic"
+)
+
+plot_mod_density.combine_mod_data(
+  mod_data,
+  separate = TRUE,
+  sample_colors = NULL,
+  theme = "classic"
+)
 }
 \arguments{
-\item{mod_data}{data.frame from read_mod_bam()}
+\item{mod_data}{data.frame from read_mod_bam(); with several samples
+(combine_mod_data()) bars are dodged per sample, or stacked per sample
+when `sample_position = "fill"`-style comparison is preferred}
 
 \item{top_n}{Number of top chromosomes to show}
+
+\item{sample}{When the data carries multiple samples (`sample` column):
+`"dodge"` groups bars side by side, `"stack"` stacks them, `"facet"`
+facets one panel per sample, `NULL` (single-sample data) ignores it}
+
+\item{theme}{Theme name: classic (default, framed), bw, minimal, gray,
+dark, light, void, nanopre, track, chrom}
+
+\item{combine}{A combined per-call data.frame (combine_mod_data() adds the
+`sample` factor column to several per-sample data.frames).}
 }
 \value{
 A ggplot object
@@ -17,3 +50,4 @@ A ggplot object
 \description{
 Plot modification frequency per chromosome
 }
+\keyword{internal}

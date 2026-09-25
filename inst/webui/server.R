@@ -640,8 +640,9 @@ build_inspector <- function(mode, s) {
     list(
       ipane("data",
         fieldset("DATA SOURCES",
-          inp_label("BAM file"),
-          shiny::textInput("qc_bam", NULL, value = s$qc_bam %||% "", width = "100%"),
+          inp_label("BAM file(s), comma-separated for multi-sample QC"),
+          shiny::textInput("qc_bam", NULL,
+            value = paste(s$qc_bam %||% "", collapse = ", "), width = "100%"),
           inp_label("Max reads to parse"),
           shiny::numericInput("qc_maxreads", NULL, value = s$max_reads %||% 20000,
                               min = 100, step = 1000, width = "150px"),
@@ -1166,7 +1167,7 @@ server <- function(input, output, session) {
                         "probability density" = "density",
                         "genome landscape" = "landscape",
                         "metagene profile" = "metagene"),
-            selected = s$qc_plot %||% "composition", width = "100%")))
+            selected = s$qc_plot %||% "genomic", width = "100%")))
     } else if (state$mode == "enrich") {
       shiny::tagList(
         trk_group("Regions", length(files_or_empty(s$enr_regions)),
@@ -1611,7 +1612,7 @@ server <- function(input, output, session) {
         height = num("cir_height", s$height %||% 8))
     } else if (mode == "qc") {
       list(region = reg,
-        qc_bam = pick("qc_bam", s$qc_bam %||% d$qc_bam),
+        qc_bam = pick("qc_bam", paste(s$qc_bam %||% d$qc_bam %||% "", collapse = ", ")),
         max_reads = num("qc_maxreads", s$max_reads %||% d$max_reads),
         qc_plot = pick("qc_plot", s$qc_plot %||% d$qc_plot),
         qc_chrom = pick("qc_chrom", s$qc_chrom %||% ""),

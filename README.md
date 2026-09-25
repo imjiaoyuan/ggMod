@@ -1498,6 +1498,33 @@ plot_summary_composite(md, type = "genomic",    output_dir = "qc")
 
 ![qc-summary-genomic](docs/assets/qc-summary-genomic.webp)
 
+### Multi-sample QC and themes
+
+`combine_mod_data()` stacks several per-call data.frames into one with a
+`sample` factor column (named arguments name the samples; positional frames
+become Sample1..SampleN). Every QC plot function switches to per-sample
+comparison when that column carries more than one level: frequency bars
+dodge/stack/facet per sample, density overlays one density per sample,
+landscape/genome-track/metagene draw one coloured line per sample, and
+co-occurrence bars sit side by side with per-sample fractions. Sample colours
+map BY NAME via `sample_colors` (default `palette_colors("Set1", n)`), and
+every QC function takes `theme = "classic"` (framed panels) with `bw`,
+`minimal`, `dark`, `void`, … accepted as well:
+
+```r
+comb <- combine_mod_data(
+  NC     = read_mod_bam(bam_nc,     max_reads = 4000, verbose = FALSE),
+  Treat1 = read_mod_bam(bam_treat1, max_reads = 4000, verbose = FALSE),
+  Treat2 = read_mod_bam(bam_treat2, max_reads = 4000, verbose = FALSE)
+)
+
+plot_mod_frequency(comb, sample = "facet")              # one panel per sample
+plot_mod_density(comb)                                   # overlaid densities
+plot_mod_landscape(comb, bin_width = 2e6)                # per-sample lines
+plot_cooccurrence(comb)                                  # dodged per sample
+plot_mod_density(comb, theme = "bw")                    # switch theme
+```
+
 ## Gene-body metagene — `plot_metagene_genes()` / `plot_metagene_heatmap()`
 
 Aggregates calls over gene bodies scaled to [0,1] with fixed-bp flanks;

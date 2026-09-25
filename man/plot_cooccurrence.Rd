@@ -4,7 +4,7 @@
 \alias{plot_cooccurrence}
 \title{Plot modification co-occurrence per read}
 \usage{
-plot_cooccurrence(mod_data)
+plot_cooccurrence(mod_data, sample_colors = NULL, theme = "classic")
 }
 \arguments{
 \item{mod_data}{data.frame from read_mod_bam()}

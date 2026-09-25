@@ -4,14 +4,27 @@
 \alias{plot_mod_landscape}
 \title{Plot modification landscape across chromosomes}
 \usage{
-plot_mod_landscape(mod_data, bin_width = 1e+05, chroms = NULL)
+plot_mod_landscape(
+  mod_data,
+  bin_width = 1e+05,
+  chroms = NULL,
+  sample_colors = NULL,
+  theme = "classic"
+)
 }
 \arguments{
-\item{mod_data}{data.frame from read_mod_bam()}
+\item{mod_data}{data.frame from read_mod_bam(); with several samples
+(combine_mod_data()) each sample draws its own line per panel}
 
 \item{bin_width}{Bin width for position aggregation (default: 100kb)}
 
 \item{chroms}{Chromosomes to include (NULL = all)}
+
+\item{sample_colors}{Named colour vector for the `sample` levels (default:
+`palette_colors("Set1", n)`); single-sample data keeps the mod colours}
+
+\item{theme}{Theme name: classic (default, framed), bw, minimal, gray,
+dark, light, void, nanopre, track, chrom}
 }
 \value{
 A ggplot object

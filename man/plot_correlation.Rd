@@ -12,6 +12,7 @@ plot_correlation(
   palette = "Blues",
   show_values = NULL,
   reorder = TRUE,
+  theme = "classic",
   width = NULL,
   height = NULL
 )
@@ -30,6 +31,9 @@ plot_correlation(
 \item{show_values}{Display correlation values in tiles. Auto if `NULL`.}
 
 \item{reorder}{Reorder samples by hierarchical clustering.}
+
+\item{theme}{Theme name: classic (default, framed), bw, minimal, gray,
+dark, light, void, nanopre, track, chrom}
 
 \item{width}{Plot width in inches. Auto if `NULL`.}
 

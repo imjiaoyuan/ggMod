@@ -634,6 +634,30 @@ save_plot(plot_scatter(ig_segs, sampleA = "NC", sampleB = "Treat1", mod = "5mC",
   min_calls = 1, palette = "Spectral", alpha = 0.6, size = 1.5),
   "output/mouse/interest_scatter_NC_vs_Treat1.pdf")
 
+## ---- MOUSE / interest-genes BAMs : multi-sample QC (sample column) -----------
+tgroup("mouse: multi-sample QC")
+# The QC multi-sample path: combine_mod_data() stacks the three per-BAM
+# data.frames with a `sample` column; every plot_mod_*() switches to per-sample
+# comparison when that column carries > 1 level.
+qc_comb <- time_step("combine_mod_data(interest x3, 3000 reads each)",
+  combine_mod_data(lapply(c(M$ig_nc, M$ig_t1, M$ig_t2), read_mod_bam,
+    max_reads = 3000, verbose = FALSE),
+    samples = c("NC", "Treat1", "Treat2")))
+cat(sprintf("multi-sample QC: %d calls across %d samples\n",
+            nrow(qc_comb), length(levels(qc_comb$sample))))
+save_plot(plot_mod_frequency(qc_comb, sample = "dodge"), "output/mouse/qc_ms_frequency_dodge.pdf")
+save_plot(plot_mod_frequency(qc_comb, sample = "stack"), "output/mouse/qc_ms_frequency_stack.pdf")
+save_plot(plot_mod_frequency(qc_comb, sample = "facet"), "output/mouse/qc_ms_frequency_facet.pdf")
+save_plot(plot_mod_density(qc_comb), "output/mouse/qc_ms_density.pdf")
+save_plot(plot_mod_landscape(qc_comb, bin_width = 2e6), "output/mouse/qc_ms_landscape.pdf")
+save_plot(plot_genome_track(qc_comb, chrom = "chr12", start = 3949951, end = 3965642,
+  bin_width = 200, smooth_method = "none"), "output/mouse/qc_ms_genome_track.pdf")
+save_plot(plot_metagene(qc_comb), "output/mouse/qc_ms_metagene.pdf")
+save_plot(plot_cooccurrence(qc_comb), "output/mouse/qc_ms_cooccurrence.pdf")
+save_plot(plot_mod_density(qc_comb, theme = "bw"), "output/mouse/qc_ms_theme_bw.pdf")
+plot_summary_composite(qc_comb, type = "composition", output_dir = "output/mouse")
+plot_summary_composite(qc_comb, type = "genomic", output_dir = "output/mouse")
+
 ## ---- MOUSE / DNA BAM : plot_haplotype (NC vs PTFE comparison) ----------------
 tgroup("mouse: haplotype")
 mk <- tempfile(fileext = ".bed")  # chr8 intervals (Agrp locus) for the two samples

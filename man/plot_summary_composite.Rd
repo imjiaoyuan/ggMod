@@ -9,17 +9,26 @@ plot_summary_composite(
   type = c("composition", "genomic"),
   chrom = NULL,
   bin_width = 1e+05,
+  sample_colors = NULL,
+  theme = "classic",
   output_dir = NULL
 )
 }
 \arguments{
-\item{mod_data}{data.frame from read_mod_bam().}
+\item{mod_data}{data.frame from read_mod_bam(); with several samples
+(combine_mod_data()) every panel switches to per-sample comparison}
 
 \item{type}{"composition" (Figure 1) or "genomic" (Figure 2).}
 
 \item{chrom}{Chromosome for genome_track (auto-detected if NULL).}
 
 \item{bin_width}{Bin width for landscape (default: 1e5).}
+
+\item{sample_colors}{Named colour vector for the `sample` levels (default:
+`palette_colors("Set1", n)`).}
+
+\item{theme}{Theme name passed to every panel: classic (default, framed),
+bw, minimal, gray, dark, light, void, nanopre, track, chrom}
 
 \item{output_dir}{Output directory for PDFs. If NULL, returns grob without saving.}
 }

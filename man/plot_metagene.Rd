@@ -4,7 +4,7 @@
 \alias{plot_metagene}
 \title{Plot global modification profile along reads}
 \usage{
-plot_metagene(mod_data, n_bins = 50)
+plot_metagene(mod_data, n_bins = 50, sample_colors = NULL, theme = "classic")
 }
 \arguments{
 \item{mod_data}{data.frame from read_mod_bam()}

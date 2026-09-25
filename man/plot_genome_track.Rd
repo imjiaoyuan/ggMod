@@ -11,11 +11,14 @@ plot_genome_track(
   end = NULL,
   bin_width = 200,
   smooth_method = c("loess", "none"),
-  smooth_span = 0.1
+  smooth_span = 0.1,
+  sample_colors = NULL,
+  theme = "classic"
 )
 }
 \arguments{
-\item{mod_data}{data.frame from read_mod_bam()}
+\item{mod_data}{data.frame from read_mod_bam(); with several samples
+(combine_mod_data()) each sample draws its own smoothed track}
 
 \item{chrom}{Chromosome to plot}
 
@@ -28,6 +31,12 @@ plot_genome_track(
 \item{smooth_method}{Smoothing method: "loess" or "none"}
 
 \item{smooth_span}{Span for loess smoothing (default: 0.1)}
+
+\item{sample_colors}{Named colour vector for the `sample` levels (default:
+`palette_colors("Set1", n)`); single-sample data keeps the mod colours}
+
+\item{theme}{Theme name: classic (default, framed), bw, minimal, gray,
+dark, light, void, nanopre, track, chrom}
 }
 \value{
 A ggplot object

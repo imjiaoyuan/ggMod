@@ -53,8 +53,8 @@ UPLOAD_FIELDS <- list(
                       label = "Upload link file(s)"),
   lp_up_bw_htmat  = list(text = "bw_ht_matrix", state = "ht_matrix", multiple = FALSE,
                       label = "Upload matrix"),
-  lp_up_qc_bam    = list(text = "qc_bam",    state = "qc_bam",       multiple = FALSE,
-                      label = "Upload BAM (QC)"),
+  lp_up_qc_bam    = list(text = "qc_bam",    state = "qc_bam",       multiple = TRUE,
+                      label = "Upload BAM(s) (QC)"),
   lp_up_cir_gtf   = list(text = "gtf_file",  state = "gtf_file",     multiple = FALSE,
                       label = "Upload GTF"),
   lp_up_cir_bw    = list(text = "cir_bw_files", state = "cir_bw_files", multiple = TRUE,
@@ -677,7 +677,7 @@ validate_mode_inputs <- function(mode, s) {
     g <- effective_gtf(s); if (nzchar(g)) paths <- c(paths, g)
     paths <- c(paths, paths_of(s$bed_files))
   } else if (mode == "qc") {
-    paths <- c(paths, s$qc_bam)
+    paths <- c(paths, split_csv(s$qc_bam))
   } else if (mode == "enrich") {
     paths <- c(paths, s$enr_regions)
     if (nzchar(s$enr_gtf %||% ""))  paths <- c(paths, s$enr_gtf)
@@ -686,6 +686,11 @@ validate_mode_inputs <- function(mode, s) {
   }
 
   paths <- unique(paths[nzchar(paths)])
+  # qc must carry at least one BAM
+  if (mode == "qc" && length(paths) == 0) {
+    return(list(status = "NO_INPUT", parsed = parsed,
+      msg = "[STATUS: NO_INPUT] QC needs at least one BAM file"))
+  }
   missing <- paths[!file.exists(paths)]
   if (length(missing) > 0) {
     return(list(status = "FILE_NOT_FOUND", parsed = parsed,
@@ -710,7 +715,7 @@ validate_mode_inputs <- function(mode, s) {
 
   # BAM index check (locus / multiomics / qc)
   if (mode %in% c("locus", "multiomics", "qc")) {
-    bams <- if (mode == "qc") s$qc_bam else s$bam_files
+    bams <- if (mode == "qc") split_csv(s$qc_bam) else s$bam_files
     # a multiomics run may carry only the signal block
     bams <- bams[nzchar(bams)]
     for (b in bams) {
@@ -1430,24 +1435,35 @@ run_qc <- function(s) {
     return(list(status = v$status, msg = v$msg, result = NULL,
                 elapsed_ms = now_ms() - t0))
   }
+  # multi-sample QC: every BAM parsed separately and stacked with a `sample`
+  # column via combine_mod_data(); a single BAM skips the combine step
+  qc_bams <- split_csv(s$qc_bam)
+  qc_labels <- .qc_sample_labels(qc_bams)
   chunk <- capture_msgs({
-    md <- if (isTRUE(s$rna_mode)) {
-      ggMod::read_rna_bam(s$qc_bam, max_reads = s$max_reads, verbose = FALSE)
-    } else {
-      ggMod::read_mod_bam(s$qc_bam, max_reads = s$max_reads, verbose = FALSE)
-    }
+    mods <- lapply(qc_bams, function(b) {
+      if (isTRUE(s$rna_mode)) {
+        ggMod::read_rna_bam(b, max_reads = s$max_reads, verbose = FALSE)
+      } else {
+        ggMod::read_mod_bam(b, max_reads = s$max_reads, verbose = FALSE)
+      }
+    })
+    names(mods) <- qc_labels
+    md <- if (length(mods) == 1L) mods[[1]] else ggMod::combine_mod_data(mods)
     if (is.null(md) || nrow(md) == 0) {
       stop("No modification data found in BAM file")
     }
+    qc_sc <- qc_sample_palette(qc_labels)
     plot <- switch(s$qc_plot,
-      "composition" = ggMod::plot_summary_composite(md, type = "composition"),
+      "composition" = ggMod::plot_summary_composite(md, type = "composition",
+                       sample_colors = qc_sc),
       "genomic"     = ggMod::plot_summary_composite(md, type = "genomic",
                        chrom = if (nzchar(s$qc_chrom %||% "")) s$qc_chrom else NULL,
-                       bin_width = s$bin_width),
+                       bin_width = s$bin_width, sample_colors = qc_sc),
       "frequency"   = ggMod::plot_mod_frequency(md),
-      "density"     = ggMod::plot_mod_density(md),
-      "landscape"   = ggMod::plot_mod_landscape(md, bin_width = s$bin_width),
-      "metagene"    = ggMod::plot_metagene(md),
+      "density"     = ggMod::plot_mod_density(md, sample_colors = qc_sc),
+      "landscape"   = ggMod::plot_mod_landscape(md, bin_width = s$bin_width,
+                       sample_colors = qc_sc),
+      "metagene"    = ggMod::plot_metagene(md, sample_colors = qc_sc),
       stop("Unknown QC plot type")
     )
     plot
@@ -1463,7 +1479,8 @@ run_qc <- function(s) {
   return(list(status = "OK",
     result = list(kind = kind, object = p, attrs = attrs),
     msgs = chunk$msgs, warns = chunk$warns,
-    msg = sprintf("[OK] QC '%s' - max_reads=%d", s$qc_plot, s$max_reads),
+    msg = sprintf("[OK] QC '%s' - %d sample(s), max_reads=%d", s$qc_plot,
+                  length(qc_bams), s$max_reads),
     elapsed_ms = now_ms() - t0))
 }
 
@@ -1681,14 +1698,92 @@ build_circos_code <- function(s) {
          paste(args, collapse = ",\n  "), "\n)")
 }
 
+qc_sample_palette <- function(labels) {
+  n <- max(length(labels), 1L)
+  # palette_colors("Set1", n) inlined — palette_colors() is internal
+  cols <- c("#E41A1C", "#377EB8", "#4DAF4A", "#984EA3", "#FF7F00",
+            "#FFFF33", "#A65628", "#F781BF", "#999999")
+  if (n <= length(cols)) cols <- cols[seq_len(n)] else {
+    cols <- grDevices::colorRampPalette(cols)(n)
+  }
+  if (length(labels)) names(cols) <- labels
+  cols
+}
+
+# Compact sample names from QC BAM paths (mirrors ggMod:::.compact_sample_labels:
+# Mouse_NC_dorado_..._sort.bam -> Mouse_NC). Falls back to the full basenames
+# when the trim would merge distinct samples.
+.qc_sample_labels <- function(paths) {
+  paths <- paths[!is.na(paths) & nzchar(paths)]
+  if (length(paths) == 0) return(character(0))
+  base <- sub("\\.[^.]+$", "", basename(paths))
+  if (length(base) == 1) return(base)
+  trim_side <- function(ts, from_start) {
+    repeat {
+      if (any(lengths(ts) <= 1L)) break
+      edge <- vapply(ts, function(x) if (from_start) x[1L] else x[length(x)], "")
+      if (length(unique(edge)) != 1L || !nzchar(edge[1L])) break
+      ts <- lapply(ts, function(x) if (from_start) x[-1L] else x[-length(x)])
+    }
+    ts
+  }
+  toks <- trim_side(trim_side(strsplit(base, "[._ -]+"), TRUE), FALSE)
+  short <- vapply(toks, paste, "", collapse = "_")
+  if (any(!nzchar(short)) || length(unique(short)) < length(unique(base))) {
+    short <- base
+  }
+  short
+}
+
 build_qc_code <- function(s) {
-  c(
-    paste0("md <- ggMod::read_mod_bam(", qq(s$qc_bam),
-           ", max_reads = ", s$max_reads, ")"),
-    paste0("p <- ggMod::plot_summary_composite(md, type = ", qq(s$qc_plot),
-           if (s$qc_plot == "genomic" && nzchar(s$qc_chrom %||% ""))
-             paste0(", chrom = ", qq(s$qc_chrom)) else "", ")")
+  bams <- split_csv(s$qc_bam)
+  labels <- .qc_sample_labels(bams)
+  rna <- isTRUE(s$rna_mode)
+  reader <- if (rna) "read_rna_bam" else "read_mod_bam"
+  head <- c(
+    paste0("bams <- c(",
+           paste(paste0(qq(bams)), collapse = ", "), ")"),
+    if (length(bams) > 1L)
+      paste0("names(bams) <- c(",
+             paste(paste0("\"", labels, "\""), collapse = ", "), ")")
+    else character(0),
+    paste0("mods <- lapply(bams, function(b) ggMod::", reader,
+           "(b, max_reads = ", s$max_reads, "))")
   )
+  multi <- length(bams) > 1L
+  sc_expr <- if (multi)
+    paste0("sample_colors = qc_sample_palette(names(bams))") else ""
+  plot_call <- switch(s$qc_plot,
+    "composition" = paste0("ggMod::plot_summary_composite(md, type = \"composition\"",
+                           if (multi) paste0(", ", sc_expr) else ", ", ")"),
+    "genomic"     = paste0("ggMod::plot_summary_composite(md, type = \"genomic\"",
+                           if (nzchar(s$qc_chrom %||% ""))
+                             paste0(", chrom = ", qq(s$qc_chrom)) else "",
+                           ", bin_width = ", s$bin_width,
+                           if (multi) paste0(", ", sc_expr) else "",
+                           ")"),
+    "frequency"   = paste0("ggMod::plot_mod_frequency(md, sample = \"facet\")"),
+    "density"     = paste0("ggMod::plot_mod_density(md",
+                           if (multi) paste0(", ", sc_expr) else "", ")"),
+    "landscape"   = paste0("ggMod::plot_mod_landscape(md, bin_width = ",
+                           s$bin_width, if (multi) paste0(", ", sc_expr) else "", ")"),
+    "metagene"    = paste0("ggMod::plot_metagene(md",
+                           if (multi) paste0(", ", sc_expr) else "", ")"),
+    stop("Unknown QC plot type")
+  )
+  combine <- if (multi) "md <- ggMod::combine_mod_data(mods)\n" else
+    "md <- mods[[1]]\n"
+  pal <- if (multi)
+    c("",
+      "qc_sample_palette <- function(labels) {",
+      "  cols <- c(\"#E41A1C\", \"#377EB8\", \"#4DAF4A\", \"#984EA3\", \"#FF7F00\",",
+      "            \"#FFFF33\", \"#A65628\", \"#F781BF\", \"#999999\")",
+      "  if (length(labels) <= length(cols)) cols <- cols[seq_along(labels)]",
+      "  names(cols) <- labels",
+      "  cols",
+      "}")
+  else character(0)
+  c(head, combine, pal, paste0("p <- ", plot_call))
 }
 
 build_enrich_code <- function(s) {
@@ -1847,7 +1942,7 @@ default_state <- function() {
       enr_ai_provider = "anthropic", enr_ai_model = ""
     ),
     qc = list(
-      qc_bam = "", max_reads = 20000L, qc_plot = "composition",
+      qc_bam = "", max_reads = 20000L, qc_plot = "genomic",
       qc_chrom = "", bin_width = 1e5, rna_mode = FALSE
     ),
     circos = list(
@@ -1890,6 +1985,16 @@ example_state <- function(m) {
   } else if (m == "qc") {
     s$enr_gtf <- test_fixture("human", "gtf",
                               "Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz")
+    base <- test_fixture("mouse", "dna_bam")
+    if (nzchar(base) && dir.exists(base)) {
+      bams <- sort(list.files(base,
+        pattern = "Mouse_(NC|Treat1|Treat2)_dorado_5mC.*interest_genes_sort\\.bam$",
+        full.names = TRUE))
+      if (length(bams) >= 2) {
+        s$qc_bam <- paste(bams, collapse = ", ")
+        s$qc_plot <- "genomic"
+      }
+    }
   } else if (m == "enrich") {
     s$enr_gtf <- test_fixture("human", "gtf",
                               "Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz")
