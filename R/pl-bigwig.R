@@ -1354,21 +1354,30 @@ plot_bigwig <- function(bw_files,
   margin_axis <- max(10, ceiling(half_lab_pt + 16))
   margin_l <- max(margin_l, margin_axis)
   margin_r <- margin_axis
-  # A visible left facet strip sits between panel and margin, so the LEFT
-  # endpoint label effectively ends further from the canvas edge than the
-  # right one. Add the estimated strip width to the right margin so both
-  # sides carry the same whitespace.
+  # A visible left facet strip sits between panel and margin, so the strip
+  # width is ALREADY reserved on the left by ggplot. Do NOT mirror it into
+  # margin_r: that doubled the reservation, and with long basenames (a 35-char
+  # GSE label is ~227pt) it left the panel only a quarter of a 10-in figure
+  # wide (and patchwork's shared panel column then collapsed to a hairline in
+  # plot_multiomics, which stacks the bigwig block over the locus block).
+  # Reserve it once, on the left, where the labels actually are.
   strip_shown <- bw_label_pos == "strip" && !multi_color_strip
   strip_w <- 0
   if (strip_shown) {
     strip_w <- max(nchar(file_levels)) * 0.62 * base_size + 10
-    margin_r <- margin_r + strip_w
+    # Mirror the left strip into the right margin so both sides carry the same
+    # whitespace, but only while the panel would still keep at least half the
+    # figure: a 35-char label strip (~227pt) plus its mirror reserved ~2/3 of a
+    # 10-in figure and collapsed the shared panel.
+    if (margin_l + 2 * strip_w + margin_r <= 0.5 * width * 72) {
+      margin_r <- margin_r + strip_w
+    }
   }
 
   # Left inset of the signal panel box: margin + the facet strip it carries.
   # bed/link/motif/gene/chr panels reproduce it as a plain margin so their
   # panel boxes (and their gutter labels) align with the signal tracks.
-  aux_margin_l <- margin_l + strip_w
+  aux_margin_l <- margin_l
   aux_margin_r <- margin_r
 
   # Keep a fixed ~5pt gutter between the strip labels' right edge and the
