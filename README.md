@@ -742,6 +742,11 @@ of them is a ggMod dependency and nothing is ever auto-installed.
 ego  <- enrich_go(ga$targets, universe = ga$universe, species = "mouse")
 ekegg <- enrich_kegg(ga$targets, universe = ga$universe, species = "mouse")
 gr   <- enrich_great(dmr_res, species = "mm10")   # online GREAT, needs rGREAT
+
+# one-shot: assign -> enrich -> standard dotplot + barplot figure
+p <- plot_enrichment(dmr_res, background = all_regions, gtf_file = gtf,
+                     method = "go", species = "mouse")
+save_plot(p, "enrichment.pdf")                    # raw object: attr(p, "enrichment")
 ```
 
 `interpret_enrichment()` bundles the tables above into one capped prompt and

@@ -473,13 +473,25 @@ enrich_great <- function(regions,
                                IRanges::IRanges(regs$start, regs$end))
 
   job <- tryCatch(
+    # base_url forces https: the default http:// URL 301-redirects to https
+    # and the POST result (the 301 page) parses as an empty job
     rGREAT::submitGreatJob(gr, species = species, rule = rule,
+                           base_url = "https://great.stanford.edu/public/cgi-bin",
                            verbose = verbose),
     error = function(e) {
       stop("GREAT submission failed - rGREAT needs internet access to the ",
            "GREAT server (great.wehi.edu.au): ", conditionMessage(e),
            call. = FALSE)
     })
+  # A dead/redirected server returns the HTML error page as the "job id"
+  # (rGREAT does not check) - fail loudly instead of confusing
+  # "Only categories in availableCategories() are allowed" downstream.
+  job_id <- tryCatch(job@job_env$id, error = function(e) "")
+  if (!is.character(job_id) || length(job_id) != 1L ||
+      !nzchar(job_id) || grepl("<", job_id)) {
+    stop("GREAT web service unreachable (job submission returned an error ",
+         "page) - check https://great.stanford.edu and internet access")
+  }
   tables <- rGREAT::getEnrichmentTables(job)
 
   # Column names drift between rGREAT/GREAT versions: match softly and keep
@@ -508,4 +520,175 @@ enrich_great <- function(regions,
   })))
   attr(stacked, "tables_by_ontology") <- tables
   stacked
+}
+
+
+# One-shot enrichment plot -----------------------------------------------------
+
+#' One-shot region enrichment plot (assign → GO/KEGG/GREAT → dotplot)
+#
+#' The whole enrichment chain in one call: assign query regions to genes via
+#' \code{\link{assign_region_genes}} (GREAT-style TSS windows), run
+#' \code{\link{enrich_go}} / \code{\link{enrich_kegg}} / \code{\link{enrich_great}},
+#' and draw the standard dotplot + barplot panel pair. Returns a patchwork
+#' figure with \code{width}/\code{height} attributes (pass to
+#' \code{\link{save_plot}}); the raw result object rides along as
+#' \code{attr(p, "enrichment")} and the gene assignment as
+#' \code{attr(p, "gene_assignment")}, so every enrichplot visualisation stays
+#' reachable (\code{enrichplot::cnetplot(attr(p, "enrichment")$go)} …).
+#
+#' clusterProfiler + the species' org.*.eg.db (GO/KEGG) or rGREAT (online
+#' GREAT) must be installed - they are optional Suggests; absent packages
+#' stop with the manual install command.
+#
+#' @param regions Query regions: data.frame (chrom/start/end), dmr_test()
+#'   output, or a BED/TSV path - anything \code{\link{assign_region_genes}}
+#'   accepts.
+#' @param background Background regions, same input forms. Strongly
+#'   recommended: without it the universe equals the target gene set and the
+#'   test is uninformative (a warning is emitted).
+#' @param gtf_file GTF path for the region-to-gene assignment (GO/KEGG
+#'   routes); unused by \code{method = "great"} (GREAT applies its own
+#'   basalPlusExt rules online).
+#' @param method \code{"go"} (default), \code{"kegg"} or \code{"great"}.
+#' @param species Species name (see \code{names(SPECIES_ORG_DB)}), resolved
+#'   to the org.*.eg.db / KEGG code internally; \code{method = "great"}
+#'   passes it on as the GREAT assembly name (e.g. \code{"mm10"}).
+#' @param show_category Terms in each panel.
+#' @param ont GO ontology (\code{"BP"}/\code{"CC"}/\code{"MF"}), GO/KEGG only.
+#' @param pvalue_cutoff Reported-row cutoff: passed to enrichGO()/enrichKEGG(),
+#'   applied to the returned table for GREAT (whose API has no cutoff).
+#' @param plot Logical; \code{FALSE} skips drawing and returns NULL with the
+#'   attributes attached - useful to reuse the result objects directly.
+#' @param ... Further arguments to the underlying enrich_*() call
+#'   (\code{org_db}, \code{key_type}, \code{universe}, \code{rule}, …).
+#' @return patchwork figure (dotplot | barplot) with \code{width}/\code{height}
+#'   and \code{enrichment}/\code{gene_assignment} attributes; NULL when
+#'   \code{plot = FALSE}. NULL (with a message) when nothing passes the
+#'   cutoff - check \code{attr(, "gene_assignment")} for the gene lists.
+#' @seealso \code{\link{assign_region_genes}}, \code{\link{enrich_go}}
+#' @export
+#' @examples
+#' \dontrun{
+#' p <- plot_enrichment("dmrs.bed", background = "all_tested.bed",
+#'                      gtf_file = gtf, species = "mouse")
+#' save_plot(p, "enrichment.pdf")
+#' head(as.data.frame(attr(p, "enrichment")$go))
+#' }
+plot_enrichment <- function(regions,
+                            background   = NULL,
+                            gtf_file     = NULL,
+                            method       = c("go", "kegg", "great"),
+                            species      = NULL,
+                            show_category = 10,
+                            ont          = "BP",
+                            pvalue_cutoff = 0.05,
+                            plot         = TRUE,
+                            ...) {
+  method <- match.arg(method)
+
+  ga <- NULL
+  res <- NULL
+  if (method == "great") {
+    # enrich_great() has no cutoff argument - the web service returns full
+    # tables, so pvalue_cutoff is applied here instead of forwarded via ...
+    res <- enrich_great(regions, species = species %||% "mm10", ...)
+    res <- res[!is.na(res$pvalue) & res$pvalue < pvalue_cutoff, , drop = FALSE]
+  } else {
+    if (is.null(gtf_file)) {
+      stop("plot_enrichment(method = ", method, ") needs gtf_file for the ",
+           "region-to-gene assignment")
+    }
+    ga <- assign_region_genes(regions, gtf_file = gtf_file,
+                              background = background, verbose = FALSE)
+    uni <- if (!is.null(background) &&
+               identical(ga$universe$gene_id, ga$targets$gene_id)) NULL
+           else ga$universe$gene_id
+    targets <- ga$targets
+    if (method == "go") {
+      res <- enrich_go(targets, universe = uni, species = species, ont = ont,
+                       pvalue_cutoff = pvalue_cutoff, ...)
+    } else {
+      res <- enrich_kegg(targets, universe = uni, species = species,
+                         pvalue_cutoff = pvalue_cutoff, ...)
+    }
+  }
+
+  if (!plot) {
+    attr(res, "gene_assignment") <- ga
+    return(res)
+  }
+
+  if (nrow(as.data.frame(res)) == 0L) {
+    message("plot_enrichment: no terms passed pvalue_cutoff = ",
+            pvalue_cutoff, " - nothing to draw")
+    attr(res, "gene_assignment") <- ga
+    return(res)
+  }
+
+  .need_packages(c("enrichplot", "clusterProfiler"))
+  title <- switch(method, go = paste0("GO ", ont), kegg = "KEGG pathway",
+                  great = "GREAT")
+  # barplot: newer enrichplot no longer exports the generic - its S3 methods
+  # (barplot.enrichResult / barplot.compareClusterResult) are registered
+  # against graphics::barplot instead; resolve the method directly so dispatch
+  # works whether or not the packages are attached. The GREAT result is a
+  # plain data.frame with no S3 method - ggplot2 bars on the stacked table.
+  great_shape <- method == "great" || !"GeneRatio" %in% names(as.data.frame(res))
+  if (great_shape) {
+    tab <- as.data.frame(res)
+    tab <- tab[order(tab$pvalue), , drop = FALSE]
+    tab <- head(tab, show_category)
+    tab <- tab[rev(seq_len(nrow(tab))), , drop = FALSE]  # bars read bottom-up
+    x <- if (any(!is.na(tab$fold_enrichment))) tab$fold_enrichment
+         else -log10(pmax(tab$pvalue, .Machine$double.xmin))
+    p1 <- ggplot2::ggplot(tab,
+                          ggplot2::aes(x = x, y = reorder(description, x),
+                                       fill = pvalue)) +
+      ggplot2::geom_col(width = 0.7) +
+      ggplot2::scale_fill_gradientn(
+        colours = palette_colors("mako", 10)[10:1], name = "pvalue") +
+      ggplot2::labs(x = if (any(!is.na(tab$fold_enrichment)))
+                        "Fold enrichment" else expression(-log[10](p)),
+                    y = NULL, title = title) +
+      theme_nanopre(base_size = 11)
+    p2 <- ggplot2::ggplot(tab,
+                          ggplot2::aes(x = pvalue,
+                                       y = reorder(description, -pvalue))) +
+      ggplot2::geom_point(ggplot2::aes(size = -log10(pvalue)),
+                          colour = palette_colors("mako", 10)[4]) +
+      ggplot2::labs(x = "pvalue", y = NULL,
+                    size = expression(-log[10](p)), title = title) +
+      theme_nanopre(base_size = 11)
+  } else {
+    p1 <- enrichplot::dotplot(res, showCategory = show_category) +
+      ggplot2::ggtitle(title)
+    p2 <- tryCatch(
+      get_s3_method("barplot", class(res)[1])(res,
+                                              showCategory = show_category),
+      error = function(e) {
+        enrichplot::dotplot(res, showCategory = show_category, x = "count") +
+          ggplot2::ggtitle(title)
+      })
+  }
+
+  p <- patchwork::wrap_plots(p1, p2, ncol = 2)
+  attr(p, "width") <- 13
+  attr(p, "height") <- 6
+  attr(p, "enrichment") <- res
+  attr(p, "gene_assignment") <- ga
+  p
+}
+
+#' Locate an S3 method in the package namespaces that register it
+#' @keywords internal
+get_s3_method <- function(generic, class) {
+  fun <- NULL
+  for (ns in c("enrichplot", "clusterProfiler")) {
+    fun <- get0(paste0(generic, ".", class), envir = asNamespace(ns),
+                inherits = FALSE)
+    if (is.function(fun)) return(fun)
+  }
+  stop("no ", generic, "() method for ", class,
+       " - update enrichplot/clusterProfiler")
 }

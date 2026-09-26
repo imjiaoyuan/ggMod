@@ -663,6 +663,116 @@ save_plot(plot_scatter(ig_segs, sampleA = "NC", sampleB = "Treat1", mod = "5mC",
   min_calls = 1, palette = "Spectral", alpha = 0.6, size = 1.5),
   "output/mouse/interest_scatter_NC_vs_Treat1.pdf")
 
+## ---- MOUSE / enrichment (features + GO/KEGG/GREAT + one-shot plot) ---------
+tgroup("mouse: enrichment")
+# feature-category enrichment: the significant DMRs vs every tested interval.
+# Both sides go through annotate_regions() (enrich_features consumes its
+# output); dmr_test tables feed coerce_regions() via chrom/start/end columns.
+# `categories` selects annotation COLUMNS to test over — the default tests the
+# `feature` labels (Promoter/5'UTR/...) and `cpg_context`.
+# This fixture yields 0/26 significant intervals, so fall back to the 8
+# lowest-padj rows — the API chain stays exercised on any dataset.
+enrich_query <- ig_dmrs[ig_dmrs$significant, , drop = FALSE]
+if (nrow(enrich_query) == 0L)
+  enrich_query <- ig_dmrs[order(ig_dmrs$padj), ][seq_len(min(8L, nrow(ig_dmrs))), ]
+ig_dmr_ann <- time_step("annotate_regions(dmr query)",
+  annotate_regions(enrich_query, gtf_file = M$gtf_full,
+    tss_up = 2000, tss_down = 500, verbose = FALSE))
+ig_bg_ann <- time_step("annotate_regions(all tested)",
+  annotate_regions(ig_dmrs, gtf_file = M$gtf_full,
+    tss_up = 2000, tss_down = 500, verbose = FALSE))
+ig_fenrich <- time_step("enrich_features(dmr vs tested)",
+  enrich_features(ig_dmr_ann, ig_bg_ann,
+    categories = c("feature", "cpg_context")))
+print(ig_fenrich)
+write.table(ig_fenrich, "output/mouse/interest_dmr_feature_enrichment.tsv",
+  sep = "\t", row.names = FALSE, quote = FALSE)
+# gene targets from the same regions, custom flank radii + background-filtered
+# universe (dmr_test tables are accepted directly as regions input)
+ig_targets <- time_step("assign_region_genes(dmr)",
+  assign_region_genes(enrich_query, gtf_file = M$gtf_full,
+    background = ig_dmrs, upstream_kb = 5, downstream_kb = 2,
+    verbose = FALSE))
+cat(sprintf("gene targets: %d (universe %d)\n",
+  length(unique(ig_targets$targets$gene_name)),
+  nrow(ig_targets$universe)))
+write.table(ig_targets$targets, "output/mouse/interest_dmr_gene_targets.tsv",
+  sep = "\t", row.names = FALSE, quote = FALSE)
+# Planted synthetic query: TSS+/-250bp of the GO neurogenesis / synapse genes
+# on chr8 (same recipe as the smoke test) - guarantees a interpretable hit.
+enrich_seed <- function(terms) {
+  suppressPackageStartupMessages(library(org.Mm.eg.db))
+  ens <- unique(AnnotationDbi::select(org.Mm.eg.db, keys = terms,
+    keytype = "GO", columns = "ENSEMBL")$ENSEMBL)
+  ens <- ens[!is.na(ens) & nzchar(ens)]
+  genes <- load_gtf_genes(M$gtf_full, chrom = "chr8",
+    region_start = 1e6, region_end = 129e6)
+  gid <- vapply(genes, `[[`, character(1), "gene_id")
+  tss <- vapply(genes, function(g) as.numeric(g$start), numeric(1))
+  hit <- match(ens, sub("\\..*$", "", gid))
+  hit <- hit[!is.na(hit)]
+  data.frame(chrom = "chr8", start = as.integer(tss[hit] - 250),
+    end = as.integer(tss[hit] + 249), stringsAsFactors = FALSE)
+}
+enrich_q <- time_step("build synthetic GO query (TSS+/-250bp)",
+  enrich_seed(c("GO:0007399", "GO:0050808")))
+set.seed(7)
+enrich_bg <- local({
+  s <- as.integer(runif(600, 1e6, 129e6))
+  data.frame(chrom = "chr8", start = s, end = s + 499L)
+})
+# one-shot wrapper: assign -> enrichGO -> dotplot | barplot figure
+ego_p <- time_step("plot_enrichment(go)",
+  plot_enrichment(enrich_q, background = enrich_bg, gtf_file = M$gtf_full,
+    method = "go", species = "mouse", show_category = 8,
+    pvalue_cutoff = 0.1))
+save_plot(ego_p, "output/mouse/enrich_one_shot_go.pdf")
+ego_res <- attr(ego_p, "enrichment")
+cat(sprintf("plot_enrichment(go): %d BP terms pass p < 0.1\n",
+  nrow(as.data.frame(ego_res))))
+head(as.data.frame(ego_res))
+# plot = FALSE: skip drawing, reuse the clusterProfiler object directly
+ego_df <- time_step("plot_enrichment(go, plot = FALSE)",
+  plot_enrichment(enrich_q, background = enrich_bg, gtf_file = M$gtf_full,
+    method = "go", species = "mouse", ont = "BP", pvalue_cutoff = 0.1,
+    plot = FALSE))
+print(head(as.data.frame(ego_df)[, c("ID", "Description", "pvalue", "Count")]))
+# every enrichplot visualisation stays reachable from the returned object
+suppressPackageStartupMessages(library(clusterProfiler))
+save_plot(patchwork::wrap_plots(
+  enrichplot::dotplot(ego_res, showCategory = 6) +
+    ggplot2::ggtitle("dotplot"),
+  enrichplot::cnetplot(ego_res, showCategory = 4) +
+    ggplot2::ggtitle("cnetplot"), ncol = 2),
+  "output/mouse/enrich_enrichplot_gallery.pdf")
+# KEGG pathway over the same query (needs internet; the org db maps IDs).
+# The query is GO-seeded, not pathway-seeded, so the cutoff is loose to keep
+# the KEGG branch drawable on this fixture; save_plot is guarded because the
+# wrapper returns the raw enrichResult (not a figure) when nothing passes.
+ego_kegg <- time_step("plot_enrichment(kegg)",
+  plot_enrichment(enrich_q, background = enrich_bg, gtf_file = M$gtf_full,
+    method = "kegg", species = "mouse", show_category = 8,
+    pvalue_cutoff = 0.5))
+if (inherits(ego_kegg, "ggplot"))
+  save_plot(ego_kegg, "output/mouse/enrich_one_shot_kegg.pdf")
+cat(sprintf("plot_enrichment(kegg): %d pathways pass p < 0.5\n",
+  nrow(as.data.frame(attr(ego_kegg, "enrichment")))))
+# GREAT: regions go straight to the web service (basalPlusExt assignment),
+# no GTF needed - method = "great", species passes the assembly, pvalue_cutoff
+# filters the returned table. Opt-in (GG_MOD_GREAT_TEST=1): the GREAT server
+# is a third-party web service and is frequently down.
+if (identical(Sys.getenv("GG_MOD_GREAT_TEST"), "1")) {
+  egreat <- time_step("plot_enrichment(great)",
+    plot_enrichment(enrich_query, background = NULL,
+      method = "great", species = "mm10", show_category = 8,
+      pvalue_cutoff = 0.1))
+  if (inherits(egreat, "ggplot"))
+    save_plot(egreat, "output/mouse/enrich_one_shot_great.pdf")
+} else {
+  message("skipping GREAT (set GG_MOD_GREAT_TEST=1 to run; needs the web service)")
+}
+cat("enrichment done\n")
+
 ## ---- MOUSE / interest-genes BAMs : multi-sample QC (sample column) -----------
 tgroup("mouse: multi-sample QC")
 # The QC multi-sample path: combine_mod_data() stacks the three per-BAM
