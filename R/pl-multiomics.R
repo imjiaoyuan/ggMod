@@ -8,14 +8,22 @@
 #' browser only fixes the panel order, de-duplicates the region label / x-axis
 #' and aligns the two stacks.
 #'
-#' The two blocks are assembled as a nested patchwork. Both blocks anchor
-#' their band frames on ONE shared frame window: the locus block is rendered
-#' first and its resolved frame window (the \code{eff_xlim} every band frame
-#' is drawn on) is forwarded as \code{frame_xlim} to the bigWig block, whose
-#' frames / gutter-label anchors / chr-axis window then inset from the panel
-#' edge by the same share — patchwork's panel alignment lands the two
-#' stacks' frames strictly coincident. Flank padding stays only as a
-#' device-measured guard for block-specific side strips.
+#' The two blocks are assembled as a SINGLE-LEVEL patchwork: both are built
+#' with their internal \code{.return_panels = TRUE} hooks and every track
+#' band (ideogram -> genes -> signal -> reads -> ... -> coverage) enters one
+#' \code{wrap_plots()} call, all carrying the same coordinate window (the
+#' locus block is rendered first and its resolved \code{eff_xlim} becomes
+#' the bigWig block's \code{region}). Same-shaped panels
+#' make patchwork merge their layouts, so the panel columns of the two
+#' blocks coincide EXACTLY and a shared highlight rectangle lands at the
+#' same x position in every band. The previous nested patchwork (two whole
+#' blocks stacked) could not merge the blocks' column layouts — the locus
+#' block's panel column came out wider and highlights misaligned between
+#' signal and reads (gxh 26-9-27). Because every band is a separate panel,
+#' each one's y window is its own frame box and neighbouring boxes are
+#' contiguous, so the border two bands share still draws as ONE line
+#' (windowing the padded band slots instead doubled every inter-band rule,
+#' gxh 26-9-28).
 #'
 #' The left gutter is one shared label column: the bigWig tracks keep their
 #' right-aligned left-strip names and the locus block draws matching
@@ -31,9 +39,10 @@
 #'     \code{\link{plot_locus}()} (\code{mods}, thresholds, \code{show_*},
 #'     \code{max_reads}, \code{rna_mode}, \code{raster_reads},
 #'     \code{raster_dpi}, ...). \code{chr_axis}, \code{cytoband_file},
-#'     and the shared highlight are owned by the browser and
-#'     cannot be overridden here (each block's theme is its own since the
-#'     unified one was dropped — set it through \code{locus_args$theme}). With both blocks drawn the bigWig block
+#'     the shared highlight family and \code{width} are owned by the
+#'     browser: passing them in \code{locus_args} warns and the composer's
+#'     value wins (each block's theme is its own since the unified one was
+#'     dropped — set it through \code{locus_args$theme}). With both blocks drawn the bigWig block
 #'     owns the gene models, so the locus Genes band is skipped unless
 #'     \code{show_gene_panel = TRUE} is passed here (a locus-only figure —
 #'     no \code{bw_files} — always keeps its Genes band). Default sample
@@ -93,7 +102,9 @@
 #' @param bigwig_args Named list of extra \code{\link{plot_bigwig}()}
 #'   arguments.
 #' @param locus_args Named list of extra \code{\link{plot_locus}()}
-#'   arguments.
+#'   arguments. Browser-reserved parameters (\code{chr_axis},
+#'   \code{cytoband_file}, the \code{highlight_*} family, \code{width})
+#'   are rejected here with a warning — the composer's own values win.
 #' @param ... Extra \code{\link{plot_locus}()} arguments (shorthand for
 #'   \code{locus_args}).
 #' @return A patchwork object with \code{width}/\code{height} attributes;
@@ -193,13 +204,30 @@ plot_multiomics <- function(
 
   # -- Lower block first: reads -> mod-link -> raw -> smooth -> coverage ---
   # The locus block is built BEFORE the bigWig block because its resolved
-  # frame window (eff_xlim, the eff_xlim of every band frame) is forwarded
-  # to the bigWig block's new frame_xlim, so both blocks' frames anchor on
-  # the same data window and patchwork's panel alignment lands them
-  # strictly coincident (gxh 26-9-25; the old margin-based flank padding
-  # never quite met in the middle).
+  # frame window (eff_xlim, the window every band frame anchors on) becomes
+  # the bigWig block's region, so both blocks' panels carry identical coord
+  # windows. BOTH blocks are built with .return_panels = TRUE and assembled
+  # as a SINGLE-LEVEL patchwork: a nested patchwork cannot merge its column
+  # layout with the outer one, so the two blocks' panels ended up different
+  # physical widths and the shared highlight rectangles landed at different
+  # x positions (gxh 26-9-27).
   dots <- list(...)
+  # Browser-reserved params must not ride in on locus_args: the bigWig block
+  # is the composer's own for these (ideogram, unified highlight family,
+  # figure width), so an attempt is flagged loudly but does not abort the
+  # figure — the composer's values win (gxh 26-9-27).
+  .bw_reserved <- c("chr_axis", "cytoband_file", "highlight_regions",
+                    "highlight_color", "highlight_alpha", "width")
+  hit <- .bw_reserved[.bw_reserved %in% names(locus_args)]
+  if (length(hit) > 0) {
+    warning("locus_args contains browser-reserved parameter(s) ",
+            paste(sprintf("'%s'", hit), collapse = ", "),
+            "; ignored — plot_multiomics() owns these (set them via its own " ,
+            "arguments).", call. = FALSE)
+    locus_args[hit] <- NULL
+  }
   frame_window <- NULL
+  loc <- NULL
   p_loc <- if (has_reads) {
     args <- list(
       bam_files = bam_files,
@@ -234,6 +262,7 @@ plot_multiomics <- function(
     args$highlight_regions <- highlight_region
     args$highlight_color <- highlight_color
     args$highlight_alpha <- highlight_alpha
+    args$.return_panels <- TRUE
     # Gene models: with the bigWig block present the ideogram -> genes ->
     # signal stack already draws them, and the locus Genes band repeated the
     # same models right below (Pomc twice). The band survives only as the
@@ -256,7 +285,7 @@ plot_multiomics <- function(
     }
     loc <- do.call(plot_locus, args)
     # Recover the frame window the locus block actually drew its frames on.
-    frame_window <- attr(loc, "frame_xlim")
+    frame_window <- attr(loc, "frame_xlim") %||% loc$frame_xlim
     loc
   } else NULL
 
@@ -293,94 +322,87 @@ plot_multiomics <- function(
     args$highlight_region <- highlight_region
     args$highlight_color <- highlight_color
     args$highlight_alpha <- highlight_alpha
-    # Same frame window as the locus block (see above): frames anchor on it
-    # instead of the nominal region, so both frames share one column.
-    if (!is.null(frame_window)) args$frame_xlim <- frame_window
+    # The locus block resolves a frame window of its own (eff_xlim — the
+    # window its band frames anchor on; equals the nominal region unless the
+    # caller widened it via x_axis_limits). Anchor the bigWig block on the
+    # SAME window via its region: identical coord windows are what makes the
+    # flattened patchwork merge the panel columns edge to edge.
+    if (!is.null(frame_window)) {
+      args$region <- sprintf("%s:%d-%d", parsed$chrom,
+                             as.integer(frame_window[1]),
+                             as.integer(frame_window[2]))
+    }
+    args$.return_panels <- TRUE
     do.call(plot_bigwig, args)
   } else NULL
 
   if (is.null(p_bw)) {
-    p <- p_loc
-  } else if (is.null(p_loc)) {
-    p <- p_bw
+    p <- if (is.null(loc)) p_loc else {
+      # Locus-only figure: same single-level assembly (one band per panel).
+      do.call(patchwork::wrap_plots,
+              c(loc$panels, list(ncol = 1, heights = loc$heights)))
+    }
+  } else if (is.null(loc)) {
+    # bigWig-only: let plot_bigwig assemble its own stack (default path —
+    # .return_panels = TRUE is only passed when a locus block joins). The
+    # figure keeps plot_bigwig's own size attributes: the shared height math
+    # below needs both blocks' band lists, and this branch has no locus block
+    # to combine with (gxh 26-9-28).
+    args <- list(bw_files = bw_files, region = region, gtf_file = gtf_file,
+                 cytoband_file = cytoband_file, chr_axis = chr_axis,
+                 chr_ticklabels_pos = chr_ticklabels_pos,
+                 x_axis_pos = if (x_axis == "top") "top" else "none",
+                 highlight_region = highlight_region,
+                 highlight_color = highlight_color,
+                 highlight_alpha = highlight_alpha,
+                 theme = bigwig_args$theme %||% "bw", width = fig_width)
+    for (nm in names(bigwig_args)) args[[nm]] <- bigwig_args[[nm]]
+    p <- do.call(plot_bigwig, args)
+    if (is.null(attr(p, "width")))  attr(p, "width")  <- fig_width
+    if (is.null(attr(p, "height"))) attr(p, "height") <- height %||% 6
+    return(p)
   } else {
     # One region label: the bigWig block's subtitle (top of figure) wins; the
     # locus title would repeat the coordinates mid-figure.
-    # The axis itself is settled above, by the x_axis_pos each block is given.
-    p_loc <- p_loc + ggplot2::theme(plot.title = ggplot2::element_blank())
+    subtitle <- if (!is.null(p_bw$region_label)) p_bw$region_label else loc$region_label
 
-    # Equalise the panel flanks: measure each block's real left/right panel
-    # insets and pad the narrower side (same device-measured spacer trick the
-    # locus ideogram strip uses). With the shared frame window both blocks'
-    # margins are derived from the same formula and this is a no-op, but it
-    # stays as a belt-and-braces guard for block-specific strips (ht_matrix).
-    in_bw <- .panel_insets(p_bw)
-    in_loc <- .panel_insets(p_loc)
-    if (!is.null(in_bw) && !is.null(in_loc)) {
-      # Padding must ADD to the block's existing margins, not replace them:
-      # setting `margin(l = dl)` wholesale clobbers the current left margin (so
-      # a 40pt block padded by 156.8pt ended up at 156.8pt, still short of the
-      # 196.8pt target) and zeros the vertical margins. The current margin is
-      # re-read and the delta is added so the panel box lands exactly on the
-      # shared frame column.
-      pad_flank <- function(p, have, want) {
-        dl <- max(0, want$left - have$left)
-        dr <- max(0, want$right - have$right)
-        if (dl <= 0 && dr <= 0) return(p)
-        cur <- p$theme$plot.margin
-        v <- if (is.null(cur)) rep(0, 4) else as.numeric(cur)  # t, r, b, l
-        p + ggplot2::theme(plot.margin = ggplot2::margin(
-          t = v[1], r = v[2] + dr, b = v[3], l = v[4] + dl
-        ))
-      }
-      want <- list(left = max(in_bw$left, in_loc$left),
-                   right = max(in_bw$right, in_loc$right))
-      p_bw <- pad_flank(p_bw, in_bw, want)
-      p_loc <- pad_flank(p_loc, in_loc, want)
-    }
-    p <- patchwork::wrap_plots(p_bw, p_loc, ncol = 1,
-                               heights = c(attr(p_bw, "height") %||% 6,
-                                           attr(p_loc, "height") %||% 6))
+    # Collect the bigWig block's panels in its own top-down order (chr ->
+    # signal -> bed -> link -> motif -> gene; heights_by_type is keyed by
+    # TYPE, and the chr strip takes its fixed 0.9 when drawn). The locus
+    # panels follow in band order.
+    bw_types <- intersect(c("chr", "signal", "bed", "link", "motif", "gene"),
+                          names(p_bw))
+    bw_types <- bw_types[!vapply(bw_types, function(t) is.null(p_bw[[t]]),
+                                 logical(1))]
+    bw_panels  <- p_bw[bw_types]
+    bw_heights <- vapply(bw_types, function(t) {
+      if (t == "chr") 0.9 else as.numeric(p_bw$heights_by_type[[t]])
+    }, numeric(1))
+    names(bw_heights) <- bw_types
+
+    # Single-level patchwork: every band of BOTH blocks is its own panel in
+    # one wrap_plots(), all carrying the same coord window (the bigWig
+    # block's region was rewritten to the locus block's resolved frame
+    # window). patchwork merges the layouts of these same-shaped panels, so
+    # the panel columns coincide EXACTLY — a shared highlight rectangle now
+    # lands at the same x fraction in every band (gxh 26-9-27; the nested
+    # wrap_plots(p_bw, p_loc) version left the two blocks' panels different
+    # widths, so highlights misaligned between signal and reads).
+    panels  <- c(bw_panels, loc$panels)
+    heights <- c(bw_heights, loc$heights)
+    idx_signal <- which(names(panels) == "signal")
+    if (length(idx_signal) == 1L && !is.null(subtitle))
+      panels[[idx_signal]] <- panels[[idx_signal]] +
+        ggplot2::labs(subtitle = subtitle)
+    p <- do.call(patchwork::wrap_plots,
+                 c(panels, list(ncol = 1, heights = heights)))
   }
 
-  h_bw <- attr(p_bw, "height") %||% 0
-  h_loc <- attr(p_loc, "height") %||% 0
+  h_bw  <- if (is.null(p_bw)) 0 else sum(bw_heights) * 1.1
+  h_loc <- if (is.null(loc)) 0 else sum(loc$heights) * 1.1
   attr(p, "width") <- fig_width
   attr(p, "height") <- height %||% max(3, h_bw * bw_height_ratio + h_loc)
   p
-}
-
-
-#' Measure a plot's real panel insets (device-safe)
-#'
-#' Opens a throwaway pdf device, builds the grob and reports how much space
-#' the plot reserves left/right of, above/below its panel — margins plus any
-#' axis/label strips. Used by [plot_multiomics()] to equalise the flanks of the
-#' two stacked blocks.
-#' @param p A ggplot or patchwork object.
-#' @return Named list of insets in points, or NULL if measurement fails.
-#' @keywords internal
-.panel_insets <- function(p) {
-  out <- tryCatch({
-    grDevices::pdf(NULL)
-    on.exit(grDevices::dev.off(), add = TRUE)
-    g <- ggplot2::ggplotGrob(p)
-    w <- grid::convertWidth(g$widths, "pt", valueOnly = TRUE)
-    h <- grid::convertHeight(g$heights, "pt", valueOnly = TRUE)
-    # plain ggplot names its panel "panel"; patchwork names them
-    # "panel_<row>_<col>" — match the prefix so both assemble paths work
-    i <- which(grepl("^panel", g$layout$name))
-    if (!length(i)) return(NULL)
-    tail_sum <- function(x, from) {
-      if (from >= length(x)) 0 else sum(x[seq.int(from + 1L, length(x))])
-    }
-    list(
-      left   = sum(w[seq_len(min(g$layout$l[i], na.rm = TRUE) - 1L)]),
-      right  = tail_sum(w, max(g$layout$r[i], na.rm = TRUE))
-    )
-  }, error = function(e) NULL)
-  if (!is.null(out) && !all(vapply(out, is.finite, logical(1)))) return(NULL)
-  out
 }
 
 # Compact raw file paths into short legend labels: strip the extension, then

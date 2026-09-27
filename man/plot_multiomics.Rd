@@ -84,7 +84,9 @@ heights.}
 arguments.}
 
 \item{locus_args}{Named list of extra \code{\link{plot_locus}()}
-arguments.}
+arguments. Browser-reserved parameters (\code{chr_axis},
+\code{cytoband_file}, the \code{highlight_*} family, \code{width})
+are rejected here with a warning — the composer's own values win.}
 
 \item{...}{Extra \code{\link{plot_locus}()} arguments (shorthand for
 \code{locus_args}).}
@@ -103,14 +105,22 @@ browser only fixes the panel order, de-duplicates the region label / x-axis
 and aligns the two stacks.
 }
 \details{
-The two blocks are assembled as a nested patchwork. Both blocks anchor
-their band frames on ONE shared frame window: the locus block is rendered
-first and its resolved frame window (the \code{eff_xlim} every band frame
-is drawn on) is forwarded as \code{frame_xlim} to the bigWig block, whose
-frames / gutter-label anchors / chr-axis window then inset from the panel
-edge by the same share — patchwork's panel alignment lands the two
-stacks' frames strictly coincident. Flank padding stays only as a
-device-measured guard for block-specific side strips.
+The two blocks are assembled as a SINGLE-LEVEL patchwork: both are built
+with their internal \code{.return_panels = TRUE} hooks and every track
+band (ideogram -> genes -> signal -> reads -> ... -> coverage) enters one
+\code{wrap_plots()} call, all carrying the same coordinate window (the
+locus block is rendered first and its resolved \code{eff_xlim} becomes
+the bigWig block's \code{region}). Same-shaped panels
+make patchwork merge their layouts, so the panel columns of the two
+blocks coincide EXACTLY and a shared highlight rectangle lands at the
+same x position in every band. The previous nested patchwork (two whole
+blocks stacked) could not merge the blocks' column layouts — the locus
+block's panel column came out wider and highlights misaligned between
+signal and reads (gxh 26-9-27). Because every band is a separate panel,
+each one's y window is its own frame box and neighbouring boxes are
+contiguous, so the border two bands share still draws as ONE line
+(windowing the padded band slots instead doubled every inter-band rule,
+gxh 26-9-28).
 
 The left gutter is one shared label column: the bigWig tracks keep their
 right-aligned left-strip names and the locus block draws matching
@@ -126,9 +136,10 @@ passthrough lists or \code{...}:
     \code{\link{plot_locus}()} (\code{mods}, thresholds, \code{show_*},
     \code{max_reads}, \code{rna_mode}, \code{raster_reads},
     \code{raster_dpi}, ...). \code{chr_axis}, \code{cytoband_file},
-    and the shared highlight are owned by the browser and
-    cannot be overridden here (each block's theme is its own since the
-    unified one was dropped — set it through \code{locus_args$theme}). With both blocks drawn the bigWig block
+    the shared highlight family and \code{width} are owned by the
+    browser: passing them in \code{locus_args} warns and the composer's
+    value wins (each block's theme is its own since the unified one was
+    dropped — set it through \code{locus_args$theme}). With both blocks drawn the bigWig block
     owns the gene models, so the locus Genes band is skipped unless
     \code{show_gene_panel = TRUE} is passed here (a locus-only figure —
     no \code{bw_files} — always keeps its Genes band). Default sample

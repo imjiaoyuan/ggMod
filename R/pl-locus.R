@@ -409,7 +409,16 @@
 #'
 #' @param ... Deprecated parameter aliases, resolved with a warning; any
 #'   other name is an error.
-#' @return A ggplot object with attributes `width` and `height`.
+#' @param .return_panels Internal composer hook: return one sub-plot per
+#'   track band instead of a single figure (used by [plot_multiomics()] so
+#'   both blocks assemble as a single-level patchwork and their panel
+#'   columns align exactly). Each sub-plot's y window is its own frame box,
+#'   and neighbouring frame boxes are contiguous, so the borders the bands
+#'   share still render as one line.
+#' @return With `.return_panels = FALSE` (default) a ggplot object with
+#'   attributes `width`, `height` and `frame_xlim`; otherwise a list with
+#'   `panels` (named ggplots, top-down band order), `heights` (named
+#'   matching relative heights), `region_label` and `frame_xlim`.
 #'
 #' @details
 #' `plot_locus()` is a convenience wrapper that stacks six panel functions
@@ -593,7 +602,8 @@ plot_locus <- function(
             "nanopre", "track", "chrom"),
   width = NULL,
   height = NULL,
-  ...
+  ...,
+  .return_panels = FALSE
 ) {
   read_marker_shape <- match.arg(read_marker_shape)
   smooth_func <- match.arg(smooth_func)
@@ -2260,6 +2270,12 @@ plot_locus <- function(
   )
 
   L <- list()
+  L_bands <- list()
+  add_layer <- function(band, ly) {
+    L[[length(L) + 1]] <<- ly
+    L_bands[[length(L) + 1]] <<- band
+    invisible(NULL)
+  }
 
   # Clip link endpoints to visible x-range and to the actual smooth-data
   # extent (prevents dangling links to positions with no frequency curve).
@@ -2351,7 +2367,7 @@ plot_locus <- function(
       ht_color = meth_ht_color, ht_range = meth_ht_range,
       multi_mod = multi_mod, mod_colors = mod_colors, x_col = x_col_agg,
       track_labels = if (isTRUE(gutter_labels)) NULL else labels)
-    for (ly in sl) L[[length(L) + 1]] <- ly
+    for (ly in sl) add_layer("smooth", ly)
   }
 
   if (show_mod_prob && nrow(combined_meth) > 0) {
@@ -2362,10 +2378,13 @@ plot_locus <- function(
       x_col = if (aggregate_modspace) "x_mod" else "pos",
       panel_label_size = name_size$raw,
       no_text = is.na(name_size$raw) || !isTRUE(gutter_labels),
+      # A composer's shared label column owns the gutter: the numeric
+      # ladder yields to the sample names, as in the smooth band (gxh 26-9-28).
+      track_labels = if (isTRUE(gutter_labels)) NULL else labels,
       mod_prob_label = mod_prob_label %||% "LLR/Prob",
       size = mod_prob_size %||% 0.6,
       color = mod_prob_color, alpha = mod_prob_alpha)
-    for (ly in rl) L[[length(L) + 1]] <- ly
+    for (ly in rl) add_layer("raw", ly)
   }
 
   if (show_mod_link && nrow(link_data) > 0) {
@@ -2383,7 +2402,7 @@ plot_locus <- function(
       frame_xlim = eff_xlim, gutter = gutter,
       panel_label_size = name_size$link,
       no_text = is.na(name_size$link) || !isTRUE(gutter_labels))
-    for (ly in ll) L[[length(L) + 1]] <- ly
+    for (ly in ll) add_layer("modlink", ly)
   }
 
   if (show_mod_align) {
@@ -2426,7 +2445,7 @@ plot_locus <- function(
       no_text = is.na(name_size$reads) || !isTRUE(gutter_labels),
       track_labels = if (isTRUE(gutter_labels)) NULL else labels,
       raster_reads = raster_reads, raster_dpi = raster_dpi)
-    for (ly in rl) L[[length(L) + 1]] <- ly
+    for (ly in rl) add_layer("reads", ly)
   }
 
   if ((!is.null(gene_model) && show_gene_panel) || bed_only) {
@@ -2455,7 +2474,7 @@ plot_locus <- function(
       panel_label_size = name_size$genes,
       no_text = is.na(name_size$genes) || !isTRUE(gutter_labels),
       panel_name = if (bed_only) "BED" else "Genes")
-    for (ly in gl) L[[length(L) + 1]] <- ly
+    for (ly in gl) add_layer("genes", ly)
   }
 
   if (!is.null(coverage_data) && nrow(coverage_data) > 0) {
@@ -2479,7 +2498,7 @@ plot_locus <- function(
           cols
         } else NULL
       })
-    for (ly in cl) L[[length(L) + 1]] <- ly
+    for (ly in cl) add_layer("coverage", ly)
   }
 
   if (!multi_mod && n_samples > 0) {
@@ -2587,6 +2606,34 @@ plot_locus <- function(
     x_breaks_vals <- round(xrng[1] + brk_step * seq_len(n_brks))
   }
 
+  # Frame boxes for the split panels (.return_panels = TRUE,
+  # plot_multiomics): every band draws its own border rect, and neighbouring
+  # frames are CONTIGUOUS — the mod-link band pads its frame by GAP into the
+  # gaps so its fan can span them, the other bands' frames sit edge to edge.
+  # The split panels key their y windows off these boxes (not off the padded
+  # slots band_*() receives), so two neighbours' frames land on ONE device
+  # line instead of two parallel ones (gxh 26-9-28).
+  panel_defs <- list(
+    list(id = "genes",
+         present = (!is.null(gene_model) && show_gene_panel) || bed_only,
+         fy0 = y_offsets[1], fy1 = y_offsets[1] + gene_h),
+    list(id = "reads",
+         present = show_mod_align,
+         fy0 = y_reads_base, fy1 = y_reads_base + reads_h),
+    list(id = "modlink",
+         present = show_mod_link,
+         fy0 = y_modlink_base - GAP, fy1 = y_modlink_base + modlink_h + GAP),
+    list(id = "raw",
+         present = show_mod_prob && nrow(combined_meth) > 0,
+         fy0 = y_rawstat_base, fy1 = y_rawstat_base + rawstat_h),
+    list(id = "smooth",
+         present = show_meth_smooth,
+         fy0 = y_smooth_base, fy1 = y_smooth_base + smoothed_h),
+    list(id = "coverage",
+         present = !is.null(coverage_data) && nrow(coverage_data) > 0,
+         fy0 = y_coverage_base, fy1 = y_coverage_base + coverage_h)
+  )
+
   p <- ggplot2::ggplot() +
     L +
     ggplot2::labs(title = region_label, x = x_axis_title, y = NULL) +
@@ -2687,6 +2734,111 @@ plot_locus <- function(
   x_rng <- ggplot2::ggplot_build(p)$layout$panel_params[[1]]$x.range
   p <- p + ggplot2::theme(plot.title = ggplot2::element_text(
     hjust = max(0, (eff_xlim[1] - x_rng[1]) / diff(x_rng))))
+
+  # -- Composer mode: hand back one sub-plot per track band, top-down, so a
+  # caller can assemble locus + bigWig panels in ONE patchwork. Each sub-plot
+  # keeps ONLY its own band's layers — the full L draws every band inside
+  # every sub-plot's clip="off" window (the bands would bleed into each
+  # other, rendering the reads panel six times over). Shared coord window
+  # (x exactly eff_xlim, y the band's ink window) makes patchwork merge the
+  # layouts and land the panel columns strictly coincident — the highlight
+  # rectangles then share one x mapping with the bigWig block (gxh 26-9-27).
+  # The ideogram strip is NOT split off here: composers draw it on the bigWig
+  # block (multiomics forces chr_axis = "default").
+  if (isTRUE(.return_panels)) {
+    present <- vapply(panel_defs, function(pd) isTRUE(pd$present), logical(1))
+    ids <- vapply(panel_defs[present], `[[`, character(1), "id")
+    panels <- lapply(seq_along(ids), function(i) {
+      pd <- panel_defs[present][[i]]
+      keep <- vapply(L_bands, function(b) identical(b, pd$id), logical(1))
+      # Only the BOTTOM band owns the x-axis (its frame doubles as the
+      # figure's axis line; the legend rides there too); accessory strips
+      # above stay clean. Same axis expressions as the main assembly below.
+      is_last   <- i == length(ids)
+      owns_axis <- is_last && x_axis_pos != "none"
+      owns_top  <- is_last && x_axis_pos == "top"
+      p_band <- ggplot2::ggplot() +
+        (if (any(keep)) L[keep] else list()) +
+        ggplot2::labs(title = NULL, x = NULL, y = NULL) +
+        ggplot2::scale_x_continuous(
+          expand = c(0, 0), breaks = x_breaks_vals, labels = x_label_fmt,
+          position = if (x_axis_pos == "top") "top" else "bottom") +
+        ggplot2::scale_y_continuous(
+          expand = ggplot2::expansion(mult = c(0.01, 0))) +
+        ggplot2::coord_cartesian(
+          xlim = eff_xlim,
+          # The window IS the band's frame box: adjacent frames are contiguous
+          # in the data grid, so with the zero top/bottom margins below the
+          # neighbours' borders land on one device line (gxh 26-9-28).
+          ylim = c(pd$fy0, pd$fy1),
+          expand = FALSE, clip = "off") +
+        base_theme +
+        ggplot2::theme(
+          plot.title = ggplot2::element_blank(),
+          plot.margin = ggplot2::margin(
+            t = 0, r = right_margin_pt, b = 0, l = left_margin_pt),
+          # The main assembly blanks the y axis and the theme's panel border
+          # (every band frames itself, the gutter lives inside the border).
+          # Split panels carry the same blanks — without them the reads band
+          # leaked its numeric y scale into the gutter (gxh 26-9-28).
+          axis.line.y = ggplot2::element_blank(),
+          axis.line.y.right = ggplot2::element_blank(),
+          axis.text.y = ggplot2::element_blank(),
+          axis.ticks.y = ggplot2::element_blank(),
+          panel.border = ggplot2::element_blank(),
+          panel.grid = ggplot2::element_blank(),
+          axis.title.x = if (owns_axis) ggplot2::element_text(
+            size = x_axis_label_size, margin = ggplot2::margin(t = 4)) else
+            ggplot2::element_blank(),
+          axis.title.x.top = if (owns_top) ggplot2::element_text(
+            size = x_axis_label_size, margin = ggplot2::margin(b = 4)) else
+            ggplot2::element_blank(),
+          axis.text.x = if (owns_axis) ggplot2::element_text(
+            size = x_axis_text_size, color = "#333333",
+            angle = x_axis_text_angle,
+            hjust = if (x_axis_text_angle != 0) 1 else 0.5) else
+            ggplot2::element_blank(),
+          axis.text.x.top = if (owns_top) ggplot2::element_text(
+            size = x_axis_text_size, color = "#333333",
+            angle = x_axis_text_angle,
+            hjust = if (x_axis_text_angle != 0) 1 else 0.5) else
+            ggplot2::element_blank(),
+          axis.ticks.x = if (owns_axis) ggplot2::element_line(
+            color = "#000000", linewidth = 0.5) else ggplot2::element_blank(),
+          axis.ticks.x.top = if (owns_top) ggplot2::element_line(
+            color = "#000000", linewidth = 0.5) else ggplot2::element_blank(),
+          legend.position = "none")
+      # The main assembly puts ONE colour scale on the whole figure; split
+      # panels each need their own copy (reads backbones / coverage lines map
+      # the sample colour). Only the bottom band shows the legend.
+      if (!multi_mod && n_samples > 0) {
+        p_band <- p_band +
+          ggplot2::scale_color_manual(
+            values = colors,
+            guide = if (is_last && !isTRUE(gutter_labels))
+              ggplot2::guide_legend(direction = "horizontal", title = NULL)
+            else "none")
+      }
+      if (is_last && !multi_mod && n_samples > 0 && !isTRUE(gutter_labels)) {
+        p_band <- p_band +
+          ggplot2::theme(legend.position = "bottom",
+                         legend.justification = "center",
+                         legend.direction = "horizontal",
+                         legend.box = "horizontal",
+                         legend.key = ggplot2::element_rect(
+                           fill = "white", colour = NA))
+      }
+      p_band
+    })
+    names(panels) <- ids
+    return(list(
+      panels = panels,
+      heights = stats::setNames(
+        vapply(panel_defs[present], function(pd) pd$fy1 - pd$fy0, numeric(1)),
+        ids),
+      region_label = region_label, frame_xlim = eff_xlim))
+  }
+
 
   # -- Chromosome axis strip (ideogram) on top, patchwork-stacked. Same panel
   # builder as plot_bigwig; the whole-chromosome x-range deliberately differs
@@ -3090,7 +3242,7 @@ panel_raw_prob <- function(meth_data, r_start, r_end, yb, yt,
     mod_prob_label = "LLR/Prob", size = 0.6, color = NULL, alpha = NULL,
     no_text = FALSE,
     raw_color = "gradient", gutter = NULL, panel_label_size = 2.8,
-    x_col = "pos") {
+    x_col = "pos", track_labels = NULL) {
   L <- list()
   gutter <- gutter %||% .LOCUS_GUTTER_DEFAULT
 
@@ -3111,22 +3263,27 @@ panel_raw_prob <- function(meth_data, r_start, r_end, yb, yt,
       x = frame_xlim[1] %||% r_start, xend = frame_xlim[2] %||% r_end,
       y = yb + p * (yt - yb), yend = yb + p * (yt - yb),
       color = if (p == 0) "#BBBBBB" else "#EEEEEE", linewidth = 0.15)
-    L[[length(L) + 1]] <- ggplot2::annotate("segment",
-      x = locus_gutter_x(gutter[["tick"]], frame_xlim, r_start, r_end),
-          xend = locus_gutter_x(0, frame_xlim, r_start, r_end),
-      y = yb + p * (yt - yb), yend = yb + p * (yt - yb),
-      color = "#666666", linewidth = 0.25)
-    # Edge labels are nudged half a text line into the band so they do not sit
-    # on the shared boundary line: 0.00 under the smoothed band's 1.00, 1.00
-    # against the link fan's frame above. Symmetric top and bottom, or the band
-    # reads lopsided (gxh 26-9-14).
-    label_y <- yb + p * (yt - yb)
-    if (p <= 1e-9) label_y <- yb + 0.045
-    if (p >= 1 - 1e-9) label_y <- yt - 0.045
-    L[[length(L) + 1]] <- ggplot2::annotate("text",
-      x = locus_gutter_x(gutter[["text"]], frame_xlim, r_start, r_end),
-      y = label_y,
-      label = sprintf("%.2f", p), hjust = 1, size = 2.2, color = "#333333")
+    # One gutter slot cannot hold both a numeric ladder and the composer's
+    # sample names, so the ticks + numbers yield to the names (their in-panel
+    # gridlines stay) — same rule as the smooth band (gxh 26-9-28).
+    if (is.null(track_labels)) {
+      L[[length(L) + 1]] <- ggplot2::annotate("segment",
+        x = locus_gutter_x(gutter[["tick"]], frame_xlim, r_start, r_end),
+            xend = locus_gutter_x(0, frame_xlim, r_start, r_end),
+        y = yb + p * (yt - yb), yend = yb + p * (yt - yb),
+        color = "#666666", linewidth = 0.25)
+      # Edge labels are nudged half a text line into the band so they do not sit
+      # on the shared boundary line: 0.00 under the smoothed band's 1.00, 1.00
+      # against the link fan's frame above. Symmetric top and bottom, or the band
+      # reads lopsided (gxh 26-9-14).
+      label_y <- yb + p * (yt - yb)
+      if (p <= 1e-9) label_y <- yb + 0.045
+      if (p >= 1 - 1e-9) label_y <- yt - 0.045
+      L[[length(L) + 1]] <- ggplot2::annotate("text",
+        x = locus_gutter_x(gutter[["text"]], frame_xlim, r_start, r_end),
+        y = label_y,
+        label = sprintf("%.2f", p), hjust = 1, size = 2.2, color = "#333333")
+    }
   }
 
   raw_data <- meth_data[!is.na(meth_data$y_rawstat), , drop = FALSE]
@@ -3401,24 +3558,28 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
     ymin = yb, ymax = yt,
     fill = NA, color = "#444444", linewidth = 0.3)
   # Coverage tick marks and labels (0 / max by default) in the left gutter,
-  # matching the frequency track's own labels.
-  for (i in seq_along(cov_ticks)) {
-    ty <- cov_tick_y[i]
-    L[[length(L) + 1]] <- ggplot2::annotate("segment",
-      x = locus_gutter_x(gutter[["tick"]], frame_xlim, r_start, r_end),
-          xend = locus_gutter_x(0, frame_xlim, r_start, r_end),
-      y = ty, yend = ty, color = "#666666", linewidth = 0.25)
-    L[[length(L) + 1]] <- ggplot2::annotate("text",
-      x = locus_gutter_x(gutter[["text"]], frame_xlim, r_start, r_end),
-      y = ty,
-      # Round the labels - the raw data maximum used to print as "29.3333" -
-      # and hang the topmost one below its line: the band above draws its own
-      # bottom label ("0.00") on the same boundary, and the two used to
-      # overwrite each other in the gutter.
-      label = format(signif(cov_ticks[i], 3), big.mark = ",",
-                     scientific = FALSE, trim = TRUE),
-      size = 2.2, color = "#333333", hjust = 1,
-      vjust = if (i == length(cov_ticks)) 1 else 0.5)
+  # matching the frequency track's own labels. They yield to a composer's
+  # sample names (in-panel gridlines stay), like every other laddered band
+  # (gxh 26-9-28).
+  if (is.null(track_labels)) {
+    for (i in seq_along(cov_ticks)) {
+      ty <- cov_tick_y[i]
+      L[[length(L) + 1]] <- ggplot2::annotate("segment",
+        x = locus_gutter_x(gutter[["tick"]], frame_xlim, r_start, r_end),
+            xend = locus_gutter_x(0, frame_xlim, r_start, r_end),
+        y = ty, yend = ty, color = "#666666", linewidth = 0.25)
+      L[[length(L) + 1]] <- ggplot2::annotate("text",
+        x = locus_gutter_x(gutter[["text"]], frame_xlim, r_start, r_end),
+        y = ty,
+        # Round the labels - the raw data maximum used to print as "29.3333" -
+        # and hang the topmost one below its line: the band above draws its own
+        # bottom label ("0.00") on the same boundary, and the two used to
+        # overwrite each other in the gutter.
+        label = format(signif(cov_ticks[i], 3), big.mark = ",",
+                       scientific = FALSE, trim = TRUE),
+        size = 2.2, color = "#333333", hjust = 1,
+        vjust = if (i == length(cov_ticks)) 1 else 0.5)
+    }
   }
   # Shared label column: the Coverage name yields to per-sample track labels
   # when a composer supplies them (one slot, one kind of text). With no
@@ -3437,20 +3598,25 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
     if ("sample" %in% names(coverage_data) &&
         length(unique(as.character(coverage_data$sample))) > 1) {
       cov_s <- unique(as.character(coverage_data$sample))
-      idx <- match(cov_s, labels)
+      # `coverage_data$sample` holds the DISPLAY labels (the caller builds it
+      # as `labels[s]`), and the only caller that passes track_labels passes
+      # the very same vector — a bare `labels` here resolved to base::labels
+      # (a function), so the match died the first time this branch ran
+      # (gxh 26-9-28).
+      idx <- match(cov_s, track_labels)
       keep <- which(!is.na(idx) & !is.na(track_labels[idx]) &
                       nzchar(track_labels[idx]) &
                       vapply(cov_s, function(cs) {
-                        any(coverage_data$sample == cs)
+                        any(cov_data$sample == cs)
                       }, logical(1)))
       if (length(keep) > 0) {
         lab_h <- strwidth("M", units = "inches", cex = 7.5 / ggplot2::.pt)
         y <- vapply(keep, function(k) {
-          mean(range(coverage_data$yplot[coverage_data$sample == cov_s[k]]))
+          mean(range(cov_data$yplot[cov_data$sample == cov_s[k]]))
         }, numeric(1))
         # Same bottom-up reading order as the reads/smooth stacks: the last
         # sample takes the top label slot.
-        y <- rev(spread_track_labels(rev(y), range(coverage_data$yplot), lab_h))
+        y <- rev(spread_track_labels(rev(y), range(cov_data$yplot), lab_h))
         for (k in seq_along(keep)) {
           L[[length(L) + 1]] <- ggplot2::annotate("text",
             x = lab_x, y = y[k], label = track_labels[idx[keep[k]]],

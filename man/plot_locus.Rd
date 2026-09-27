@@ -152,7 +152,8 @@ plot_locus(
     "track", "chrom"),
   width = NULL,
   height = NULL,
-  ...
+  ...,
+  .return_panels = FALSE
 )
 }
 \arguments{
@@ -695,9 +696,19 @@ left gutter stretches, and would overhang the frames.}
 
 \item{...}{Deprecated parameter aliases, resolved with a warning; any
 other name is an error.}
+
+\item{.return_panels}{Internal composer hook: return one sub-plot per
+track band instead of a single figure (used by [plot_multiomics()] so
+both blocks assemble as a single-level patchwork and their panel
+columns align exactly). Each sub-plot's y window is its own frame box,
+and neighbouring frame boxes are contiguous, so the borders the bands
+share still render as one line.}
 }
 \value{
-A ggplot object with attributes `width` and `height`.
+With `.return_panels = FALSE` (default) a ggplot object with
+  attributes `width`, `height` and `frame_xlim`; otherwise a list with
+  `panels` (named ggplots, top-down band order), `heights` (named
+  matching relative heights), `region_label` and `frame_xlim`.
 }
 \description{
 Renders per-read methylation data from nanopore BAM files as a multi-panel

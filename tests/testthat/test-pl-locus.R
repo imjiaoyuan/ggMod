@@ -363,7 +363,11 @@ test_that("plot_locus argument order follows the 27-9-18 final list", {
     "ignore_ps", "color_by_phase", "phase_labels", "include_unphased",
     "vcf_file", "splitvar", "variant_palette", "variant_size",
     "extract_files", "bedmethyl_files", "rna_mode", "exon_filter",
-    "max_reads", "theme", "width", "height", "..."
+    "max_reads", "theme", "width", "height", "...",
+    # `.return_panels` is the composer hook: it sits AFTER `...` (naming-only
+    # argument) exactly as in plot_bigwig(), so a caller can never shift it by
+    # position (gxh 26-9-28).
+    ".return_panels"
   )
   nm <- names(formals(plot_locus))
   expect_identical(nm, expected_head)
@@ -490,6 +494,36 @@ test_that("ctbam_files works without bam_files", {
     plot_locus(ctbam_files = ct, region = "chr12:6517169-6555718", mods = "5mC"),
     "ggplot"
   )
+})
+
+test_that("`.return_panels` splits the bands on contiguous frame windows", {
+  # plot_multiomics assembles the locus block out of these sub-plots. Two
+  # invariants keep the assembled bands looking like ONE plot_locus(): every
+  # band's y window IS its own frame box (so the band's border sits exactly on
+  # its panel edge) and neighbouring windows are contiguous (so the border the
+  # two bands share lands on ONE device line instead of two parallel ones).
+  # Windowing the padded band slots instead left each frame inset from its own
+  # panel and doubled every inter-band rule (gxh 26-9-28).
+  skip_if_not(has_test_data, "Test BAM files not available")
+  loc <- plot_locus(NC_BAM, region = "chr8:105535000-105570000", mods = "5mC",
+                    .return_panels = TRUE)
+  expect_type(loc, "list")
+  expect_named(loc, c("panels", "heights", "region_label", "frame_xlim"))
+  expect_gte(length(loc$panels), 2L)
+  expect_identical(names(loc$panels), names(loc$heights))
+  pp <- lapply(loc$panels, function(p)
+    ggplot2::ggplot_build(p)$layout$panel_params[[1]])
+  yr <- lapply(pp, function(x) x$y.range)
+  expect_equal(unname(loc$heights),
+               unname(vapply(yr, function(r) r[2] - r[1], numeric(1))))
+  # Identical x window: the shared highlight has to land on the same
+  # coordinate in every band (and in the bigWig block's panels).
+  xref <- pp[[1L]]$x.range
+  for (x in pp) expect_equal(x$x.range, xref)
+  # Top-down order: band i's window bottom is band i+1's window top.
+  for (i in seq_len(length(yr) - 1L)) {
+    expect_equal(yr[[i]][1L], yr[[i + 1L]][2L], tolerance = 1e-8)
+  }
 })
 
 test_that("a missing region is reported as such", {
