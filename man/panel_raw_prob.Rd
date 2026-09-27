@@ -21,7 +21,8 @@ panel_raw_prob(
   raw_color = "gradient",
   gutter = NULL,
   panel_label_size = 2.8,
-  x_col = "pos"
+  x_col = "pos",
+  track_labels = NULL
 )
 }
 \arguments{
