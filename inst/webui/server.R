@@ -293,6 +293,21 @@ build_inspector <- function(mode, s) {
             shiny::tags$span("prob label (blank = LLR/Prob)",
               shiny::textInput("mod_prob_label", NULL,
                 value = s$mod_prob_label %||% "", width = "120px"))),
+          shiny::div(class = "dual",
+            shiny::tags$span("freq min calls",
+              shiny::numericInput("freq_mincalls", NULL,
+                value = s$freq_mincalls %||% d$freq_mincalls,
+                min = 0, step = 1, width = "90px")),
+            shiny::tags$span("freq line width",
+              shiny::numericInput("freq_linewidth", NULL,
+                value = s$freq_linewidth %||% d$freq_linewidth,
+                min = 0, max = 10, step = 0.1, width = "90px"))),
+          shiny::div(class = "dual",
+            shiny::tags$span("freq alpha",
+              shiny::numericInput("freq_alpha", NULL,
+                value = s$freq_alpha %||% d$freq_alpha,
+                min = 0, max = 1, step = 0.05, width = "90px")),
+            shiny::tags$span("")),
           shiny::checkboxInput("show_meth_heatmap",
             "Smoothed panel as heatmap (Meth% tiles)",
             isTRUE(s$show_meth_heatmap %||% d$show_meth_heatmap)),
@@ -1100,10 +1115,11 @@ server <- function(input, output, session) {
         trk_group("Annotation", length(files_or_empty(s$gtf_file)),
           list(file_info(s$gtf_file,
                          "Using the built-in annotation \u2014 upload a custom GTF"))),
-        trk_group("Tracks", 7,
+        trk_group("Tracks", 8,
           list(
             trk_row("trk_reads", "Reads (per-read dots)", s$show_read),
             trk_row("trk_smooth", "Smoothed methylation", s$show_smoothed),
+            trk_row("trk_freq", "Mod frequency", mod_freq_on(s)),
             trk_row("trk_genes", "Genes (GTF)", s$show_gene),
             trk_row("trk_canonical", "Canonical contexts", s$show_canonical),
             trk_row("trk_cov", "Coverage", s$show_coverage),
@@ -1224,6 +1240,7 @@ server <- function(input, output, session) {
   bind_toggle("trk_genes", "show_gene", "locus")
   bind_toggle("trk_canonical", "show_canonical", "locus")
   bind_toggle("trk_cov", "show_coverage", "locus")
+  bind_toggle("trk_freq", "show_mod_freq", "locus")
   bind_toggle("trk_link", "show_link", "locus")
   bind_toggle("trk_mod_prob", "show_mod_prob", "locus")
   bind_toggle("trk_genes", "show_gene_track", "bigwig")
@@ -1485,6 +1502,10 @@ server <- function(input, output, session) {
         show_ambiguous = isTRUE(pick("show_ambiguous", isTRUE(s$show_ambiguous))),
         exon_filter = isTRUE(pick("exon_filter", isTRUE(s$exon_filter))),
         show_link = isTRUE(s$show_link), show_coverage = isTRUE(s$show_coverage),
+        show_mod_freq = isTRUE(pick("trk_freq", mod_freq_on(s))),
+        freq_mincalls = as.integer(num("freq_mincalls", s$freq_mincalls %||% 5L)),
+        freq_linewidth = num("freq_linewidth", s$freq_linewidth %||% 0.4),
+        freq_alpha = num("freq_alpha", s$freq_alpha %||% 0.85),
         show_mod_prob = isTRUE(s$show_mod_prob),
         mod_prob_size = num("mod_prob_size", s$mod_prob_size %||% NA_real_),
         mod_prob_color = pick("mod_prob_color", s$mod_prob_color %||% ""),

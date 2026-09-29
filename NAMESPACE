@@ -96,6 +96,7 @@ export(panel_reads)
 export(panel_mod_link)
 export(panel_raw_prob)
 export(panel_smooth)
+export(panel_mod_freq)
 export(panel_coverage)
 
 # Mod-space utilities (used by internal tests)

@@ -546,6 +546,10 @@ save_plot(plot_locus(H$rna_bam, region = RNA_REGION, rna_mode = TRUE, mods = "In
 save_plot(plot_locus(H$rna_bam, region = RNA_REGION, rna_mode = TRUE, mods = "pseU", gtf_file = H$gtf, bam_labels = "HG002"), "output/human/rna_locus_pseU.pdf")
 save_plot(plot_locus(bedmethyl_files = H$rna_bm, region = RNA_REGION, mods = "m6A", rna_mode = TRUE, gtf_file = H$gtf, bam_labels = "HG002"), "output/human/rna_bedmethyl_m6A.pdf")
 save_plot(plot_locus(bedmethyl_files = H$rna_bm, region = RNA_REGION, mods = "Inosine", rna_mode = TRUE, gtf_file = H$gtf, bam_labels = "HG002"), "output/human/rna_bedmethyl_inosine.pdf")
+# per-mod frequency peak panel: RNA default-on (freq + coverage below reads)
+save_plot(plot_locus(H$rna_bam, region = RNA_REGION, rna_mode = TRUE, mods = "m6A", gtf_file = H$gtf, gene_show = RNA_GENE, bam_labels = "HG002", show_coverage = TRUE), "output/human/rna_locus_freq.pdf")
+# explicit DNA freq panel (rare: stacked on top of the smooth panel)
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", show_mod_freq = TRUE), "output/human/dna_locus_freq.pdf")
 save_plot(plot_bigwig(H$rna_bw, region = RNA_REGION, bw_labels = "HG002 m6A", gtf_file = H$gtf, gene = RNA_GENE), "output/human/rna_bigwig_m6A.pdf")
 # chr_axis ideogram: p/q arm split with centromere tips, red window frame
 save_plot(plot_bigwig(H$rna_bw, region = RNA_REGION, bw_labels = "HG002 m6A",

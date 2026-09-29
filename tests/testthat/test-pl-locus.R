@@ -345,7 +345,9 @@ test_that("plot_locus argument order follows the 27-9-18 final list", {
     "mod_prob_alpha", "mod_prob_label", "show_meth_smooth",
     "meth_ylim", "smooth_func", "smooth_linewidth", "smooth_line_alpha",
     "smooth_window_size", "smooth_window_step", "meth_smooth_csv",
-    "show_meth_heatmap", "meth_ht_color", "meth_ht_range", "show_coverage",
+    "show_meth_heatmap", "meth_ht_color", "meth_ht_range",
+    "show_mod_freq", "freq_mincalls", "freq_linewidth", "freq_alpha",
+    "show_coverage",
     "coverage_bams", "coverage_smooth", "coverage_ylim", "coverage_ylim_log",
     "coverage_nbins", "coverage_linetype", "coverage_linewidth",
     "panel_ratios", "panel_label_size", "gutter_labels", "chr_axis", "cytoband_file",
@@ -528,4 +530,56 @@ test_that("`.return_panels` splits the bands on contiguous frame windows", {
 
 test_that("a missing region is reported as such", {
   expect_error(plot_locus(), "Region required")
+})
+
+# ---- mod-frequency panel ( methy peaks) ------------------------
+
+# The assembled figure is a patchwork when the freq legend rides along, so
+# layer inspection goes through the composer hook's per-band sub-plots.
+freq_band <- function(...) {
+  loc <- plot_locus(..., .return_panels = TRUE)
+  loc$panels$freq
+}
+
+freq_line_layers <- function(band) {
+  # a layer's $data is the plot data it was created with (not the built aes
+  # columns), so match on the freq block's own columns: mod_name + yplot
+  Filter(function(l)
+    inherits(l$geom, "GeomLine") && is.data.frame(l$data) &&
+      all(c("mod_name", "yplot") %in% names(l$data)),
+    band$layers)
+}
+
+test_that("show_mod_freq draws the frequency panel with fixed mod colours", {
+  skip_if_not(has_test_data, "Test BAM files not available")
+  band <- freq_band(NC_BAM, region = "chr8:105535000-105570000", mods = "5mC",
+                    show_mod_freq = TRUE)
+  lines <- freq_line_layers(band)
+  expect_gt(length(lines), 0)
+  # no mapped colour scale of its own — fixed per-mod colours from the reads
+  # panel's registry
+  expect_true(all(vapply(lines, function(l)
+    is.character(l$aes_params$colour) && l$aes_params$colour %in% unlist(MOD_COLORS),
+    logical(1))))
+})
+
+test_that("show_mod_freq = FALSE and default DNA keep the panel off", {
+  skip_if_not(has_test_data, "Test BAM files not available")
+  loc <- plot_locus(NC_BAM, region = "chr8:105535000-105570000", mods = "5mC",
+                    show_mod_freq = FALSE, .return_panels = TRUE)
+  expect_false("freq" %in% names(loc$panels))
+  loc2 <- plot_locus(NC_BAM, region = "chr8:105535000-105570000", mods = "5mC",
+                     .return_panels = TRUE)
+  expect_false("freq" %in% names(loc2$panels))
+})
+
+test_that("freq_mincalls drops low-count sites", {
+  skip_if_not(has_test_data, "Test BAM files not available")
+  n_pts <- function(mc) {
+    band <- freq_band(NC_BAM, region = "chr8:105535000-105570000",
+      mods = "5mC", show_mod_freq = TRUE, freq_mincalls = mc)
+    sum(vapply(freq_line_layers(band), function(l) nrow(l$data), numeric(1)))
+  }
+  expect_gt(n_pts(9), 0)
+  expect_lt(n_pts(9), n_pts(1))
 })

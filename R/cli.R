@@ -494,6 +494,22 @@ locus_specs <- function() {
       "Draw the per-sample coverage panel",
       category = "Panels"
     ),
+    flag_spec("--show-mod-freq", "show_mod_freq", "flag", NULL,
+      "Draw the per-mod frequency peak panel (0-1). RNA mode: on by default",
+      category = "Panels"
+    ),
+    flag_spec("--freq-mincalls", "freq_mincalls", "int", 5L,
+      "Min calls backing a frequency site; lower-count sites are dropped",
+      validate = c(0, 100000), category = "Panels"
+    ),
+    flag_spec("--freq-linewidth", "freq_linewidth", "num", 0.4,
+      "Frequency line width",
+      validate = c(0, 10), category = "Panels"
+    ),
+    flag_spec("--freq-alpha", "freq_alpha", "num", 0.85,
+      "Frequency line transparency",
+      validate = c(0, 1), category = "Panels"
+    ),
     flag_spec("--log-coverage", "coverage_ylim_log", "flag", FALSE,
       "Log-transform coverage",
       category = "Panels"

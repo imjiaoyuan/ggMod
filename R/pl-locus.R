@@ -220,6 +220,20 @@
 #'   probability encoded as alpha; a value fixes one alpha for every dot.
 #' @param mod_prob_label Label for the probability panel. `NULL` uses "LLR/Prob".
 #'
+#' @param show_mod_freq Show a per-modification frequency peak panel: at every
+#'   mod-space site the fraction of calls classified modified, drawn 0-1 as
+#'   one coloured line per mod (per mod within each sample) — the 
+#'   methy panel. RNA mode: default TRUE — the smooth panel is off there, so
+#'   this is the aggregate frequency view of the sparse per-read marks; DNA
+#'   keeps the smooth panel. Uses the SAME mod colours as the reads panel
+#'   (legend "Modification" at the bottom, per mod).
+#' @param freq_mincalls Minimum calls (modified + canonical, per sample per
+#'   mod) backing a site; sites below it are dropped from the frequency line
+#'   (default 5 — sparse RNA sites otherwise read as 0/1 noise). `NULL`/`0`
+#'   keeps every site.
+#' @param freq_linewidth Frequency line width (default 0.4).
+#' @param freq_alpha Frequency line transparency (default 0.85).
+#'
 #' @param coverage_bams BAM path(s) for the coverage track. Defaults to the
 #'   sample BAMs themselves, drawing one coverage line per sample (
 #'   `--plot_coverage` style). Pass a vector to use separate BAMs (lines are
@@ -527,6 +541,10 @@ plot_locus <- function(
   show_meth_heatmap = FALSE,
   meth_ht_color = NULL,
   meth_ht_range = NULL,
+  show_mod_freq = NULL,
+  freq_mincalls = 5L,
+  freq_linewidth = 0.4,
+  freq_alpha = 0.85,
   show_coverage = FALSE,
   coverage_bams = NULL,
   coverage_smooth = 3,
@@ -791,10 +809,14 @@ plot_locus <- function(
     .env_mod_colors <- MOD_COLORS
     .env_mod_shapes <- MOD_SHAPES
   }
-  # RNA modifications are discrete sparse sites (m6A/m5C): a smoothed
-  # frequency curve is misleading, so the smooth panel defaults OFF in RNA
-  # mode and per-read marks draw directly. DNA keeps the smooth panel.
+  # RNA mods are discrete sparse sites (m6A/m5C): a smoothed frequency curve
+  # is misleading, so the smooth panel defaults OFF in RNA mode and per-read
+  # marks draw directly. DNA keeps the smooth panel. In its place the RNA
+  # figure gets the per-modification frequency peak panel (its
+  # methy panel) — an explicit show_meth_smooth = TRUE in RNA mode keeps the
+  # freq panel too unless it is explicitly turned off.
   show_meth_smooth <- show_meth_smooth %||% !rna_mode
+  show_mod_freq <- if (is.null(show_mod_freq)) isTRUE(rna_mode) && !show_meth_smooth else isTRUE(show_mod_freq)
   # mods accept canonical names, raw SAM codes and synonyms, any case
   mods <- canonical_mod_names(mods, rna_mode = rna_mode)
 
@@ -860,6 +882,7 @@ plot_locus <- function(
       show_mod_link <- FALSE
       show_mod_prob <- FALSE
       show_meth_heatmap <- FALSE
+      show_mod_freq <- FALSE
     }
   } else if (use_extract) {
     # extract alone: a complete read-level source, no BAM needed
@@ -1729,24 +1752,111 @@ plot_locus <- function(
   # dots, hollow canonical, per-block stacking) instead of the mod overlay.
   if (mod_lanes) multi_mod <- FALSE
 
-  if (nrow(stats_meth) > 0 && show_meth_smooth) {
-    mod_positions <- sort(unique(stats_meth$pos))
-    mod_map <- build_mod_space_map(mod_positions)
+  # Window length shared by the smooth curve AND the freq/coverage tracks.
+  # Must sit BEFORE both the freq block and the smooth block: the smooth
+  # lapply closes over `sw_size`, and an earlier placement below that block
+  # made the DNA path die with `object 'sw_size' not found` (the RNA path
+  # skips the smooth block, which masked it).
+  sw_size <- NULL
+  if (nrow(stats_meth) > 0) {
+    # mod_map may still be NULL here (the smooth block builds it); fall back
+    # to the site count so the smooth path gets its window either way.
+    n_sites <- if (!is.null(mod_map) && nrow(mod_map) > 0) nrow(mod_map) else
+      length(unique(stats_meth$pos))
+    w <- if (is.null(smooth_window_size)) {
+      auto_smooth_window_size(n_sites)
+    } else {
+      as.integer(smooth_window_size)
+    }
+    if (w %% 2 != 0) w <- w + 1
+    sw_size <- w
+  }
 
-    # Filter by min_mods_coverage — now using C for counting+filter+rank
-    if (min_mods_coverage > 0 && nrow(mod_map) > 0) {
-      ms <- mod_space_assign_cpp(stats_meth$pos, as.integer(min_mods_coverage))
-      mod_map <- data.frame(
-        genomic_pos = ms$unique_positions,
-        mod_space_pos = ms$mod_space_positions,
-        stringsAsFactors = FALSE
-      )
-      combined_meth$mod_space[stats_idx] <- ms$per_call_mod_space
-    } else if (!is.null(mod_map) && nrow(mod_map) > 0) {
-      # Map each meth call to mod-space
-      combined_meth$mod_space[stats_idx] <- mod_map$mod_space_pos[
-        match(stats_meth$pos, mod_map$genomic_pos)
-      ]
+  # Frequency-panel aggregation: the SAME mod-space map the smooth panel
+  # builds (shared ranks — the fan and every x_mod below agree with it), fed
+  # by combined_meth. The smooth block owns its map (only when it runs), so
+  # the freq block builds its own when the smooth panel is off. No mask
+  # smooth-upstream-of-agg: freq sites with < freq_mincalls backing calls are
+  # simply dropped (NA sites break geom_line and draw nothing) — sparse RNA
+  # sites otherwise read as 0/1 noise.
+  freq_rows <- data.frame()
+  if (show_mod_freq && nrow(stats_meth) > 0 && !use_bedmethyl) {
+    if (is.null(mod_map) || nrow(mod_map) == 0L) {
+      mod_positions <- sort(unique(stats_meth$pos))
+      mod_map <- build_mod_space_map(mod_positions)
+      if (min_mods_coverage > 0 && nrow(mod_map) > 0) {
+        ms <- mod_space_assign_cpp(stats_meth$pos, as.integer(min_mods_coverage))
+        mod_map <- data.frame(
+          genomic_pos = ms$unique_positions,
+          mod_space_pos = ms$mod_space_positions,
+          stringsAsFactors = FALSE
+        )
+        combined_meth$mod_space[stats_idx] <- ms$per_call_mod_space
+      } else {
+        combined_meth$mod_space[stats_idx] <- mod_map$mod_space_pos[
+          match(stats_meth$pos, mod_map$genomic_pos)]
+      }
+    }
+    # stats_meth was copied BEFORE combined_meth$mod_space was initialised, and
+    # the assignment above writes the per-call ranks into combined_meth only —
+    # refresh the subset or fm filters an all-NA column and the panel never
+    # draws (the smooth block's later refresh runs after this block, too late).
+    stats_meth$mod_space <- combined_meth$mod_space[stats_idx]
+    fm <- stats_meth[!is.na(stats_meth$mod_space) & stats_meth$mod_space > 0, , drop = FALSE]
+    if (nrow(fm) > 0) {
+      fm$is_mod <- as.integer(fm$call == "modified")
+      # Two scalar aggregates + merge: a FUN returning c(n, k) makes
+      # aggregate() fold the column into an n×2 MATRIX whose `[[i]]` reads
+      # single column-major elements instead of per-group slices — every
+      # n/k came back NA and the panel silently drew nothing.
+      agg_n <- aggregate(
+        cbind(n = rep(1L, nrow(fm))) ~ sample + mod_name + mod_space,
+        data = fm, FUN = sum)
+      agg_k <- aggregate(
+        cbind(k = is_mod) ~ sample + mod_name + mod_space,
+        data = fm, FUN = sum)
+      agg <- merge(agg_n, agg_k,
+                   by = c("sample", "mod_name", "mod_space"))
+      keep <- if (is.null(freq_mincalls) || freq_mincalls <= 0) {
+        rep(TRUE, nrow(agg))
+      } else {
+        agg$n >= freq_mincalls
+      }
+      agg <- agg[keep, , drop = FALSE]
+      if (nrow(agg) > 0) {
+        freq_rows <- data.frame(
+          genomic_pos = mod_map$genomic_pos[
+            match(as.integer(agg$mod_space), mod_map$mod_space_pos)],
+          meth_frac = agg$k / agg$n,
+          sample = as.character(agg$sample),
+          mod_name = as.character(agg$mod_name),
+          stringsAsFactors = FALSE, row.names = NULL)
+        freq_rows <- freq_rows[order(freq_rows$sample, freq_rows$mod_name,
+                                     freq_rows$genomic_pos), , drop = FALSE]
+      }
+    }
+  }
+
+  if (nrow(stats_meth) > 0 && show_meth_smooth) {
+    if (is.null(mod_map) || nrow(mod_map) == 0L) {
+      mod_positions <- sort(unique(stats_meth$pos))
+      mod_map <- build_mod_space_map(mod_positions)
+
+      # Filter by min_mods_coverage — now using C for counting+filter+rank
+      if (min_mods_coverage > 0 && nrow(mod_map) > 0) {
+        ms <- mod_space_assign_cpp(stats_meth$pos, as.integer(min_mods_coverage))
+        mod_map <- data.frame(
+          genomic_pos = ms$unique_positions,
+          mod_space_pos = ms$mod_space_positions,
+          stringsAsFactors = FALSE
+        )
+        combined_meth$mod_space[stats_idx] <- ms$per_call_mod_space
+      } else if (!is.null(mod_map) && nrow(mod_map) > 0) {
+        # Map each meth call to mod-space
+        combined_meth$mod_space[stats_idx] <- mod_map$mod_space_pos[
+          match(stats_meth$pos, mod_map$genomic_pos)
+        ]
+      }
     }
 
     # The smoothing window is counted in called sites — that is the unit
@@ -1755,23 +1865,6 @@ plot_locus <- function(
     # come back in mod-space, mapped to genomic positions for the panels below.
     if (!is.null(mod_map) && nrow(mod_map) > 0)
       stats_meth$mod_space <- combined_meth$mod_space[stats_idx]
-
-    # Hanning length shared by the smooth curve and the coverage track, in
-    # mod-space sites: its --smoothwindowsize (auto rule
-    # `0.0167 * sites + 18`, forced even). Sharing it is what makes the two
-    # panels agree —  convolving one and not the other is why its
-    # coverage lines up with the curve above it.
-    sw_size <- if (!is.null(mod_map) && nrow(mod_map) > 0) {
-      w <- if (is.null(smooth_window_size)) {
-        auto_smooth_window_size(nrow(mod_map))
-      } else {
-        as.integer(smooth_window_size)
-      }
-      if (w %% 2 != 0) w <- w + 1
-      w
-    } else {
-      NULL
-    }
 
     # Smoothing runs after mod-space assignment (either path above). Paired
     # bedMethyl+extract keeps the bedMethyl aggregate smooth track — the
@@ -1944,7 +2037,8 @@ plot_locus <- function(
   # separate BAM (then that file's basename labels the line).
   if (!use_bedmethyl) {
     coverage_data <- NULL
-    if ((show_coverage || !is.null(coverage_bams)) && show_mod_align) {
+    if ((show_coverage || show_mod_freq || !is.null(coverage_bams)) &&
+        show_mod_align) {
       cover_bams <- if (!is.null(coverage_bams)) coverage_bams else bam_paths
       if (length(cover_bams) > 0) {
         # Depth is sampled at the mod-space SITES and convolved with the same
@@ -1985,11 +2079,25 @@ plot_locus <- function(
         if (length(cov_list) > 0) coverage_data <- do.call(rbind, cov_list)
       }
     }
-  } else if (!show_coverage) {
+  } else {
+    # bedMethyl has no reads for a coverage track; a calculate_bam_coverage
+    # call over the sample BAM would still find reads and silently draw a
+    # track inconsistent with the aggregate (gxh 26-9-25). The freq panel
+    # needs per-read calls for the same reason.
+    if (!is.null(coverage_bams)) {
+      warning("coverage_bams ignored: bedMethyl input has no reads for a ",
+              "coverage track", call. = FALSE)
+    }
+    if (show_coverage || show_mod_freq) {
+      warning("show_coverage/show_mod_freq need per-read input; bedMethyl ",
+              "is a per-position aggregate with no read count", call. = FALSE)
+    }
+    show_coverage <- FALSE
+    show_mod_freq <- FALSE
     coverage_data <- NULL   # bedMethyl coverage is opt-in (off by default)
   }
 
-  # Panel ratios (gene, reads, mod_link, raw_stat, smoothed, coverage)
+  # Panel ratios (gene, reads, mod_link, raw_stat, smoothed, freq, coverage)
   # Dynamically scaled to actual data density
   n_read_rows <- total_rows
   n_genes_shown <- if (!is.null(gene_model) && show_gene_panel) length(gene_model) else 0L
@@ -2007,7 +2115,7 @@ plot_locus <- function(
   # a (small) panel of its own, otherwise the annotations silently vanish.
   bed_only <- n_genes_shown == 0L && !is.null(bed_data) && nrow(bed_data) > 0
 
-  ratios <- rep(0, 6)
+  ratios <- rep(0, 7)
   ratios[1] <- if (n_gene_rows > 0) min(max(0.6, n_gene_rows * 0.5), 6) else 0
   ratios[2] <- if (show_mod_align) min(max(4, n_read_rows * 0.08), 30) else 0
   ratios[3] <- if (show_mod_link) 0.8 else 0
@@ -2016,13 +2124,18 @@ plot_locus <- function(
   # middle (gxh 26-9-14); 1.0 unit keeps both clusters apart without the gap.
   ratios[4] <- if (show_mod_prob) 0.8 else 0
   ratios[5] <- if (show_meth_smooth) max(3, n_samples * 0.8) else 0
+  # Frequency peak panel: mirrors the smooth panel's height in DNA figures;
+  # in RNA figures (smooth off, freq on) it IS the aggregate band and keeps
+  # the same 3-unit floor so a lone frequency line still reads.
+  ratios[6] <- if (show_mod_freq) (if (ratios[5] > 0) ratios[5] else 3) else 0
   # Coverage default = the smooth panel's height (gxh 26-9-25): the 2-unit
   # band read as a squeezed afterthought under its neighbours and the
   # 5-value panel_ratios vector was the only way to even them out. Without a
   # smooth panel to mirror, keep a fixed 3-unit band (the old absolute height
   # plus the growth the match implies).
-  ratios[6] <- if (!is.null(coverage_data)) {
-    if (ratios[5] > 0) ratios[5] else 3
+  ratios[7] <- if (!is.null(coverage_data)) {
+    mirror <- max(ratios[5], ratios[6])
+    if (mirror > 0) mirror else 3
   } else 0
   # Apply user panel_ratios only when explicitly set and enough values provided
   if (!is.null(panel_ratios) && length(panel_ratios) >= sum(ratios > 0)) {
@@ -2108,7 +2221,8 @@ plot_locus <- function(
   modlink_h <- ratios[3] * unit_h
   rawstat_h <- ratios[4] * unit_h
   smoothed_h <- ratios[5] * unit_h
-  coverage_h <- ratios[6] * unit_h
+  freq_h <- ratios[6] * unit_h
+  coverage_h <- ratios[7] * unit_h
 
   # Read panel: adjust row height with internal padding
   reads_pad <- reads_h_raw * 0.04
@@ -2117,12 +2231,12 @@ plot_locus <- function(
   GAP <- 0.06
 
   # Build y-offsets
-  y_offsets <- numeric(6)
+  y_offsets <- numeric(7)
   current_y <- 0
-  # Bottom-up: coverage, smoothed, raw, modlink, reads, gene — the coverage
-  # track sits at the very bottom of the figure, under the frequency curve
-  # (gxh 26-9-10), and genes stay at the top, -style.
-  for (i in c(6, 5, 4, 3, 2, 1)) { # bottom-up: cov, smoothed, raw, modlink, reads, gene
+  # Bottom-up: coverage, freq, smoothed, raw, modlink, reads, gene — the
+  # coverage track sits at the very bottom of the figure, under the frequency
+  # curves (gxh 26-9-10), and genes stay at the top, -style.
+  for (i in c(7, 6, 5, 4, 3, 2, 1)) { # bottom-up: cov, freq, smoothed, raw, modlink, reads, gene
     if (ratios[i] > 0) {
       if (i == 2) {
         y_offsets[i] <- current_y
@@ -2149,6 +2263,18 @@ plot_locus <- function(
   }
 
   y_smooth_base <- y_offsets[5]
+  y_freq_base <- y_offsets[6]
+
+  # Frequency-panel scaling: fixed 0-1 axis (the panel IS a fraction); the
+  # user's ylim stretches it exactly like the smooth panel's window.
+  freq_lo <- if (!is.null(ylim)) ylim[1] else 0
+  freq_hi <- if (!is.null(ylim)) ylim[2] else 1
+  if (!is.finite(freq_hi) || freq_hi <= freq_lo) freq_hi <- freq_lo + 1
+  if (nrow(freq_rows) > 0) {
+    freq_rows$yplot <- y_freq_base +
+      pmin(freq_hi, pmax(freq_lo, freq_rows$meth_frac) - freq_lo) /
+      (freq_hi - freq_lo) * freq_h
+  }
 
   # Frequency-axis bounds: ylim = c(min, max) is authoritative (like
   # plot_bigwig); NULL means 0 to the data maximum. A negative lower bound
@@ -2194,7 +2320,7 @@ plot_locus <- function(
     r_start = r_start, r_end = r_end
   )
 
-  y_coverage_base <- y_offsets[6]
+  y_coverage_base <- y_offsets[7]
 
   sample_order <- seq_len(n_samples)
 
@@ -2265,6 +2391,7 @@ plot_locus <- function(
     genes    = fit_name("Genes", gene_h),
     reads    = fit_name("Reads", reads_h, 2.8),
     coverage = fit_name("Coverage", coverage_h),
+    freq     = fit_name("Freq", freq_h),
     raw      = fit_name(mod_prob_label %||% "LLR/Prob", rawstat_h, 2.8),
     link     = fit_name("Links", modlink_h)
   )
@@ -2314,6 +2441,17 @@ plot_locus <- function(
   combined_meth <- clipped$combined_meth
   coverage_data <- clipped$coverage_data
   gene_model    <- clipped$gene_model
+  # Freq rows share the smooth panel's genomic_pos column and precomputed
+  # yplot — clip on genomic_pos and RE-derive yplot for the survivors, the
+  # same way smooth_data is rebuilt in clip_panels_to_xlim().
+  if (nrow(freq_rows) > 0) {
+    freq_rows <- freq_rows[freq_rows$genomic_pos >= eff_xlim[1] &
+                           freq_rows$genomic_pos <= eff_xlim[2], , drop = FALSE]
+    if (nrow(freq_rows) > 0)
+      freq_rows$yplot <- y_freq_base +
+        pmin(freq_hi, pmax(freq_lo, freq_rows$meth_frac) - freq_lo) /
+        (freq_hi - freq_lo) * freq_h
+  }
 
   # Everything below the fan is drawn in mod space (its layout): the
   # fan's bottom edge, the raw-probability dots, the frequency curve and the
@@ -2337,6 +2475,8 @@ plot_locus <- function(
       smooth_data$x_mod <- mod_x(smooth_data$genomic_pos)
     if (nrow(combined_meth) > 0)
       combined_meth$x_mod <- mod_x(combined_meth$pos)
+    if (nrow(freq_rows) > 0)
+      freq_rows$x_mod <- mod_x(freq_rows$genomic_pos)
     if (!is.null(coverage_data) && nrow(coverage_data) > 0)
       coverage_data <- coverage_to_mod_space(coverage_data, mod_map, max_rank,
                                              r_start, r_end)
@@ -2368,6 +2508,21 @@ plot_locus <- function(
       multi_mod = multi_mod, mod_colors = mod_colors, x_col = x_col_agg,
       track_labels = if (isTRUE(gutter_labels)) NULL else labels)
     for (ly in sl) add_layer("smooth", ly)
+  }
+
+  if (show_mod_freq && nrow(freq_rows) > 0) {
+    fl <- panel_mod_freq(freq_rows, r_start, r_end,
+      y_freq_base, y_freq_base + freq_h, freq_h,
+      frame_xlim = eff_xlim, gutter = gutter,
+      hilites = hilites_mod, highlight_alpha = highlight_alpha,
+      x_col = x_col_agg,
+      mod_colors = mod_colors,
+      freq_linewidth = freq_linewidth, freq_alpha = freq_alpha,
+      no_text = is.na(name_size$freq) || !isTRUE(gutter_labels),
+      panel_label_size = name_size$freq,
+      # A composer's shared label column owns the gutter (gxh 26-9-28).
+      track_labels = if (isTRUE(gutter_labels)) NULL else labels)
+    for (ly in fl) add_layer("freq", ly)
   }
 
   if (show_mod_prob && nrow(combined_meth) > 0) {
@@ -2629,6 +2784,9 @@ plot_locus <- function(
     list(id = "smooth",
          present = show_meth_smooth,
          fy0 = y_smooth_base, fy1 = y_smooth_base + smoothed_h),
+    list(id = "freq",
+         present = show_mod_freq && nrow(freq_rows) > 0,
+         fy0 = y_freq_base, fy1 = y_freq_base + freq_h),
     list(id = "coverage",
          present = !is.null(coverage_data) && nrow(coverage_data) > 0,
          fy0 = y_coverage_base, fy1 = y_coverage_base + coverage_h)
@@ -2734,6 +2892,39 @@ plot_locus <- function(
   x_rng <- ggplot2::ggplot_build(p)$layout$panel_params[[1]]$x.range
   p <- p + ggplot2::theme(plot.title = ggplot2::element_text(
     hjust = max(0, (eff_xlim[1] - x_rng[1]) / diff(x_rng))))
+
+  # Mod-frequency panel: a bottom legend row mapping the line colours to mod
+  # names — the same registry colours the reads marks carry above. Built as a
+  # separate invisible-geom plot joined UNDER the figure, so the data layers
+  # and the sample colour scale stay untouched. After the title pass (its
+  # ggplot_build needs the raw ggplot) and only on the assembled path — the
+  # composer assembles its own figure (gxh 26-9-29).
+  if (show_mod_freq && nrow(freq_rows) > 0 && !isTRUE(.return_panels)) {
+    freq_mods <- intersect(names(mod_colors), unique(freq_rows$mod_name))
+    if (length(freq_mods) > 0) {
+      freq_legend <- ggplot2::ggplot(
+          data = data.frame(x = 0, mod = factor(freq_mods, freq_mods)),
+          ggplot2::aes(x = x, y = x, colour = mod)) +
+        ggplot2::geom_point(alpha = 0) +
+        ggplot2::scale_colour_manual(
+          values = mod_colors[freq_mods], breaks = freq_mods,
+          name = "Modification",
+          guide = ggplot2::guide_legend(
+            direction = "horizontal", title.position = "top")) +
+        ggplot2::theme_void() +
+        ggplot2::theme(legend.position = "bottom",
+                       legend.direction = "horizontal",
+                       legend.box = "horizontal",
+                       legend.title = ggplot2::element_text(
+                         size = 7, color = "#333333"),
+                       legend.text = ggplot2::element_text(
+                         size = 7, color = "#333333"),
+                       legend.key = ggplot2::element_rect(
+                         fill = "white", colour = NA))
+      p <- patchwork::wrap_plots(p, freq_legend, ncol = 1,
+        heights = c(1, 0.05 + 0.03 * length(freq_mods)))
+    }
+  }
 
   # -- Composer mode: hand back one sub-plot per track band, top-down, so a
   # caller can assemble locus + bigWig panels in ONE patchwork. Each sub-plot
@@ -3008,6 +3199,115 @@ custom_mod_plot <- function(mod_data, chrom, start, end, ...) {
     )
 
   p
+}
+
+
+#' Per-modification frequency panel (-style methy peaks)
+#'
+#' One coloured line per mod (per mod within each sample): at every mod-space
+#' site the fraction of calls classified modified, drawn 0-1. Colours follow
+#' the reads panel's mod registry (RNA mode uses RNA_MOD_COLORS); the bottom
+#' legend maps "Modification".
+#'
+#' @param freq_rows data.frame with genomic_pos, meth_frac, sample, mod_name,
+#'   yplot columns (built by [plot_locus()]).
+#' @param x_col Column holding the drawn x positions (`"x_mod"` when the panel
+#'   sits below the mod-link fan, i.e. in mod space); `"genomic_pos"` default.
+#' @param r_start,r_end Region bounds for x-axis.
+#' @param yb,yt Panel y bounds (bottom, top).
+#' @param freq_h Panel height in plot units.
+#' @param mod_colors Mod-name-to-colour vector (the reads panel's own scale).
+#' @param freq_linewidth,freq_alpha Line styling.
+#' @param hilites,highlight_alpha,frame_xlim,gutter,track_labels,no_text,
+#'   panel_label_size Shared panel furniture — see [panel_smooth()].
+#' @return A list of ggplot2 layers.
+#' @export
+#' @keywords internal
+panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
+    frame_xlim = NULL,
+    hilites = NULL, highlight_alpha = 0.25,
+    x_col = "genomic_pos",
+    mod_colors = MOD_COLORS,
+    freq_linewidth = 0.4, freq_alpha = 0.85,
+    gutter = NULL, track_labels = NULL, no_text = FALSE,
+    panel_label_size = 3.5) {
+  L <- list()
+  gutter <- gutter %||% .LOCUS_GUTTER_DEFAULT
+
+  # Highlight background rects
+  for (h in hilites) {
+    L[[length(L) + 1]] <- ggplot2::annotate("rect",
+      xmin = h$start, xmax = h$end, ymin = yb, ymax = yt,
+      fill = h$color, alpha = highlight_alpha)
+  }
+
+  # Faint gridlines at the 0 / 0.5 / 1 fraction levels behind the lines —
+  # the panel IS a fraction, and the fixed levels read better than a pretty
+  # ladder that 0-1 axes always collapse to the same three lines anyway.
+  fx1 <- frame_xlim[1] %||% r_start
+  fx2 <- frame_xlim[2] %||% r_end
+  for (lv in c(0, 0.5, 1)) {
+    ly <- yb + lv * freq_h
+    L[[length(L) + 1]] <- ggplot2::annotate("segment",
+      x = fx1, xend = fx2, y = ly, yend = ly,
+      color = "#EEEEEE", linewidth = 0.15)
+  }
+
+  # One line per (sample, mod) with FIXED colours from the reads panel's own
+  # mod scale — the same colour the sample's marks carry above, no mapped
+  # scale of its own (the plot keeps its single colour scale; a legend row
+  # is appended by the caller when the panel is present).
+  key <- paste(freq_rows$sample, freq_rows$mod_name, sep = "\r")
+  for (k in unique(key)) {
+    kd <- freq_rows[key == k, , drop = FALSE]
+    kd <- kd[order(kd[[x_col]]), , drop = FALSE]
+    col <- mod_colors[[kd$mod_name[1]]]
+    if (is.null(col) || is.na(col)) col <- "#999999"
+    L[[length(L) + 1]] <- ggplot2::geom_line(
+      data = kd,
+      ggplot2::aes(x = .data[[x_col]], y = .data$yplot),
+      color = col, linewidth = freq_linewidth, alpha = freq_alpha,
+      na.rm = TRUE)
+  }
+
+  # Frame box (the band's rule; every band frames itself)
+  L[[length(L) + 1]] <- ggplot2::annotate("rect",
+    xmin = fx1, xmax = fx2, ymin = yb, ymax = yt,
+    fill = NA, color = "#444444", linewidth = 0.3)
+
+  # Rotated panel name in the ladder gutter (fixed 0-1 axis carries no
+  # numeric ladder — the gridlines say the range), yielding to a composer's
+  # shared label column like every other band (gxh 26-9-28).
+  if (!no_text && is.null(track_labels)) {
+    L[[length(L) + 1]] <- ggplot2::annotate("text",
+      x = locus_gutter_x(gutter[["name"]], frame_xlim, r_start, r_end),
+      y = (yb + yt) / 2, label = "Freq", angle = 90,
+      size = panel_label_size, color = "#333333", hjust = 0.5)
+  }
+  if (!is.null(track_labels) && length(track_labels) > 0 &&
+      "sample" %in% names(freq_rows)) {
+    lab_x <- locus_gutter_x(gutter[["name"]], frame_xlim, r_start, r_end)
+    # Label one slot per SAMPLE: the mod dimension is already the colour, and
+    # the reads/smooth bands label samples the same way (last on top).
+    fr_samples <- unique(as.character(freq_rows$sample))
+    lab_h <- strwidth("M", units = "inches", cex = 7.5 / ggplot2::.pt)
+    y <- vapply(fr_samples, function(fs) {
+      mean(range(freq_rows$yplot[freq_rows$sample == fs]))
+    }, numeric(1))
+    y <- rev(spread_track_labels(rev(y), range(freq_rows$yplot), lab_h))
+    for (i in seq_along(fr_samples)) {
+      idx <- match(fr_samples[i], track_labels)
+      nm <- track_labels[if (is.na(idx)) 1 else idx]
+      if (!is.na(nm) && nzchar(nm)) {
+        L[[length(L) + 1]] <- ggplot2::annotate("text",
+          x = lab_x, y = y[i], label = nm,
+          size = 7.5 / ggplot2::.pt, fontface = "bold", hjust = 1,
+          vjust = 0.5, color = "#333333")
+      }
+    }
+  }
+
+  L
 }
 
 

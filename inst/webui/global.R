@@ -596,6 +596,15 @@ str_or_null <- function(x) {
   if (nzchar(x)) x else NULL
 }
 
+# show_mod_freq is tri-state in the library (NULL = auto-on for RNA without
+# the smooth panel); the tracks checkbox can't hold NA, so NA in state means
+# "unset" and resolves here — the checkbox shows the resolved value.
+mod_freq_on <- function(s) {
+  if (isTRUE(s$show_mod_freq)) TRUE
+  else if (identical(s$show_mod_freq, FALSE)) FALSE
+  else isTRUE(s$rna_mode) && !isTRUE(s$show_smoothed)
+}
+
 # Path fields hold either a comma string (typed/default) or a character vector
 # (browser uploads write vectors into state) — normalize both to a vector.
 paths_of <- function(x) {
@@ -1021,6 +1030,10 @@ run_locus <- function(s, cache) {
         show_meth_heatmap = isTRUE(s$show_meth_heatmap),
         meth_ht_color = csv_or_null(s$meth_ht_color),
         meth_ht_range = num_pair_or_null(s$meth_ht_range),
+        show_mod_freq = mod_freq_on(s),
+        freq_mincalls = as.integer(s$freq_mincalls %||% 5L),
+        freq_linewidth = s$freq_linewidth %||% 0.4,
+        freq_alpha = s$freq_alpha %||% 0.85,
         coverage_bams = if (isTRUE(s$show_coverage)) bams else NULL,
         ref_fasta = ref_fa, motif = motif_s, motif_size = motif_n,
         bam_colors = resolve_sample_colors(s)
@@ -1061,6 +1074,10 @@ run_locus <- function(s, cache) {
         show_meth_heatmap = isTRUE(s$show_meth_heatmap),
         meth_ht_color = csv_or_null(s$meth_ht_color),
         meth_ht_range = num_pair_or_null(s$meth_ht_range),
+        show_mod_freq = mod_freq_on(s),
+        freq_mincalls = as.integer(s$freq_mincalls %||% 5L),
+        freq_linewidth = s$freq_linewidth %||% 0.4,
+        freq_alpha = s$freq_alpha %||% 0.85,
         coverage_bams = if (isTRUE(s$show_coverage)) bams else NULL,
         ref_fasta = ref_fa, motif = motif_s, motif_size = motif_n,
         min_mapq = s$min_mapq,
@@ -1571,6 +1588,19 @@ build_locus_code <- function(s) {
       paste0("meth_ht_range = c(",
              paste(num_pair_or_null(s$meth_ht_range), collapse = ", "), ")"),
     if (isTRUE(s$show_coverage)) "show_coverage = TRUE",
+    # NA state = "unset": only forward an explicit TRUE/FALSE, and the numeric
+    # styling only when they differ from the library defaults
+    if (identical(s$show_mod_freq, FALSE)) "show_mod_freq = FALSE"
+    else if (isTRUE(s$show_mod_freq)) "show_mod_freq = TRUE",
+    if (!identical(s$show_mod_freq, FALSE) &&
+        !identical(as.integer(s$freq_mincalls %||% 5L), 5L))
+      paste0("freq_mincalls = ", as.integer(s$freq_mincalls)),
+    if (!identical(s$show_mod_freq, FALSE) &&
+        !identical(s$freq_linewidth %||% 0.4, 0.4))
+      paste0("freq_linewidth = ", s$freq_linewidth),
+    if (!identical(s$show_mod_freq, FALSE) &&
+        !identical(s$freq_alpha %||% 0.85, 0.85))
+      paste0("freq_alpha = ", s$freq_alpha),
     if (!identical(s$color_preset, "default"))
       paste0("bam_colors = ggMod::palette_colors(", qqq(s$color_preset), ", ",
              length(s$bam_files), ")")
@@ -1898,6 +1928,8 @@ default_state <- function() {
       show_gene = TRUE, show_smoothed = TRUE, show_read = TRUE,
       show_canonical = TRUE, show_link = TRUE, show_coverage = FALSE,
       show_ambiguous = FALSE, exon_filter = TRUE,
+      show_mod_freq = NA, freq_mincalls = 5L, freq_linewidth = 0.4,
+      freq_alpha = 0.85,
       show_mod_prob = FALSE, mod_prob_size = NA_real_, mod_prob_color = "",
       mod_prob_alpha = NA_real_, mod_prob_label = "",
       show_meth_heatmap = FALSE, meth_ht_color = "", meth_ht_range = ""

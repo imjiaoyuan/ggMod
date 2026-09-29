@@ -185,7 +185,12 @@ test_that("enrich_go runs when clusterProfiler is available", {
   skip_if_not_installed("clusterProfiler")
   skip_if_not_installed("org.Mm.eg.db")
   res <- enrich_go(c("Agrp", "Ctcf", "Pomc"), species = "mouse")
-  expect_true(is.data.frame(res))
+  # clusterProfiler >= 4.x returns a pure S4 enrichResult (the data.frame
+  # view comes from as.data.frame(), which callers use at consumption time;
+  # enrichit registers that S3 method, nothing else relies on data.frame
+  # being in the class vector)
+  expect_s4_class(res, "enrichResult")
+  expect_gt(nrow(as.data.frame(res)), 0)
   expect_identical(attr(res, "org_db"), "org.Mm.eg.db")
 })
 
