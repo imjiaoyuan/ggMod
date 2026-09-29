@@ -17,7 +17,9 @@ read_ct_bam(
 )
 }
 \arguments{
-\item{bam_path}{Path to the indexed BAM file (.bam + .bai required).}
+\item{bam_path}{Path to the indexed BAM file (.bam + .bai required); a
+character vector of several paths stacks them into one data.frame with a
+\code{sample} factor column, as in read_mod_bam().}
 
 \item{chroms}{Chromosomes to include (NULL = all).}
 

@@ -33,6 +33,9 @@ rna_mod_name <- function(code) {
 #' are filtered to exon regions.
 #'
 #' @inheritParams read_mod_bam
+#' @param bam_path Path to the BAM file; a character vector of several paths
+#'   stacks them into one data.frame with a \code{sample} factor column, as
+#'   in read_mod_bam().
 #' @param gtf_file Optional GTF/GFF file for exon filtering.
 #' @param exon_filter If TRUE and \code{gtf_file} is provided, keep only
 #'   modifications that fall within annotated exons.
@@ -47,7 +50,19 @@ read_rna_bam <- function(bam_path, chroms = NULL, max_reads = NULL,
                          duplex = c("all", "duplex", "simplex"),
                          gtf_file = NULL, exon_filter = TRUE,
                          verbose = TRUE) {
-  if (!file.exists(bam_path)) {
+  # Vector dispatch — see read_mod_bam(); the stacked frame carries the same
+  # `sample` column the QC family splits on
+  if (length(bam_path) > 1L) {
+    return(read_bams_stacked(bam_path, read_rna_bam,
+      chroms = chroms, max_reads = max_reads,
+      meth_thresh = meth_thresh, can_thresh = can_thresh,
+      mods = mods, keep_ambiguous = keep_ambiguous,
+      min_mapq = min_mapq, duplex = duplex,
+      gtf_file = gtf_file, exon_filter = exon_filter,
+      verbose = verbose))
+  }
+  bam_path <- as.character(bam_path)
+  if (is.na(bam_path) || !file.exists(bam_path)) {
     stop("BAM file not found: ", bam_path)
   }
 

@@ -32,3 +32,35 @@ test_that("max_reads caps the C/T and RNA readers too", {
     read_rna_bam(rna_bam, chroms = "chr19", max_reads = 5, verbose = FALSE))
   expect_lte(length(unique(rna$read_id)), 5L)
 })
+
+test_that("multi-BAM vectors stack with a sample column", {
+  skip_if_not(file.exists(DNA_BAM), "human DNA BAM fixture not available")
+  # the exact call pattern that used to die in if (!file.exists(bam_path))
+  # with "the condition has length > 1"
+  res <- suppressMessages(
+    read_mod_bam(c(NC = DNA_BAM, Treat = DNA_BAM),
+                 max_reads = 5, verbose = FALSE))
+  expect_s3_class(res, "data.frame")
+  expect_true("sample" %in% names(res))
+  expect_setequal(levels(res$sample), c("NC", "Treat"))
+  expect_equal(nrow(res[res$sample == "NC", ]), nrow(res[res$sample == "Treat", ]))
+  # unnamed paths fall back to the basename sans extension
+  res2 <- suppressMessages(
+    read_mod_bam(rep(DNA_BAM, 2), max_reads = 5, verbose = FALSE))
+  expect_setequal(levels(res2$sample),
+                  c(tools::file_path_sans_ext(basename(DNA_BAM)),
+                    paste0(tools::file_path_sans_ext(basename(DNA_BAM)), ".1")))
+  # duplicated sample names error instead of silently merging
+  expect_error(
+    suppressMessages(read_mod_bam(c(A = DNA_BAM, A = DNA_BAM),
+                                  verbose = FALSE)),
+    "duplicate sample names")
+})
+
+test_that("missing file in a multi-BAM vector reports the path", {
+  skip_if_not(file.exists(DNA_BAM), "human DNA BAM fixture not available")
+  expect_error(
+    suppressMessages(read_mod_bam(c(DNA_BAM, "/nope/missing.bam"),
+                                  verbose = FALSE)),
+    "missing.bam")
+})

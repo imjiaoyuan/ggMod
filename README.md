@@ -1507,7 +1507,11 @@ plot_summary_composite(md, type = "genomic",    output_dir = "qc")
 
 `combine_mod_data()` stacks several per-call data.frames into one with a
 `sample` factor column (named arguments name the samples; positional frames
-become Sample1..SampleN). Every QC plot function switches to per-sample
+become Sample1..SampleN). The BAM readers accept the vector directly too:
+`read_mod_bam(c(NC = "nc.bam", Treat1 = "t1.bam", Treat2 = "t2.bam"))`
+returns the same stacked frame (named paths name the samples; bare paths use
+the file basename), so `combine_mod_data()` is only needed to merge frames
+from different readers. Every QC plot function switches to per-sample
 comparison when that column carries more than one level: frequency bars
 dodge/stack/facet per sample, density overlays one density per sample,
 landscape/genome-track/metagene draw one coloured line per sample, and

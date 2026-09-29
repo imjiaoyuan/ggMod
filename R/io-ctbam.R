@@ -101,7 +101,9 @@ parse_ct_bam_chunk <- function(chunk, meth_thresh = 0.8, can_thresh = 0.8,
 #' identified, and treating any read C-followed-by-G as a CpG would count the
 #' (common) unmethylated TpG context as data.
 #'
-#' @param bam_path Path to the indexed BAM file (.bam + .bai required).
+#' @param bam_path Path to the indexed BAM file (.bam + .bai required); a
+#'   character vector of several paths stacks them into one data.frame with a
+#'   \code{sample} factor column, as in read_mod_bam().
 #' @param chroms Chromosomes to include (NULL = all).
 #' @param max_reads Maximum number of reads to process (NULL = all).
 #' @param meth_thresh Modified base probability threshold (default: 0.8).
@@ -119,7 +121,17 @@ read_ct_bam <- function(bam_path, chroms = NULL, max_reads = NULL,
                          min_qual = 0, keep_ambiguous = FALSE,
                          min_mapq = 0L,
                          verbose = TRUE) {
-  if (!file.exists(bam_path)) {
+  # Vector dispatch — see read_mod_bam(); the stacked frame carries the same
+  # `sample` column the QC family splits on
+  if (length(bam_path) > 1L) {
+    return(read_bams_stacked(bam_path, read_ct_bam,
+      chroms = chroms, max_reads = max_reads,
+      meth_thresh = meth_thresh, can_thresh = can_thresh,
+      min_qual = min_qual, keep_ambiguous = keep_ambiguous,
+      min_mapq = min_mapq, verbose = verbose))
+  }
+  bam_path <- as.character(bam_path)
+  if (is.na(bam_path) || !file.exists(bam_path)) {
     stop("BAM file not found: ", bam_path)
   }
 

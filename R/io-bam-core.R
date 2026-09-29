@@ -171,6 +171,65 @@ duplex_keep <- function(chunk, mode = c("all", "duplex", "simplex")) {
   is.na(dx) | dx != 1
 }
 
+#' Read several BAM files into one stacked per-call data.frame
+#'
+#' Dispatches a single-file reader (read_mod_bam()/read_rna_bam()/
+#' read_ct_bam()) over a vector of paths and stacks the frames with a
+#' \code{sample} factor column — the same convention combine_mod_data()
+#' established, so every multi-sample QC plot splits on it unchanged.
+#' Sample names come from the paths' names, falling back to the file
+#' basename (sans extension), de-duplicated via make.unique().
+#'
+#' @param bam_paths Character vector of BAM paths (length >= 2)
+#' @param reader Single-file reader function, e.g. read_mod_bam
+#' @param ... Forwarded to \code{reader} on every file
+#' @param verbose Print per-file progress
+#' @return One data.frame carrying a \code{sample} factor column
+#' @keywords internal
+read_bams_stacked <- function(bam_paths, reader, ..., verbose = TRUE) {
+  if (length(bam_paths) == 0L) stop("no BAM files given")
+  nm <- names(bam_paths)
+  # as.character() strips names — capture them first
+  bam_paths <- as.character(bam_paths)
+
+  if (is.null(nm)) nm <- rep("", length(bam_paths))
+  blank <- !nzchar(nm)
+  if (any(blank)) {
+    nm[blank] <- tools::file_path_sans_ext(basename(bam_paths[blank]))
+  }
+  # explicit duplicate names are ambiguous — error (combine_mod_data rule);
+  # basename collisions among unnamed paths just get make.unique() suffixes
+  dup <- duplicated(nm) | duplicated(nm, fromLast = TRUE)
+  if (any(dup & !blank)) {
+    stop("duplicate sample names: ",
+         paste(unique(nm[dup & !blank]), collapse = ", "),
+         " — pass named paths or distinct files")
+  }
+  if (anyDuplicated(nm)) nm <- make.unique(nm, sep = ".")
+
+  frames <- vector("list", length(bam_paths))
+  for (i in seq_along(bam_paths)) {
+    if (verbose) {
+      message(sprintf("[sample %d/%d] %s", i, length(bam_paths), nm[i]))
+    }
+    frames[[i]] <- as.data.frame(
+      reader(bam_paths[i], ..., verbose = verbose))
+    frames[[i]]$sample <- nm[i]
+  }
+
+  # readers may return different column sets (e.g. ct vs dna) — union them so
+  # rbind() cannot silently drop or reorder anything (combine_mod_data rule)
+  cols <- unique(unlist(lapply(frames, names)))
+  frames <- lapply(frames, function(d) {
+    for (m in setdiff(cols, names(d))) d[[m]] <- NA
+    d[cols]
+  })
+  combined <- do.call(rbind, frames)
+  combined$sample <- factor(combined$sample, levels = nm)
+  rownames(combined) <- NULL
+  combined
+}
+
 #' Drive a chunked BAM scan + rbind loop
 #'
 #' Shared skeleton for read_mod_bam / read_rna_bam / read_ct_bam: opens the BAM

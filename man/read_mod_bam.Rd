@@ -19,7 +19,10 @@ read_mod_bam(
 )
 }
 \arguments{
-\item{bam_path}{Path to the BAM file}
+\item{bam_path}{Path to the BAM file; a character vector of several paths
+stacks them into one data.frame with a \code{sample} factor column
+(sample names from the paths' names or file basenames), ready for the
+multi-sample QC plots}
 
 \item{chroms}{Chromosomes to include (NULL = all)}
 

@@ -7,7 +7,10 @@
 #' Reads nanopore BAM MM/ML tags and returns per-call modification data.
 #' For C/T substitution data (EM-seq), set \code{ct_bam = TRUE}.
 #'
-#' @param bam_path Path to the BAM file
+#' @param bam_path Path to the BAM file; a character vector of several paths
+#'   stacks them into one data.frame with a \code{sample} factor column
+#'   (sample names from the paths' names or file basenames), ready for the
+#'   multi-sample QC plots
 #' @param chroms Chromosomes to include (NULL = all)
 #' @param max_reads Maximum number of reads to process (NULL = all)
 #' @param ct_bam If TRUE, parse as C/T substitution data (no MM/ML tags needed)
@@ -32,7 +35,19 @@ read_mod_bam <- function(bam_path, chroms = NULL, max_reads = NULL,
                          keep_ambiguous = FALSE, min_mapq = 0L,
                          duplex = c("all", "duplex", "simplex"),
                          verbose = TRUE) {
-  if (!file.exists(bam_path)) {
+  # Vector dispatch: several BAM paths stack into one data.frame with a
+  # `sample` factor column (the combine_mod_data() convention the QC family
+  # splits on) — one call now feeds the multi-sample QC plots directly.
+  if (length(bam_path) > 1L) {
+    return(read_bams_stacked(bam_path, read_mod_bam,
+      chroms = chroms, max_reads = max_reads,
+      meth_thresh = meth_thresh, can_thresh = can_thresh,
+      ct_bam = ct_bam, mods = mods,
+      keep_ambiguous = keep_ambiguous, min_mapq = min_mapq,
+      duplex = duplex, verbose = verbose))
+  }
+  bam_path <- as.character(bam_path)
+  if (is.na(bam_path) || !file.exists(bam_path)) {
     stop("BAM file not found: ", bam_path)
   }
 
