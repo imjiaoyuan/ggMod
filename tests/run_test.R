@@ -775,19 +775,23 @@ cat("enrichment done\n")
 
 ## ---- MOUSE / interest-genes BAMs : multi-sample QC (sample column) -----------
 tgroup("mouse: multi-sample QC")
-# The QC multi-sample path: combine_mod_data() stacks the three per-BAM
-# data.frames with a `sample` column; every plot_mod_*() switches to per-sample
-# comparison when that column carries > 1 level.
-qc_comb <- time_step("combine_mod_data(interest x3, 3000 reads each)",
-  combine_mod_data(lapply(c(M$ig_nc, M$ig_t1, M$ig_t2), read_mod_bam,
-    max_reads = 3000, verbose = FALSE),
-    samples = c("NC", "Treat1", "Treat2")))
+# Vector input: read_mod_bam() stacks the three BAMs directly — named paths
+# name the samples (the pattern that used to die with "the condition has
+# length > 1"). combine_mod_data() remains for merging frames from
+# different readers and is exercised on the split below.
+qc_comb <- time_step("read_mod_bam(interest x3 vector, 3000 reads each)",
+  read_mod_bam(c(NC = M$ig_nc, Treat1 = M$ig_t1, Treat2 = M$ig_t2),
+    max_reads = 3000, verbose = FALSE))
+stopifnot(identical(levels(qc_comb$sample), c("NC", "Treat1", "Treat2")))
+qc_comb2 <- time_step("combine_mod_data(split x3)",
+  combine_mod_data(split(qc_comb, qc_comb$sample)))
 cat(sprintf("multi-sample QC: %d calls across %d samples\n",
             nrow(qc_comb), length(levels(qc_comb$sample))))
 save_plot(plot_mod_frequency(qc_comb, sample = "dodge"), "output/mouse/qc_ms_frequency_dodge.pdf")
 save_plot(plot_mod_frequency(qc_comb, sample = "stack"), "output/mouse/qc_ms_frequency_stack.pdf")
 save_plot(plot_mod_frequency(qc_comb, sample = "facet"), "output/mouse/qc_ms_frequency_facet.pdf")
 save_plot(plot_mod_density(qc_comb), "output/mouse/qc_ms_density.pdf")
+save_plot(plot_mod_composition(qc_comb), "output/mouse/qc_ms_composition.pdf")
 save_plot(plot_mod_landscape(qc_comb, bin_width = 2e6), "output/mouse/qc_ms_landscape.pdf")
 save_plot(plot_genome_track(qc_comb, chrom = "chr12", start = 3949951, end = 3965642,
   bin_width = 200, smooth_method = "none"), "output/mouse/qc_ms_genome_track.pdf")

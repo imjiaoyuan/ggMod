@@ -171,30 +171,25 @@ plot_mod_frequency <- function(mod_data, top_n = NULL,
   has_sample <- "sample" %in% names(df) && length(unique(df$sample)) > 1
   if (!has_sample) sample <- NULL
   sample_levels <- sort(unique(as.character(df$sample)))
+  sample_cols <- qc_sample_colors(df)
 
   if (identical(sample, "facet")) {
     p <- ggplot(df, aes(x = chr, fill = mod_name)) +
-      geom_bar(position = "stack", width = 0.7, alpha = 0.9, color = NA) +
+      geom_bar(position = "stack", width = 0.7, color = NA) +
       facet_wrap(~sample) +
       scale_fill_manual(values = mod_colors)
+  } else if (!is.null(sample)) {
+    # per-sample COLOUR (Set1), not alpha shading — three opacities of one hue
+    # are indistinguishable and a grey legend key matches nothing on the bars;
+    # the mod dimension moves to facet panels so both stay readable
+    p <- ggplot(df, aes(x = chr, fill = sample)) +
+      geom_bar(position = sample, width = 0.7, color = NA) +
+      facet_wrap(~mod_name) +
+      scale_fill_manual(values = sample_cols, name = "Sample")
   } else {
-    p <- ggplot(df, aes(x = chr, fill = mod_name))
-    if (is.null(sample)) {
-      p <- p + geom_bar(position = "stack", width = 0.7, alpha = 0.9, color = NA)
-    } else {
-      # sample dimension rides a per-sample alpha shading (fill stays with
-      # the mod type); later samples fade so every group still reads at 3+
-      p <- p + geom_bar(
-        aes(fill = mod_name, alpha = sample),
-        position = sample, width = 0.7, color = NA
-      ) +
-        ggplot2::scale_alpha_manual(
-          values = setNames(seq(1, 0.4, length.out = length(sample_levels)),
-                            sample_levels),
-          name = "Sample"
-        )
-    }
-    p <- p + scale_fill_manual(values = mod_colors)
+    p <- ggplot(df, aes(x = chr, fill = mod_name)) +
+      geom_bar(position = "stack", width = 0.7, color = NA) +
+      scale_fill_manual(values = mod_colors)
   }
 
   p <- p + labs(x = "Chromosome", y = "Modification sites") +
@@ -276,11 +271,59 @@ plot_mod_density <- function(mod_data, separate = TRUE,
 
 #' Plot modification type composition
 #'
-#' @param mod_data data.frame from read_mod_bam()
+#' @param mod_data data.frame from read_mod_bam(); with several samples
+#'   (combine_mod_data() or a multi-path read) one donut per sample is faceted
 #' @return A ggplot object
 #' @export
 plot_mod_composition <- function(mod_data) {
   df <- as.data.frame(mod_data)
+
+  by_sample <- "sample" %in% names(df) && length(unique(df$sample)) > 1
+  if (by_sample) {
+    # one donut per sample: fractions stay within-sample, the shared mod
+    # colour scale keeps the panels comparable
+    counts <- as.data.frame(table(df$mod_name, df$sample),
+                            responseName = "count")
+    names(counts)[1:2] <- c("mod_name", "sample")
+    counts$count <- as.integer(counts$count)
+    counts$fraction <- counts$count / ave(counts$count, counts$sample,
+                                          FUN = sum)
+    counts <- counts[counts$count > 0, ]
+    # mod order by overall abundance (shared across panels), sample order as
+    # in the factor
+    mod_order <- names(sort(table(df$mod_name), decreasing = TRUE))
+    counts$mod_name <- factor(counts$mod_name, levels = mod_order)
+    counts$sample <- factor(counts$sample, levels = levels(df$sample))
+    counts <- counts[order(counts$sample, -counts$count), ]
+    counts$ymax <- ave(counts$fraction, counts$sample, FUN = cumsum)
+    counts$ymin <- ave(counts$fraction, counts$sample,
+                       FUN = function(f) c(0, head(f, -1)))
+    counts$label_pos <- (counts$ymin + counts$ymax) / 2
+    mod_colors <- MOD_COLORS[as.character(counts$mod_name)]
+    mod_colors[is.na(mod_colors)] <- "#999999"
+    p <- ggplot(counts, aes(
+      ymin = ymin, ymax = ymax, xmin = 3, xmax = 4,
+      fill = mod_name
+    )) +
+      geom_rect(color = "white", linewidth = 1) +
+      geom_text(
+        aes(
+          x = 2.4, y = label_pos,
+          label = paste0(mod_name, "\n", paste0(round(fraction * 100, 1), "%"))
+        ),
+        size = 3.5, color = "#374151"
+      ) +
+      coord_polar(theta = "y") +
+      xlim(1.5, 4.8) +
+      facet_wrap(~sample) +
+      scale_fill_manual(values = mod_colors, guide = "none") +
+      theme_void() +
+      theme(
+        plot.margin = margin(10, 10, 10, 10),
+        strip.text = element_text(color = "#374151", face = "bold")
+      )
+    return(p)
+  }
 
   counts <- sort(table(df$mod_name), decreasing = TRUE)
   comp <- data.frame(

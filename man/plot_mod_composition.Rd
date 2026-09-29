@@ -7,7 +7,8 @@
 plot_mod_composition(mod_data)
 }
 \arguments{
-\item{mod_data}{data.frame from read_mod_bam()}
+\item{mod_data}{data.frame from read_mod_bam(); with several samples
+(combine_mod_data() or a multi-path read) one donut per sample is faceted}
 }
 \value{
 A ggplot object

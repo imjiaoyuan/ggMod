@@ -305,3 +305,20 @@ test_that("QC functions accept theme switch", {
                                      theme = "bw"), "ggplot")
   expect_s3_class(plot_metagene(md, theme = "bw"), "ggplot")
 })
+
+test_that("plot_mod_composition facets one donut per sample", {
+  comb <- combine_mod_data(NC = make_mod_data2(40),
+                           Treat = make_mod_data2(40))
+  p <- plot_mod_composition(comb)
+  expect_s3_class(p, "ggplot")
+  # fractions stay within-sample: every donut sums to 1 (tapply returns an
+  # array — drop the dim attributes before comparing)
+  fr <- as.numeric(tapply(p$data$fraction, p$data$sample, sum))
+  expect_equal(round(fr, 6), c(1, 1))
+  # a mod absent from one sample draws no 0% label there
+  b <- make_mod_data2(40); b$mod_name <- "5hmC"
+  p2 <- plot_mod_composition(combine_mod_data(NC = make_mod_data2(40),
+                                              Treat = b))
+  expect_true(all(p2$data$fraction > 0))
+  expect_equal(nrow(p2$data[p2$data$sample == "Treat", ]), 1L)
+})
