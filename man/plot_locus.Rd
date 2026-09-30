@@ -43,6 +43,7 @@ plot_locus(
   newstyle_meth_shape = 19L,
   newstyle_unmeth_shape = 1L,
   show_read_lines = TRUE,
+  read_splice = NULL,
   read_line_type = "solid",
   read_linewidth = 0.7,
   read_line_color = NULL,
@@ -77,6 +78,12 @@ plot_locus(
   show_meth_heatmap = FALSE,
   meth_ht_color = NULL,
   meth_ht_range = NULL,
+  show_mod_freq = NULL,
+  freq_mincalls = 5L,
+  freq_linewidth = 0.4,
+  freq_alpha = 0.85,
+  freq_style = NULL,
+  freq_color_by = NULL,
   show_coverage = FALSE,
   coverage_bams = NULL,
   coverage_smooth = 3,
@@ -296,6 +303,12 @@ mode (default 1, hollow circle).}
 
 \item{show_read_lines}{Draw read backbone lines.}
 
+\item{read_splice}{Draw spliced reads as thick exon blocks joined by thin
+intron connectors (the genome browser style) instead of one straight start→end line:
+N CIGAR ops become connectors, deletions stay inside the block. Default
+`NULL` = `TRUE` in RNA mode (reads bridge introns there), `FALSE` in
+DNA mode.}
+
 \item{read_line_type}{Read backbone line type: `"solid"`, `"dashed"`,
 `"dotted"`, `"dotdash"`, `"longdash"` or `"twodash"` (applied to the
 backbone segments; the modification marks on top stay unaffected).}
@@ -440,6 +453,35 @@ the built-in cream-to-navy ramp.}
 scale at `c(0, 1)`; on a low-methylation or single-mod track that range
 flattens every difference away, so set e.g. `c(0, 0.2)`. Values outside
 the range are squished to the end colours rather than dropped.}
+
+\item{show_mod_freq}{Show a per-modification frequency peak panel: at every
+mod-space site the fraction of calls classified modified, drawn 0-1 as
+one coloured line per mod (per mod within each sample) — the 
+methy panel. RNA mode: default TRUE — the smooth panel is off there, so
+this is the aggregate frequency view of the sparse per-read marks; DNA
+keeps the smooth panel. Uses the SAME mod colours as the reads panel
+(legend "Modification" at the bottom, per mod).}
+
+\item{freq_mincalls}{Minimum calls (modified + canonical, per sample per
+mod) backing a site; sites below it are dropped from the frequency line
+(default 5 — sparse RNA sites otherwise read as 0/1 noise). `NULL`/`0`
+keeps every site.}
+
+\item{freq_linewidth}{Frequency line width (default 0.4).}
+
+\item{freq_alpha}{Frequency line transparency (default 0.85).}
+
+\item{freq_style}{Frequency line drawing style: `"spike"` draws each
+site as a vertical stem from the baseline (its methy panel —
+sparse RNA sites otherwise read as a dense connected tangle), `"line"`
+keeps a connected line between sites. Default: `"spike"` in RNA mode,
+`"line"` in DNA mode.}
+
+\item{freq_color_by}{What colours a frequency line: `"sample"` (one line
+per sample in the sample colour, matching the reads backbones — the
+single-modification default) or `"mod"` (per-modification registry
+colours, the multi-modification default so the line colour agrees with
+the mod's marks above).}
 
 \item{show_coverage}{Draw the coverage panel (default FALSE — opt in, like
  `-c`). With BAM input, coverage defaults to one line per

@@ -66,7 +66,8 @@ panel_reads(
   gutter = NULL,
   panel_label_size = 2.8,
   raster_reads = FALSE,
-  raster_dpi = 300
+  raster_dpi = 300,
+  read_splice = FALSE
 )
 }
 \arguments{

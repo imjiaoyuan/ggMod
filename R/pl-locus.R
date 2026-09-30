@@ -93,6 +93,11 @@
 #'   colours, matching the frequency panel). Pass a single colour (e.g.
 #'   `"#555555"`) for uniform gray backbones.
 #' @param show_read_lines Draw read backbone lines.
+#' @param read_splice Draw spliced reads as thick exon blocks joined by thin
+#'   intron connectors (the genome browser style) instead of one straight start→end line:
+#'   N CIGAR ops become connectors, deletions stay inside the block. Default
+#'   `NULL` = `TRUE` in RNA mode (reads bridge introns there), `FALSE` in
+#'   DNA mode.
 #' @param raster_reads Render the reads panel (backbones + mod marks) as a
 #'   bitmap inside the vector PDF. Deep data (many reads x many calls) paints
 #'   hundreds of thousands of vector objects into the file — 20+ MB PDFs that
@@ -233,6 +238,16 @@
 #'   keeps every site.
 #' @param freq_linewidth Frequency line width (default 0.4).
 #' @param freq_alpha Frequency line transparency (default 0.85).
+#' @param freq_style Frequency line drawing style: `"spike"` draws each
+#'   site as a vertical stem from the baseline (its methy panel —
+#'   sparse RNA sites otherwise read as a dense connected tangle), `"line"`
+#'   keeps a connected line between sites. Default: `"spike"` in RNA mode,
+#'   `"line"` in DNA mode.
+#' @param freq_color_by What colours a frequency line: `"sample"` (one line
+#'   per sample in the sample colour, matching the reads backbones — the
+#'   single-modification default) or `"mod"` (per-modification registry
+#'   colours, the multi-modification default so the line colour agrees with
+#'   the mod's marks above).
 #'
 #' @param coverage_bams BAM path(s) for the coverage track. Defaults to the
 #'   sample BAMs themselves, drawing one coverage line per sample (
@@ -507,6 +522,7 @@ plot_locus <- function(
   newstyle_meth_shape = 19L,
   newstyle_unmeth_shape = 1L,
   show_read_lines = TRUE,
+  read_splice = NULL,
   read_line_type = "solid",
   read_linewidth = 0.7,
   read_line_color = NULL,
@@ -545,6 +561,8 @@ plot_locus <- function(
   freq_mincalls = 5L,
   freq_linewidth = 0.4,
   freq_alpha = 0.85,
+  freq_style = NULL,
+  freq_color_by = NULL,
   show_coverage = FALSE,
   coverage_bams = NULL,
   coverage_smooth = 3,
@@ -816,6 +834,23 @@ plot_locus <- function(
   # methy panel) — an explicit show_meth_smooth = TRUE in RNA mode keeps the
   # freq panel too unless it is explicitly turned off.
   show_meth_smooth <- show_meth_smooth %||% !rna_mode
+  # Frequency-panel defaults follow the mode: its methy panel draws
+  # sparse RNA sites as vertical spikes (a connected line tangles them into a
+  # dense band), and with a single modification the line colour keys to the
+  # SAMPLE (the reads panel's backbones) — with several mods it keys to the
+  # mod, matching the marks' registry colours.
+  freq_style <- (freq_style %||% if (isTRUE(rna_mode)) "spike" else "line")
+  freq_style <- match.arg(freq_style, c("spike", "line"))
+  # freq_color_by also defaults off multi_mod, which the parse decides —
+  # resolved right after multi_mod is known (below the read loop). The
+  # fallback here only matters for the default path; DNA keeps "mod" even
+  # for a single modification (the pre-RNA behaviour), RNA keys a single
+  # modification to the sample colours.
+  freq_color_by_given <- !is.null(freq_color_by)
+  freq_color_by <- match.arg(
+    freq_color_by %||% if (isTRUE(rna_mode)) "sample" else "mod",
+    c("sample", "mod"))
+  read_splice <- isTRUE(read_splice %||% rna_mode)
   show_mod_freq <- if (is.null(show_mod_freq)) isTRUE(rna_mode) && !show_meth_smooth else isTRUE(show_mod_freq)
   # mods accept canonical names, raw SAM codes and synonyms, any case
   mods <- canonical_mod_names(mods, rna_mode = rna_mode)
@@ -1746,6 +1781,12 @@ plot_locus <- function(
   # Detect multi-mod types for per-mod smoothed-frequency splitting
   multi_mod <- if (use_bedmethyl) multi_mod else
     (length(unique(stats_meth$mod_name)) > 1L)
+  # Now that multi_mod is known: RNA keys a single-modification freq line to
+  # the SAMPLE colour (it reads as the sample's aggregate curve), multi-mod
+  # keeps the per-mod registry colours so a line matches its mod's marks
+  # above. DNA always keys to the mod — the pre-RNA behaviour.
+  if (!freq_color_by_given)
+    freq_color_by <- if (isTRUE(rna_mode) && !multi_mod) "sample" else "mod"
   # Mod-lane mode already expanded mods into virtual samples, so the per-mod
   # dimension is now the sample dimension — force the single-mod code path so
   # reads/smooth/coverage reuse the multi-sample rendering verbatim (black
@@ -2518,6 +2559,8 @@ plot_locus <- function(
       x_col = x_col_agg,
       mod_colors = mod_colors,
       freq_linewidth = freq_linewidth, freq_alpha = freq_alpha,
+      freq_style = freq_style, freq_color_by = freq_color_by,
+      sample_colors = colors, labels = labels,
       no_text = is.na(name_size$freq) || !isTRUE(gutter_labels),
       panel_label_size = name_size$freq,
       # A composer's shared label column owns the gutter (gxh 26-9-28).
@@ -2568,6 +2611,7 @@ plot_locus <- function(
       read_linewidth = read_linewidth, read_line_alpha = read_line_alpha,
       read_line_color = read_line_color, show_read_lines = show_read_lines,
       read_line_type = read_line_type,
+      read_splice = read_splice,
       read_newstyle = read_newstyle,
       multi_mod = multi_mod,
       mod_colors = mod_colors, mod_shapes = .env_mod_shapes,
@@ -2880,9 +2924,40 @@ plot_locus <- function(
     p <- p + ggplot2::scale_color_manual(
       values = colors,
       guide = ggplot2::guide_legend(direction = "horizontal", title = NULL))
+    # The legend keys need a layer that MAPS the colour aesthetic. In DNA
+    # figures the smooth panel's `color = sample` line feeds the scale; an
+    # RNA figure (smooth off, freq on) draws every layer with fixed colours,
+    # so the scale above had no data — ggplot warned "No shared levels found
+    # between `names(values)` of the manual scale and the data's colour
+    # values" and the figure showed no sample legend at all (the RNA-mode gap
+    # in the 26-9-29 PDF). One zero-size point per sample, far below the
+    # frame, feeds the scale without touching any pixel of the figure.
+    # `.return_panels` panels re-assemble under a composer that carries the
+    # scale on its own bands (the `is_last` copy at the bottom of this file).
+    # Gated on the smooth panel being OFF: DNA figures feed the scale through
+    # the smooth lines, and an extra key layer would bolt a point onto their
+    # line-only legend keys.
+    if ((!isTRUE(.return_panels) || !isTRUE(gutter_labels)) &&
+        !isTRUE(show_meth_smooth)) {
+      key_df <- data.frame(
+        x = (eff_xlim[1] + eff_xlim[2]) / 2,
+        y = y_offsets[1] * 0.5,
+        sample = factor(labels, levels = names(colors) %||% labels))
+      p <- p + ggplot2::geom_point(
+        data = key_df, ggplot2::aes(x = x, y = y, color = sample),
+        size = 0, alpha = 0) +
+        # The key glyphs inherit the layer's size/alpha (both zero) — the
+        # legend would render as invisible colourless keys. Restore visible
+        # keys in the GUIDE only; the drawn points stay zero-size.
+        ggplot2::guides(color = ggplot2::guide_legend(
+          direction = "horizontal", title = NULL,
+          override.aes = list(size = 3, alpha = 1)))
+    }
   }
 
-  # Color legend — not shown (locus plot uses per-sample labels in reads panel)
+  # Sample colour legend: the guide on the scale above renders it at the
+  # bottom wherever a layer actually maps the colour aesthetic (the invisible
+  # key layer in RNA mode, the smooth panel's sample lines in DNA mode).
 
   # The region label heads the TRACKS, not the scale ladder. The left gutter
   # (ladder labels, panel names) is drawn as data layers LEFT of the frame, so
@@ -2894,12 +2969,16 @@ plot_locus <- function(
     hjust = max(0, (eff_xlim[1] - x_rng[1]) / diff(x_rng))))
 
   # Mod-frequency panel: a bottom legend row mapping the line colours to mod
-  # names — the same registry colours the reads marks carry above. Built as a
-  # separate invisible-geom plot joined UNDER the figure, so the data layers
-  # and the sample colour scale stay untouched. After the title pass (its
+  # names — the same registry colours the reads marks carry above. Only when
+  # the freq lines ARE keyed by mod: freq_color_by = "sample" hands colour
+  # duty to the sample legend (the same registry colours the marks carry
+  # would otherwise mislabel the lines). Built as a separate invisible-geom
+  # plot joined UNDER the figure, so the data layers and the sample colour
+  # scale stay untouched. After the title pass (its
   # ggplot_build needs the raw ggplot) and only on the assembled path — the
   # composer assembles its own figure (gxh 26-9-29).
-  if (show_mod_freq && nrow(freq_rows) > 0 && !isTRUE(.return_panels)) {
+  if (show_mod_freq && nrow(freq_rows) > 0 && !isTRUE(.return_panels) &&
+      identical(freq_color_by, "mod")) {
     freq_mods <- intersect(names(mod_colors), unique(freq_rows$mod_name))
     if (length(freq_mods) > 0) {
       freq_legend <- ggplot2::ggplot(
@@ -2910,7 +2989,10 @@ plot_locus <- function(
           values = mod_colors[freq_mods], breaks = freq_mods,
           name = "Modification",
           guide = ggplot2::guide_legend(
-            direction = "horizontal", title.position = "top")) +
+            direction = "horizontal", title.position = "top",
+            # the key points draw with alpha = 0 (invisible-key idiom);
+            # without this the legend shows only the title/text
+            override.aes = list(alpha = 1, size = 3))) +
         ggplot2::theme_void() +
         ggplot2::theme(legend.position = "bottom",
                        legend.direction = "horizontal",
@@ -3001,7 +3083,10 @@ plot_locus <- function(
           legend.position = "none")
       # The main assembly puts ONE colour scale on the whole figure; split
       # panels each need their own copy (reads backbones / coverage lines map
-      # the sample colour). Only the bottom band shows the legend.
+      # the sample colour). Only the bottom band shows the legend. An RNA
+      # band set (smooth off) maps colour on NO layer, so an invisible key
+      # point feeds the scale here too — otherwise the legend silently
+      # disappears and ggplot warns about unshared levels (26-9-29 PDF).
       if (!multi_mod && n_samples > 0) {
         p_band <- p_band +
           ggplot2::scale_color_manual(
@@ -3009,6 +3094,20 @@ plot_locus <- function(
             guide = if (is_last && !isTRUE(gutter_labels))
               ggplot2::guide_legend(direction = "horizontal", title = NULL)
             else "none")
+        # Same smooth-panel gate as the single-plot path: bands with the
+        # smooth panel already feed the scale through its sample lines.
+        if (is_last && !isTRUE(gutter_labels) && !isTRUE(show_meth_smooth)) {
+          key_df <- data.frame(
+            x = (eff_xlim[1] + eff_xlim[2]) / 2,
+            y = y_offsets[1] - (y_offsets[1] - 0) * 0.5,
+            sample = factor(labels, levels = names(colors) %||% labels))
+          p_band <- p_band + ggplot2::geom_point(
+            data = key_df, ggplot2::aes(x = x, y = y, color = sample),
+            size = 0, alpha = 0) +
+            ggplot2::guides(color = ggplot2::guide_legend(
+              direction = "horizontal", title = NULL,
+              override.aes = list(size = 3, alpha = 1)))
+        }
       }
       if (is_last && !multi_mod && n_samples > 0 && !isTRUE(gutter_labels)) {
         p_band <- p_band +
@@ -3229,6 +3328,9 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
     x_col = "genomic_pos",
     mod_colors = MOD_COLORS,
     freq_linewidth = 0.4, freq_alpha = 0.85,
+    freq_style = c("line", "spike"),
+    freq_color_by = c("mod", "sample"),
+    sample_colors = NULL, labels = NULL,
     gutter = NULL, track_labels = NULL, no_text = FALSE,
     panel_label_size = 3.5) {
   L <- list()
@@ -3253,21 +3355,50 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
       color = "#EEEEEE", linewidth = 0.15)
   }
 
-  # One line per (sample, mod) with FIXED colours from the reads panel's own
-  # mod scale — the same colour the sample's marks carry above, no mapped
-  # scale of its own (the plot keeps its single colour scale; a legend row
-  # is appended by the caller when the panel is present).
+  # One line (or spike set) per (sample, mod). Colour source: `mod` keys to
+  # the reads panel's per-mod registry colours (multi-mod default); `sample`
+  # keys to the sample colour the backbones carry (single-mod default — with
+  # one mod, per-mod colour makes every sample the same red). Spikes draw
+  # each site as a vertical stem from the baseline (its methy
+  # panel): a geom_line over sparse RNA sites connects them into a dense
+  # tangle that reads as noise (26-9-29 PDF, page 6 reference).
+  freq_style <- match.arg(freq_style)
+  freq_color_by <- match.arg(freq_color_by)
   key <- paste(freq_rows$sample, freq_rows$mod_name, sep = "\r")
   for (k in unique(key)) {
     kd <- freq_rows[key == k, , drop = FALSE]
     kd <- kd[order(kd[[x_col]]), , drop = FALSE]
-    col <- mod_colors[[kd$mod_name[1]]]
-    if (is.null(col) || is.na(col)) col <- "#999999"
-    L[[length(L) + 1]] <- ggplot2::geom_line(
-      data = kd,
-      ggplot2::aes(x = .data[[x_col]], y = .data$yplot),
-      color = col, linewidth = freq_linewidth, alpha = freq_alpha,
-      na.rm = TRUE)
+    col <- switch(freq_color_by,
+      mod = {
+        c <- mod_colors[[kd$mod_name[1]]]
+        if (is.null(c) || is.na(c)) "#999999" else c
+      },
+      sample = {
+        si <- match(kd$sample[1], labels)
+        if (!is.na(si) && !is.null(sample_colors) && si <= length(sample_colors))
+          unname(sample_colors[si]) else "#999999"
+      })
+    if (freq_style == "spike") {
+      L[[length(L) + 1]] <- ggplot2::geom_segment(
+        data = kd,
+        ggplot2::aes(x = .data[[x_col]], xend = .data[[x_col]],
+                     y = yb, yend = .data$yplot),
+        color = col, linewidth = freq_linewidth, alpha = freq_alpha,
+        lineend = "butt", na.rm = TRUE)
+      # A cap dot marks the measured value; stems alone read as bars at
+      # small widths ( caps its spikes the same way).
+      L[[length(L) + 1]] <- ggplot2::geom_point(
+        data = kd,
+        ggplot2::aes(x = .data[[x_col]], y = .data$yplot),
+        shape = 16, size = freq_linewidth * 0.9,
+        color = col, alpha = pmin(1, freq_alpha + 0.1), na.rm = TRUE)
+    } else {
+      L[[length(L) + 1]] <- ggplot2::geom_line(
+        data = kd,
+        ggplot2::aes(x = .data[[x_col]], y = .data$yplot),
+        color = col, linewidth = freq_linewidth, alpha = freq_alpha,
+        na.rm = TRUE)
+    }
   }
 
   # Frame box (the band's rule; every band frames itself)
@@ -4243,7 +4374,8 @@ panel_reads <- function(all_data, sample_order, labels, colors,
     track_labels = NULL,
     variants = NULL, variant_size = 4,
     no_text = FALSE, gutter = NULL, panel_label_size = 2.8,
-    raster_reads = FALSE, raster_dpi = 300) {
+    raster_reads = FALSE, raster_dpi = 300,
+    read_splice = FALSE) {
   L <- list()
   gutter <- gutter %||% .LOCUS_GUTTER_DEFAULT
 
@@ -4346,10 +4478,105 @@ panel_reads <- function(all_data, sample_order, labels, colors,
   # after it stay vector so frames and labels never blur.
   n_vec_start <- length(L) + 1
 
+  # Read backbone lines. Splice-aware mode (RNA): a spliced read's backbone
+  # is thick exon blocks joined by thin intron connectors (the genome browser style) — one
+  # straight start→end line draws the intron as solid backbone, which is
+  # wrong wherever N CIGAR ops exist. Exon rows carry the read's own y so
+  # marks (yplot matched per read id) land on them; intron connectors get a
+  # y a fraction of a row below so they hug the block bottoms.
+  splice_splits <- NULL
+  if (isTRUE(read_splice) && length(all_reads) > 0) {
+    exon_rows <- list(); intron_rows <- list()
+    for (i in seq_along(all_reads)) {
+      rd <- all_reads[[i]]
+      if (nrow(rd) == 0 || !"cigar" %in% names(rd)) next
+      has_N <- grepl("N", rd$cigar, fixed = TRUE)
+      if (!any(has_N)) next
+      sp <- rd[has_N, , drop = FALSE]
+      ex_l <- vector("list", nrow(sp)); in_l <- vector("list", nrow(sp))
+      for (j in seq_len(nrow(sp))) {
+        ops <- parse_cigar_ops(sp$cigar[j])
+        pos <- sp$start[j]
+        blocks <- NULL; introns <- NULL
+        for (r in seq_len(nrow(ops))) {
+          olen <- ops$len[r]
+          if (ops$op[r] == "N") {
+            introns <- rbind(introns, data.frame(
+              id = sp$id[j], start = pos, end = pos + olen - 1L,
+              stringsAsFactors = FALSE))
+            pos <- pos + olen
+          } else if (ops$op[r] %in% c("M", "=", "X", "D")) {
+            # Deletions stay INSIDE the block (the genome browser draws them as ticks on it)
+            if (ops$op[r] != "D") {
+              if (is.null(blocks) || blocks$end[nrow(blocks)] + 1L != pos) {
+                blocks <- rbind(blocks, data.frame(
+                  id = sp$id[j], start = pos, end = pos + olen - 1L,
+                  stringsAsFactors = FALSE))
+              } else {
+                blocks$end[nrow(blocks)] <- pos + olen - 1L
+              }
+            }
+            pos <- pos + olen
+          }
+          # I/S/H consume query only — no reference advance
+        }
+        ex_l[[j]] <- blocks; in_l[[j]] <- introns
+      }
+      ex <- do.call(rbind, ex_l); inr <- do.call(rbind, in_l)
+      if (!is.null(ex)) {
+        ex$yplot <- sp$yplot[match(ex$id, sp$id)]
+        ex$sample <- sp$sample[match(ex$id, sp$id)]
+        exon_rows[[length(exon_rows) + 1L]] <- ex
+      }
+      if (!is.null(inr)) {
+        inr$yplot <- sp$yplot[match(inr$id, sp$id)] - 0.12
+        inr$sample <- sp$sample[match(inr$id, sp$id)]
+        intron_rows[[length(intron_rows) + 1L]] <- inr
+      }
+      # Spliced reads draw as blocks: drop their straight backbone rows
+      all_reads[[i]] <- rd[!has_N, , drop = FALSE]
+    }
+    if (length(exon_rows) > 0)
+      splice_splits$exons <- do.call(rbind, exon_rows)
+    if (length(intron_rows) > 0)
+      splice_splits$introns <- do.call(rbind, intron_rows)
+  }
+
   # Read backbone lines
   if (show_read_lines && length(all_reads) > 0) {
     backbone_lw <- read_linewidth * 0.4
-    if (is.null(read_line_color)) {
+    if (!is.null(splice_splits$exons)) {
+      # Spliced reads: thick exon blocks per sample colour + thin connectors.
+      # Blocks first (read order), then unspliced straight backbones, then
+      # the intron connectors on top.
+      ex_all <- splice_splits$exons
+      inr_all <- splice_splits$introns
+      for (i in seq_along(all_reads)) {
+        rd <- all_reads[[i]]
+        samp_color <- colors[match(rd$sample[1], labels)]
+        ex <- ex_all[ex_all$sample == rd$sample[1], , drop = FALSE]
+        if (nrow(ex) > 0) L[[length(L) + 1]] <- ggplot2::geom_segment(
+          data = ex,
+          ggplot2::aes(x = start, xend = end, y = yplot, yend = yplot),
+          color = samp_color, linewidth = backbone_lw * 3.2,
+          alpha = pmin(1, read_line_alpha + 0.25), lineend = "butt")
+        if (nrow(rd) > 0) L[[length(L) + 1]] <- layer_read_segments(
+          data = rd, color = samp_color, linewidth = backbone_lw,
+          alpha = read_line_alpha,
+          linetype = strand_linetype(rd$sample[1], read_line_type))
+      }
+      if (!is.null(inr_all) && nrow(inr_all) > 0) {
+        for (s in unique(inr_all$sample)) {
+          isd <- inr_all[inr_all$sample == s, , drop = FALSE]
+          L[[length(L) + 1]] <- ggplot2::geom_segment(
+            data = isd,
+            ggplot2::aes(x = start, xend = end, y = yplot, yend = yplot),
+            color = colors[match(s, labels)], linewidth = backbone_lw * 0.55,
+            alpha = read_line_alpha,
+            linetype = strand_linetype(s, read_line_type))
+        }
+      }
+    } else if (is.null(read_line_color)) {
       for (i in seq_along(all_reads)) {
         rd <- all_reads[[i]]
         samp_color <- colors[match(rd$sample[1], labels)]
@@ -4865,6 +5092,20 @@ recode_calls_by_mod <- function(md, meth_thresh, can_thresh, show_ambiguous) {
 
 # Merge user-supplied per-mod colours over the package defaults. `NULL` (or a
 # vector with no usable names) leaves `.env_mod_colors` alone.
+# Parse one CIGAR string into a data.frame(op, len) of its operations.
+# `read_splice` backbones walk this to split spliced reads into exon blocks
+# (M/=/X/D consume reference; N produces a connector; I/S/H are query-only).
+parse_cigar_ops <- function(cigar) {
+  if (is.na(cigar) || !nzchar(cigar) || cigar == "*")
+    return(data.frame(op = character(0), len = integer(0)))
+  m <- regmatches(cigar, gregexpr("[0-9]+[MIDNSHP=X]", cigar))[[1]]
+  if (!length(m))
+    return(data.frame(op = character(0), len = integer(0)))
+  data.frame(op = sub("^[0-9]+", "", m),
+             len = as.integer(sub("[MIDNSHP=X]$", "", m)),
+             stringsAsFactors = FALSE)
+}
+
 merge_mod_colors <- function(defaults, mod_colors) {
   if (is.null(mod_colors) || length(mod_colors) == 0) return(defaults)
   out <- defaults
@@ -4888,6 +5129,25 @@ merge_mod_colors <- function(defaults, mod_colors) {
 #' registries apply, exon-only GTF filtering turns on, and the smoothed panel
 #' defaults OFF (RNA mods are discrete sites; pass `show_meth_smooth = TRUE` to
 #' force it back on).
+#'
+#' @section RNA-mode differences:
+#' What changes under `rna_mode = TRUE` (each overridden by passing the
+#' argument explicitly):
+#' 
+#' | Parameter | DNA default | RNA default | Why |
+#' |---|---|---|---|
+#' | `show_meth_smooth` | `TRUE` | `FALSE` | RNA mods are discrete sparse sites; a smoothed curve misleads |
+#' | `show_mod_freq` | `FALSE` | `TRUE` | -style per-modification frequency panel replaces the smooth track |
+#' | `freq_style` | `"line"` | `"spike"` | sparse sites draw as vertical stems; a connected line tangles them |
+#' | `freq_color_by` | `"mod"` (multi-mod) | `"sample"` (single-mod) | one mod would paint every sample the same registry colour |
+#' | `read_splice` | `FALSE` | `TRUE` | reads bridge introns; backbones split into exon blocks + thin connectors |
+#'
+#' DNA parameters with no RNA meaning (accepted but unused — do not set
+#' them in RNA mode): `motif`/`motif_size` (CpG-context filtering is
+#' DNA-only), `show_meth_heatmap`/`meth_ht_color`/`meth_ht_range`
+#' (smooth-panel extras, panel is off), `smooth_*` styling (same). The
+#' coverage panel (`show_coverage`, `coverage_*`) works in both modes and
+#' aggregates over spliced exons in RNA.
 #'
 #' @param ... All [plot_locus()] arguments except `rna_mode`.
 #' @return A ggplot object with attributes `width` and `height` (see

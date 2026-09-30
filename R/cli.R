@@ -510,6 +510,22 @@ locus_specs <- function() {
       "Frequency line transparency",
       validate = c(0, 1), category = "Panels"
     ),
+    flag_spec("--freq-style", "freq_style", "str", NULL,
+      "Frequency drawing style: spike (stem per site, RNA default) or line",
+      validate = c("spike", "line"), category = "Panels"
+    ),
+    flag_spec("--freq-color-by", "freq_color_by", "str", NULL,
+      "Frequency line colour: sample (single-mod default) or mod",
+      validate = c("sample", "mod"), category = "Panels"
+    ),
+    flag_spec("--read-splice", "read_splice", "flag", FALSE,
+      "Splice-aware read backbones (exon blocks + intron connectors). RNA mode: on by default",
+      category = "Panels"
+    ),
+    flag_spec("--no-read-splice", "read_splice", "neg_flag", FALSE,
+      "Straight start-to-end read backbones (DNA default)",
+      category = "Panels"
+    ),
     flag_spec("--log-coverage", "coverage_ylim_log", "flag", FALSE,
       "Log-transform coverage",
       category = "Panels"

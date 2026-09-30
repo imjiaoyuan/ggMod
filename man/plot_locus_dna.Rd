@@ -30,6 +30,27 @@ registries apply, exon-only GTF filtering turns on, and the smoothed panel
 defaults OFF (RNA mods are discrete sites; pass `show_meth_smooth = TRUE` to
 force it back on).
 }
+\section{RNA-mode differences}{
+
+What changes under `rna_mode = TRUE` (each overridden by passing the
+argument explicitly):
+
+| Parameter | DNA default | RNA default | Why |
+|---|---|---|---|
+| `show_meth_smooth` | `TRUE` | `FALSE` | RNA mods are discrete sparse sites; a smoothed curve misleads |
+| `show_mod_freq` | `FALSE` | `TRUE` | -style per-modification frequency panel replaces the smooth track |
+| `freq_style` | `"line"` | `"spike"` | sparse sites draw as vertical stems; a connected line tangles them |
+| `freq_color_by` | `"mod"` (multi-mod) | `"sample"` (single-mod) | one mod would paint every sample the same registry colour |
+| `read_splice` | `FALSE` | `TRUE` | reads bridge introns; backbones split into exon blocks + thin connectors |
+
+DNA parameters with no RNA meaning (accepted but unused — do not set
+them in RNA mode): `motif`/`motif_size` (CpG-context filtering is
+DNA-only), `show_meth_heatmap`/`meth_ht_color`/`meth_ht_range`
+(smooth-panel extras, panel is off), `smooth_*` styling (same). The
+coverage panel (`show_coverage`, `coverage_*`) works in both modes and
+aggregates over spliced exons in RNA.
+}
+
 \examples{
 \dontrun{
 plot_locus_dna("dna.bam", "chr19:56172382-56187168", mods = "5mC")

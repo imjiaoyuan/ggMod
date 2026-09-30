@@ -1034,6 +1034,9 @@ run_locus <- function(s, cache) {
         freq_mincalls = as.integer(s$freq_mincalls %||% 5L),
         freq_linewidth = s$freq_linewidth %||% 0.4,
         freq_alpha = s$freq_alpha %||% 0.85,
+        freq_style = str_or_null(s$freq_style),
+        freq_color_by = str_or_null(s$freq_color_by),
+        read_splice = if (is.na(s$read_splice %||% NA)) NULL else isTRUE(s$read_splice),
         coverage_bams = if (isTRUE(s$show_coverage)) bams else NULL,
         ref_fasta = ref_fa, motif = motif_s, motif_size = motif_n,
         bam_colors = resolve_sample_colors(s)
@@ -1078,6 +1081,9 @@ run_locus <- function(s, cache) {
         freq_mincalls = as.integer(s$freq_mincalls %||% 5L),
         freq_linewidth = s$freq_linewidth %||% 0.4,
         freq_alpha = s$freq_alpha %||% 0.85,
+        freq_style = str_or_null(s$freq_style),
+        freq_color_by = str_or_null(s$freq_color_by),
+        read_splice = if (is.na(s$read_splice %||% NA)) NULL else isTRUE(s$read_splice),
         coverage_bams = if (isTRUE(s$show_coverage)) bams else NULL,
         ref_fasta = ref_fa, motif = motif_s, motif_size = motif_n,
         min_mapq = s$min_mapq,
@@ -1601,6 +1607,18 @@ build_locus_code <- function(s) {
     if (!identical(s$show_mod_freq, FALSE) &&
         !identical(s$freq_alpha %||% 0.85, 0.85))
       paste0("freq_alpha = ", s$freq_alpha),
+    if (!identical(s$show_mod_freq, FALSE) &&
+        length(str_or_null(s$freq_style)))
+      paste0("freq_style = ", qq(s$freq_style)),
+    if (!identical(s$show_mod_freq, FALSE) &&
+        length(str_or_null(s$freq_color_by)))
+      paste0("freq_color_by = ", qq(s$freq_color_by)),
+    # NA = unset (library defaults: TRUE in RNA, FALSE in DNA); an explicit
+    # value is emitted whenever it differs from the resolved RNA default —
+    # a plain FALSE in RNA mode needs `read_splice = FALSE` to hold.
+    if (!is.na(s$read_splice %||% NA) &&
+        !identical(isTRUE(s$read_splice), isTRUE(s$rna_mode)))
+      paste0("read_splice = ", isTRUE(s$read_splice)),
     if (!identical(s$color_preset, "default"))
       paste0("bam_colors = ggMod::palette_colors(", qqq(s$color_preset), ", ",
              length(s$bam_files), ")")
@@ -1929,7 +1947,8 @@ default_state <- function() {
       show_canonical = TRUE, show_link = TRUE, show_coverage = FALSE,
       show_ambiguous = FALSE, exon_filter = TRUE,
       show_mod_freq = NA, freq_mincalls = 5L, freq_linewidth = 0.4,
-      freq_alpha = 0.85,
+      freq_alpha = 0.85, freq_style = "", freq_color_by = "",
+      read_splice = NA,
       show_mod_prob = FALSE, mod_prob_size = NA_real_, mod_prob_color = "",
       mod_prob_alpha = NA_real_, mod_prob_label = "",
       show_meth_heatmap = FALSE, meth_ht_color = "", meth_ht_range = ""
