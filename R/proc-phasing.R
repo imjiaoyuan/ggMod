@@ -58,8 +58,11 @@ scan_phased_bam <- function(bam_path, chrom, start, end,
 #' @param colors Original sample colours.
 #' @param bam_paths Original BAM paths.
 #' @param include_unphased If TRUE, include HP=0 reads as "unphased" group.
-#' @param phase_labels Optional named vector for custom HP labels
-#'   (e.g., \code{c(HP1 = "Maternal", HP2 = "Paternal")}).
+#' @param phase_labels Custom HP labels, in either accepted form: a named
+#'   vector (\code{c(HP1 = "Maternal", HP2 = "Paternal")}) or
+#'   -style "hp:name" strings
+#'   (\code{c("1:Father", "2:Mother")} — also accepted as one
+#'   comma-separated string).
 #' @return A list with \code{bam_paths}, \code{labels}, \code{colors}
 #'   (all character vectors for the expanded virtual samples),
 #'   \code{orig_index} (source sample index per virtual sample, so per-BAM
@@ -71,13 +74,7 @@ build_haplotype_groups <- function(hp_by_read, labels, colors, bam_paths,
                                    include_unphased = FALSE,
                                    phase_labels = NULL) {
   # Parse custom phase labels
-  hp_label_map <- list()
-  if (!is.null(phase_labels)) {
-    for (pl in phase_labels) {
-      parts <- strsplit(pl, "=")[[1]]
-      if (length(parts) == 2) hp_label_map[[parts[1]]] <- parts[2]
-    }
-  }
+  hp_label_map <- parse_phase_labels(phase_labels)
 
   phased_bams   <- character(0)
   phased_labels <- character(0)
@@ -118,6 +115,62 @@ build_haplotype_groups <- function(hp_by_read, labels, colors, bam_paths,
     hp_by_read    = hp_by_read,
     hp_label_map  = hp_label_map
   )
+}
+
+
+#' Parse user-supplied phase labels into an HP-key lookup
+#
+#' Accepts either form for every entry:
+#' \itemize{
+#'   \item named vector: \code{c(HP1 = "Maternal", HP2 = "Paternal")}
+#'   (also the older \code{"HP1=Maternal"} string spelling);
+#'   \item -style \code{"hp:name"} strings:
+#'     \code{c("1:Father", "2:Mother")} - one entry per haplotype, or a
+#'     single comma-separated string \code{"1:Father,2:Mother"}.
+#' }
+#' Keys normalise to \code{HP1}/\code{HP2}/.../\code{unphased}; an
+#' unrecognised entry warns and is dropped.
+#
+#' @param phase_labels Character vector in either form above.
+#' @return Named list keyed by \code{HP<N>}/\code{unphased}.
+#' @keywords internal
+parse_phase_labels <- function(phase_labels) {
+  if (is.null(phase_labels) || length(phase_labels) == 0) return(list())
+  # A single comma-separated  string ("1:Father,2:Mother")
+  # splits into entries; named-vector and "HP1=X" forms contain no comma.
+  if (length(phase_labels) == 1 && grepl(",", phase_labels, fixed = TRUE) &&
+      is.null(names(phase_labels))) {
+    phase_labels <- strsplit(phase_labels, ",", fixed = TRUE)[[1]]
+  }
+  hp_label_map <- list()
+  for (i in seq_along(phase_labels)) {
+    pl <- phase_labels[[i]]
+    nm <- names(phase_labels)[i]
+    # Named element c(HP1 = "Maternal"): the name IS the key.
+    if (!is.null(nm) && nzchar(nm)) {
+      kv <- c(nm, pl)
+    } else if (grepl(":", pl, fixed = TRUE)) {
+      kv <- strsplit(pl, ":", fixed = TRUE)[[1]]
+    } else if (grepl("=", pl, fixed = TRUE)) {
+      kv <- strsplit(pl, "=", fixed = TRUE)[[1]]
+    } else {
+      kv <- NULL
+    }
+    if (is.null(kv) || length(kv) != 2) {
+      warning("Unrecognised phase_labels entry: '", pl, "' ", call. = FALSE)
+      next
+    }
+    key <- trimws(kv[1])
+    if (grepl("^[0-9]+$", key)) key <- paste0("HP", key)
+    val <- trimws(kv[2])
+    if (!grepl("^(HP[0-9]+|unphased)$", key)) {
+      warning("phase_labels key must be HP<N> or a number, got: '", key,
+              "'", call. = FALSE)
+      next
+    }
+    hp_label_map[[key]] <- val
+  }
+  hp_label_map
 }
 
 

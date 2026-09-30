@@ -91,7 +91,7 @@ plot_locus(
   coverage_ylim_log = FALSE,
   coverage_nbins = 500L,
   coverage_linetype = "solid",
-  coverage_linewidth = 0.4,
+  coverage_linewidth = 1,
   panel_ratios = NULL,
   panel_label_size = 3.5,
   gutter_labels = TRUE,
@@ -140,10 +140,10 @@ plot_locus(
   max_mask_frac = NULL,
   ctbam_files = NULL,
   phased = FALSE,
-  color_by_hp = FALSE,
-  phasediff = FALSE,
+  phase_colors = NULL,
+  phased_linewidth = 1,
   ignore_ps = FALSE,
-  color_by_phase = NULL,
+  show_phasediff = FALSE,
   phase_labels = NULL,
   include_unphased = FALSE,
   vcf_file = NULL,
@@ -666,16 +666,26 @@ appended as an extra C/T sample.}
 
 \item{phased}{Split reads by haplotype using the HP tag.}
 
-\item{color_by_hp}{Colour reads by haplotype.}
+\item{phase_colors}{Haplotype colours replacing the per-sample backbone
+colours for the HP virtual samples. Either a named vector keyed by
+haplotype (`c("HP1" = "red", "HP2" = "blue")` — also matching the
+custom names given in `phase_labels`) or a positional vector
+(`c("red", "blue")` for HP1, HP2, ... in numeric order). Applies to
+read backbones, smooth/coverage curves and the phasediff panel.}
 
-\item{phasediff}{Highlight phase-switch positions (placeholder).}
+\item{phased_linewidth}{Line width of the phasediff (HP1 − HP2
+difference) curve; default matches `smooth_linewidth`.}
 
 \item{ignore_ps}{Ignore PS tag when scanning haplotypes; read HP only.}
 
-\item{color_by_phase}{Colour palette name for phase groups.}
+\item{show_phasediff}{Draw the phasediff panel: the pointwise absolute
+difference of the smoothed methylation curves of each HP1/HP2 pair
+(its `--phasediff`), one curve per phased sample, coloured
+with the sample's `phase_colors` colour.}
 
-\item{phase_labels}{Custom phase labels in `"key=label"` format (e.g.
-`c("HP1=Maternal","HP2=Paternal")`).}
+\item{phase_labels}{Custom phase labels in either form: `"key=label"`
+entries (`c("HP1=Maternal","HP2=Paternal")`) or -style
+`"hp:name"` pairs (`"1:Father,2:Mother"`).}
 
 \item{include_unphased}{Include unphased (HP=0) reads when `phased = TRUE`.}
 

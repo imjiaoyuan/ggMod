@@ -362,8 +362,9 @@ test_that("plot_locus argument order follows the 27-9-18 final list", {
     "intron_linetype", "arrow_size", "arrow_color", "arrow_type",
     "arrow_height_ratio", "utr_height_ratio", "duplex", "motif",
     "ref_fasta", "motif_size", "nomask", "reads_mask", "mask_cutoff",
-    "max_mask_frac", "ctbam_files", "phased", "color_by_hp", "phasediff",
-    "ignore_ps", "color_by_phase", "phase_labels", "include_unphased",
+    "max_mask_frac", "ctbam_files", "phased", "phase_colors",
+    "phased_linewidth", "ignore_ps", "show_phasediff", "phase_labels",
+    "include_unphased",
     "vcf_file", "splitvar", "variant_palette", "variant_size",
     "extract_files", "bedmethyl_files", "rna_mode", "exon_filter",
     "max_reads", "theme", "width", "height", "...",
@@ -470,6 +471,64 @@ test_that("phased + include_unphased keeps per-BAM metadata aligned", {
     bam_paths = c("a.bam", "b.bam"), include_unphased = TRUE)
   expect_identical(g$orig_index, c(1L, 1L, 2L))
   expect_identical(g$labels, c("A_unphased", "A_HP1", "B_HP2"))
+})
+
+test_that("parse_phase_labels accepts  and key=value forms", {
+  #  --phase_labels syntax: "hp:name" pairs in one string
+  expect_identical(parse_phase_labels("1:Father,2:Mother"),
+                   list(HP1 = "Father", HP2 = "Mother"))
+  # one entry per vector element
+  expect_identical(parse_phase_labels(c("1:Father", "2:Mother")),
+                   list(HP1 = "Father", HP2 = "Mother"))
+  # ggMod's original "key=label" spelling keeps working
+  expect_identical(parse_phase_labels(c("HP1=Maternal", "HP2=Paternal")),
+                   list(HP1 = "Maternal", HP2 = "Paternal"))
+  # named vectors pass through with keys normalised (unphased stays lowercase)
+  expect_identical(parse_phase_labels(c(HP1 = "Dad", unphased = "NoData")),
+                   list(HP1 = "Dad", unphased = "NoData"))
+  # unrecognised entries warn and drop
+  expect_warning(out <- parse_phase_labels("bogus"), "Unrecognised phase_labels")
+  expect_identical(out, list())
+  expect_identical(parse_phase_labels(NULL), list())
+})
+
+test_that("phase_colors + show_phasediff colour HP groups and draw the diff panel", {
+  # HG002 PacBio haplotagged BAM: test/ fixture first (gitignored, created
+  # by copying from the PacBio open dataset), downloads fallback second.
+  cands <- c(
+    "../../test/human/pacbio/Pacbio_HG002_GRCh38_haplotagged_sort_chr19.bam",
+    "/home/jiaoyuan/downloads/Pacbio_open_dataset/HG002_CpG_methylation_202202/Pacbio_HG002_GRCh38_haplotagged_sort_chr19.bam")
+  cands <- cands[file.exists(cands)]
+  skip_if_not(length(cands) > 0, "HG002 haplotagged BAM not available")
+  bam <- cands[1]
+  res <- plot_locus(bam, region = "chr19:56779437-56871371", mods = "5mC",
+                    phased = TRUE, show_phasediff = TRUE,
+                    phase_colors = c(HP1 = "#D7301F", HP2 = "#2166AC"),
+                    phase_labels = "1:Father,2:Mother",
+                    include_unphased = FALSE, max_reads = 60,
+                    .return_panels = TRUE)
+  expect_true("phasediff" %in% names(res$panels))
+  expect_s3_class(res$panels$phasediff, "ggplot")
+  # Built layers contain the diff curve (geom_line per HP pair)
+  pb <- ggplot2::ggplot_build(res$panels$phasediff)
+  expect_true(any(vapply(pb$data, function(d) "colour" %in% names(d), logical(1))))
+  # The full figure renders with the 8-band stack
+  p <- plot_locus(bam, region = "chr19:56779437-56871371", mods = "5mC",
+                  phased = TRUE, show_phasediff = TRUE,
+                  phase_colors = c(HP1 = "#D7301F", HP2 = "#2166AC"),
+                  phase_labels = "1:Father,2:Mother",
+                  include_unphased = FALSE, max_reads = 60)
+  expect_s3_class(p, "ggplot")
+})
+
+test_that("deprecated phase aliases warn and redirect", {
+  bam <- "../../test/human/dna_bam/MCF7_ATCC.modification_tags.caps_MM_ML.bam"
+  skip_if_not(file.exists(bam), "HP-tagged test BAM not available")
+  expect_warning(
+    p <- plot_locus(bam, region = "chr19:56172382-56187168", mods = "5mC",
+                    color_by_hp = TRUE),
+    "`color_by_hp` is deprecated")
+  expect_s3_class(p, "ggplot")
 })
 
 test_that("a BAM without MM/ML tags is rejected with a readable error", {

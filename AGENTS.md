@@ -429,7 +429,7 @@ and absent GTF/VCF/BAM fixtures.
 ## Test Data
 
 `test/` is gitignored (~43 GB), organised by species → type: `test/human/` (GRCh38: dna_bam,
-rna_bam, bedmethyl, bigwig, gtf, ref, bed), `test/mouse/` (mm10: dna_bam, bigwig, bedmethyl,
+rna_bam, bedmethyl, bigwig, gtf, ref, bed, pacbio), `test/mouse/` (mm10: dna_bam, bigwig, bedmethyl,
 modkit_pileup, modkit_extract_calls, gtf, ref, chrm, cytoband) and `test/zebrafish/` (GRCz11:
 bigwig — RNA + PacBio brain/testis pools of the AB and TU strains; the genome's ~1800 KZ alt/KN
 unplaced scaffolds make the RNA files' chrom B+ tree multi-leaf, exercising the interior-node
@@ -444,7 +444,14 @@ GATC site on mm10 chrM, BED3, 0-based) as the `bed_files` motif-ring case. The E
 the chromosome `MT`, bridged internally. `test/mouse/modkit_*/` hold the hypothalamus 25-gene
 interest set (3 samples × pileup + extract calls, from `Mouse_hypothalamus_modkit.zip`), used
 over chr16 Sst (`chr16:23884573-23895958`); extract files are ~300 MB gz, streamed in C
-(`C_scan_extract_file`), never `readLines`.
+(`C_scan_extract_file`), never `readLines`. `test/human/pacbio/` holds HG002 GRCh38
+haplotagged chr19 subsets from the PacBio open dataset (copy from the download; ~3.3 GB): the
+2022 CpG methylation release BAM (`Pacbio_HG002_GRCh38_haplotagged_sort_chr19.bam`, MM/Ml +
+HP/PS — the phased walkthrough file) plus two Revio movies
+(`pb_hg002_use1/use2_haplotagged_chr19.bam`, MM/ML + HP/PS, Use2's shipped `.bai` renamed to
+match its BAM stem, Use1's index regenerated with samtools), used over
+`chr19:56779437-56871371` for phased locus tests (`tests/run_test.R` +
+`test-pl-locus.R`).
 
 ```bash
 # Human DNA convenience vars

@@ -356,12 +356,22 @@
 #' @param motif Expected motif sequence (e.g. `"CG"`). Requires `ref_fasta`.
 #' @param motif_size Motif length in bp (default: \code{nchar(motif)}).
 #' @param phased Split reads by haplotype using the HP tag.
-#' @param color_by_hp Colour reads by haplotype.
-#' @param phasediff Highlight phase-switch positions (placeholder).
+#' @param phase_colors Haplotype colours replacing the per-sample backbone
+#'   colours for the HP virtual samples. Either a named vector keyed by
+#'   haplotype (`c("HP1" = "red", "HP2" = "blue")` — also matching the
+#'   custom names given in `phase_labels`) or a positional vector
+#'   (`c("red", "blue")` for HP1, HP2, ... in numeric order). Applies to
+#'   read backbones, smooth/coverage curves and the phasediff panel.
+#' @param phased_linewidth Line width of the phasediff (HP1 − HP2
+#'   difference) curve; default matches `smooth_linewidth`.
 #' @param ignore_ps Ignore PS tag when scanning haplotypes; read HP only.
-#' @param color_by_phase Colour palette name for phase groups.
-#' @param phase_labels Custom phase labels in `"key=label"` format (e.g.
-#'   `c("HP1=Maternal","HP2=Paternal")`).
+#' @param show_phasediff Draw the phasediff panel: the pointwise absolute
+#'   difference of the smoothed methylation curves of each HP1/HP2 pair
+#'   (its `--phasediff`), one curve per phased sample, coloured
+#'   with the sample's `phase_colors` colour.
+#' @param phase_labels Custom phase labels in either form: `"key=label"`
+#'   entries (`c("HP1=Maternal","HP2=Paternal")`) or -style
+#'   `"hp:name"` pairs (`"1:Father,2:Mother"`).
 #' @param include_unphased Include unphased (HP=0) reads when `phased = TRUE`.
 #'
 #' @param vcf_file Path to VCF file for variant highlighting; a vector of
@@ -570,7 +580,7 @@ plot_locus <- function(
   coverage_ylim_log = FALSE,
   coverage_nbins = 500L,
   coverage_linetype = "solid",
-  coverage_linewidth = 0.4,
+  coverage_linewidth = 1,
   panel_ratios = NULL,
   panel_label_size = 3.5,
   gutter_labels = TRUE,
@@ -619,10 +629,10 @@ plot_locus <- function(
   max_mask_frac = NULL,
   ctbam_files = NULL,
   phased = FALSE,
-  color_by_hp = FALSE,
-  phasediff = FALSE,
+  phase_colors = NULL,
+  phased_linewidth = 1,
   ignore_ps = FALSE,
-  color_by_phase = NULL,
+  show_phasediff = FALSE,
   phase_labels = NULL,
   include_unphased = FALSE,
   vcf_file = NULL,
@@ -719,6 +729,23 @@ plot_locus <- function(
   )
   for (old_name in intersect(names(dots_locus), names(renamed_more))) {
     new_name <- renamed_more[[old_name]]
+    warning("`", old_name, "` is deprecated; use `", new_name, "`.",
+            call. = FALSE)
+    if (alias_wins(new_name))
+      assign(new_name, dots_locus[[old_name]])
+    dots_locus[[old_name]] <- NULL
+  }
+  # Phase-family naming pass ( alignment): `phasediff` was the
+  # placeholder flag for a phase-difference panel — it is now a regular
+  # logical (`show_phasediff`). `color_by_hp`/`color_by_phase` fold into
+  # `phase_colors`, which colours the HP virtual samples directly.
+  renamed_phase <- c(
+    phasediff      = "show_phasediff",
+    color_by_hp    = "phase_colors",
+    color_by_phase = "phase_colors"
+  )
+  for (old_name in intersect(names(dots_locus), names(renamed_phase))) {
+    new_name <- renamed_phase[[old_name]]
     warning("`", old_name, "` is deprecated; use `", new_name, "`.",
             call. = FALSE)
     if (alias_wins(new_name))
@@ -955,13 +982,8 @@ plot_locus <- function(
       (length(ylim) != 2 || !all(is.finite(ylim)) || ylim[1] >= ylim[2])) {
     stop("ylim must be c(min, max) with min < max, e.g. c(0, 0.6) or c(-0.05, 0.6)")
   }
-  # Declared-but-unimplemented placeholders: surface only when the user
-  # actually sets a non-default value, not on every call (the working
-  # phasing entry point is `phased`)
-  if (!identical(color_by_hp, FALSE) || !identical(phasediff, FALSE) ||
-      !is.null(color_by_phase))
-    warning("color_by_hp/phasediff/color_by_phase are not yet implemented; ",
-            "ignoring (the working phasing entry point is `phased`).")
+  # Declared-but-unimplemented placeholders were removed; the working
+  # phasing entry point is `phased` (+ `phase_colors`, `show_phasediff`).
   chrom <- parsed$chrom
   r_start <- parsed$start
   r_end <- parsed$end
@@ -1113,6 +1135,34 @@ plot_locus <- function(
     }
     n_samples <- length(bam_paths)
     hp_label_map <- groups$hp_label_map
+    # Haplotype colours (its colour_by_hp): entries keyed "HP1"/
+    # "HP2" (or the custom phase labels) recolour the matching virtual
+    # samples; a positional vector colours HP1, HP2, ... in numeric order.
+    # Groups without a key (unphased, HP values beyond the palette) keep
+    # their per-sample colour.
+    if (!is.null(phase_colors)) {
+      pc <- as.character(phase_colors)
+      pn <- names(phase_colors)
+      if (is.null(pn)) {
+        pn <- paste0("HP", seq_along(pc))
+      } else {
+        pn[grepl("^[0-9]+$", pn)] <- paste0("HP", pn[grepl("^[0-9]+$", pn)])
+      }
+      names(pc) <- pn
+      for (s2 in seq_len(n_samples)) {
+        sfx <- strsplit(labels[s2], "_")[[1]]
+        sfx <- sfx[length(sfx)]
+        hit <- if (sfx %in% names(pc)) {
+          sfx
+        } else {
+          # Custom label (e.g. "Father"): map back through the label map
+          key <- names(hp_label_map)[vapply(hp_label_map,
+            function(v) identical(v, sfx), logical(1))]
+          if (length(key) >= 1L && key[1] %in% names(pc)) key[1] else NULL
+        }
+        if (!is.null(hit)) colors[s2] <- pc[[hit]]
+      }
+    }
     message(sprintf(
       "  %d haplotype groups across %d BAM(s)", n_samples,
       length(unique(bam_paths))
@@ -1194,6 +1244,7 @@ plot_locus <- function(
   # counts. The per-read loop below is skipped; combined_meth stays empty so
   # the per-read-derived smoothing section is skipped too.
   smooth_data <- NULL
+  diff_data <- NULL
   coverage_data <- NULL
   multi_mod <- FALSE
   if (use_bedmethyl) {
@@ -2015,6 +2066,54 @@ plot_locus <- function(
         smooth_data <- smooth_data[!is.na(smooth_data$meth_frac), , drop = FALSE]
       }
 
+      # Phasediff data (its --phasediff): per HP-pair difference of
+      # the SMOOTHED curves. The expansion suffixes each group's label with
+      # its phase name, so grouping on the stripped label pairs HP1/HP2 rows
+      # of one sample; their genomic_pos columns share the same mod-space
+      # sites. (gxh 26-9-30,  alignment)
+      if (show_phasediff && isTRUE(phased) && !is.null(smooth_data) &&
+          nrow(smooth_data) > 0 && !multi_mod) {
+        base_of <- function(lb) sub("_([^_]*)$", "", lb)
+        pd_rows <- list()
+        for (bg in unique(base_of(smooth_data$sample))) {
+          mem <- smooth_data[base_of(smooth_data$sample) == bg, , drop = FALSE]
+          hp_members <- split(mem, mem$sample)
+          hp_keys <- names(hp_members)
+          hp_nums <- vapply(hp_keys, function(k) {
+            sfx <- strsplit(k, "_")[[1]]
+            sfx <- sfx[length(sfx)]
+            key <- names(hp_label_map)[vapply(hp_label_map,
+              function(v) identical(v, sfx), logical(1))]
+            key <- if (length(key) >= 1L) key[1] else sfx
+            hp_num <- suppressWarnings(as.integer(sub("^HP", "", key)))
+            if (is.na(hp_num)) NA_integer_ else hp_num
+          }, integer(1))
+          lo <- which(hp_nums == 1L)
+          hi <- which(hp_nums == 2L)
+          if (length(lo) == 0L || length(hi) == 0L) next
+          # Every HP1 x HP2 combination (one real sample yields one pair)
+          for (ilo in lo) for (ihi in hi) {
+            a <- hp_members[[ilo]]
+            b <- hp_members[[ihi]]
+            mi <- match(a$genomic_pos, b$genomic_pos)
+            keep <- !is.na(mi)
+            if (sum(keep) < 2L) next
+            a <- a[keep, , drop = FALSE]
+            b <- b[mi[keep], , drop = FALSE]
+            pd_rows[[length(pd_rows) + 1L]] <- data.frame(
+              genomic_pos = a$genomic_pos,
+              meth_diff   = abs(a$meth_frac - b$meth_frac),
+              sample      = bg,
+              #  colours the difference with the pair's sample
+              # colour (pd_colors <- sample_color[phased_samples[0]]); the
+              # base name is not in the expanded labels, so carry it here.
+              sample_color = colors[match(names(hp_members)[ilo], labels)],
+              stringsAsFactors = FALSE, row.names = NULL)
+          }
+        }
+        if (length(pd_rows) > 0) diff_data <- do.call(rbind, pd_rows)
+      }
+
       # Output CSV if requested
       if (!is.null(meth_smooth_csv) && !is.null(smooth_data) && nrow(smooth_data) > 0) {
         csv_path <- if (identical(meth_smooth_csv, "auto")) {
@@ -2138,7 +2237,8 @@ plot_locus <- function(
     coverage_data <- NULL   # bedMethyl coverage is opt-in (off by default)
   }
 
-  # Panel ratios (gene, reads, mod_link, raw_stat, smoothed, freq, coverage)
+  # Panel ratios (gene, reads, mod_link, raw_stat, smoothed, freq, coverage,
+  # phasediff)
   # Dynamically scaled to actual data density
   n_read_rows <- total_rows
   n_genes_shown <- if (!is.null(gene_model) && show_gene_panel) length(gene_model) else 0L
@@ -2156,7 +2256,7 @@ plot_locus <- function(
   # a (small) panel of its own, otherwise the annotations silently vanish.
   bed_only <- n_genes_shown == 0L && !is.null(bed_data) && nrow(bed_data) > 0
 
-  ratios <- rep(0, 7)
+  ratios <- rep(0, 8)
   ratios[1] <- if (n_gene_rows > 0) min(max(0.6, n_gene_rows * 0.5), 6) else 0
   ratios[2] <- if (show_mod_align) min(max(4, n_read_rows * 0.08), 30) else 0
   ratios[3] <- if (show_mod_link) 0.8 else 0
@@ -2178,6 +2278,15 @@ plot_locus <- function(
     mirror <- max(ratios[5], ratios[6])
     if (mirror > 0) mirror else 3
   } else 0
+  ratios[7] <- if (!is.null(coverage_data)) {
+    mirror <- max(ratios[5], ratios[6])
+    if (mirror > 0) mirror else 3
+  } else 0
+  # Phasediff panel (its --phasediff): the HP1-vs-HP2 difference
+  # curve hangs BELOW the smooth panel;  appends a full extra
+  # ratio unit for it, so the default mirrors the smooth band (half height
+  # read as a stub next to the panel it diffs from).
+  ratios[8] <- if (show_phasediff && show_meth_smooth) ratios[5] else 0
   # Apply user panel_ratios only when explicitly set and enough values provided
   if (!is.null(panel_ratios) && length(panel_ratios) >= sum(ratios > 0)) {
     ri <- 1
@@ -2264,6 +2373,7 @@ plot_locus <- function(
   smoothed_h <- ratios[5] * unit_h
   freq_h <- ratios[6] * unit_h
   coverage_h <- ratios[7] * unit_h
+  phasediff_h <- ratios[8] * unit_h
 
   # Read panel: adjust row height with internal padding
   reads_pad <- reads_h_raw * 0.04
@@ -2272,12 +2382,12 @@ plot_locus <- function(
   GAP <- 0.06
 
   # Build y-offsets
-  y_offsets <- numeric(7)
+  y_offsets <- numeric(8)
   current_y <- 0
-  # Bottom-up: coverage, freq, smoothed, raw, modlink, reads, gene — the
-  # coverage track sits at the very bottom of the figure, under the frequency
-  # curves (gxh 26-9-10), and genes stay at the top, -style.
-  for (i in c(7, 6, 5, 4, 3, 2, 1)) { # bottom-up: cov, freq, smoothed, raw, modlink, reads, gene
+  # Bottom-up: coverage, phasediff, freq, smoothed, raw, modlink, reads, gene
+  # — coverage at the very bottom (gxh 26-9-10) and its phasediff
+  # band just above it, below the frequency curves; genes stay at the top.
+  for (i in c(7, 8, 6, 5, 4, 3, 2, 1)) { # bottom-up
     if (ratios[i] > 0) {
       if (i == 2) {
         y_offsets[i] <- current_y
@@ -2305,6 +2415,7 @@ plot_locus <- function(
 
   y_smooth_base <- y_offsets[5]
   y_freq_base <- y_offsets[6]
+  y_diff_base <- y_offsets[8]
 
   # Frequency-panel scaling: fixed 0-1 axis (the panel IS a fraction); the
   # user's ylim stretches it exactly like the smooth panel's window.
@@ -2346,6 +2457,14 @@ plot_locus <- function(
     # below 1 back to a 0-1 axis, which is exactly the flat 6mA curve the
     # reviewer could not move by changing thresholds.
     smooth_ymax <- max(0.05, ceiling(smax * 10) / 10)
+  }
+
+  # Phasediff rows sit on the SAME fraction scale as the smooth panel, so
+  # the difference curve reads against the window the curves above use.
+  if (!is.null(diff_data) && nrow(diff_data) > 0) {
+    diff_data$meth_diff <- pmax(y_lo, pmin(smooth_ymax, diff_data$meth_diff))
+    diff_data$yplot <- y_diff_base +
+      (diff_data$meth_diff - y_lo) / (smooth_ymax - y_lo) * phasediff_h
   }
 
   y_rawstat_base <- y_offsets[4]
@@ -2433,6 +2552,7 @@ plot_locus <- function(
     reads    = fit_name("Reads", reads_h, 2.8),
     coverage = fit_name("Coverage", coverage_h),
     freq     = fit_name("Freq", freq_h),
+    phased   = fit_name("Phasediff", phasediff_h),
     raw      = fit_name(mod_prob_label %||% "LLR/Prob", rawstat_h, 2.8),
     link     = fit_name("Links", modlink_h)
   )
@@ -2476,12 +2596,13 @@ plot_locus <- function(
   clipped <- clip_panels_to_xlim(
     x_axis_limits = x_axis_limits, eff_xlim = eff_xlim, smooth_data = smooth_data,
     combined_meth = combined_meth, coverage_data = coverage_data,
-    gene_model = gene_model
+    gene_model = gene_model, diff_data = diff_data
   )
   smooth_data   <- clipped$smooth_data
   combined_meth <- clipped$combined_meth
   coverage_data <- clipped$coverage_data
   gene_model    <- clipped$gene_model
+  diff_data     <- clipped$diff_data
   # Freq rows share the smooth panel's genomic_pos column and precomputed
   # yplot — clip on genomic_pos and RE-derive yplot for the survivors, the
   # same way smooth_data is rebuilt in clip_panels_to_xlim().
@@ -2514,6 +2635,8 @@ plot_locus <- function(
     }
     if (!is.null(smooth_data) && nrow(smooth_data) > 0)
       smooth_data$x_mod <- mod_x(smooth_data$genomic_pos)
+    if (!is.null(diff_data) && nrow(diff_data) > 0)
+      diff_data$x_mod <- mod_x(diff_data$genomic_pos)
     if (nrow(combined_meth) > 0)
       combined_meth$x_mod <- mod_x(combined_meth$pos)
     if (nrow(freq_rows) > 0)
@@ -2549,6 +2672,18 @@ plot_locus <- function(
       multi_mod = multi_mod, mod_colors = mod_colors, x_col = x_col_agg,
       track_labels = if (isTRUE(gutter_labels)) NULL else labels)
     for (ly in sl) add_layer("smooth", ly)
+  }
+
+  if (show_phasediff && !is.null(diff_data) && nrow(diff_data) > 0) {
+    dl <- panel_phasediff(diff_data, r_start, r_end,
+      y_diff_base, y_diff_base + phasediff_h, phasediff_h,
+      frame_xlim = eff_xlim, gutter = gutter,
+      hilites = hilites_mod, highlight_alpha = highlight_alpha,
+      x_col = x_col_agg,
+      labels = labels, colors = colors,
+      phased_linewidth = phased_linewidth,
+      track_labels = if (isTRUE(gutter_labels)) NULL else labels)
+    for (ly in dl) add_layer("phasediff", ly)
   }
 
   if (show_mod_freq && nrow(freq_rows) > 0) {
@@ -2739,6 +2874,7 @@ plot_locus <- function(
     } else {
     if (show_meth_smooth)      { left_texts <- c(left_texts, ""); left_sizes <- c(left_sizes, panel_label_size) }
     if (!is.null(gene_model) && show_gene_panel) { left_texts <- c(left_texts, "Genes"); left_sizes <- c(left_sizes, panel_label_size) }
+    if (show_phasediff && !is.null(diff_data) && nrow(diff_data) > 0) { left_texts <- c(left_texts, "Phasediff"); left_sizes <- c(left_sizes, panel_label_size) }
     if (!is.null(coverage_data)) { left_texts <- c(left_texts, "Coverage"); left_sizes <- c(left_sizes, panel_label_size) }
     if (show_mod_align)    { left_texts <- c(left_texts, "Reads"); left_sizes <- c(left_sizes, panel_label_size) }
     if (show_mod_prob)      { left_texts <- c(left_texts, ""); left_sizes <- c(left_sizes, panel_label_size) }
@@ -2831,6 +2967,9 @@ plot_locus <- function(
     list(id = "freq",
          present = show_mod_freq && nrow(freq_rows) > 0,
          fy0 = y_freq_base, fy1 = y_freq_base + freq_h),
+    list(id = "phasediff",
+         present = show_phasediff && !is.null(diff_data) && nrow(diff_data) > 0,
+         fy0 = y_diff_base, fy1 = y_diff_base + phasediff_h),
     list(id = "coverage",
          present = !is.null(coverage_data) && nrow(coverage_data) > 0,
          fy0 = y_coverage_base, fy1 = y_coverage_base + coverage_h)
@@ -3444,6 +3583,112 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
 
 # ── 6-panel locus plot: panel functions ──
 
+#' Panel: phasediff - HP1 vs HP2 methylation difference curve
+#
+#' One curve per HP-paired virtual-sample group (its
+#' --phasediff band): the pointwise difference of the two haplotypes'
+#' smoothed methylation curves, drawn with the pair's sample colour
+#' (overridden by \code{phase_colors} when given). Drawn below the smooth
+#' panel; the y window is the same fraction range the smooth panel uses.
+#
+#' @param diff_data data.frame with genomic_pos / meth_diff / sample.
+#' @inheritParams panel_mod_freq
+#' @keywords internal
+panel_phasediff <- function(diff_data, r_start, r_end, yb, yt, phasediff_h,
+    frame_xlim = NULL,
+    hilites = NULL, highlight_alpha = 0.25,
+    x_col = "genomic_pos",
+    labels = NULL, colors = NULL,
+    phased_linewidth = 1, phasediff_alpha = 0.85,
+    gutter = NULL, track_labels = NULL, no_text = FALSE,
+    panel_label_size = 3.5) {
+  L <- list()
+  gutter <- gutter %||% .LOCUS_GUTTER_DEFAULT
+
+  # Highlight background rects
+  for (h in hilites) {
+    L[[length(L) + 1]] <- ggplot2::annotate("rect",
+      xmin = h$start, xmax = h$end, ymin = yb, ymax = yt,
+      fill = h$color, alpha = highlight_alpha)
+  }
+
+  # The midline is the zero-difference level; faint guides at the panel
+  # quarter points read as the fraction scale without a numeric ladder.
+  fx1 <- frame_xlim[1] %||% r_start
+  fx2 <- frame_xlim[2] %||% r_end
+  for (lv in c(0, 0.5, 1)) {
+    ly <- yb + lv * phasediff_h
+    L[[length(L) + 1]] <- ggplot2::annotate("segment",
+      x = fx1, xend = fx2, y = ly, yend = ly,
+      color = if (lv == 0.5) "#BBBBBB" else "#EEEEEE",
+      linewidth = if (lv == 0.5) 0.3 else 0.15)
+  }
+
+  # One difference curve per HP pair (per sample). Colour: the pair's sample
+  # colour, carried in `sample_color` (phase_colors overrides land there
+  # through the reads/smooth path); the labels/colors fallback serves
+  # hand-built diff frames.
+  for (smp in unique(as.character(diff_data$sample))) {
+    kd <- diff_data[diff_data$sample == smp, , drop = FALSE]
+    kd <- kd[order(kd[[x_col]]), , drop = FALSE]
+    col <- "#999999"
+    if ("sample_color" %in% names(kd) && !is.na(kd$sample_color[1])) {
+      col <- kd$sample_color[1]
+    } else {
+      si <- match(smp, labels)
+      if (!is.na(si)) {
+        if (!is.null(names(colors)) && smp %in% names(colors)) {
+          col <- unname(colors[[smp]])
+        } else if (si <= length(colors)) {
+          col <- colors[si]
+        }
+      }
+    }
+    L[[length(L) + 1]] <- ggplot2::geom_line(
+      data = kd,
+      ggplot2::aes(x = .data[[x_col]], y = .data$yplot),
+      color = col, linewidth = phased_linewidth,
+      alpha = phasediff_alpha, na.rm = TRUE)
+  }
+
+  # Frame box (the band's rule; every band frames itself)
+  L[[length(L) + 1]] <- ggplot2::annotate("rect",
+    xmin = fx1, xmax = fx2, ymin = yb, ymax = yt,
+    fill = NA, color = "#444444", linewidth = 0.3)
+
+  # Rotated panel name in the ladder gutter (fixed fraction axis carries no
+  # numeric ladder), yielding to a composer's shared label column like every
+  # other band.
+  if (!no_text && is.null(track_labels)) {
+    L[[length(L) + 1]] <- ggplot2::annotate("text",
+      x = locus_gutter_x(gutter[["name"]], frame_xlim, r_start, r_end),
+      y = (yb + yt) / 2, label = "Phasediff", angle = 90,
+      size = panel_label_size, color = "#333333", hjust = 0.5)
+  }
+  if (!is.null(track_labels) && length(track_labels) > 0 &&
+      "sample" %in% names(diff_data)) {
+    lab_x <- locus_gutter_x(gutter[["name"]], frame_xlim, r_start, r_end)
+    lab_h <- strwidth("M", units = "inches", cex = 7.5 / ggplot2::.pt)
+    pd_samples <- unique(as.character(diff_data$sample))
+    y <- vapply(pd_samples, function(fs) {
+      mean(range(diff_data$yplot[diff_data$sample == fs]))
+    }, numeric(1))
+    y <- rev(spread_track_labels(rev(y), range(diff_data$yplot), lab_h))
+    for (i in seq_along(pd_samples)) {
+      idx <- match(pd_samples[i], track_labels)
+      nm <- track_labels[if (is.na(idx)) 1 else idx]
+      if (!is.na(nm) && nzchar(nm)) {
+        L[[length(L) + 1]] <- ggplot2::annotate("text",
+          x = lab_x, y = y[i], label = nm,
+          size = 7.5 / ggplot2::.pt, fontface = "bold", hjust = 1,
+          vjust = 0.5, color = "#333333")
+      }
+    }
+  }
+
+  L
+}
+
 #' Smoothed methylation fraction panel
 #'
 #' @param smooth_data data.frame with genomic_pos, meth_frac, sample, yplot columns.
@@ -3884,7 +4129,7 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
     frame_xlim = NULL,
     hilites = NULL, highlight_alpha = 0.25,
     coverage_ylim = NULL,
-    coverage_linetype = "solid", coverage_linewidth = 0.4,
+    coverage_linetype = "solid", coverage_linewidth = 1,
     coverage_smooth = 3,
     no_text = FALSE,
     panel_label_size = 3.5, cov_colors = NULL, gutter = NULL,
@@ -4996,10 +5241,11 @@ spread_track_labels <- function(y, band, lab_in) {
 # Returns a list(smooth_data, combined_meth, coverage_data, gene_model).
 # Internally keyed on `x_axis_limits` (the pre-rename `x_limits` name).
 clip_panels_to_xlim <- function(x_axis_limits, eff_xlim, smooth_data, combined_meth,
-                                coverage_data, gene_model) {
+                                coverage_data, gene_model, diff_data = NULL) {
   if (is.null(x_axis_limits)) {
     return(list(smooth_data = smooth_data, combined_meth = combined_meth,
-                coverage_data = coverage_data, gene_model = gene_model))
+                coverage_data = coverage_data, gene_model = gene_model,
+                diff_data = diff_data))
   }
   if (!is.null(smooth_data) && nrow(smooth_data) > 0) {
     smooth_data <- smooth_data[
@@ -5029,8 +5275,15 @@ clip_panels_to_xlim <- function(x_axis_limits, eff_xlim, smooth_data, combined_m
       TRUE
     }, gene_model)
   }
+  if (!is.null(diff_data) && nrow(diff_data) > 0) {
+    diff_data <- diff_data[
+      diff_data$genomic_pos >= eff_xlim[1] &
+      diff_data$genomic_pos <= eff_xlim[2], , drop = FALSE
+    ]
+  }
   list(smooth_data = smooth_data, combined_meth = combined_meth,
-       coverage_data = coverage_data, gene_model = gene_model)
+       coverage_data = coverage_data, gene_model = gene_model,
+       diff_data = diff_data)
 }
 
 

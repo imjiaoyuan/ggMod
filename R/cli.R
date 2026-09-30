@@ -559,7 +559,7 @@ locus_specs <- function() {
       validate = c("solid", "dashed", "dotted", "dotdash", "longdash",
                    "twodash"), category = "Panels"
     ),
-    flag_spec("--coverage-linewidth", "coverage_linewidth", "num", 0.4,
+    flag_spec("--coverage-linewidth", "coverage_linewidth", "num", 1,
       "Coverage line width",
       validate = c(0, 10), category = "Panels"
     ),
@@ -911,24 +911,24 @@ locus_specs <- function() {
       "Split reads by haplotype (HP)",
       category = "Advanced"
     ),
-    flag_spec("--color-by-hp", "color_by_hp", "flag", FALSE,
-      "Color by HP value",
+    flag_spec("--phase-colors", "phase_colors", "str_list", NULL,
+      "Haplotype colors, positional or HP-keyed (HP1=red,HP2=blue)",
       category = "Advanced"
     ),
-    flag_spec("--phasediff", "phasediff", "flag", FALSE,
-      "Show phase difference curve",
+    flag_spec("--phased-linewidth", "phased_linewidth", "num", 1,
+      "Line width of the phasediff difference curve",
+      validate = c(0.1, 5), category = "Advanced"
+    ),
+    flag_spec("--phasediff", "show_phasediff", "flag", FALSE,
+      "Draw the HP1-vs-HP2 methylation difference panel (with --phased)",
       category = "Advanced"
     ),
     flag_spec("--ignore-ps", "ignore_ps", "flag", FALSE,
       "Ignore PS tag",
       category = "Advanced"
     ),
-    flag_spec("--color-by-phase", "color_by_phase", "str", NULL,
-      "Color by phase group",
-      validate = c("hp", "sample"), category = "Advanced"
-    ),
     flag_spec("--phase-labels", "phase_labels", "str_list", NULL,
-      "HP label mapping (HP1=Name1,HP2=Name2)",
+      "HP label mapping: HP1=Name1,HP2=Name2 or  1:Dad,2:Mum",
       category = "Advanced"
     ),
     flag_spec("--include-unphased", "include_unphased", "flag", FALSE,
@@ -1171,6 +1171,17 @@ parse_locus_args <- function(args) {
       vals <- vapply(kv, `[`, character(1), 2L)
       names(vals) <- vapply(kv, `[`, character(1), 1L)
       params$mod_colors <- vals
+    }
+  }
+  # --phase-colors shares the key=value spelling (HP1=red,HP2=blue); a
+  # positional list passes through untouched.
+  if (!is.null(params$phase_colors) && length(params$phase_colors) > 0L &&
+      is.null(names(params$phase_colors))) {
+    kv <- strsplit(params$phase_colors, "=", fixed = TRUE)
+    if (all(lengths(kv) == 2L)) {
+      vals <- vapply(kv, `[`, character(1), 2L)
+      names(vals) <- vapply(kv, `[`, character(1), 1L)
+      params$phase_colors <- vals
     }
   }
   # --skip-align-plot (deprecated, inverted) folds into --show-mod-align

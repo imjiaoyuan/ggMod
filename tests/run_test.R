@@ -16,7 +16,14 @@ H <- list(
   rna_bam = "test/human/rna_bam/HG002_barcode01_reads.bam",
   rna_bm  = "test/human/bedmethyl/HG002_barcode01.mods.bedmethyl.gz",
   rna_bw  = "test/human/bigwig/HG002_barcode01.mods.m6A.bw",
-  cytoband = "test/human/cytoband/hg38.cytoBand.txt.gz"
+  cytoband = "test/human/cytoband/hg38.cytoBand.txt.gz",
+  # PacBio open dataset, HG002 GRCh38 haplotagged chr19 subsets: the 2022
+  # CpG methylation release (MM/Ml + HP/PS, the  --phased
+  # walkthrough BAM) and two Revio movies (MM/ML + HP/PS) usable as
+  # multi-sample phased input
+  pb_hg002 = "test/human/pacbio/Pacbio_HG002_GRCh38_haplotagged_sort_chr19.bam",
+  pb_use1  = "test/human/pacbio/pb_hg002_use1_haplotagged_chr19.bam",
+  pb_use2  = "test/human/pacbio/pb_hg002_use2_haplotagged_chr19.bam"
 )
 M <- list(
   nc   = "test/mouse/dna_bam/Mouse_PTFE_NC_dorado_1.0.2_5mC_5hmC_6mA_model_align_mm10_sort_Agrp_gene.bam",
@@ -91,7 +98,7 @@ need <- c(H$bam, H$ct, H$gtf, H$bed, H$fa, H$rna_bam, H$rna_bm, H$rna_bw,
           H2$atcc, H2$ecacc, M$ig_nc, M$ig_t1, M$ig_t2, M$gtf_full, M$ig_bed,
           M$chrm_nc_f, M$chrm_nc_r, M$chrm_t1_f, M$chrm_t1_r,
           M$chrm_gatc_f, M$chrm_gatc_r, M$chrm_gatc_bed,
-          Z$rna_ab, Z$rna_tu, Z$pb_ab, Z$pb_tu)
+          Z$rna_ab, Z$rna_tu, Z$pb_ab, Z$pb_tu, H$pb_hg002, H$pb_use1, H$pb_use2)
 if (!all(file.exists(need)))
   stop("missing test data: ", paste(basename(need[!file.exists(need)]), collapse = ", "))
 
@@ -391,7 +398,40 @@ save_plot(plot_locus(rep(H$bam, 2), region = H_REGION, mods = "5mC", bam_labels 
 
 ## ---- HUMAN / DNA BAM : phasing + remaining locus params ----------------------
 tgroup("human: phasing + named args")
-save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", phased = TRUE, color_by_hp = TRUE, color_by_phase = TRUE, phase_labels = c("H1", "H2"), phasediff = 0, ignore_ps = FALSE, include_unphased = TRUE, bam_labels = "MCF7"), "output/human/locus_phasing.pdf")
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", phased = TRUE, phase_colors = c(HP1 = "#D7301F", HP2 = "#2166AC"), phase_labels = c(HP1 = "H1", HP2 = "H2"), show_phasediff = TRUE, phased_linewidth = 1, ignore_ps = FALSE, include_unphased = TRUE, bam_labels = "MCF7"), "output/human/locus_phasing.pdf")
+
+## ---- PacBio HG002 haplotagged (the  --phased walkthrough) --------
+# test/human/pacbio/ holds the HG002 GRCh38 haplotagged chr19 subsets from the
+# PacBio open dataset: the 2022 CpG methylation release BAM (H$pb_hg002,
+# the file its README walkthrough uses) plus two Revio movies
+# (H$pb_use1/pb_use2) for multi-sample phasing.
+tgroup("human: PacBio HG002 phased ( walkthrough)")
+# : locus -b <bam> -r chr19:56,779,437-56,871,371 --phased
+#   --phasediff --phase_labels 1:Father,2:Mother --panelratios 2,5,1,3,3,3
+# phase_labels in the  "hp:name" spelling exercises
+# parse_phase_labels(); the phasediff panel takes a full ratio unit
+# ( appends to p_ratios) and is coloured with the pair's
+# sample colour (HP1).
+save_plot(plot_locus(H$pb_hg002, region = "chr19:56779437-56871371", mods = "5mC",
+  phased = TRUE, phase_labels = "1:Father,2:Mother",
+  phase_colors = c(HP1 = "#D7301F", HP2 = "#2166AC"),
+  show_phasediff = TRUE, max_reads = 100,
+  panel_ratios = c(1, 4, 1, 2, 3, 3, 3, 3), height = 10),
+  "output/human/locus_pacbio_hg002_phasediff.pdf")
+# Same region, defaults everywhere (no phasediff): HP groups keep per-sample
+# colours, exercising the plain --phased path.
+save_plot(plot_locus(H$pb_hg002, region = "chr19:56779437-56871371", mods = "5mC",
+  phased = TRUE, max_reads = 80),
+  "output/human/locus_pacbio_hg002_phased.pdf")
+# Two Revio movies over the same region: one phased call per BAM in one
+# figure (multi-sample + phased together).
+save_plot(plot_locus(c(H$pb_use1, H$pb_use2),
+  region = "chr19:56779437-56871371", mods = "5mC", phased = TRUE,
+  bam_labels = c("Use1", "Use2"), bam_colors = c("#4C72B0", "#DD8452"),
+  max_reads = 50),
+  "output/human/locus_pacbio_multisample_phased.pdf")
+
+## ---- HUMAN / DNA BAM : phasing + remaining locus params ----------------------
 save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", min_mapq = 20, min_mods_calls = 1, min_mods_frac = 0, max_mods_frac = 1, reads_mask = NULL, meth_ylim = c(0, 1), show_gene_panel = TRUE, mod_prob_label = NULL, show_mod_align = TRUE, width = 10, height = 4, max_mask_frac = 0.5, bam_labels = "MCF7"), "output/human/locus_misc_params.pdf")
 save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", meth_smooth_csv = "output/human/locus_calls.csv", bam_labels = "MCF7"), "output/human/locus_output_csv.pdf")
 
