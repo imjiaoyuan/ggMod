@@ -2561,7 +2561,12 @@ plot_locus <- function(
   L_bands <- list()
   add_layer <- function(band, ly) {
     L[[length(L) + 1]] <<- ly
-    L_bands[[length(L) + 1]] <<- band
+    # Key the band tag on its OWN length: `length(L)` was already incremented
+    # by the line above, so every tag landed one slot late (L_bands[1] stayed
+    # the auto-padded NULL) and .return_panels handed each band its
+    # PREDECESSOR's layers — the reads highlight leaked into the Links panel
+    # and the coverage panel lost its highlight rects (gxh 26-9-29 PDF).
+    L_bands[[length(L_bands) + 1]] <<- band
     invisible(NULL)
   }
 
@@ -2574,23 +2579,12 @@ plot_locus <- function(
     ]
   }
 
-  # Map highlight regions to mod-space for smooth panel: links are
-  # diagonal (x_top ≠ x_bot), so the smooth-panel highlight must use
-  # the x_bot range of CLIPPED links whose x_top falls within the highlight.
-  smooth_hilites <- list()
-  if (length(hilites) > 0 && nrow(link_data) > 0) {
-    for (h in hilites) {
-      in_hl <- link_data$x_top >= h$start & link_data$x_top <= h$end
-      if (any(in_hl)) {
-        smooth_hilites[[length(smooth_hilites) + 1]] <- data.frame(
-          start = min(link_data$x_bot[in_hl]),
-          end   = max(link_data$x_bot[in_hl]),
-          color = h$color,
-          stringsAsFactors = FALSE
-        )
-      }
-    }
-  }
+  # The aggregate bands (smooth included) all share one highlight set:
+  # `hilites_mod` below maps the genomic intervals through the same mod-space
+  # frame the bands are drawn on. Deriving smooth's boxes from the link
+  # fans' x_bot extents instead shrank every interval to its called-site
+  # span — an interval whose ends fell in call gaps drew nothing at all
+  # (gxh 26-9-29 PDF, the purple box that stopped at the fan).
 
   # Clip all panel data to visible x-range (prevents overflow with clip="off")
   clipped <- clip_panels_to_xlim(
@@ -2646,13 +2640,25 @@ plot_locus <- function(
                                              r_start, r_end)
 
     # Highlight ranges enter the aggregate panels through the same map: in mod
-    # space the CGI occupies different coordinates than in the genome.
+    # space the CGI occupies different coordinates than in the genome. The
+    # edges BRACKET the interval (gxh 26-9-29 PDF): the left edge is the last
+    # called site before `start` (rank 0 when none) and the right edge the
+    # first called site after `end` (max_rank when none), so the rectangle
+    # covers the whole interval including its call gaps — intersecting the
+    # interval used to clip the box to its called-site span, visibly narrower
+    # than the same highlight in the genomic bands above.
     hilites_mod <- lapply(hilites, function(h) {
-      idx <- which(mod_map$genomic_pos >= h$start & mod_map$genomic_pos <= h$end)
-      if (length(idx) == 0L) return(NULL)
+      gp <- mod_map$genomic_pos
+      lo <- which(gp >= h$start)
+      lo <- if (length(lo) > 0) lo[1L] else nrow(mod_map) + 1L
+      hi <- which(gp <= h$end)
+      hi <- if (length(hi) > 0) hi[length(hi)] else 0L
+      r_lo <- if (lo > 1L) mod_map$mod_space_pos[lo - 1L] else 0
+      r_hi <- if (hi >= 1L && hi < nrow(mod_map))
+        mod_map$mod_space_pos[hi + 1L] else max_rank
       data.frame(
-        start = mod_frame_x(mod_map$mod_space_pos[min(idx)], max_rank, r_start, r_end),
-        end   = mod_frame_x(mod_map$mod_space_pos[max(idx)], max_rank, r_start, r_end),
+        start = mod_frame_x(r_lo, max_rank, r_start, r_end),
+        end   = mod_frame_x(r_hi, max_rank, r_start, r_end),
         color = h$color, stringsAsFactors = FALSE)
     })
     hilites_mod <- hilites_mod[!vapply(hilites_mod, is.null, logical(1))]
@@ -2665,12 +2671,15 @@ plot_locus <- function(
       r_start, r_end, y_smooth_base, y_smooth_base + smoothed_h,
       y_lo, smooth_ymax, smoothed_h,
       frame_xlim = eff_xlim, gutter = gutter,
-      hilites = smooth_hilites, highlight_alpha = highlight_alpha,
+      hilites = hilites_mod, highlight_alpha = highlight_alpha,
       show_meth_heatmap = show_meth_heatmap,
       smooth_linewidth = smooth_linewidth, smooth_line_alpha = smooth_line_alpha,
       ht_color = meth_ht_color, ht_range = meth_ht_range,
       multi_mod = multi_mod, mod_colors = mod_colors, x_col = x_col_agg,
-      track_labels = if (isTRUE(gutter_labels)) NULL else labels)
+      # Sample names live in the reads band only (gxh 26-9-29 PDF): handing
+      # them to the aggregate bands blanked their numeric ladders, so a
+      # composer figure showed names where plot_locus() shows ticks.
+      track_labels = NULL)
     for (ly in sl) add_layer("smooth", ly)
   }
 
@@ -2682,7 +2691,7 @@ plot_locus <- function(
       x_col = x_col_agg,
       labels = labels, colors = colors,
       phased_linewidth = phased_linewidth,
-      track_labels = if (isTRUE(gutter_labels)) NULL else labels)
+      track_labels = NULL)
     for (ly in dl) add_layer("phasediff", ly)
   }
 
@@ -2698,8 +2707,9 @@ plot_locus <- function(
       sample_colors = colors, labels = labels,
       no_text = is.na(name_size$freq) || !isTRUE(gutter_labels),
       panel_label_size = name_size$freq,
-      # A composer's shared label column owns the gutter (gxh 26-9-28).
-      track_labels = if (isTRUE(gutter_labels)) NULL else labels)
+      # Sample names stay in the reads band; the freq band keeps its own
+      # gutter name (gxh 26-9-29 PDF, same rule as smooth/coverage).
+      track_labels = NULL)
     for (ly in fl) add_layer("freq", ly)
   }
 
@@ -2711,9 +2721,8 @@ plot_locus <- function(
       x_col = if (aggregate_modspace) "x_mod" else "pos",
       panel_label_size = name_size$raw,
       no_text = is.na(name_size$raw) || !isTRUE(gutter_labels),
-      # A composer's shared label column owns the gutter: the numeric
-      # ladder yields to the sample names, as in the smooth band (gxh 26-9-28).
-      track_labels = if (isTRUE(gutter_labels)) NULL else labels,
+      # The numeric ladder stays (gxh 26-9-29 PDF): sample names are drawn
+      # in the reads band only, in the composer's shared label column.
       mod_prob_label = mod_prob_label %||% "LLR/Prob",
       size = mod_prob_size %||% 0.6,
       color = mod_prob_color, alpha = mod_prob_alpha)
@@ -2823,7 +2832,7 @@ plot_locus <- function(
       coverage_smooth = coverage_smooth,
       panel_label_size = name_size$coverage,
       no_text = is.na(name_size$coverage) || !isTRUE(gutter_labels),
-      track_labels = if (isTRUE(gutter_labels)) NULL else labels,
+      track_labels = NULL,
       cov_colors = if (multi_mod || n_samples < 1) NULL else {
         # Reuse the sample colours when the coverage lines are the plot samples
         cov_s <- unique(as.character(coverage_data$sample))

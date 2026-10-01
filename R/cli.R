@@ -2774,7 +2774,7 @@ parse_multiomics_args <- function(args) {
       locus_args[[nm]] <- v
     }
   }
-  params$bigwig_args <- bigwig_args
+  params$bw_args <- bigwig_args
   params$locus_args <- locus_args
   params$output <- output
   params
@@ -2849,13 +2849,13 @@ ggMod_cli <- function(args = commandArgs(trailingOnly = TRUE)) {
   } else if (subcommand == "multiomics") {
     parsed <- parse_multiomics_args(args)
     output <- parsed$output
-    bigwig_args <- parsed$bigwig_args
+    bw_args <- parsed$bw_args
     locus_args <- parsed$locus_args
     parsed$output <- NULL
-    parsed$bigwig_args <- NULL
+    parsed$bw_args <- NULL
     parsed$locus_args <- NULL
     p <- do.call(plot_multiomics, c(parsed,
-      list(bigwig_args = bigwig_args, locus_args = locus_args)))
+      list(bw_args = bw_args, locus_args = locus_args)))
     save_plot(p, output)
 
   } else if (subcommand == "annotate") {

@@ -27,10 +27,12 @@
 #'
 #' The left gutter is one shared label column: the bigWig tracks keep their
 #' right-aligned left-strip names and the locus block draws matching
-#' right-aligned sample names beside its smooth band (rotated panel names —
+#' right-aligned sample names beside its reads band (rotated panel names —
 #' Genes/Reads/... — are dropped, \code{gutter_labels = FALSE} is the
 #' composer default here; pass \code{gutter_labels = TRUE} through
-#' \code{locus_args} to restore them).
+#' \code{locus_args} to restore them). The aggregate bands (raw probability,
+#' smoothed frequency, coverage) keep their numeric axis ladders — the
+#' sample names belong to the reads band alone (gxh 26-9-29 PDF).
 #'
 #' Common parameters are exposed directly; everything else goes through the
 #' passthrough lists or \code{...}:
@@ -49,15 +51,16 @@
 #'     labels are compacted from the BAM file names (shared leading/trailing
 #'     tokens dropped: \code{Mouse_NC_dorado_..._sort.bam} -> \code{NC})
 #'     and drawn right-aligned in the shared left label column beside the
-#'     smooth band; pass \code{bam_labels} to override.
-#'   \item \code{bigwig_args} — forwarded to \code{\link{plot_bigwig}()}
+#'     reads band; pass \code{bam_labels} to override.
+#'   \item \code{bw_args} — forwarded to \code{\link{plot_bigwig}()}
 #'     (\code{bw_labels}/\code{bw_colors}, \code{ylim}, \code{y_scale},
 #'     \code{bed_files}, \code{link_files}, \code{motif_files}, ...).
 #'     \code{region}, \code{gtf_file}, \code{chr_axis},
 #'     \code{cytoband_file}, \code{chr_ticklabels_pos},
 #'     \code{width} and the x-axis placement are owned by the browser
 #'     (each block's \code{theme} is its own since the unified one was
-#'     dropped).
+#'     dropped). The old name \code{bigwig_args} still works through
+#'     \code{...} with a deprecation warning.
 #' }
 #'
 #' @param region browser-style region string \code{"chr:start-end"} (or a
@@ -88,69 +91,64 @@
 #'   always draw identical highlights.
 #' @param highlight_color Fill colour for the highlighted interval(s).
 #' @param highlight_alpha Fill transparency for the highlighted interval(s).
-#' @param theme Deprecated. The blocks are no longer forced onto one theme —
-#'   the signal block looks best on \code{"bw"} and the reads block on
-#'   \code{"classic"} (each keeps its own function's default). Pass
-#'   \code{bigwig_args$theme} / \code{locus_args$theme} to style them
-#'   individually; passing \code{theme} here still warns, and its value seeds
-#'   both blocks for backwards compatibility (an explicit
-#'   \code{bigwig_args$theme} / \code{locus_args$theme} wins over it).
 #' @param width Figure width in inches; both blocks share it. \code{NULL}
 #'   auto-fits from the region span the way \code{\link{plot_locus}()} does.
 #' @param height Figure height in inches; \code{NULL} sums the blocks' auto
 #'   heights.
-#' @param bigwig_args Named list of extra \code{\link{plot_bigwig}()}
-#'   arguments.
+#' @param bw_args Named list of extra \code{\link{plot_bigwig}()}
+#'   arguments (was \code{bigwig_args}; the old name still arrives through
+#'   \code{...} with a warning).
 #' @param locus_args Named list of extra \code{\link{plot_locus}()}
 #'   arguments. Browser-reserved parameters (\code{chr_axis},
 #'   \code{cytoband_file}, the \code{highlight_*} family, \code{width})
 #'   are rejected here with a warning — the composer's own values win.
 #' @param ... Extra \code{\link{plot_locus}()} arguments (shorthand for
-#'   \code{locus_args}).
+#'   \code{locus_args}). Legacy spellings still arrive here and warn:
+#'   \code{theme =} seeds both blocks (each block's own theme wins),
+#'   \code{bigwig_args =} folds into \code{bw_args}.
 #' @return A patchwork object with \code{width}/\code{height} attributes;
 #'   save with \code{\link{save_plot}()}.
 #' @seealso [plot_bigwig()], [plot_locus()], [plot_bigwig_grid()]
 #' @export
 plot_multiomics <- function(
-    region,
-    bam_files = NULL,
     bw_files = NULL,
+    bam_files = NULL,
+    region,
     gtf_file = NULL,
-    cytoband_file = NULL,
     chr_axis = c("ideogram", "default"),
+    cytoband_file = NULL,
     chr_ticklabels_pos = c("below", "above", "none"),
     bw_height_ratio = 1,
     x_axis = c("bottom", "top"),
     highlight_region = NULL,
     highlight_color = "#FFE066",
     highlight_alpha = 0.25,
-    theme = NULL,
     width = NULL,
     height = NULL,
-    bigwig_args = list(),
+    bw_args = list(),
     locus_args = list(),
     ...) {
   chr_axis <- match.arg(chr_axis)
   chr_ticklabels_pos <- match.arg(chr_ticklabels_pos)
   x_axis <- match.arg(x_axis)
 
-  # Themes are per-block (gxh 26-9-26): the signal block reads best on the
-  # "bw" theme, the reads block on "classic" — one unified name always
-  # short-changed one of them, so the outer parameter is gone. A stale caller
-  # still gets its intent honoured instead of a silent revert: an explicit
-  # theme here seeds BOTH blocks (legacy behaviour), but a block that already
-  # carries its own theme through the passthrough lists wins over it.
-  if (!is.null(theme) && !(length(theme) == 1L && is.character(theme) &&
-                           is.na(theme))) {
-    if (length(theme) != 1L || !is.character(theme) || is.na(theme) ||
-        !nzchar(theme)) {
-      stop("theme must be a single theme name (or NULL)")
-    }
+  # Stale callers arrive through `...` now that the passthrough lists were
+  # renamed and the outer theme dropped (gxh 26-9-29 PDF): theme = seeds both
+  # blocks (legacy behaviour, block-local themes win), bigwig_args = folds
+  # into bw_args. Unnamed ... entries are dropped downstream.
+  dots <- list(...)
+  if (!is.null(dots$theme)) {
     warning("plot_multiomics(theme=) is deprecated: the bigwig block defaults ",
             "to theme \"bw\" and the locus block to \"classic\". Set ",
-            "bigwig_args$theme / locus_args$theme instead.", call. = FALSE)
-    if (is.null(bigwig_args$theme)) bigwig_args$theme <- theme
-    if (is.null(locus_args$theme)) locus_args$theme <- theme
+            "bw_args$theme / locus_args$theme instead.", call. = FALSE)
+    if (is.null(bw_args$theme)) bw_args$theme <- dots$theme
+    if (is.null(locus_args$theme)) locus_args$theme <- dots$theme
+  }
+  if (!is.null(dots$bigwig_args)) {
+    warning("plot_multiomics(bigwig_args=) was renamed to bw_args; ",
+            "the old name still works.", call. = FALSE)
+    for (nm in names(dots$bigwig_args))
+      if (is.null(bw_args[[nm]])) bw_args[[nm]] <- dots$bigwig_args[[nm]]
   }
 
   # Region: accept "chr:start-end" or c(chrom, start, end)
@@ -211,7 +209,6 @@ plot_multiomics <- function(
   # layout with the outer one, so the two blocks' panels ended up different
   # physical widths and the shared highlight rectangles landed at different
   # x positions (gxh 26-9-27).
-  dots <- list(...)
   # Browser-reserved params must not ride in on locus_args: the bigWig block
   # is the composer's own for these (ideogram, unified highlight family,
   # figure width), so an attempt is flagged loudly but does not abort the
@@ -306,17 +303,17 @@ plot_multiomics <- function(
       highlight_alpha = highlight_alpha,
       # The signal block's default theme: "bw" (the tracks' grey panel grid
       # reads better for signal than classic's bare white). Overridable via
-      # bigwig_args$theme (or the deprecated outer theme=).
-      theme = bigwig_args$theme %||% "bw",
+      # bw_args$theme (or the deprecated outer theme=).
+      theme = bw_args$theme %||% "bw",
       width = fig_width
     )
-    for (nm in names(bigwig_args)) args[[nm]] <- bigwig_args[[nm]]
+    for (nm in names(bw_args)) args[[nm]] <- bw_args[[nm]]
     # browser-owned, not overridable
     args$chr_axis <- chr_axis
     args$chr_ticklabels_pos <- chr_ticklabels_pos
     args$cytoband_file <- cytoband_file
     args$region <- region
-    # theme stays whatever bigwig_args carried (default "bw", seeded above)
+    # theme stays whatever bw_args carried (default "bw", seeded above)
     args$width <- fig_width
     args$x_axis_pos <- if (x_axis == "top") "top" else "none"
     args$highlight_region <- highlight_region
@@ -355,8 +352,8 @@ plot_multiomics <- function(
                  highlight_region = highlight_region,
                  highlight_color = highlight_color,
                  highlight_alpha = highlight_alpha,
-                 theme = bigwig_args$theme %||% "bw", width = fig_width)
-    for (nm in names(bigwig_args)) args[[nm]] <- bigwig_args[[nm]]
+                 theme = bw_args$theme %||% "bw", width = fig_width)
+    for (nm in names(bw_args)) args[[nm]] <- bw_args[[nm]]
     p <- do.call(plot_bigwig, args)
     if (is.null(attr(p, "width")))  attr(p, "width")  <- fig_width
     if (is.null(attr(p, "height"))) attr(p, "height") <- height %||% 6

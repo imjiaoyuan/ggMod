@@ -1168,7 +1168,7 @@ run_multiomics <- function(s) {
       x_axis = s$x_axis %||% "bottom",
       bw_height_ratio = s$bw_height_ratio %||% 1,
       raster_reads = isTRUE(s$raster_reads),
-      bigwig_args = list(theme = s$bw_theme %||% "bw"),
+      bw_args = list(theme = s$bw_theme %||% "bw"),
       locus_args = locus_args
     )
     if (length(bams)) args$bam_files <- bams
@@ -1901,10 +1901,10 @@ build_multiomics_code <- function(s) {
     if (!identical(as.numeric(s$bw_height_ratio %||% 1), 1))
       paste0("bw_height_ratio = ", s$bw_height_ratio),
     if (isTRUE(s$raster_reads)) "raster_reads = TRUE",
-    # one theme per block: the signal block's rides inside bigwig_args, the
+    # one theme per block: the signal block's rides inside bw_args, the
     # reads block's joins the locus_args list assembled above
     if (!identical(s$bw_theme %||% "bw", "bw"))
-      paste0("bigwig_args = list(theme = ", qq(s$bw_theme), ")"),
+      paste0("bw_args = list(theme = ", qq(s$bw_theme), ")"),
     if (length(locus_args))
       paste0("locus_args = list(", paste(locus_args, collapse = ", "), ")")
   )

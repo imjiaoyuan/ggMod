@@ -5,44 +5,43 @@
 \title{Integrated genome-browser view: bigWig tracks + nanopore read methylation}
 \usage{
 plot_multiomics(
-  region,
-  bam_files = NULL,
   bw_files = NULL,
+  bam_files = NULL,
+  region,
   gtf_file = NULL,
-  cytoband_file = NULL,
   chr_axis = c("ideogram", "default"),
+  cytoband_file = NULL,
   chr_ticklabels_pos = c("below", "above", "none"),
   bw_height_ratio = 1,
   x_axis = c("bottom", "top"),
   highlight_region = NULL,
   highlight_color = "#FFE066",
   highlight_alpha = 0.25,
-  theme = NULL,
   width = NULL,
   height = NULL,
-  bigwig_args = list(),
+  bw_args = list(),
   locus_args = list(),
   ...
 )
 }
 \arguments{
-\item{region}{browser-style region string \code{"chr:start-end"} (or a
-\code{c(chrom, start, end)} vector). Required — both blocks must share
-exactly one window for the tracks to align.}
+\item{bw_files}{bigWig file(s) for the signal block. \code{NULL} renders
+only the locus block.}
 
 \item{bam_files}{BAM file(s) for the read-methylation block (passed to
 \code{\link{plot_locus}()}). \code{NULL} renders only the bigWig block.}
 
-\item{bw_files}{bigWig file(s) for the signal block. \code{NULL} renders
-only the locus block.}
+\item{region}{browser-style region string \code{"chr:start-end"} (or a
+\code{c(chrom, start, end)} vector). Required — both blocks must share
+exactly one window for the tracks to align.}
 
 \item{gtf_file}{GTF for both blocks' gene models.}
 
-\item{cytoband_file}{UCSC cytoBand file for the ideogram strip (both blocks
-share one strip, drawn by the bigWig block at the top).}
-
 \item{chr_axis}{\code{"ideogram"} draws the chromosome karyotype strip on
 top (default); \code{"default"} skips it.}
+
+\item{cytoband_file}{UCSC cytoBand file for the ideogram strip (both blocks
+share one strip, drawn by the bigWig block at the top).}
 
 \item{chr_ticklabels_pos}{Tick-letter placement for the ideogram, forwarded
 to \code{\link{plot_bigwig}()}.}
@@ -66,22 +65,15 @@ always draw identical highlights.}
 
 \item{highlight_alpha}{Fill transparency for the highlighted interval(s).}
 
-\item{theme}{Deprecated. The blocks are no longer forced onto one theme —
-the signal block looks best on \code{"bw"} and the reads block on
-\code{"classic"} (each keeps its own function's default). Pass
-\code{bigwig_args$theme} / \code{locus_args$theme} to style them
-individually; passing \code{theme} here still warns, and its value seeds
-both blocks for backwards compatibility (an explicit
-\code{bigwig_args$theme} / \code{locus_args$theme} wins over it).}
-
 \item{width}{Figure width in inches; both blocks share it. \code{NULL}
 auto-fits from the region span the way \code{\link{plot_locus}()} does.}
 
 \item{height}{Figure height in inches; \code{NULL} sums the blocks' auto
 heights.}
 
-\item{bigwig_args}{Named list of extra \code{\link{plot_bigwig}()}
-arguments.}
+\item{bw_args}{Named list of extra \code{\link{plot_bigwig}()}
+arguments (was \code{bigwig_args}; the old name still arrives through
+\code{...} with a warning).}
 
 \item{locus_args}{Named list of extra \code{\link{plot_locus}()}
 arguments. Browser-reserved parameters (\code{chr_axis},
@@ -89,7 +81,9 @@ arguments. Browser-reserved parameters (\code{chr_axis},
 are rejected here with a warning — the composer's own values win.}
 
 \item{...}{Extra \code{\link{plot_locus}()} arguments (shorthand for
-\code{locus_args}).}
+\code{locus_args}). Legacy spellings still arrive here and warn:
+\code{theme =} seeds both blocks (each block's own theme wins),
+\code{bigwig_args =} folds into \code{bw_args}.}
 }
 \value{
 A patchwork object with \code{width}/\code{height} attributes;
@@ -124,10 +118,12 @@ gxh 26-9-28).
 
 The left gutter is one shared label column: the bigWig tracks keep their
 right-aligned left-strip names and the locus block draws matching
-right-aligned sample names beside its smooth band (rotated panel names —
+right-aligned sample names beside its reads band (rotated panel names —
 Genes/Reads/... — are dropped, \code{gutter_labels = FALSE} is the
 composer default here; pass \code{gutter_labels = TRUE} through
-\code{locus_args} to restore them).
+\code{locus_args} to restore them). The aggregate bands (raw probability,
+smoothed frequency, coverage) keep their numeric axis ladders — the
+sample names belong to the reads band alone (gxh 26-9-29 PDF).
 
 Common parameters are exposed directly; everything else goes through the
 passthrough lists or \code{...}:
@@ -146,15 +142,16 @@ passthrough lists or \code{...}:
     labels are compacted from the BAM file names (shared leading/trailing
     tokens dropped: \code{Mouse_NC_dorado_..._sort.bam} -> \code{NC})
     and drawn right-aligned in the shared left label column beside the
-    smooth band; pass \code{bam_labels} to override.
-  \item \code{bigwig_args} — forwarded to \code{\link{plot_bigwig}()}
+    reads band; pass \code{bam_labels} to override.
+  \item \code{bw_args} — forwarded to \code{\link{plot_bigwig}()}
     (\code{bw_labels}/\code{bw_colors}, \code{ylim}, \code{y_scale},
     \code{bed_files}, \code{link_files}, \code{motif_files}, ...).
     \code{region}, \code{gtf_file}, \code{chr_axis},
     \code{cytoband_file}, \code{chr_ticklabels_pos},
     \code{width} and the x-axis placement are owned by the browser
     (each block's \code{theme} is its own since the unified one was
-    dropped).
+    dropped). The old name \code{bigwig_args} still works through
+    \code{...} with a deprecation warning.
 }
 }
 \seealso{

@@ -534,7 +534,7 @@ Rscript ggMod.R multiomics --bams s1.bam,s2.bam --bw t1.bw,t2.bw \
 All locus and bigwig flags are accepted; each is routed to its own block (e.g. `--max-reads` →
 locus, `--y-scale` → bigwig). Shared parameters (`--gtf`, `--cytoband`, region, highlight) apply
 to both blocks. Each block keeps its own theme — the signal block defaults to `bw` and the reads
-block to `classic` — set per block via `--bw-theme` (forwarded inside `bigwig_args`) and the locus
+block to `classic` — set per block via `--bw-theme` (forwarded inside `bw_args`) and the locus
 `--theme` respectively.
 
 ## 5. Annotate mode
