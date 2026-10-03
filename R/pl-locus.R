@@ -364,6 +364,13 @@
 #'   read backbones, smooth/coverage curves and the phasediff panel.
 #' @param phased_linewidth Line width of the phasediff (HP1 − HP2
 #'   difference) curve; default matches `smooth_linewidth`.
+#' @param phasediff_ylim Phasediff panel y-axis range as `c(min, max)` (like
+#'   `meth_ylim`). `NULL` (default) follows the smooth panel's window but
+#'   drops its floor by 0.01 — the difference curve is ≥ 0, and the zero
+#'   line sitting ON the panel's bottom frame read as "the curve hugs the
+#'   bottom" (gxh 26-9-30); the gap separates the baseline from the frame.
+#'   Pass `c(-0.01, 0.5)` for a fixed window: small differences stay low in
+#'   the panel instead of being stretched to the ceiling.
 #' @param ignore_ps Ignore PS tag when scanning haplotypes; read HP only.
 #' @param show_phasediff Draw the phasediff panel: the pointwise absolute
 #'   difference of the smoothed methylation curves of each HP1/HP2 pair
@@ -631,6 +638,7 @@ plot_locus <- function(
   phased = FALSE,
   phase_colors = NULL,
   phased_linewidth = 1,
+  phasediff_ylim = NULL,
   ignore_ps = FALSE,
   show_phasediff = FALSE,
   phase_labels = NULL,
@@ -2379,6 +2387,9 @@ plot_locus <- function(
   reads_pad <- reads_h_raw * 0.04
   row_h <- reads_h_raw * 0.92 / max(total_rows, 1)
   reads_h <- reads_h_raw
+  # Highest packed row index (0-based), for the block mirror in the reads
+  # panel; total_rows = last pack_base, i.e. rows + trailing 2-row gaps.
+  reads_row_top <- max(total_rows - 3L, 0L)
   GAP <- 0.06
 
   # Build y-offsets
@@ -2401,10 +2412,21 @@ plot_locus <- function(
   total_h <- current_y + 0.4
 
   y_reads_base <- y_offsets[2]
-  for (s in seq_len(n_samples)) {
+  # Vertical mirror of the read blocks: the packer stacks sample 1 at the
+  # BOTTOM of the reads panel (pack order), but the panel must READ top-down
+  # — HP1 above HP2 (the genome browser/its phased view), first input above the
+  # rest in general (gxh 26-9-30). Reversing the PACK would drop max_reads
+  # from the wrong end and break multi-mod lane offsets, so the packed
+  # geometry is flipped as a whole: each block's rows map to
+  # (n_rows_total - 1 - row) and the rows keep their relative packing.
+  # Sample 1's block then sits flush against the TOP frame edge.
+  reads_flip_pad <- reads_pad
+  reads_row_base <- reads_row_top
+  for (s in rev(seq_len(n_samples))) {
     rd <- all_data[[s]]$reads
     if (nrow(rd) > 0) {
-      all_data[[s]]$reads$yplot <- y_reads_base + reads_pad + rd$ypos * row_h
+      all_data[[s]]$reads$yplot <- y_reads_base + reads_flip_pad +
+        (reads_row_base - rd$ypos) * row_h
     }
     if (nrow(all_data[[s]]$meth) > 0) {
       all_data[[s]]$meth$yplot <- all_data[[s]]$reads$yplot[
@@ -2460,11 +2482,30 @@ plot_locus <- function(
   }
 
   # Phasediff rows sit on the SAME fraction scale as the smooth panel, so
-  # the difference curve reads against the window the curves above use.
+  # the difference curve reads against the window the curves above use —
+  # except the floor: the difference is >= 0, so the smooth band's floor
+  # (0) put the zero line ON the bottom frame and small diffs hugged it
+  # (gxh 26-9-30). phasediff_ylim lifts the floor by 0.01 (fixed window via
+  # c(-0.01, 0.5) is equally valid) so the baseline reads as a gridline in
+  # from the frame.
+  # diff_ymin/diff_ymax are that window; panel_phasediff()'s tick ladder is
+  # driven by the same pair so labels and curve share one scale.
+  diff_ymin <- y_lo
+  diff_ymax <- smooth_ymax
+  if (is.null(phasediff_ylim)) {
+    diff_ymin <- diff_ymin - 0.01
+  } else if (length(phasediff_ylim) >= 2L && all(is.finite(phasediff_ylim[1:2])) &&
+             phasediff_ylim[2] > phasediff_ylim[1]) {
+    diff_ymin <- phasediff_ylim[1]
+    diff_ymax <- phasediff_ylim[2]
+  } else {
+    warning("phasediff_ylim must be c(min, max) with min < max; ignoring.",
+            call. = FALSE)
+  }
   if (!is.null(diff_data) && nrow(diff_data) > 0) {
-    diff_data$meth_diff <- pmax(y_lo, pmin(smooth_ymax, diff_data$meth_diff))
+    diff_data$meth_diff <- pmax(diff_ymin, pmin(diff_ymax, diff_data$meth_diff))
     diff_data$yplot <- y_diff_base +
-      (diff_data$meth_diff - y_lo) / (smooth_ymax - y_lo) * phasediff_h
+      (diff_data$meth_diff - diff_ymin) / (diff_ymax - diff_ymin) * phasediff_h
   }
 
   y_rawstat_base <- y_offsets[4]
@@ -2482,7 +2523,13 @@ plot_locus <- function(
 
   y_coverage_base <- y_offsets[7]
 
-  sample_order <- seq_len(n_samples)
+  # Draw panels in REVERSE declaration order: the packed read blocks are
+  # mirrored below (first sample ends up on TOP), so this makes every
+  # per-sample overlay follow the same top-down reading — z-order (smooth /
+  # diff curves draw top-sample first), the right-edge opt-in label stack
+  # (which counts blocks bottom-up and has no access to geometry), and the
+  # label column all agree that sample 1 is the top sample (gxh 26-9-30).
+  sample_order <- rev(seq_len(n_samples))
 
   # Effective x-axis extent: use user-specified limits when zooming,
   # otherwise use the queried region bounds directly (no data-driven
@@ -2519,6 +2566,17 @@ plot_locus <- function(
     cov_ticks <- pretty(c(0, max(coverage_data$count, 1)), n = 5)
     ladder_pt <- max(ladder_pt, max(lab_pt(
       format(cov_ticks, big.mark = ",", scientific = FALSE, trim = TRUE), 2.2)))
+  }
+  # The phasediff band prints its own ladder next to its name (same shared
+  # gutter column), and its labels can be wider than the others' — a lifted
+  # floor prints "-0.01" where the LLR band prints "0.00". Measure the exact
+  # strings the panel will draw (same pretty + sprintf pipeline), or the name
+  # sat on top of the numbers (gxh 26-9-30).
+  if (show_phasediff && !is.null(diff_data) && nrow(diff_data) > 0) {
+    pd_cand <- unique(signif(c(diff_ymin, diff_ymax, 0,
+                               pretty(c(diff_ymin, diff_ymax), n = 5)), 10))
+    pd_cand <- pd_cand[pd_cand >= diff_ymin - 1e-9 & pd_cand <= diff_ymax + 1e-9]
+    ladder_pt <- max(ladder_pt, max(lab_pt(sprintf("%.2f", sort(pd_cand)), 2.2)))
   }
   name_half_pt <- panel_label_size * 2.8346 / 2   # rotated text, half height
   gutter <- c(
@@ -2691,6 +2749,9 @@ plot_locus <- function(
       x_col = x_col_agg,
       labels = labels, colors = colors,
       phased_linewidth = phased_linewidth,
+      # The ladder must read the window the curve is mapped onto, or the
+      # ticks and the curve disagree about where 0 sits.
+      ymin = diff_ymin, ymax = diff_ymax,
       track_labels = NULL)
     for (ly in dl) add_layer("phasediff", ly)
   }
@@ -3598,9 +3659,15 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
 #' --phasediff band): the pointwise difference of the two haplotypes'
 #' smoothed methylation curves, drawn with the pair's sample colour
 #' (overridden by \code{phase_colors} when given). Drawn below the smooth
-#' panel; the y window is the same fraction range the smooth panel uses.
+#' panel; the y window is the fraction range the caller maps the curve
+#' onto (the smooth panel's window, or a \code{phasediff_ylim} override).
 #
 #' @param diff_data data.frame with genomic_pos / meth_diff / sample.
+#' @param ymin,ymax The value range the curve's y window spans (the caller
+#'   maps meth_diff onto the band with exactly this window, so the tick
+#'   labels read the same scale the curve is drawn on). A negative \code{ymin}
+#'   (e.g. from \code{phasediff_ylim = c(-0.01, ...)} or its default gap)
+#'   prints as the band's floor tick.
 #' @inheritParams panel_mod_freq
 #' @keywords internal
 panel_phasediff <- function(diff_data, r_start, r_end, yb, yt, phasediff_h,
@@ -3609,6 +3676,7 @@ panel_phasediff <- function(diff_data, r_start, r_end, yb, yt, phasediff_h,
     x_col = "genomic_pos",
     labels = NULL, colors = NULL,
     phased_linewidth = 1, phasediff_alpha = 0.85,
+    ymin = 0, ymax = 1,
     gutter = NULL, track_labels = NULL, no_text = FALSE,
     panel_label_size = 3.5) {
   L <- list()
@@ -3621,16 +3689,70 @@ panel_phasediff <- function(diff_data, r_start, r_end, yb, yt, phasediff_h,
       fill = h$color, alpha = highlight_alpha)
   }
 
-  # The midline is the zero-difference level; faint guides at the panel
-  # quarter points read as the fraction scale without a numeric ladder.
+  # Numeric tick ladder (gxh 26-9-30: the panel had guides but no values,
+  # so the axis was unreadable). Driven by the caller's data window — the
+  # same (ymin, ymax) the diff values are mapped onto — not a fixed 0-1:
+  # a phasediff_ylim = c(-0.01, 0.5) window must print -0.01/0.50 at the
+  # frames, not ghost ticks at 0 and 1.
   fx1 <- frame_xlim[1] %||% r_start
   fx2 <- frame_xlim[2] %||% r_end
-  for (lv in c(0, 0.5, 1)) {
-    ly <- yb + lv * phasediff_h
+  pd_range <- max(ymax - ymin, 1e-9)
+  pd_ticks <- pretty(c(ymin, ymax), n = 5)
+  pd_ticks <- unique(signif(c(ymin, ymax, pd_ticks), 10))
+  pd_ticks <- sort(pd_ticks[pd_ticks >= ymin - 1e-9 & pd_ticks <= ymax + 1e-9])
+  # A lifted floor can print two labels one hundredth apart (the -0.01 floor
+  # tick under the 0 line's own 0.00), which no font size survives. Drop
+  # ladder labels closer than a text line IN DATA units (the endpoint ticks
+  # are the candidates to go: an interior gridline's number says the level
+  # better than a frame value), but keep every gridline.
+  if (length(pd_ticks) > 1L) {
+    min_gap <- diff(range(pd_ticks)) * 0.045
+    keep <- rep(TRUE, length(pd_ticks))
+    ord <- order(pmin(abs(pd_ticks - ymin), abs(pd_ticks - ymax)),
+                 decreasing = TRUE)  # interior ticks first
+    for (t in ord) {
+      nb <- keep[t]; i <- t - 1L
+      while (i >= 1L) { if (keep[i] && pd_ticks[t] - pd_ticks[i] < min_gap) nb <- FALSE; i <- i - 1L }
+      i <- t + 1L
+      while (i <= length(pd_ticks)) { if (keep[i] && pd_ticks[i] - pd_ticks[t] < min_gap) nb <- FALSE; i <- i + 1L }
+      keep[t] <- nb
+    }
+    pd_labels <- pd_ticks[keep]
+  } else pd_labels <- pd_ticks
+  for (ft in pd_ticks) {
+    ly <- yb + (ft - ymin) / pd_range * phasediff_h
+    ly <- pmin(yt, pmax(yb, ly))
+    # The zero-difference level keeps its darker draw (the raw-prob band
+    # darkens its 0 line the same way): with a phasediff_ylim window below
+    # zero it is the baseline just off the floor, the one gridline that
+    # means something.
+    is_zero <- abs(ft) < 1e-9
     L[[length(L) + 1]] <- ggplot2::annotate("segment",
       x = fx1, xend = fx2, y = ly, yend = ly,
-      color = if (lv == 0.5) "#BBBBBB" else "#EEEEEE",
-      linewidth = if (lv == 0.5) 0.3 else 0.15)
+      color = if (is_zero) "#BBBBBB" else "#EEEEEE",
+      linewidth = if (is_zero) 0.3 else 0.15)
+    # One gutter slot cannot hold both a numeric ladder and the composer's
+    # sample names, so the ticks + numbers yield to the names (their
+    # in-panel gridlines stay) — same rule as the smooth band.
+    if (is.null(track_labels)) {
+      L[[length(L) + 1]] <- ggplot2::annotate("segment",
+        x = locus_gutter_x(gutter[["tick"]], frame_xlim, r_start, r_end),
+            xend = locus_gutter_x(0, frame_xlim, r_start, r_end),
+        y = ly, yend = ly, color = "#666666", linewidth = 0.25)
+      # Edge labels are nudged half a text line into the band so they do not
+      # sit on the shared boundary line: this band's top label meets the
+      # frequency band's own 0.00 there, its bottom the coverage band's top
+      # label. Symmetric top and bottom, or the band reads lopsided
+      # (gxh 26-9-14).
+      label_y <- ly
+      if (ft <= ymin + 1e-9) label_y <- yb + 0.045
+      if (ft >= ymax - 1e-9) label_y <- yt - 0.045
+      if (!ft %in% pd_labels) next
+      L[[length(L) + 1]] <- ggplot2::annotate("text",
+        x = locus_gutter_x(gutter[["text"]], frame_xlim, r_start, r_end),
+        y = label_y,
+        label = sprintf("%.2f", ft), hjust = 1, size = 2.2, color = "#333333")
+    }
   }
 
   # One difference curve per HP pair (per sample). Colour: the pair's sample
@@ -3665,12 +3787,13 @@ panel_phasediff <- function(diff_data, r_start, r_end, yb, yt, phasediff_h,
     xmin = fx1, xmax = fx2, ymin = yb, ymax = yt,
     fill = NA, color = "#444444", linewidth = 0.3)
 
-  # Rotated panel name in the ladder gutter (fixed fraction axis carries no
-  # numeric ladder), yielding to a composer's shared label column like every
-  # other band.
+  # Rotated panel name in the LADDER gutter — this band now draws a numeric
+  # ladder, so the name must clear it (same slot the Coverage name uses; the
+  # narrow slot put the name on top of the tick numbers). Yields to a
+  # composer's shared label column like every other band.
   if (!no_text && is.null(track_labels)) {
     L[[length(L) + 1]] <- ggplot2::annotate("text",
-      x = locus_gutter_x(gutter[["name"]], frame_xlim, r_start, r_end),
+      x = locus_gutter_x(gutter[["name_ladder"]], frame_xlim, r_start, r_end),
       y = (yb + yt) / 2, label = "Phasediff", angle = 90,
       size = panel_label_size, color = "#333333", hjust = 0.5)
   }

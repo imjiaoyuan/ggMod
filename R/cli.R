@@ -919,6 +919,10 @@ locus_specs <- function() {
       "Line width of the phasediff difference curve",
       validate = c(0.1, 5), category = "Advanced"
     ),
+    flag_spec("--phasediff-ylim", "phasediff_ylim", "num_list", NULL,
+      "Phasediff panel y range c(min,max), e.g. -0.01,0.5 (default adds a 0.01 gap below 0)",
+      category = "Advanced"
+    ),
     flag_spec("--phasediff", "show_phasediff", "flag", FALSE,
       "Draw the HP1-vs-HP2 methylation difference panel (with --phased)",
       category = "Advanced"

@@ -164,6 +164,7 @@ browser-style gene track: `arrow_size` scales the strand chevrons overall
 | `--min-mod-frac` | num | — | Min modified fraction per read |
 | `--phase-labels` | str_list | — | HP label mapping (HP1=Name1,HP2=Name2) |
 | `--phasediff` | flag | off | Show phase difference curve |
+| `--phasediff-ylim` | num_list | — | Phasediff panel y range c(min,max), e.g. -0.01,0.5 (default adds a 0.01 gap below 0) |
 
 **Annotations**
 
