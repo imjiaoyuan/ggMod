@@ -11,6 +11,7 @@ plot_summary_composite(
   bin_width = 1e+05,
   sample_labels = NULL,
   sample_colors = NULL,
+  prob_binwidth = 0.02,
   theme = "classic",
   output_dir = NULL
 )
@@ -32,6 +33,9 @@ levels in every panel's legend/strips: a named vector maps by level
 \item{sample_colors}{Named colour vector for the `sample` levels (default:
 `palette_colors("Set1", n)`; matched against the RENAMED levels when
 `sample_labels` is given).}
+
+\item{prob_binwidth}{Probability bin width passed to the density panel
+(default: 0.02, see [plot_mod_density()]).}
 
 \item{theme}{Theme name passed to every panel: classic (default, framed),
 bw, minimal, gray, dark, light, void, nanopre, track, chrom}

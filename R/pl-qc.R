@@ -239,8 +239,16 @@ plot_mod_frequency <- function(mod_data, top_n = NULL,
 
 #' Plot modification probability distributions
 #'
+#' The y axis reads as the PERCENT OF CALLS inside each probability bin
+#' (`prob_binwidth` wide, default 0.02): every curve sums to 100% over
+#' [0, 1], so the share of a sample's sites in any probability range is the
+#' bars it covers — a tall bar at 0 means the sample's calls cluster at
+#' unmethylated probabilities, one at 1 the opposite. (A kernel density's
+#' height is per unit probability, not a proportion, and reads as absurd
+#' percentages on concentrated data — peaks in the thousands.)
+#'
 #' @param mod_data data.frame from read_mod_bam(); with several samples
-#'   (combine_mod_data()) each sample draws its own density, coloured by
+#'   (combine_mod_data()) each sample draws its own curve, coloured by
 #'   `sample_colors` (facet columns stay per-modification)
 #' @param separate If TRUE, use separate facets per modification type
 #' @param sample_labels Sample display names, replacing the `sample` factor
@@ -249,13 +257,15 @@ plot_mod_frequency <- function(mod_data, top_n = NULL,
 #' @param sample_colors Named colour vector for the `sample` levels (default:
 #'   `palette_colors("Set1", n)`; matched against the RENAMED levels when
 #'   `sample_labels` is given); single-sample data keeps the mod colours
+#' @param prob_binwidth Probability bin width for the percentage histogram
+#'   (default: 0.02, i.e. 50 bins over [0, 1])
 #' @param theme Theme name: classic (default, framed), bw, minimal, gray,
 #'   dark, light, void, nanopre, track, chrom
 #' @return A ggplot object
 #' @export
 plot_mod_density <- function(mod_data, separate = TRUE,
                              sample_labels = NULL, sample_colors = NULL,
-                             theme = "classic") {
+                             prob_binwidth = 0.02, theme = "classic") {
   df <- as.data.frame(mod_data)
   df <- qc_apply_sample_labels(df, sample_labels)
   df$mod_name <- factor(df$mod_name,
@@ -266,36 +276,47 @@ plot_mod_density <- function(mod_data, separate = TRUE,
   sample_cols <- qc_sample_colors(df, sample_colors)
   by_sample <- !is.null(sample_cols)
 
-  if (by_sample) {
-    p <- ggplot(df, aes(x = probability, colour = sample, fill = sample))
-  } else {
-    p <- ggplot(df, aes(x = probability, fill = mod_name, color = mod_name))
-  }
+  # percentage histogram: y = share of a curve's calls inside each bin,
+  # summing to 100 over [0, 1] (see roxygen for why not kernel density)
+  probs <- pmin(pmax(df$probability, 0), 1)
+  bins <- seq(0, 1, by = prob_binwidth)
+  centres <- head(bins, -1) + prob_binwidth / 2
+  df$prob_bin <- centres[pmin(floor(probs / prob_binwidth),
+                              length(centres) - 1L) + 1L]
 
-  if (separate) {
-    p <- p +
-      geom_density(alpha = 0.3, linewidth = 0.7, position = "identity") +
-      facet_wrap(~mod_name, scales = "free_y", ncol = 2)
-    if (by_sample) {
-      p <- p + ggplot2::scale_fill_manual(
-        values = sample_cols, name = "Sample"
-      ) + sample_scale_color(sample_cols)
-    } else {
-      p <- p +
-        scale_fill_manual(values = mod_colors, guide = "none") +
-        scale_color_manual(values = mod_colors, guide = "none")
-    }
+  grp <- if (by_sample) c("sample", "mod_name") else "mod_name"
+  agg <- aggregate(cbind(n = rep(1, nrow(df))), df[c(grp, "prob_bin")],
+                   FUN = length)
+  # zero-fill the bin grid so every curve is a full polygon (geom_area)
+  grid <- expand.grid(c(lapply(df[grp], function(x) sort(unique(x))),
+                        list(prob_bin = centres)))
+  agg <- merge(grid, agg, all.x = TRUE)
+  agg$n[is.na(agg$n)] <- 0
+  tot <- do.call(ave, c(list(agg$n), agg[grp], list(FUN = sum)))
+  agg$pct <- ifelse(tot > 0, 100 * agg$n / tot, 0)
+  agg <- agg[order(agg$prob_bin), ]
+
+  if (by_sample) {
+    p <- ggplot(agg, aes(x = prob_bin, y = pct,
+                         fill = sample, colour = sample))
   } else {
-    p <- p + geom_density(alpha = 0.3, linewidth = 0.7, position = "identity")
-    if (by_sample) {
-      p <- p + ggplot2::scale_fill_manual(
-        values = sample_cols, name = "Sample"
-      ) + sample_scale_color(sample_cols)
-    } else {
-      p <- p +
-        scale_fill_manual(values = mod_colors) +
-        scale_color_manual(values = mod_colors)
-    }
+    p <- ggplot(agg, aes(x = prob_bin, y = pct,
+                         fill = mod_name, colour = mod_name))
+  }
+  p <- p + geom_area(position = "identity", alpha = 0.3, linewidth = 0.7)
+  if (separate) p <- p + facet_wrap(~mod_name, scales = "free_y", ncol = 2)
+  if (by_sample) {
+    p <- p + ggplot2::scale_fill_manual(values = sample_cols,
+                                        name = "Sample") +
+      sample_scale_color(sample_cols)
+  } else if (separate) {
+    p <- p +
+      scale_fill_manual(values = mod_colors, guide = "none") +
+      scale_color_manual(values = mod_colors, guide = "none")
+  } else {
+    p <- p +
+      scale_fill_manual(values = mod_colors) +
+      scale_color_manual(values = mod_colors)
   }
 
   p <- p +
@@ -303,7 +324,7 @@ plot_mod_density <- function(mod_data, separate = TRUE,
       xintercept = 0.5, linetype = "dashed", color = "#9CA3AF",
       linewidth = 0.4
     ) +
-    labs(x = "Modification probability", y = "Density") +
+    labs(x = "Modification probability", y = "Percentage (%)") +
     qc_theme(theme) +
     coord_cartesian(xlim = c(0, 1)) +
     ggplot2::theme(legend.position = "bottom")
@@ -813,10 +834,12 @@ plot_mod_frequency.combine_mod_data <- function(mod_data, top_n = NULL,
 plot_mod_density.combine_mod_data <- function(mod_data, separate = TRUE,
                                               sample_labels = NULL,
                                               sample_colors = NULL,
+                                              prob_binwidth = 0.02,
                                               theme = "classic") {
   plot_mod_density.data.frame(mod_data, separate = separate,
                               sample_labels = sample_labels,
-                              sample_colors = sample_colors, theme = theme)
+                              sample_colors = sample_colors,
+                              prob_binwidth = prob_binwidth, theme = theme)
 }
 
 
@@ -833,6 +856,8 @@ plot_mod_density.combine_mod_data <- function(mod_data, separate = TRUE,
 #' @param palette Color palette name (default: `"Blues"`).
 #' @param show_values Display correlation values in tiles. Auto if `NULL`.
 #' @param reorder Reorder samples by hierarchical clustering.
+#' @param prob_binwidth Probability bin width for the percentage histogram
+#'   (default: 0.02, i.e. 50 bins over [0, 1])
 #' @param theme Theme name: classic (default, framed), bw, minimal, gray,
 #'   dark, light, void, nanopre, track, chrom
 #' @param width Plot width in inches. Auto if `NULL`.
@@ -1002,6 +1027,8 @@ arrange_plots <- function(plots, ncol = 2, nrow = NULL, design = NULL,
 #' @param type "composition" (Figure 1) or "genomic" (Figure 2).
 #' @param chrom Chromosome for genome_track (auto-detected if NULL).
 #' @param bin_width Bin width for landscape (default: 1e5).
+#' @param prob_binwidth Probability bin width passed to the density panel
+#'   (default: 0.02, see [plot_mod_density()]).
 #' @param sample_labels Sample display names, replacing the `sample` factor
 #'   levels in every panel's legend/strips: a named vector maps by level
 #'   (partial renames safe), an unnamed vector must cover every sample in order
@@ -1017,7 +1044,8 @@ plot_summary_composite <- function(
   mod_data,
   type = c("composition", "genomic"),
   chrom = NULL, bin_width = 1e5,
-  sample_labels = NULL, sample_colors = NULL, theme = "classic",
+  sample_labels = NULL, sample_colors = NULL, prob_binwidth = 0.02,
+  theme = "classic",
   output_dir = NULL
 ) {
   type <- match.arg(type)
@@ -1029,7 +1057,8 @@ plot_summary_composite <- function(
   if (type == "composition") {
     p1 <- plot_mod_composition(mod_data, sample_labels = sample_labels)
     p2 <- plot_mod_density(mod_data, sample_labels = sample_labels,
-                           sample_colors = sample_colors, theme = theme)
+                           sample_colors = sample_colors,
+                           prob_binwidth = prob_binwidth, theme = theme)
     p3 <- plot_cooccurrence(mod_data, sample_labels = sample_labels,
                             sample_colors = sample_colors, theme = theme)
     p4 <- plot_metagene(mod_data, sample_labels = sample_labels,

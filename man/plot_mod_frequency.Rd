@@ -29,6 +29,7 @@ plot_mod_density.combine_mod_data(
   separate = TRUE,
   sample_labels = NULL,
   sample_colors = NULL,
+  prob_binwidth = 0.02,
   theme = "classic"
 )
 }
