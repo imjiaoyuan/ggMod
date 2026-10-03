@@ -12,6 +12,7 @@ plot_genome_track(
   bin_width = 200,
   smooth_method = c("loess", "none"),
   smooth_span = 0.1,
+  sample_labels = NULL,
   sample_colors = NULL,
   theme = "classic"
 )
@@ -32,8 +33,13 @@ plot_genome_track(
 
 \item{smooth_span}{Span for loess smoothing (default: 0.1)}
 
+\item{sample_labels}{Sample display names, replacing the `sample` factor
+levels in the legend: a named vector maps by level (partial renames
+safe), an unnamed vector must cover every sample in order}
+
 \item{sample_colors}{Named colour vector for the `sample` levels (default:
-`palette_colors("Set1", n)`); single-sample data keeps the mod colours}
+`palette_colors("Set1", n)`; matched against the RENAMED levels when
+`sample_labels` is given); single-sample data keeps the mod colours}
 
 \item{theme}{Theme name: classic (default, framed), bw, minimal, gray,
 dark, light, void, nanopre, track, chrom}

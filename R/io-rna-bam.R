@@ -36,6 +36,8 @@ rna_mod_name <- function(code) {
 #' @param bam_path Path to the BAM file; a character vector of several paths
 #'   stacks them into one data.frame with a \code{sample} factor column, as
 #'   in read_mod_bam().
+#' @param sample_labels Sample display names, one per path, used when several
+#'   paths are stacked (NULL = path names or file basenames)
 #' @param gtf_file Optional GTF/GFF file for exon filtering.
 #' @param exon_filter If TRUE and \code{gtf_file} is provided, keep only
 #'   modifications that fall within annotated exons.
@@ -48,6 +50,7 @@ read_rna_bam <- function(bam_path, chroms = NULL, max_reads = NULL,
                          mods = NULL, keep_ambiguous = FALSE,
                          min_mapq = 0L,
                          duplex = c("all", "duplex", "simplex"),
+                         sample_labels = NULL,
                          gtf_file = NULL, exon_filter = TRUE,
                          verbose = TRUE) {
   # Vector dispatch — see read_mod_bam(); the stacked frame carries the same
@@ -58,6 +61,7 @@ read_rna_bam <- function(bam_path, chroms = NULL, max_reads = NULL,
       meth_thresh = meth_thresh, can_thresh = can_thresh,
       mods = mods, keep_ambiguous = keep_ambiguous,
       min_mapq = min_mapq, duplex = duplex,
+      sample_labels = sample_labels,
       gtf_file = gtf_file, exon_filter = exon_filter,
       verbose = verbose))
   }

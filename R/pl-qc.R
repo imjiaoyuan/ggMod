@@ -72,6 +72,35 @@ combine_mod_data <- function(..., samples = NULL) {
   combined
 }
 
+# QC sample display labels: rename the `sample` factor levels in place (the
+# legend/facet strips follow the levels), leaving the data untouched. NULL or
+# a length-0 vector keeps the existing levels; a named vector maps BY LEVEL
+# (qc_sample_colors convention) so partial renames are safe; an unnamed vector
+# must cover every level in display order.
+qc_apply_sample_labels <- function(df, sample_labels = NULL) {
+  if (!("sample" %in% names(df))) return(df)
+  lv <- levels(df$sample)
+  if (is.null(sample_labels) || length(sample_labels) == 0L) return(df)
+  if (!is.null(names(sample_labels))) {
+    hit <- intersect(names(sample_labels), lv)
+    if (length(hit)) {
+      lv[match(hit, lv)] <- sample_labels[hit]
+    }
+  } else {
+    if (length(sample_labels) != length(lv)) {
+      stop("sample_labels length (", length(sample_labels),
+           ") differs from the number of samples (", length(lv), ")")
+    }
+    lv <- as.character(sample_labels)
+  }
+  if (anyDuplicated(lv)) {
+    stop("sample_labels produce duplicate names: ",
+         paste(unique(lv[duplicated(lv)]), collapse = ", "))
+  }
+  levels(df$sample) <- lv
+  df
+}
+
 # Named sample-colour vector shared by the multi-sample QC plots, or NULL
 # when there is nothing to map (no `sample` column / a single sample — the
 # plot keeps its mod colours). Several samples map onto palette_colors() BY
@@ -142,6 +171,12 @@ sample_scale_color <- function(sample_cols) {
 #' @param mod_data data.frame from read_mod_bam(); with several samples
 #'   (combine_mod_data()) bars are dodged per sample, or stacked per sample
 #'   when `sample_position = "fill"`-style comparison is preferred
+#' @param sample_labels Sample display names, replacing the `sample` factor
+#'   levels in the legend/strips: a named vector maps by level (partial
+#'   renames safe), an unnamed vector must cover every sample in order
+#' @param sample_colors Named colour vector for the `sample` levels (default:
+#'   `palette_colors("Set1", n)`; matched against the RENAMED levels when
+#'   `sample_labels` is given); single-sample data ignores it
 #' @param top_n Number of top chromosomes to show
 #' @param sample When the data carries multiple samples (`sample` column):
 #'   `"dodge"` groups bars side by side, `"stack"` stacks them, `"facet"`
@@ -152,9 +187,11 @@ sample_scale_color <- function(sample_cols) {
 #' @export
 plot_mod_frequency <- function(mod_data, top_n = NULL,
                                sample = c("dodge", "stack", "facet", NULL),
+                               sample_labels = NULL, sample_colors = NULL,
                                theme = "classic") {
   sample <- match.arg(sample)
   df <- as.data.frame(mod_data)
+  df <- qc_apply_sample_labels(df, sample_labels)
 
   if (!is.null(top_n)) {
     chr_counts <- sort(table(df$chr), decreasing = TRUE)
@@ -171,7 +208,7 @@ plot_mod_frequency <- function(mod_data, top_n = NULL,
   has_sample <- "sample" %in% names(df) && length(unique(df$sample)) > 1
   if (!has_sample) sample <- NULL
   sample_levels <- sort(unique(as.character(df$sample)))
-  sample_cols <- qc_sample_colors(df)
+  sample_cols <- qc_sample_colors(df, sample_colors)
 
   if (identical(sample, "facet")) {
     p <- ggplot(df, aes(x = chr, fill = mod_name)) +
@@ -206,15 +243,21 @@ plot_mod_frequency <- function(mod_data, top_n = NULL,
 #'   (combine_mod_data()) each sample draws its own density, coloured by
 #'   `sample_colors` (facet columns stay per-modification)
 #' @param separate If TRUE, use separate facets per modification type
+#' @param sample_labels Sample display names, replacing the `sample` factor
+#'   levels in the legend/strips: a named vector maps by level (partial
+#'   renames safe), an unnamed vector must cover every sample in order
 #' @param sample_colors Named colour vector for the `sample` levels (default:
-#'   `palette_colors("Set1", n)`); single-sample data keeps the mod colours
+#'   `palette_colors("Set1", n)`; matched against the RENAMED levels when
+#'   `sample_labels` is given); single-sample data keeps the mod colours
 #' @param theme Theme name: classic (default, framed), bw, minimal, gray,
 #'   dark, light, void, nanopre, track, chrom
 #' @return A ggplot object
 #' @export
 plot_mod_density <- function(mod_data, separate = TRUE,
-                             sample_colors = NULL, theme = "classic") {
+                             sample_labels = NULL, sample_colors = NULL,
+                             theme = "classic") {
   df <- as.data.frame(mod_data)
+  df <- qc_apply_sample_labels(df, sample_labels)
   df$mod_name <- factor(df$mod_name,
     levels = intersect(names(MOD_COLORS), unique(df$mod_name))
   )
@@ -273,10 +316,14 @@ plot_mod_density <- function(mod_data, separate = TRUE,
 #'
 #' @param mod_data data.frame from read_mod_bam(); with several samples
 #'   (combine_mod_data() or a multi-path read) one donut per sample is faceted
+#' @param sample_labels Sample display names, replacing the `sample` factor
+#'   levels in the facet strips: a named vector maps by level (partial renames
+#'   safe), an unnamed vector must cover every sample in order
 #' @return A ggplot object
 #' @export
-plot_mod_composition <- function(mod_data) {
+plot_mod_composition <- function(mod_data, sample_labels = NULL) {
   df <- as.data.frame(mod_data)
+  df <- qc_apply_sample_labels(df, sample_labels)
 
   by_sample <- "sample" %in% names(df) && length(unique(df$sample)) > 1
   if (by_sample) {
@@ -370,15 +417,21 @@ plot_mod_composition <- function(mod_data) {
 #'   (combine_mod_data()) each sample draws its own line per panel
 #' @param bin_width Bin width for position aggregation (default: 100kb)
 #' @param chroms Chromosomes to include (NULL = all)
+#' @param sample_labels Sample display names, replacing the `sample` factor
+#'   levels in the legend: a named vector maps by level (partial renames
+#'   safe), an unnamed vector must cover every sample in order
 #' @param sample_colors Named colour vector for the `sample` levels (default:
-#'   `palette_colors("Set1", n)`); single-sample data keeps the mod colours
+#'   `palette_colors("Set1", n)`; matched against the RENAMED levels when
+#'   `sample_labels` is given); single-sample data keeps the mod colours
 #' @param theme Theme name: classic (default, framed), bw, minimal, gray,
 #'   dark, light, void, nanopre, track, chrom
 #' @return A ggplot object
 #' @export
 plot_mod_landscape <- function(mod_data, bin_width = 1e5, chroms = NULL,
-                               sample_colors = NULL, theme = "classic") {
+                               sample_labels = NULL, sample_colors = NULL,
+                               theme = "classic") {
   df <- as.data.frame(mod_data)
+  df <- qc_apply_sample_labels(df, sample_labels)
 
   if (!is.null(chroms)) {
     df <- df[df$chr %in% chroms, ]
@@ -459,19 +512,24 @@ plot_mod_landscape <- function(mod_data, bin_width = 1e5, chroms = NULL,
 #' @param bin_width Bin width for aggregation (default: 200bp)
 #' @param smooth_method Smoothing method: "loess" or "none"
 #' @param smooth_span Span for loess smoothing (default: 0.1)
+#' @param sample_labels Sample display names, replacing the `sample` factor
+#'   levels in the legend: a named vector maps by level (partial renames
+#'   safe), an unnamed vector must cover every sample in order
 #' @param sample_colors Named colour vector for the `sample` levels (default:
-#'   `palette_colors("Set1", n)`); single-sample data keeps the mod colours
+#'   `palette_colors("Set1", n)`; matched against the RENAMED levels when
+#'   `sample_labels` is given); single-sample data keeps the mod colours
 #' @param theme Theme name: classic (default, framed), bw, minimal, gray,
 #'   dark, light, void, nanopre, track, chrom
 #' @return A ggplot object
 #' @export
 plot_genome_track <- function(mod_data, chrom, start = NULL, end = NULL,
                               bin_width = 200, smooth_method = c("loess", "none"),
-                              smooth_span = 0.1, sample_colors = NULL,
-                              theme = "classic") {
+                              smooth_span = 0.1, sample_labels = NULL,
+                              sample_colors = NULL, theme = "classic") {
   smooth_method <- match.arg(smooth_method)
 
-  df <- mod_data[mod_data$chr == chrom, ]
+  df <- as.data.frame(mod_data)
+  df <- qc_apply_sample_labels(df, sample_labels)
   if (nrow(df) == 0) stop("No data for chromosome: ", chrom)
 
   if (is.null(start) || is.na(start)) start <- min(df$pos, na.rm = TRUE)
@@ -563,15 +621,20 @@ plot_genome_track <- function(mod_data, chrom, start = NULL, end = NULL,
 #'
 #' @param mod_data data.frame from read_mod_bam()
 #' @param n_bins Number of relative position bins
+#' @param sample_labels Sample display names, replacing the `sample` factor
+#'   levels in the legend: a named vector maps by level (partial renames
+#'   safe), an unnamed vector must cover every sample in order
 #' @param sample_colors Named colour vector for the `sample` levels
-#'   (combine_mod_data() input); single-sample data ignores it
+#'   (combine_mod_data() input; matched against the RENAMED levels when
+#'   `sample_labels` is given); single-sample data ignores it
 #' @param theme Theme name: classic (default, framed), bw, minimal, gray,
 #'   dark, light, void, nanopre, track, chrom
 #' @return A ggplot object
 #' @export
-plot_metagene <- function(mod_data, n_bins = 50, sample_colors = NULL,
-                          theme = "classic") {
+plot_metagene <- function(mod_data, n_bins = 50, sample_labels = NULL,
+                          sample_colors = NULL, theme = "classic") {
   df <- as.data.frame(mod_data)
+  df <- qc_apply_sample_labels(df, sample_labels)
   df$mod_name <- factor(df$mod_name,
     levels = intersect(names(MOD_COLORS), unique(df$mod_name))
   )
@@ -644,15 +707,20 @@ plot_metagene <- function(mod_data, n_bins = 50, sample_colors = NULL,
 #' Plot modification co-occurrence per read
 #'
 #' @param mod_data data.frame from read_mod_bam()
+#' @param sample_labels Sample display names, replacing the `sample` factor
+#'   levels in the legend: a named vector maps by level (partial renames
+#'   safe), an unnamed vector must cover every sample in order
 #' @param sample_colors Named colour vector for the `sample` levels
-#'   (combine_mod_data() input); single-sample data ignores it
+#'   (combine_mod_data() input; matched against the RENAMED levels when
+#'   `sample_labels` is given); single-sample data ignores it
 #' @param theme Theme name: classic (default, framed), bw, minimal, gray,
 #'   dark, light, void, nanopre, track, chrom
 #' @return A ggplot object
 #' @export
-plot_cooccurrence <- function(mod_data, sample_colors = NULL,
-                              theme = "classic") {
+plot_cooccurrence <- function(mod_data, sample_labels = NULL,
+                              sample_colors = NULL, theme = "classic") {
   df <- as.data.frame(mod_data)
+  df <- qc_apply_sample_labels(df, sample_labels)
 
   by_sample <- "sample" %in% names(df) && length(unique(df$sample)) > 1
   if (by_sample) {
@@ -731,18 +799,23 @@ plot_cooccurrence <- function(mod_data, sample_colors = NULL,
 plot_mod_frequency.combine_mod_data <- function(mod_data, top_n = NULL,
                                                 sample = c("dodge", "stack",
                                                            "facet", NULL),
+                                                sample_labels = NULL,
+                                                sample_colors = NULL,
                                                 theme = "classic") {
   plot_mod_frequency.data.frame(mod_data, top_n = top_n, sample = sample,
-                                theme = theme)
+                                sample_labels = sample_labels,
+                                sample_colors = sample_colors, theme = theme)
 }
 
 #' @rdname plot_mod_frequency
 #' @export
 #' @keywords internal
 plot_mod_density.combine_mod_data <- function(mod_data, separate = TRUE,
+                                              sample_labels = NULL,
                                               sample_colors = NULL,
                                               theme = "classic") {
   plot_mod_density.data.frame(mod_data, separate = separate,
+                              sample_labels = sample_labels,
                               sample_colors = sample_colors, theme = theme)
 }
 
@@ -929,8 +1002,12 @@ arrange_plots <- function(plots, ncol = 2, nrow = NULL, design = NULL,
 #' @param type "composition" (Figure 1) or "genomic" (Figure 2).
 #' @param chrom Chromosome for genome_track (auto-detected if NULL).
 #' @param bin_width Bin width for landscape (default: 1e5).
+#' @param sample_labels Sample display names, replacing the `sample` factor
+#'   levels in every panel's legend/strips: a named vector maps by level
+#'   (partial renames safe), an unnamed vector must cover every sample in order
 #' @param sample_colors Named colour vector for the `sample` levels (default:
-#'   `palette_colors("Set1", n)`).
+#'   `palette_colors("Set1", n)`; matched against the RENAMED levels when
+#'   `sample_labels` is given).
 #' @param theme Theme name passed to every panel: classic (default, framed),
 #'   bw, minimal, gray, dark, light, void, nanopre, track, chrom
 #' @param output_dir Output directory for PDFs. If NULL, returns grob without saving.
@@ -940,7 +1017,7 @@ plot_summary_composite <- function(
   mod_data,
   type = c("composition", "genomic"),
   chrom = NULL, bin_width = 1e5,
-  sample_colors = NULL, theme = "classic",
+  sample_labels = NULL, sample_colors = NULL, theme = "classic",
   output_dir = NULL
 ) {
   type <- match.arg(type)
@@ -950,13 +1027,13 @@ plot_summary_composite <- function(
   }
 
   if (type == "composition") {
-    p1 <- plot_mod_composition(mod_data)
-    p2 <- plot_mod_density(mod_data, sample_colors = sample_colors,
-                           theme = theme)
-    p3 <- plot_cooccurrence(mod_data, sample_colors = sample_colors,
-                            theme = theme)
-    p4 <- plot_metagene(mod_data, sample_colors = sample_colors,
-                        theme = theme)
+    p1 <- plot_mod_composition(mod_data, sample_labels = sample_labels)
+    p2 <- plot_mod_density(mod_data, sample_labels = sample_labels,
+                           sample_colors = sample_colors, theme = theme)
+    p3 <- plot_cooccurrence(mod_data, sample_labels = sample_labels,
+                            sample_colors = sample_colors, theme = theme)
+    p4 <- plot_metagene(mod_data, sample_labels = sample_labels,
+                        sample_colors = sample_colors, theme = theme)
     grob <- arrange_plots(list(p1, p2, p3, p4),
       design = c("AB", "CD")
     )
@@ -985,11 +1062,14 @@ plot_summary_composite <- function(
     p1 <- plot_genome_track(mod_data,
       chrom = chrom,
       start = reg_start, end = reg_end,
-      sample_colors = sample_colors, theme = theme
+      sample_labels = sample_labels, sample_colors = sample_colors,
+      theme = theme
     )
     p2 <- plot_mod_landscape(mod_data, bin_width = bin_width,
+                             sample_labels = sample_labels,
                              sample_colors = sample_colors, theme = theme)
-    p3 <- plot_mod_frequency(mod_data, theme = theme)
+    p3 <- plot_mod_frequency(mod_data, sample_labels = sample_labels,
+                             sample_colors = sample_colors, theme = theme)
 
     grob <- arrange_plots(list(p1, p2, p3),
       design = c("AC", "BB")

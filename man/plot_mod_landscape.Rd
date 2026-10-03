@@ -8,6 +8,7 @@ plot_mod_landscape(
   mod_data,
   bin_width = 1e+05,
   chroms = NULL,
+  sample_labels = NULL,
   sample_colors = NULL,
   theme = "classic"
 )
@@ -20,8 +21,13 @@ plot_mod_landscape(
 
 \item{chroms}{Chromosomes to include (NULL = all)}
 
+\item{sample_labels}{Sample display names, replacing the `sample` factor
+levels in the legend: a named vector maps by level (partial renames
+safe), an unnamed vector must cover every sample in order}
+
 \item{sample_colors}{Named colour vector for the `sample` levels (default:
-`palette_colors("Set1", n)`); single-sample data keeps the mod colours}
+`palette_colors("Set1", n)`; matched against the RENAMED levels when
+`sample_labels` is given); single-sample data keeps the mod colours}
 
 \item{theme}{Theme name: classic (default, framed), bw, minimal, gray,
 dark, light, void, nanopre, track, chrom}

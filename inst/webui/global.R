@@ -1459,23 +1459,67 @@ run_qc <- function(s) {
                 elapsed_ms = now_ms() - t0))
   }
   # multi-sample QC: every BAM parsed separately and stacked with a `sample`
-  # column via combine_mod_data(); a single BAM skips the combine step
+  # column via combine_mod_data(); a single BAM skips the combine step.
+  # qc_labels (comma-separated) renames the samples in the reader stack (or the
+  # plot-level sample_labels when combined); qc_colors (comma-separated,
+  # optionally name = value) overrides the Set1 sample palette.
   qc_bams <- split_csv(s$qc_bam)
-  qc_labels <- .qc_sample_labels(qc_bams)
-  chunk <- capture_msgs({
-    mods <- lapply(qc_bams, function(b) {
-      if (isTRUE(s$rna_mode)) {
-        ggMod::read_rna_bam(b, max_reads = s$max_reads, verbose = FALSE)
-      } else {
-        ggMod::read_mod_bam(b, max_reads = s$max_reads, verbose = FALSE)
+  qc_labels <- if (nzchar(s$qc_labels %||% "")) split_csv(s$qc_labels) else
+    .qc_sample_labels(qc_bams)
+  qc_colors <- split_csv(s$qc_colors %||% "")
+  if (length(qc_colors) && length(qc_labels) &&
+      length(qc_colors) != length(qc_labels) &&
+      !any(grepl("=", qc_colors))) {
+    return(list(status = "ERROR",
+                msg = paste0("qc_colors: ", length(qc_colors), " colour(s) for ",
+                             length(qc_labels), " sample(s) — give one per sample, ",
+                             "or named 'sample = colour' pairs"),
+                result = NULL, elapsed_ms = now_ms() - t0))
+  }
+  qc_sc <- NULL
+  if (length(qc_colors)) {
+    qc_sc <- qc_sample_palette(qc_labels)
+    if (any(grepl("=", qc_colors))) {
+      kv <- sub("^\\s*(.*?)\\s*=.*$", "\\1", qc_colors)
+      val <- sub("^.*=\\s*", "", qc_colors)
+      missing <- setdiff(kv, qc_labels)
+      if (length(missing)) {
+        return(list(status = "ERROR",
+                    msg = paste0("qc_colors names unknown sample(s): ",
+                                 paste(missing, collapse = ", "),
+                                 " — known: ", paste(qc_labels, collapse = ", ")),
+                    result = NULL, elapsed_ms = now_ms() - t0))
       }
-    })
-    names(mods) <- qc_labels
-    md <- if (length(mods) == 1L) mods[[1]] else ggMod::combine_mod_data(mods)
+      qc_sc[kv] <- val
+    } else {
+      qc_sc <- qc_sample_palette(qc_colors)
+    }
+  } else if (length(qc_bams) > 1L) {
+    qc_sc <- qc_sample_palette(qc_labels)
+  }
+  chunk <- capture_msgs({
+    if (length(qc_bams) > 1L) {
+      mods <- lapply(qc_bams, function(b) {
+        if (isTRUE(s$rna_mode)) {
+          ggMod::read_rna_bam(b, max_reads = s$max_reads, verbose = FALSE)
+        } else {
+          ggMod::read_mod_bam(b, max_reads = s$max_reads, verbose = FALSE)
+        }
+      })
+      names(mods) <- qc_labels
+      md <- ggMod::combine_mod_data(mods)
+    } else {
+      md <- if (isTRUE(s$rna_mode)) {
+        ggMod::read_rna_bam(qc_bams[1], max_reads = s$max_reads,
+                            verbose = FALSE)
+      } else {
+        ggMod::read_mod_bam(qc_bams[1], max_reads = s$max_reads,
+                            verbose = FALSE)
+      }
+    }
     if (is.null(md) || nrow(md) == 0) {
       stop("No modification data found in BAM file")
     }
-    qc_sc <- qc_sample_palette(qc_labels)
     plot <- switch(s$qc_plot,
       "composition" = ggMod::plot_summary_composite(md, type = "composition",
                        sample_colors = qc_sc),
@@ -1760,7 +1804,8 @@ qc_sample_palette <- function(labels) {
 
 # Compact sample names from QC BAM paths (mirrors ggMod:::.compact_sample_labels:
 # Mouse_NC_dorado_..._sort.bam -> Mouse_NC). Falls back to the full basenames
-# when the trim would merge distinct samples.
+# when the trim would merge distinct samples. A user-supplied comma-separated
+# list (s$qc_labels) overrides it entirely.
 .qc_sample_labels <- function(paths) {
   paths <- paths[!is.na(paths) & nzchar(paths)]
   if (length(paths) == 0) return(character(0))
@@ -1785,7 +1830,9 @@ qc_sample_palette <- function(labels) {
 
 build_qc_code <- function(s) {
   bams <- split_csv(s$qc_bam)
-  labels <- .qc_sample_labels(bams)
+  labels <- if (nzchar(s$qc_labels %||% "")) split_csv(s$qc_labels) else
+    .qc_sample_labels(bams)
+  colors <- split_csv(s$qc_colors %||% "")
   rna <- isTRUE(s$rna_mode)
   reader <- if (rna) "read_rna_bam" else "read_mod_bam"
   head <- c(
@@ -1799,29 +1846,41 @@ build_qc_code <- function(s) {
            "(b, max_reads = ", s$max_reads, "))")
   )
   multi <- length(bams) > 1L
-  sc_expr <- if (multi)
-    paste0("sample_colors = qc_sample_palette(names(bams))") else ""
+  # named colours only: an unnamed palette would match positionally and
+  # scramble when the sample order changes (same trap as the library's
+  # qc_sample_colors()); named pairs survive reorderings and partial overrides
+  sc_pairs <- if (length(colors) && any(grepl("=", colors))) {
+    kv <- trimws(sub("\\s*=.*$", "", colors))
+    val <- trimws(sub("^.*=", "", colors))
+    paste0("c(", paste(paste0("\"", kv, "\" = \"", val, "\""), collapse = ", "), ")")
+  } else if (length(colors)) {
+    paste0("qc_sample_palette(c(",
+           paste(paste0("\"", colors, "\""), collapse = ", "), "))")
+  } else character(0)
+  sc_expr <- if (length(sc_pairs))
+    paste0("sample_colors = ", sc_pairs) else
+    if (multi) "sample_colors = qc_sample_palette(names(bams))" else ""
   plot_call <- switch(s$qc_plot,
     "composition" = paste0("ggMod::plot_summary_composite(md, type = \"composition\"",
-                           if (multi) paste0(", ", sc_expr) else ", ", ")"),
+                           if (nzchar(sc_expr)) paste0(", ", sc_expr) else ", ", ")"),
     "genomic"     = paste0("ggMod::plot_summary_composite(md, type = \"genomic\"",
                            if (nzchar(s$qc_chrom %||% ""))
                              paste0(", chrom = ", qq(s$qc_chrom)) else "",
                            ", bin_width = ", s$bin_width,
-                           if (multi) paste0(", ", sc_expr) else "",
+                           if (nzchar(sc_expr)) paste0(", ", sc_expr) else "",
                            ")"),
     "frequency"   = paste0("ggMod::plot_mod_frequency(md, sample = \"facet\")"),
     "density"     = paste0("ggMod::plot_mod_density(md",
-                           if (multi) paste0(", ", sc_expr) else "", ")"),
+                           if (nzchar(sc_expr)) paste0(", ", sc_expr) else "", ")"),
     "landscape"   = paste0("ggMod::plot_mod_landscape(md, bin_width = ",
-                           s$bin_width, if (multi) paste0(", ", sc_expr) else "", ")"),
+                           s$bin_width, if (nzchar(sc_expr)) paste0(", ", sc_expr) else "", ")"),
     "metagene"    = paste0("ggMod::plot_metagene(md",
-                           if (multi) paste0(", ", sc_expr) else "", ")"),
+                           if (nzchar(sc_expr)) paste0(", ", sc_expr) else "", ")"),
     stop("Unknown QC plot type")
   )
   combine <- if (multi) "md <- ggMod::combine_mod_data(mods)\n" else
     "md <- mods[[1]]\n"
-  pal <- if (multi)
+  pal <- if (multi || length(colors))
     c("",
       "qc_sample_palette <- function(labels) {",
       "  cols <- c(\"#E41A1C\", \"#377EB8\", \"#4DAF4A\", \"#984EA3\", \"#FF7F00\",",
@@ -1994,7 +2053,8 @@ default_state <- function() {
     ),
     qc = list(
       qc_bam = "", max_reads = 20000L, qc_plot = "genomic",
-      qc_chrom = "", bin_width = 1e5, rna_mode = FALSE
+      qc_chrom = "", bin_width = 1e5, rna_mode = FALSE,
+      qc_labels = "", qc_colors = ""
     ),
     circos = list(
       cir_bw_files = "", cir_labels = "", cir_colors = "",

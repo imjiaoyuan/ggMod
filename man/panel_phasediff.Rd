@@ -7,7 +7,8 @@ One curve per HP-paired virtual-sample group (its
 --phasediff band): the pointwise difference of the two haplotypes'
 smoothed methylation curves, drawn with the pair's sample colour
 (overridden by \code{phase_colors} when given). Drawn below the smooth
-panel; the y window is the same fraction range the smooth panel uses.}
+panel; the y window is the fraction range the caller maps the curve
+onto (the smooth panel's window, or a \code{phasediff_ylim} override).}
 \usage{
 panel_phasediff(
   diff_data,
@@ -24,6 +25,8 @@ panel_phasediff(
   colors = NULL,
   phased_linewidth = 1,
   phasediff_alpha = 0.85,
+  ymin = 0,
+  ymax = 1,
   gutter = NULL,
   track_labels = NULL,
   no_text = FALSE,
@@ -41,6 +44,12 @@ panel_phasediff(
 
 \item{x_col}{Column holding the drawn x positions (`"x_mod"` when the panel
 sits below the mod-link fan, i.e. in mod space); `"genomic_pos"` default.}
+
+\item{ymin, ymax}{The value range the curve's y window spans (the caller
+maps meth_diff onto the band with exactly this window, so the tick
+labels read the same scale the curve is drawn on). A negative \code{ymin}
+(e.g. from \code{phasediff_ylim = c(-0.01, ...)} or its default gap)
+prints as the band's floor tick.}
 }
 \description{
 Panel: phasediff - HP1 vs HP2 methylation difference curve
@@ -48,6 +57,7 @@ One curve per HP-paired virtual-sample group (its
 --phasediff band): the pointwise difference of the two haplotypes'
 smoothed methylation curves, drawn with the pair's sample colour
 (overridden by \code{phase_colors} when given). Drawn below the smooth
-panel; the y window is the same fraction range the smooth panel uses.
+panel; the y window is the fraction range the caller maps the curve
+onto (the smooth panel's window, or a \code{phasediff_ylim} override).
 }
 \keyword{internal}

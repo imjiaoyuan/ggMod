@@ -112,6 +112,8 @@ parse_ct_bam_chunk <- function(chunk, meth_thresh = 0.8, can_thresh = 0.8,
 #' @param keep_ambiguous If TRUE, also keep ambiguous calls (default: FALSE).
 #' @param min_mapq Minimum mapping quality; reads below this are dropped at
 #'   parse time (default 0 = keep all).
+#' @param sample_labels Sample display names, one per path, used when several
+#'   paths are stacked (NULL = path names or file basenames).
 #' @param verbose Print progress information.
 #' @return A data.frame with columns: read_id, chr, pos, strand (the called
 #'   cytosine's strand), mod_code, mod_name, probability, read_pos, call.
@@ -120,6 +122,7 @@ read_ct_bam <- function(bam_path, chroms = NULL, max_reads = NULL,
                          meth_thresh = 0.8, can_thresh = 0.8,
                          min_qual = 0, keep_ambiguous = FALSE,
                          min_mapq = 0L,
+                         sample_labels = NULL,
                          verbose = TRUE) {
   # Vector dispatch — see read_mod_bam(); the stacked frame carries the same
   # `sample` column the QC family splits on
@@ -128,7 +131,8 @@ read_ct_bam <- function(bam_path, chroms = NULL, max_reads = NULL,
       chroms = chroms, max_reads = max_reads,
       meth_thresh = meth_thresh, can_thresh = can_thresh,
       min_qual = min_qual, keep_ambiguous = keep_ambiguous,
-      min_mapq = min_mapq, verbose = verbose))
+      min_mapq = min_mapq, sample_labels = sample_labels,
+      verbose = verbose))
   }
   bam_path <- as.character(bam_path)
   if (is.na(bam_path) || !file.exists(bam_path)) {

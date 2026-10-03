@@ -178,15 +178,21 @@ duplex_keep <- function(chunk, mode = c("all", "duplex", "simplex")) {
 #' \code{sample} factor column — the same convention combine_mod_data()
 #' established, so every multi-sample QC plot splits on it unchanged.
 #' Sample names come from the paths' names, falling back to the file
-#' basename (sans extension), de-duplicated via make.unique().
+#' basename (sans extension), de-duplicated via make.unique(). An explicit
+#' \code{sample_labels} vector overrides the name resolution entirely (named
+#' paths still win per-slot: naming a path is the most local statement).
 #'
 #' @param bam_paths Character vector of BAM paths (length >= 2)
 #' @param reader Single-file reader function, e.g. read_mod_bam
 #' @param ... Forwarded to \code{reader} on every file
+#' @param sample_labels Optional character vector of sample display names, one
+#'   per path (recycled by make.unique() on collision); overrides the basename
+#'   fallback for the slots it covers
 #' @param verbose Print per-file progress
 #' @return One data.frame carrying a \code{sample} factor column
 #' @keywords internal
-read_bams_stacked <- function(bam_paths, reader, ..., verbose = TRUE) {
+read_bams_stacked <- function(bam_paths, reader, ...,
+                              sample_labels = NULL, verbose = TRUE) {
   if (length(bam_paths) == 0L) stop("no BAM files given")
   nm <- names(bam_paths)
   # as.character() strips names — capture them first
@@ -194,6 +200,19 @@ read_bams_stacked <- function(bam_paths, reader, ..., verbose = TRUE) {
 
   if (is.null(nm)) nm <- rep("", length(bam_paths))
   blank <- !nzchar(nm)
+  # explicit sample_labels only fill the slots the named-vector pass left
+  # blank — a per-path name is the most local statement and wins
+  if (!is.null(sample_labels)) {
+    if (anyNA(sample_labels)) stop("sample_labels contains NA")
+    sample_labels <- as.character(sample_labels)
+    if (length(sample_labels) != length(bam_paths)) {
+      stop("sample_labels length (", length(sample_labels),
+           ") differs from the number of BAM files (", length(bam_paths), ")")
+    }
+    fill <- blank & nzchar(sample_labels)
+    nm[fill] <- sample_labels[fill]
+    blank <- !nzchar(nm)
+  }
   if (any(blank)) {
     nm[blank] <- tools::file_path_sans_ext(basename(bam_paths[blank]))
   }

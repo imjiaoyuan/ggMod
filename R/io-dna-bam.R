@@ -14,6 +14,8 @@
 #' @param chroms Chromosomes to include (NULL = all)
 #' @param max_reads Maximum number of reads to process (NULL = all)
 #' @param ct_bam If TRUE, parse as C/T substitution data (no MM/ML tags needed)
+#' @param sample_labels Sample display names, one per path, used when several
+#'   paths are stacked (NULL = path names or file basenames)
 #' @param mods Optional character vector of modification types to keep (NULL = all)
 #' @param meth_thresh Modified base probability threshold (default: 0.8).
 #' @param can_thresh Canonical base probability threshold (default: 0.8).
@@ -34,6 +36,7 @@ read_mod_bam <- function(bam_path, chroms = NULL, max_reads = NULL,
                          ct_bam = FALSE, mods = NULL,
                          keep_ambiguous = FALSE, min_mapq = 0L,
                          duplex = c("all", "duplex", "simplex"),
+                         sample_labels = NULL,
                          verbose = TRUE) {
   # Vector dispatch: several BAM paths stack into one data.frame with a
   # `sample` factor column (the combine_mod_data() convention the QC family
@@ -44,7 +47,7 @@ read_mod_bam <- function(bam_path, chroms = NULL, max_reads = NULL,
       meth_thresh = meth_thresh, can_thresh = can_thresh,
       ct_bam = ct_bam, mods = mods,
       keep_ambiguous = keep_ambiguous, min_mapq = min_mapq,
-      duplex = duplex, verbose = verbose))
+      duplex = duplex, sample_labels = sample_labels, verbose = verbose))
   }
   bam_path <- as.character(bam_path)
   if (is.na(bam_path) || !file.exists(bam_path)) {

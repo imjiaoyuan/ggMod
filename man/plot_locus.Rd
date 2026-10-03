@@ -142,6 +142,7 @@ plot_locus(
   phased = FALSE,
   phase_colors = NULL,
   phased_linewidth = 1,
+  phasediff_ylim = NULL,
   ignore_ps = FALSE,
   show_phasediff = FALSE,
   phase_labels = NULL,
@@ -675,6 +676,14 @@ read backbones, smooth/coverage curves and the phasediff panel.}
 
 \item{phased_linewidth}{Line width of the phasediff (HP1 − HP2
 difference) curve; default matches `smooth_linewidth`.}
+
+\item{phasediff_ylim}{Phasediff panel y-axis range as `c(min, max)` (like
+`meth_ylim`). `NULL` (default) follows the smooth panel's window but
+drops its floor by 0.01 — the difference curve is ≥ 0, and the zero
+line sitting ON the panel's bottom frame read as "the curve hugs the
+bottom" (gxh 26-9-30); the gap separates the baseline from the frame.
+Pass `c(-0.01, 0.5)` for a fixed window: small differences stay low in
+the panel instead of being stretched to the ceiling.}
 
 \item{ignore_ps}{Ignore PS tag when scanning haplotypes; read HP only.}
 

@@ -4,15 +4,26 @@
 \alias{plot_metagene}
 \title{Plot global modification profile along reads}
 \usage{
-plot_metagene(mod_data, n_bins = 50, sample_colors = NULL, theme = "classic")
+plot_metagene(
+  mod_data,
+  n_bins = 50,
+  sample_labels = NULL,
+  sample_colors = NULL,
+  theme = "classic"
+)
 }
 \arguments{
 \item{mod_data}{data.frame from read_mod_bam()}
 
 \item{n_bins}{Number of relative position bins}
 
+\item{sample_labels}{Sample display names, replacing the `sample` factor
+levels in the legend: a named vector maps by level (partial renames
+safe), an unnamed vector must cover every sample in order}
+
 \item{sample_colors}{Named colour vector for the `sample` levels
-(combine_mod_data() input); single-sample data ignores it}
+(combine_mod_data() input; matched against the RENAMED levels when
+`sample_labels` is given); single-sample data ignores it}
 
 \item{theme}{Theme name: classic (default, framed), bw, minimal, gray,
 dark, light, void, nanopre, track, chrom}

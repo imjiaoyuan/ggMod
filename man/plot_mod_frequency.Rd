@@ -10,6 +10,8 @@ plot_mod_frequency(
   mod_data,
   top_n = NULL,
   sample = c("dodge", "stack", "facet", NULL),
+  sample_labels = NULL,
+  sample_colors = NULL,
   theme = "classic"
 )
 
@@ -17,12 +19,15 @@ plot_mod_frequency.combine_mod_data(
   mod_data,
   top_n = NULL,
   sample = c("dodge", "stack", "facet", NULL),
+  sample_labels = NULL,
+  sample_colors = NULL,
   theme = "classic"
 )
 
 plot_mod_density.combine_mod_data(
   mod_data,
   separate = TRUE,
+  sample_labels = NULL,
   sample_colors = NULL,
   theme = "classic"
 )
@@ -37,6 +42,14 @@ when `sample_position = "fill"`-style comparison is preferred}
 \item{sample}{When the data carries multiple samples (`sample` column):
 `"dodge"` groups bars side by side, `"stack"` stacks them, `"facet"`
 facets one panel per sample, `NULL` (single-sample data) ignores it}
+
+\item{sample_labels}{Sample display names, replacing the `sample` factor
+levels in the legend/strips: a named vector maps by level (partial
+renames safe), an unnamed vector must cover every sample in order}
+
+\item{sample_colors}{Named colour vector for the `sample` levels (default:
+`palette_colors("Set1", n)`; matched against the RENAMED levels when
+`sample_labels` is given); single-sample data ignores it}
 
 \item{theme}{Theme name: classic (default, framed), bw, minimal, gray,
 dark, light, void, nanopre, track, chrom}

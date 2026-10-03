@@ -13,6 +13,7 @@ read_ct_bam(
   min_qual = 0,
   keep_ambiguous = FALSE,
   min_mapq = 0L,
+  sample_labels = NULL,
   verbose = TRUE
 )
 }
@@ -35,6 +36,9 @@ character vector of several paths stacks them into one data.frame with a
 
 \item{min_mapq}{Minimum mapping quality; reads below this are dropped at
 parse time (default 0 = keep all).}
+
+\item{sample_labels}{Sample display names, one per path, used when several
+paths are stacked (NULL = path names or file basenames).}
 
 \item{verbose}{Print progress information.}
 }

@@ -57,6 +57,25 @@ test_that("multi-BAM vectors stack with a sample column", {
     "duplicate sample names")
 })
 
+test_that("sample_labels fills blank slots after explicit names", {
+  skip_if_not(file.exists(DNA_BAM), "human DNA BAM fixture not available")
+  # unnamed paths: labels become the sample names
+  res <- suppressMessages(
+    read_mod_bam(rep(DNA_BAM, 2), sample_labels = c("NC", "Treat"),
+                 max_reads = 5, verbose = FALSE))
+  expect_setequal(levels(res$sample), c("NC", "Treat"))
+  # named paths win: labels only fill slots the named pass left blank
+  res2 <- suppressMessages(
+    read_mod_bam(c(NC = DNA_BAM, DNA_BAM), sample_labels = c("x", "Treat"),
+                 max_reads = 5, verbose = FALSE))
+  expect_setequal(levels(res2$sample), c("NC", "Treat"))
+  # wrong length errors before any BAM is read
+  expect_error(
+    suppressMessages(read_mod_bam(rep(DNA_BAM, 2), sample_labels = "one",
+                                  verbose = FALSE)),
+    "sample_labels length")
+})
+
 test_that("missing file in a multi-BAM vector reports the path", {
   skip_if_not(file.exists(DNA_BAM), "human DNA BAM fixture not available")
   expect_error(

@@ -4,11 +4,15 @@
 \alias{plot_mod_composition}
 \title{Plot modification type composition}
 \usage{
-plot_mod_composition(mod_data)
+plot_mod_composition(mod_data, sample_labels = NULL)
 }
 \arguments{
 \item{mod_data}{data.frame from read_mod_bam(); with several samples
 (combine_mod_data() or a multi-path read) one donut per sample is faceted}
+
+\item{sample_labels}{Sample display names, replacing the `sample` factor
+levels in the facet strips: a named vector maps by level (partial renames
+safe), an unnamed vector must cover every sample in order}
 }
 \value{
 A ggplot object

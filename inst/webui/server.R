@@ -678,7 +678,11 @@ build_inspector <- function(mode, s) {
           inp_label("Max reads to parse"),
           shiny::numericInput("qc_maxreads", NULL, value = s$max_reads %||% 20000,
                               min = 100, step = 1000, width = "150px"),
-          shiny::checkboxInput("qc_rna", "RNA mode", isTRUE(s$rna_mode %||% d$rna_mode))
+          shiny::checkboxInput("qc_rna", "RNA mode", isTRUE(s$rna_mode %||% d$rna_mode)),
+          inp_label("Sample labels (comma-separated, optional — default: compacted file names)"),
+          shiny::textInput("qc_labels", NULL, value = s$qc_labels %||% "", width = "100%"),
+          inp_label("Sample colors (comma-separated, optional — name = value pairs pin a sample)"),
+          shiny::textInput("qc_colors", NULL, value = s$qc_colors %||% "", width = "100%")
         ),
         pane_hint("Pick the QC figure from the left panel.")
       ),
@@ -1658,7 +1662,9 @@ server <- function(input, output, session) {
         qc_plot = pick("qc_plot", s$qc_plot %||% d$qc_plot),
         qc_chrom = pick("qc_chrom", s$qc_chrom %||% ""),
         bin_width = num("qc_binwidth", s$bin_width %||% d$bin_width),
-        rna_mode = isTRUE(pick("qc_rna", isTRUE(s$rna_mode))))
+        rna_mode = isTRUE(pick("qc_rna", isTRUE(s$rna_mode))),
+        qc_labels = pick("qc_labels", s$qc_labels %||% ""),
+        qc_colors = pick("qc_colors", s$qc_colors %||% ""))
     } else if (mode == "enrich") {
       list(region = reg,
         enr_regions = pick("enr_regions", s$enr_regions %||% ""),
@@ -1943,6 +1949,8 @@ server <- function(input, output, session) {
       shiny::updateTextInput(session, "qc_chrom", value = "")
       shiny::updateNumericInput(session, "qc_binwidth", value = d$bin_width)
       shiny::updateCheckboxInput(session, "qc_rna", value = FALSE)
+      shiny::updateTextInput(session, "qc_labels", value = "")
+      shiny::updateTextInput(session, "qc_colors", value = "")
     } else if (prev_mode == "circos") {
       shiny::updateTextInput(session, "cir_bw_files", value = "")
       shiny::updateTextInput(session, "cir_labels", value = "")

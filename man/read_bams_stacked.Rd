@@ -4,7 +4,7 @@
 \alias{read_bams_stacked}
 \title{Read several BAM files into one stacked per-call data.frame}
 \usage{
-read_bams_stacked(bam_paths, reader, ..., verbose = TRUE)
+read_bams_stacked(bam_paths, reader, ..., sample_labels = NULL, verbose = TRUE)
 }
 \arguments{
 \item{bam_paths}{Character vector of BAM paths (length >= 2)}
@@ -12,6 +12,10 @@ read_bams_stacked(bam_paths, reader, ..., verbose = TRUE)
 \item{reader}{Single-file reader function, e.g. read_mod_bam}
 
 \item{...}{Forwarded to \code{reader} on every file}
+
+\item{sample_labels}{Optional character vector of sample display names, one
+per path (recycled by make.unique() on collision); overrides the basename
+fallback for the slots it covers}
 
 \item{verbose}{Print per-file progress}
 }
@@ -24,6 +28,8 @@ read_ct_bam()) over a vector of paths and stacks the frames with a
 \code{sample} factor column — the same convention combine_mod_data()
 established, so every multi-sample QC plot splits on it unchanged.
 Sample names come from the paths' names, falling back to the file
-basename (sans extension), de-duplicated via make.unique().
+basename (sans extension), de-duplicated via make.unique(). An explicit
+\code{sample_labels} vector overrides the name resolution entirely (named
+paths still win per-slot: naming a path is the most local statement).
 }
 \keyword{internal}

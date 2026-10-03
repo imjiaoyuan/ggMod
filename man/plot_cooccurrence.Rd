@@ -4,13 +4,23 @@
 \alias{plot_cooccurrence}
 \title{Plot modification co-occurrence per read}
 \usage{
-plot_cooccurrence(mod_data, sample_colors = NULL, theme = "classic")
+plot_cooccurrence(
+  mod_data,
+  sample_labels = NULL,
+  sample_colors = NULL,
+  theme = "classic"
+)
 }
 \arguments{
 \item{mod_data}{data.frame from read_mod_bam()}
 
+\item{sample_labels}{Sample display names, replacing the `sample` factor
+levels in the legend: a named vector maps by level (partial renames
+safe), an unnamed vector must cover every sample in order}
+
 \item{sample_colors}{Named colour vector for the `sample` levels
-(combine_mod_data() input); single-sample data ignores it}
+(combine_mod_data() input; matched against the RENAMED levels when
+`sample_labels` is given); single-sample data ignores it}
 
 \item{theme}{Theme name: classic (default, framed), bw, minimal, gray,
 dark, light, void, nanopre, track, chrom}

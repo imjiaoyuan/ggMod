@@ -15,6 +15,7 @@ read_mod_bam(
   keep_ambiguous = FALSE,
   min_mapq = 0L,
   duplex = c("all", "duplex", "simplex"),
+  sample_labels = NULL,
   verbose = TRUE
 )
 }
@@ -45,6 +46,9 @@ cannot re-apply it.}
 \item{duplex}{Dorado duplex read selection via the \code{dx} tag:
 "all" (default), "duplex" (dx == 1 only) or "simplex" (everything else).
 No effect on BAMs without the tag.}
+
+\item{sample_labels}{Sample display names, one per path, used when several
+paths are stacked (NULL = path names or file basenames)}
 
 \item{verbose}{Print progress information}
 }

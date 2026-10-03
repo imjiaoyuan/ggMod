@@ -322,3 +322,56 @@ test_that("plot_mod_composition facets one donut per sample", {
   expect_true(all(p2$data$fraction > 0))
   expect_equal(nrow(p2$data[p2$data$sample == "Treat", ]), 1L)
 })
+
+test_that("plot_mod_frequency gains sample_colors + sample_labels", {
+  comb <- combine_mod_data(A = make_mod_data2(20), B = make_mod_data2(20))
+  p <- plot_mod_frequency(comb, sample = "stack",
+                          sample_colors = c(A = "red", B = "blue"))
+  expect_s3_class(p, "ggplot")
+  expect_equal(ggplot2::ggplot_build(p)$data[[1]][["fill"]][1], "red")
+  # labels rename the sample levels, colours then match the RENAMED levels
+  p2 <- plot_mod_frequency(comb, sample = "stack", sample_labels = c(A = "wt"),
+                           sample_colors = c(wt = "red", B = "blue"))
+  expect_setequal(as.character(unique(p2$data$sample)), c("wt", "B"))
+  expect_error(plot_mod_frequency(comb, sample = "stack",
+                                  sample_colors = c(A = "red")),
+               "misses levels")
+})
+
+test_that("sample_labels renames levels across QC plots", {
+  comb <- combine_mod_data(A = make_mod_data2(20), B = make_mod_data2(20))
+  # partial rename: named vector maps by level
+  expect_setequal(levels(plot_mod_density(comb, sample_labels = c(A = "wt"))$data$sample),
+                  c("wt", "B"))
+  expect_setequal(levels(plot_mod_composition(comb, sample_labels = c(A = "wt"))$data$sample),
+                  c("wt", "B"))
+  expect_setequal(levels(plot_mod_landscape(comb, chroms = "chr1",
+                                            sample_labels = c(B = "treat"))$data$sample),
+                  c("A", "treat"))
+  expect_setequal(levels(plot_genome_track(comb, chrom = "chr1",
+                                           sample_labels = c(A = "wt"))$data$sample),
+                  c("wt", "B"))
+  expect_setequal(levels(plot_metagene(comb, sample_labels = c(A = "wt"))$data$sample),
+                  c("wt", "B"))
+  expect_setequal(levels(plot_cooccurrence(comb, sample_labels = c(A = "wt"))$data$sample),
+                  c("wt", "B"))
+  # unnamed vector must cover every level in order
+  expect_setequal(levels(plot_mod_density(comb,
+                                          sample_labels = c("x", "y"))$data$sample),
+                  c("x", "y"))
+  # coverage / duplicate failures
+  expect_error(plot_mod_density(comb, sample_labels = "only-one"), "sample_labels")
+  expect_error(plot_mod_density(comb, sample_labels = c(A = "same", B = "same")),
+               "duplicate")
+  # composites forward both args (they return grobs, not ggplots)
+  expect_s3_class(suppressWarnings(
+    plot_summary_composite(comb, type = "composition",
+                           sample_labels = c(A = "wt", B = "treat"))), "grob")
+  expect_s3_class(suppressWarnings(
+    plot_summary_composite(comb, type = "genomic",
+                           sample_labels = c(A = "wt", B = "treat"))), "grob")
+  # S3 methods forward the new args
+  class(comb) <- c("combine_mod_data", "data.frame")
+  expect_s3_class(plot_mod_frequency(comb, sample_labels = c(A = "wt")), "ggplot")
+  expect_s3_class(plot_mod_density(comb, sample_labels = c(A = "wt")), "ggplot")
+})
