@@ -48,7 +48,9 @@ them in RNA mode): `motif`/`motif_size` (CpG-context filtering is
 DNA-only), `show_meth_heatmap`/`meth_ht_color`/`meth_ht_range`
 (smooth-panel extras, panel is off), `smooth_*` styling (same). The
 coverage panel (`show_coverage`, `coverage_*`) works in both modes and
-aggregates over spliced exons in RNA.
+aggregates over spliced exons in RNA. Conversely `exon_filter` and
+`read_splice` are RNA-only — see the RNA-only parameters section on
+[plot_locus()].
 }
 
 \examples{

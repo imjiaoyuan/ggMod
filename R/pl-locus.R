@@ -410,9 +410,32 @@
 #'   turns the smoothed panel off by default (RNA mods are discrete sites,
 #'   drawn directly as per-read marks; pass `show_meth_smooth = TRUE` to
 #'   override).
-#' @param exon_filter With `rna_mode` and a `gtf_file`, keep only modification
-#'   calls inside annotated exons (default). `FALSE` disables the mark
-#'   filter; the gene track is drawn from the GTF either way.
+#' @param exon_filter **RNA only** — with `rna_mode` and a `gtf_file`, keep
+#'   only modification calls inside annotated exons (default). `FALSE`
+#'   disables the mark filter; the gene track is drawn from the GTF either
+#'   way. DNA mode has no exon concept (genomic DNA is contiguous), so a
+#'   non-default `exon_filter = FALSE` under `rna_mode = FALSE` warns.
+#' @param read_splice **RNA only** — draw spliced reads as thick exon blocks
+#'   joined by thin connectors (see above). DNA alignments are contiguous, so
+#'   there is nothing to splice: under `rna_mode = FALSE` the argument is
+#'   ignored and an explicit `read_splice = TRUE` warns.
+#' @section RNA-only parameters:
+#' `exon_filter` and `read_splice` are RNA-only (marked **RNA only** above):
+#' they exist because RNA alignments splice and RNA modification analysis is
+#' scoped to exons, neither of which applies to contiguous genomic DNA. Used
+#' with `rna_mode = FALSE` they draw a `warning()` naming the parameter; the
+#' value is ignored and the DNA behaviour is unchanged. The remaining
+#' RNA/DNA differences below are *defaults*, not RNA-only params — passing
+#' them explicitly is meaningful in both modes.
+#' @param show_mod_freq Draw the methylation-frequency panel (per
+#'   sample/mod). Defaults `TRUE` in RNA mode (when the smoothed panel is
+#'   off) and `FALSE` in DNA.
+#' @param freq_style Spike/line shape of the frequency panel. RNA-mode default
+#'   (`"spike"`) — sparse RNA sites draw as vertical stems; the DNA default
+#'   is `"line"`.
+#' @param freq_color_by Colour key of the frequency panel. RNA-mode default
+#'   (`"sample"` for single-mod input) — one mod would paint every sample the
+#'   same registry colour; the DNA default is `"mod"`.
 #' @param theme ggplot2 theme: `"bw"`, `"classic"`, `"minimal"`, `"gray"`,
 #'   `"dark"`, `"light"`, `"void"`, `"nanopre"`, `"track"`, or `"chrom"`. The theme owns
 #'   the panel border and the legend; each band draws its own frame, so no axis
@@ -893,6 +916,25 @@ plot_locus <- function(
   show_mod_freq <- if (is.null(show_mod_freq)) isTRUE(rna_mode) && !show_meth_smooth else isTRUE(show_mod_freq)
   # mods accept canonical names, raw SAM codes and synonyms, any case
   mods <- canonical_mod_names(mods, rna_mode = rna_mode)
+
+  # RNA-only parameters used in DNA mode are meaningless (DNA mods sit on
+  # contiguous genomic DNA — no exons, no splicing), so say so instead of
+  # silently accepting them. `exon_filter` ships TRUE as its DNA-safe default
+  # (the CLI/webui forward it unconditionally), so only an explicit
+  # `exon_filter = FALSE` — the value that would matter — warns. Warnings are
+  # issued here, after the RNA defaults above are resolved, so this block can
+  # read the final `read_splice`; and before any I/O, so the caller hears it
+  # even when the run dies later on missing data.
+  if (!isTRUE(rna_mode)) {
+    if (isFALSE(exon_filter))
+      warning("`exon_filter = FALSE` is an RNA-only setting (exon filtering ",
+              "needs `rna_mode = TRUE`); ignored in DNA mode — genomic DNA ",
+              "is contiguous, there are no exons to filter to.", call. = FALSE)
+    if (isTRUE(read_splice))
+      warning("`read_splice = TRUE` is an RNA-only setting (spliced read ",
+              "backbones need `rna_mode = TRUE`); ignored in DNA mode — DNA ",
+              "alignments are contiguous.", call. = FALSE)
+  }
 
   # RNA mode: pre-load exon regions once (before the per-read loop) so the
   # post-hoc exon filter inside the loop has them available. Defer until after
@@ -5552,7 +5594,9 @@ merge_mod_colors <- function(defaults, mod_colors) {
 #' DNA-only), `show_meth_heatmap`/`meth_ht_color`/`meth_ht_range`
 #' (smooth-panel extras, panel is off), `smooth_*` styling (same). The
 #' coverage panel (`show_coverage`, `coverage_*`) works in both modes and
-#' aggregates over spliced exons in RNA.
+#' aggregates over spliced exons in RNA. Conversely `exon_filter` and
+#' `read_splice` are RNA-only — see the RNA-only parameters section on
+#' [plot_locus()].
 #'
 #' @param ... All [plot_locus()] arguments except `rna_mode`.
 #' @return A ggplot object with attributes `width` and `height` (see

@@ -304,11 +304,10 @@ mode (default 1, hollow circle).}
 
 \item{show_read_lines}{Draw read backbone lines.}
 
-\item{read_splice}{Draw spliced reads as thick exon blocks joined by thin
-intron connectors (the genome browser style) instead of one straight start→end line:
-N CIGAR ops become connectors, deletions stay inside the block. Default
-`NULL` = `TRUE` in RNA mode (reads bridge introns there), `FALSE` in
-DNA mode.}
+\item{read_splice}{**RNA only** — draw spliced reads as thick exon blocks
+joined by thin connectors (see above). DNA alignments are contiguous, so
+there is nothing to splice: under `rna_mode = FALSE` the argument is
+ignored and an explicit `read_splice = TRUE` warns.}
 
 \item{read_line_type}{Read backbone line type: `"solid"`, `"dashed"`,
 `"dotted"`, `"dotdash"`, `"longdash"` or `"twodash"` (applied to the
@@ -455,13 +454,9 @@ scale at `c(0, 1)`; on a low-methylation or single-mod track that range
 flattens every difference away, so set e.g. `c(0, 0.2)`. Values outside
 the range are squished to the end colours rather than dropped.}
 
-\item{show_mod_freq}{Show a per-modification frequency peak panel: at every
-mod-space site the fraction of calls classified modified, drawn 0-1 as
-one coloured line per mod (per mod within each sample) — the 
-methy panel. RNA mode: default TRUE — the smooth panel is off there, so
-this is the aggregate frequency view of the sparse per-read marks; DNA
-keeps the smooth panel. Uses the SAME mod colours as the reads panel
-(legend "Modification" at the bottom, per mod).}
+\item{show_mod_freq}{Draw the methylation-frequency panel (per
+sample/mod). Defaults `TRUE` in RNA mode (when the smoothed panel is
+off) and `FALSE` in DNA.}
 
 \item{freq_mincalls}{Minimum calls (modified + canonical, per sample per
 mod) backing a site; sites below it are dropped from the frequency line
@@ -472,17 +467,13 @@ keeps every site.}
 
 \item{freq_alpha}{Frequency line transparency (default 0.85).}
 
-\item{freq_style}{Frequency line drawing style: `"spike"` draws each
-site as a vertical stem from the baseline (its methy panel —
-sparse RNA sites otherwise read as a dense connected tangle), `"line"`
-keeps a connected line between sites. Default: `"spike"` in RNA mode,
-`"line"` in DNA mode.}
+\item{freq_style}{Spike/line shape of the frequency panel. RNA-mode default
+(`"spike"`) — sparse RNA sites draw as vertical stems; the DNA default
+is `"line"`.}
 
-\item{freq_color_by}{What colours a frequency line: `"sample"` (one line
-per sample in the sample colour, matching the reads backbones — the
-single-modification default) or `"mod"` (per-modification registry
-colours, the multi-modification default so the line colour agrees with
-the mod's marks above).}
+\item{freq_color_by}{Colour key of the frequency panel. RNA-mode default
+(`"sample"` for single-mod input) — one mod would paint every sample the
+same registry colour; the DNA default is `"mod"`.}
 
 \item{show_coverage}{Draw the coverage panel (default FALSE — opt in, like
  `-c`). With BAM input, coverage defaults to one line per
@@ -738,9 +729,11 @@ turns the smoothed panel off by default (RNA mods are discrete sites,
 drawn directly as per-read marks; pass `show_meth_smooth = TRUE` to
 override).}
 
-\item{exon_filter}{With `rna_mode` and a `gtf_file`, keep only modification
-calls inside annotated exons (default). `FALSE` disables the mark
-filter; the gene track is drawn from the GTF either way.}
+\item{exon_filter}{**RNA only** — with `rna_mode` and a `gtf_file`, keep
+only modification calls inside annotated exons (default). `FALSE`
+disables the mark filter; the gene track is drawn from the GTF either
+way. DNA mode has no exon concept (genomic DNA is contiguous), so a
+non-default `exon_filter = FALSE` under `rna_mode = FALSE` warns.}
 
 \item{max_reads}{Cap on reads drawn in the reads panel per sample. `NULL`
 (default) draws all. Subsampling is uniform at random over the sample's
@@ -798,6 +791,17 @@ Each panel function can also be used standalone for maximum control.
 Mod-space coordinates use dense-rank transform to compress non-modification
 regions. Canonical marks are shown as unfilled markers by default.
 }
+\section{RNA-only parameters}{
+
+`exon_filter` and `read_splice` are RNA-only (marked **RNA only** above):
+they exist because RNA alignments splice and RNA modification analysis is
+scoped to exons, neither of which applies to contiguous genomic DNA. Used
+with `rna_mode = FALSE` they draw a `warning()` naming the parameter; the
+value is ignored and the DNA behaviour is unchanged. The remaining
+RNA/DNA differences below are *defaults*, not RNA-only params — passing
+them explicitly is meaningful in both modes.
+}
+
 \examples{
 \dontrun{
 # Single sample
