@@ -83,11 +83,11 @@ otherwise               → "ambiguous"  (gray dots; --no-ambiguous drops them;
 | `--amb-color` | str | `#999999` | Ambiguous mark colour |
 | `--amb-size` | num | — | Ambiguous mark size |
 | `--amb-alpha` | num | 0.5 | Ambiguous mark transparency |
-| `--mod-link` / `--no-mod-link` | flag | on | Mod-space link panel |
+| `--mod-link` / `--no-mod-link` | flag | on | Mod-space link panel (ignored in `--rna` mode — the fan is skipped there) |
 | `--show-mod-align` / `--no-mod-align` | flag | on | Read alignment panel |
 | `--heatmap` / `--no-heatmap` | flag | off | Smoothed heatmap mode |
 | `--coverage-bams` | str | sample BAMs | BAM path(s) for the coverage track |
-| `--show-coverage` | flag | off | Draw the coverage panel (bottom of the figure) |
+| `--show-coverage` | flag | off | Draw the coverage panel (bottom of the figure); in `--rna` mode one bigwig-style ribbon track per sample on a shared depth scale |
 | `--log-coverage` | flag | off | Log-scale coverage |
 | `--coverage-nbins` | int | 500 | Number of coverage bins |
 | `--coverage-ylim` | num_list | — | Coverage y range `min,max` (one value = lower bound) |

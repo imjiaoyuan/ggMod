@@ -343,7 +343,13 @@ limitsize = FALSE)`. Multi-panel composition via `patchwork`; QC composites via
   panel resamples its per-genomic-bin track onto the called sites (`coverage_to_mod_space()`), and
   highlight boxes are mapped into the same space. With `show_mod_link = FALSE`, or without a
   mod-space map (bedMethyl-only input), nothing is bridged and the whole figure stays genomic
-  (`x_col` keeps its `"genomic_pos"`/`"pos"` default). The left gutter (tick marks,
+  (`x_col` keeps its `"genomic_pos"`/`"pos"` default). In RNA mode the fan is skipped entirely
+  (`show_mod_link` is forced off with a notice — the Links panel is a DNA convention, RNA figures
+  are exon-focused); with a GTF the RNA coverage/frequency tracks are computed over the exon union
+  only (no-GTF windows keep the full region with a warning), and both bands render as comparison
+  stacks — one track per (sample, mod) pair (freq) / per sample (coverage), each with its own
+  frame and bold name in the label column, all sharing ONE y scale per band (fixed 0–1 for freq;
+  `coverage_ylim`, else 0 → global max, for coverage). The left gutter (tick marks,
   ladder labels, panel names) is drawn as data layers left of the frame, so it is sized in POINTS
   from the plot width (`plot_w * 72 - margins`), not as a share of the span — a share stretched
   the panel and drifted the names off the frame as the region grew. `panel_*()` take a `gutter`
