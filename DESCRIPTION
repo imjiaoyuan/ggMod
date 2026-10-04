@@ -18,10 +18,12 @@ Imports:
     S4Vectors (>= 0.28.0),
     scales (>= 1.2.0)
 Suggests:
-    ggrastr,
     clusterProfiler,
     curl,
     DT,
+    enrichplot,
+    ggrepel,
+    ggrastr,
     httr,
     httr2,
     jsonlite,

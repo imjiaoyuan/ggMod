@@ -187,7 +187,7 @@ names (m6A, m5C).}
 \item{meth_thresh}{Probability threshold for modified calls (0-1). Either a
 single value applied to every modification, or a named vector keyed by
 modification name when one BAM carries several types that need different
-bars — dense 5mC wants a high threshold, a scarce mark such as 6mA a much
+bars - dense 5mC wants a high threshold, a scarce mark such as 6mA a much
 lower one (`c("5mC" = 0.8, "6mA" = 0.2)`). Names are matched
 case-insensitively; unlisted mods fall back to the first value.}
 
@@ -213,7 +213,7 @@ resolves through `...` with a warning.)}
 
 \item{modcalls_dir}{Path to a `.modcalls` directory produced earlier by
 [write_modcalls()] (or the WebUI cache under `output/webui_cache/`):
-re-plot the same data without touching the BAM — the "extract once, use
+re-plot the same data without touching the BAM - the "extract once, use
 many times" path. Pass the directory itself, e.g.
 `plot_locus(modcalls_dir = "output/locus_modcalls", "chr19:...")`; the
 chromosome is read from the region string and only that chromosome's
@@ -285,7 +285,7 @@ calls never enter smoothed statistics, mod-space layout, or masking.}
 
 \item{ambig_alpha}{Transparency for ambiguous marks.}
 
-\item{read_newstyle}{Logical; accessible-chromatin colouring mode — modified
+\item{read_newstyle}{Logical; accessible-chromatin colouring mode - modified
 marks red filled, canonical marks blue hollow (see `newstyle_*` params).}
 
 \item{newstyle_mark_size}{Mark size in `read_newstyle` mode. `NULL` scales from
@@ -307,7 +307,7 @@ mode (default 1, hollow circle).}
 
 \item{show_read_lines}{Draw read backbone lines.}
 
-\item{read_splice}{**RNA only** — draw spliced reads as thick exon blocks
+\item{read_splice}{**RNA only** - draw spliced reads as thick exon blocks
 joined by thin connectors (see above). DNA alignments are contiguous, so
 there is nothing to splice: under `rna_mode = FALSE` the argument is
 ignored and an explicit `read_splice = TRUE` warns.}
@@ -326,7 +326,7 @@ colours, matching the frequency panel). Pass a single colour (e.g.
 
 \item{raster_reads}{Render the reads panel (backbones + mod marks) as a
 bitmap inside the vector PDF. Deep data (many reads x many calls) paints
-hundreds of thousands of vector objects into the file — 20+ MB PDFs that
+hundreds of thousands of vector objects into the file - 20+ MB PDFs that
 editors struggle to open. Rasterising keeps the panel visually identical
 while the file drops to 1-3 MB; frames, gutters, labels and every other
 panel stay vector. Default FALSE (fully vector).}
@@ -371,18 +371,18 @@ prefix on a different chromosome is skipped with a warning.}
 \item{highlight_alpha}{Highlight fill transparency.}
 
 \item{show_mod_link}{Show the mod-space link fan. With it on (and a
-mod-space map available) the panels BELOW the fan — raw probability,
-smoothed frequency, coverage — are drawn in mod space, i.e. against the
+mod-space map available) the panels BELOW the fan - raw probability,
+smoothed frequency, coverage - are drawn in mod space, i.e. against the
 fan's bottom edge rather than the genome, so each connector ends on the
 curve point it describes. With it off the whole figure stays genomic.
 **RNA only off:** the link fan is a DNA locus convention and is skipped
 in RNA mode (`show_mod_link = TRUE` there draws no Links panel and
-prints a notice) — RNA figures are exon-focused, without the per-call
+prints a notice) - RNA figures are exon-focused, without the per-call
 fan.}
 
 \item{show_mod_prob}{Show the raw probability panel: one dot per mod call
 (dot height = the call's ML probability) over faint reference lines at
-0/0.5/1 — a per-call view of the same data the dual thresholds
+0/0.5/1 - a per-call view of the same data the dual thresholds
 classify. Dots sit on a diverging blue (0) to red (1) ramp by default, so
 the colour reads as the value. `mod_prob_color` sets the ramp (or one flat
 colour), `mod_prob_size` the dot size and `mod_prob_alpha` the dot
@@ -410,7 +410,7 @@ lower bound such as `c(-0.05, 0.6)` buys headroom below the 0 line.
 Values outside the range are clamped flat.}
 
 \item{smooth_func}{Window kernel (default `"hanning"`): a two-stage
-smoother — each window's raw frequency is `modified / (modified +
+smoother - each window's raw frequency is `modified / (modified +
 canonical)` calls, then the frequency series is convolved with the kernel.
 `"hanning"` weights neighbours by a raised-cosine bell (centre-heavy),
 `"flat"` is a plain moving average; also `"hamming"`, `"bartlett"`,
@@ -424,20 +424,20 @@ with equal weights in a single stage, so curves differ slightly;
 
 \item{smooth_window_size}{Smoothing window size: the main
 smoothing-strength knob, counted in **called sites** (mod-space
-positions) on the BAM/extract paths — a window of 500 therefore averages
+positions) on the BAM/extract paths - a window of 500 therefore averages
 500 called positions whether they are 200 bp or 20 kb apart, as
 its mod-space `slide_window()` does. On the bedMethyl path it
 is a bp bin width instead. `NULL` (default) auto-scales with the data on
 both paths ([auto_smooth_window_size()]: `0.0167 * sites + 18`, forced
-even — the same rule  auto-sets its `--smoothwindowsize`
+even - the same rule  auto-sets its `--smoothwindowsize`
 with), which keeps the window a fixed fraction of the called sites
 instead of a fixed genomic span. Smoothing is skipped when the window
 reaches the data length. If the curve looks jittery, double this before
 touching anything else; sparse mods (e.g. 6mA) typically want 200-500, a
 dense CpG track ~30-60. It is the hanning length applied ONCE on top of the
-per-site methylation fractions — the same stack  uses
+per-site methylation fractions - the same stack  uses
 (`--slidingwindowsize` 2 window, then a `--smoothwindowsize` hanning
-convolution) — and the coverage track is convolved with the same window,
+convolution) - and the coverage track is convolved with the same window,
 so the curve and the coverage panel carry the same features.}
 
 \item{smooth_window_step}{Sliding window step: spacing of window centres in
@@ -467,7 +467,7 @@ off) and `FALSE` in DNA.}
 
 \item{freq_mincalls}{Minimum calls (modified + canonical, per sample per
 mod) backing a site; sites below it are dropped from the frequency line
-(default 5 — sparse RNA sites otherwise read as 0/1 noise). `NULL`/`0`
+(default 5 - sparse RNA sites otherwise read as 0/1 noise). `NULL`/`0`
 keeps every site.}
 
 \item{freq_linewidth}{Frequency line width (default 0.4).}
@@ -475,14 +475,14 @@ keeps every site.}
 \item{freq_alpha}{Frequency line transparency (default 0.85).}
 
 \item{freq_style}{Spike/line shape of the frequency panel. RNA-mode default
-(`"spike"`) — sparse RNA sites draw as vertical stems; the DNA default
+(`"spike"`) - sparse RNA sites draw as vertical stems; the DNA default
 is `"line"`.}
 
 \item{freq_color_by}{Colour key of the frequency panel. RNA-mode default
-(`"sample"` for single-mod input) — one mod would paint every sample the
+(`"sample"` for single-mod input) - one mod would paint every sample the
 same registry colour; the DNA default is `"mod"`.}
 
-\item{show_coverage}{Draw the coverage panel (default FALSE — opt in, like
+\item{show_coverage}{Draw the coverage panel (default FALSE - opt in, like
  `-c`). With BAM input, coverage defaults to one line per
 sample BAM; for bedMethyl input it derives per-sample coverage from the
 pileup counts. The panel is always the bottom track of the stack. In
@@ -524,14 +524,14 @@ there is no site grid (bedMethyl input).}
 
 \item{panel_ratios}{Relative panel heights in canonical panel order:
 gene model, variants, reads, mod-link, raw probability, smoothed frequency,
-mod frequency, coverage, phasediff — counting only the panels actually
+mod frequency, coverage, phasediff - counting only the panels actually
 shown (a gene + reads + link + smooth figure takes 4 values, e.g.
 `c(1, 4, 1, 2)`; each unit is 0.25 in of physical height, inter-panel gaps
 stay fixed). `NULL` for data-driven defaults. Fewer values than shown
 panels is an error-free
 no-op (defaults are kept), so check the count when a change seems
 ignored; MORE values than shown panels warns and applies the surplus
-in shown order — a hidden gene panel (no `gtf_file`/`bed_file`)
+in shown order - a hidden gene panel (no `gtf_file`/`bed_file`)
 shrinks the count, which used to shift every downstream panel by one.}
 
 \item{panel_label_size}{Panel label text size (default 3.5).}
@@ -594,7 +594,7 @@ blue browser-style family). One colour per gene.}
 
 \item{exclude_genes}{Regular expression(s) matched against gene_name and
 gene_id; matching genes are dropped entirely (e.g. `"^Gm[0-9]+$"` hides
-mouse predicted Gm genes, which biotype filtering can't remove — many Gm
+mouse predicted Gm genes, which biotype filtering can't remove - many Gm
 genes are themselves protein_coding).}
 
 \item{gene_label_size}{Gene name font size in mm; NULL (default) auto-fits
@@ -630,11 +630,11 @@ palette names from `palette_colors()`).}
 
 \item{intron_linetype}{Intron line style (`"solid"`, `"dashed"`, etc.).}
 
-\item{arrow_size}{Overall chevron scale (default 1) — scales height and
+\item{arrow_size}{Overall chevron scale (default 1) - scales height and
 depth for both `"open"` and `"closed"` chevrons (open stroke width
 scales along).}
 
-\item{arrow_color}{Arrow colour. `NULL` (default) = the genome browser behaviour — white
+\item{arrow_color}{Arrow colour. `NULL` (default) = the genome browser behaviour - white
 chevrons on coding blocks, gene colour on introns. A colour overrides all.}
 
 \item{arrow_type}{Arrowhead style: `"open"` (hollow, the genome browser default) or `"closed"`.}
@@ -644,7 +644,7 @@ height (default 0.1, small the genome browser-like marks). Chevrons scale with e
 block and stay a consistent shape across genes; raise for larger marks.}
 
 \item{utr_height_ratio}{UTR height relative to CDS height (default 0.5,
-the the genome browser/ value — UTR is half the CDS height).}
+the the genome browser/ value - UTR is half the CDS height).}
 
 \item{duplex}{Dorado duplex read selection via the \code{dx} tag:
 "all" (default), "duplex" or "simplex". No effect without the tag.}
@@ -675,7 +675,7 @@ appended as an extra C/T sample.}
 
 \item{phase_colors}{Haplotype colours replacing the per-sample backbone
 colours for the HP virtual samples. Either a named vector keyed by
-haplotype (`c("HP1" = "red", "HP2" = "blue")` — also matching the
+haplotype (`c("HP1" = "red", "HP2" = "blue")` - also matching the
 custom names given in `phase_labels`) or a positional vector
 (`c("red", "blue")` for HP1, HP2, ... in numeric order). Applies to
 read backbones, smooth/coverage curves and the phasediff panel.}
@@ -685,10 +685,10 @@ difference) curve; default matches `smooth_linewidth`.}
 
 \item{phasediff_ylim}{Phasediff panel y-axis range as `c(min, max)` (like
 `meth_ylim`). `NULL` (default) follows the smooth panel's window but
-drops its floor by 0.02 — the difference curve is ≥ 0, and the zero
+drops its floor by 0.02 - the difference curve is ≥ 0, and the zero
 line sitting ON the panel's bottom frame read as "the curve hugs the
 bottom" (gxh 26-9-30; reviewer asked for a deeper gap than the first
-0.01 attempt, 26-10-3). The ladder's printed ticks start at 0.00 —
+0.01 attempt, 26-10-3). The ladder's printed ticks start at 0.00 -
 the floor below is window only, no negative numbers. Pass
 `c(-0.02, 0.5)` for a fixed window: small differences stay low in
 the panel instead of being stretched to the ceiling.}
@@ -722,8 +722,9 @@ POS..END span.}
 circle/triangle/square/diamond/inverted-triangle. Phased figures key
 colour on the haplotype, so shape is how types stay distinguishable.}
 
-\item{variant_split}{Variant ID to split reads into ref/alt virtual samples
-(deprecated alias: `splitvar`).}
+\item{variant_split}{Variant ID to split reads into ref/alt virtual samples.}
+
+\item{splitvar}{Deprecated alias of `variant_split`.}
 
 \item{variant_palette}{Variant marker colours, by type: a palette name
 (`"Set1"` default), a named vector `c(DEL = "red", DUP = "blue")`, or a
@@ -732,7 +733,7 @@ colours (unphased) or shapes (phased) to types.}
 
 \item{variant_size}{Variant marker size.}
 
-\item{extract_files}{Optional modkit `extract calls` `.txt.gz` file(s) —
+\item{extract_files}{Optional modkit `extract calls` `.txt.gz` file(s) -
 per-read modification calls with true alignment spans. Alone, a complete
 read-level source (reads panel, marks, per-read smooth/coverage, stats).
 Paired with `bedmethyl_files` it adds the read-level panels on top while
@@ -740,14 +741,14 @@ the aggregate smooth/coverage tracks stay from bedMethyl; lengths must
 match (or a single file is recycled). Mutually exclusive with
 `bam_files`/`ctbam_files`/`modcalls_dir`. See also [read_modkit_extract()].}
 
-\item{bedmethyl_files}{Optional modkit pileup `bedMethyl.gz` file(s) —
+\item{bedmethyl_files}{Optional modkit pileup `bedMethyl.gz` file(s) -
 per-position aggregate methylation (no per-read data). Each file is one
 sample; reads/mod-link/raw-prob panels are disabled, smooth + coverage +
 gene panels render. Mutually exclusive with `bam_files`/`ctbam_files`/
 `modcalls_dir`. See also [read_bedmethyl()].
 Binned values are coverage-weighted (`sum(N_mod) / sum(N_valid)` per bin,
 the convention), so a file whose per-position percentages are
-mostly `0.00` plots near zero however many positions it holds — check
+mostly `0.00` plots near zero however many positions it holds - check
 `awk '$1=="chr1" \{s+=$11; n++\} END \{print s/n\}'` on the file if a curve
 looks lower than expected. Codes may be letters (`m`/`h`/`a`) or numeric
 ChEBI IDs (`27551` = 5mC, `76792` = 5hmC); `mods = "5mC"` matches both.}
@@ -758,7 +759,7 @@ turns the smoothed panel off by default (RNA mods are discrete sites,
 drawn directly as per-read marks; pass `show_meth_smooth = TRUE` to
 override).}
 
-\item{exon_filter}{**RNA only** — with `rna_mode` and a `gtf_file`, keep
+\item{exon_filter}{**RNA only** - with `rna_mode` and a `gtf_file`, keep
 only modification calls inside annotated exons (default). `FALSE`
 disables the mark filter; the gene track is drawn from the GTF either
 way. DNA mode has no exon concept (genomic DNA is contiguous), so a
@@ -774,7 +775,7 @@ The reads panel height follows the drawn count; aggregate panels
 \item{theme}{ggplot2 theme: `"bw"`, `"classic"`, `"minimal"`, `"gray"`,
 `"dark"`, `"light"`, `"void"`, `"nanopre"`, `"track"`, or `"chrom"`. The theme owns
 the panel border and the legend; each band draws its own frame, so no axis
-line is drawn — a theme axis line runs along the panel edge, which the
+line is drawn - a theme axis line runs along the panel edge, which the
 left gutter stretches, and would overhang the frames.}
 
 \item{width}{Plot width in inches. Auto if `NULL`.}
@@ -807,12 +808,12 @@ transformation, sliding window smoothing, and motif filtering.
 `plot_locus()` is a convenience wrapper that stacks six panel functions
 in a vertical layout (top to bottom):
 \enumerate{
-  \item \code{\link{panel_genes}} — gene models + BED annotations
-  \item \code{\link{panel_reads}} — per-read alignments with modification marks
-  \item \code{\link{panel_mod_link}} — genomic to mod-space tick mapping
-  \item \code{\link{panel_raw_prob}} — per-read raw modification probabilities (optional)
-  \item \code{\link{panel_smooth}} — smoothed methylation fraction (line or heatmap)
-  \item \code{\link{panel_coverage}} — read coverage track (optional, bottom)
+  \item \code{\link{panel_genes}} - gene models + BED annotations
+  \item \code{\link{panel_reads}} - per-read alignments with modification marks
+  \item \code{\link{panel_mod_link}} - genomic to mod-space tick mapping
+  \item \code{\link{panel_raw_prob}} - per-read raw modification probabilities (optional)
+  \item \code{\link{panel_smooth}} - smoothed methylation fraction (line or heatmap)
+  \item \code{\link{panel_coverage}} - read coverage track (optional, bottom)
 }
 Use \code{\link{custom_mod_plot}()} + layer functions for custom compositions.
 Each panel function can also be used standalone for maximum control.
@@ -825,12 +826,12 @@ regions. Canonical marks are shown as unfilled markers by default.
 In RNA mode the frequency and coverage bands render as COMPARISON stacks:
 one track per (sample, mod) pair in the frequency band and one track per
 sample in the coverage band, each with its own frame and bold name in the
-label column. All tracks within a band share ONE y scale — the fixed 0-1
+label column. All tracks within a band share ONE y scale - the fixed 0-1
 fraction for frequency, one depth window for coverage (`coverage_ylim`,
-otherwise 0 to the global data maximum) — so heights read against a
+otherwise 0 to the global data maximum) - so heights read against a
 common axis; there is no per-track ylim. With a GTF available the two
 bands are computed over exons only (the mod-link fan is skipped entirely
-in RNA mode — see `show_mod_link`).
+in RNA mode - see `show_mod_link`).
 }
 
 \section{RNA-only parameters}{
@@ -840,7 +841,7 @@ they exist because RNA alignments splice and RNA modification analysis is
 scoped to exons, neither of which applies to contiguous genomic DNA. Used
 with `rna_mode = FALSE` they draw a `warning()` naming the parameter; the
 value is ignored and the DNA behaviour is unchanged. The remaining
-RNA/DNA differences below are *defaults*, not RNA-only params — passing
+RNA/DNA differences below are *defaults*, not RNA-only params - passing
 them explicitly is meaningful in both modes.
 }
 

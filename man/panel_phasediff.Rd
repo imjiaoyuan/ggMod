@@ -40,7 +40,7 @@ panel_phasediff(
 
 \item{yb, yt}{Panel y bounds (bottom, top).}
 
-\item{hilites, highlight_alpha, frame_xlim, gutter, track_labels, no_text}{panel_label_size Shared panel furniture — see [panel_smooth()].}
+\item{hilites, highlight_alpha, frame_xlim, gutter, track_labels, no_text}{panel_label_size Shared panel furniture - see [panel_smooth()].}
 
 \item{x_col}{Column holding the drawn x positions (`"x_mod"` when the panel
 sits below the mod-link fan, i.e. in mod space); `"genomic_pos"` default.}
@@ -49,7 +49,7 @@ sits below the mod-link fan, i.e. in mod space); `"genomic_pos"` default.}
 maps meth_diff onto the band with exactly this window, so the tick
 labels read the same scale the curve is drawn on). A negative \code{ymin}
 (e.g. from \code{phasediff_ylim} or its default 0.02 floor gap) is
-window only — the printed ticks and labels start at 0.}
+window only - the printed ticks and labels start at 0.}
 }
 \description{
 Panel: phasediff - HP1 vs HP2 methylation difference curve

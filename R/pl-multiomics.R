@@ -4,7 +4,7 @@
 #' bigWig signal -> BED / link / motif tracks) on top of
 #' \code{\link{plot_locus}()} (reads -> mod-link -> raw probability -> smoothed
 #' frequency -> coverage) over one shared region. Both blocks keep their own
-#' function as the single source of truth for data handling and styling — the
+#' function as the single source of truth for data handling and styling - the
 #' browser only fixes the panel order, de-duplicates the region label / x-axis
 #' and aligns the two stacks.
 #'
@@ -17,7 +17,7 @@
 #' make patchwork merge their layouts, so the panel columns of the two
 #' blocks coincide EXACTLY and a shared highlight rectangle lands at the
 #' same x position in every band. The previous nested patchwork (two whole
-#' blocks stacked) could not merge the blocks' column layouts — the locus
+#' blocks stacked) could not merge the blocks' column layouts - the locus
 #' block's panel column came out wider and highlights misaligned between
 #' signal and reads (gxh 26-9-27). Because every band is a separate panel,
 #' each one's y window is its own frame box and neighbouring boxes are
@@ -27,32 +27,32 @@
 #'
 #' The left gutter is one shared label column: the bigWig tracks keep their
 #' right-aligned left-strip names and the locus block draws matching
-#' right-aligned sample names beside its reads band (rotated panel names —
-#' Genes/Reads/... — are dropped, \code{gutter_labels = FALSE} is the
+#' right-aligned sample names beside its reads band (rotated panel names -
+#' Genes/Reads/... - are dropped, \code{gutter_labels = FALSE} is the
 #' composer default here; pass \code{gutter_labels = TRUE} through
 #' \code{locus_args} to restore them). The aggregate bands (raw probability,
-#' smoothed frequency, coverage) keep their numeric axis ladders — the
+#' smoothed frequency, coverage) keep their numeric axis ladders - the
 #' sample names belong to the reads band alone (gxh 26-9-29 PDF).
 #'
 #' Common parameters are exposed directly; everything else goes through the
 #' passthrough lists or \code{...}:
 #' \itemize{
-#'   \item \code{...} and \code{locus_args} — forwarded to
+#'   \item \code{...} and \code{locus_args} - forwarded to
 #'     \code{\link{plot_locus}()} (\code{mods}, thresholds, \code{show_*},
 #'     \code{max_reads}, \code{rna_mode}, \code{raster_reads},
 #'     \code{raster_dpi}, ...). \code{chr_axis}, \code{cytoband_file},
 #'     the shared highlight family and \code{width} are owned by the
 #'     browser: passing them in \code{locus_args} warns and the composer's
 #'     value wins (each block's theme is its own since the unified one was
-#'     dropped — set it through \code{locus_args$theme}). With both blocks drawn the bigWig block
+#'     dropped - set it through \code{locus_args$theme}). With both blocks drawn the bigWig block
 #'     owns the gene models, so the locus Genes band is skipped unless
-#'     \code{show_gene_panel = TRUE} is passed here (a locus-only figure —
-#'     no \code{bw_files} — always keeps its Genes band). Default sample
+#'     \code{show_gene_panel = TRUE} is passed here (a locus-only figure -
+#'     no \code{bw_files} - always keeps its Genes band). Default sample
 #'     labels are compacted from the BAM file names (shared leading/trailing
 #'     tokens dropped: \code{Mouse_NC_dorado_..._sort.bam} -> \code{NC})
 #'     and drawn right-aligned in the shared left label column beside the
 #'     reads band; pass \code{bam_labels} to override.
-#'   \item \code{bw_args} — forwarded to \code{\link{plot_bigwig}()}
+#'   \item \code{bw_args} - forwarded to \code{\link{plot_bigwig}()}
 #'     (\code{bw_labels}/\code{bw_colors}, \code{ylim}, \code{y_scale},
 #'     \code{bed_files}, \code{link_files}, \code{motif_files}, ...).
 #'     \code{region}, \code{gtf_file}, \code{chr_axis},
@@ -64,7 +64,7 @@
 #' }
 #'
 #' @param region browser-style region string \code{"chr:start-end"} (or a
-#'   \code{c(chrom, start, end)} vector). Required — both blocks must share
+#'   \code{c(chrom, start, end)} vector). Required - both blocks must share
 #'   exactly one window for the tracks to align.
 #' @param bam_files BAM file(s) for the read-methylation block (passed to
 #'   \code{\link{plot_locus}()}). \code{NULL} renders only the bigWig block.
@@ -84,7 +84,7 @@
 #'   block). The other block's axis is dropped so coordinates render once.
 #' @param highlight_region Genomic interval(s) highlighted in BOTH blocks
 #'   (region string, character vector, data.frame with \code{xmin}/\code{xmax}
-#'   — or \code{start}/\code{end} — columns, or a BED path). One unified parse
+#'   - or \code{start}/\code{end} - columns, or a BED path). One unified parse
 #'   resolves every input form up front; the same interval list is forwarded
 #'   as \code{highlight_region} to \code{\link{plot_bigwig}()} and as
 #'   \code{highlight_regions} to \code{\link{plot_locus}()}, so both blocks
@@ -101,7 +101,7 @@
 #' @param locus_args Named list of extra \code{\link{plot_locus}()}
 #'   arguments. Browser-reserved parameters (\code{chr_axis},
 #'   \code{cytoband_file}, the \code{highlight_*} family, \code{width})
-#'   are rejected here with a warning — the composer's own values win.
+#'   are rejected here with a warning - the composer's own values win.
 #' @param ... Extra \code{\link{plot_locus}()} arguments (shorthand for
 #'   \code{locus_args}). Legacy spellings still arrive here and warn:
 #'   \code{theme =} seeds both blocks (each block's own theme wins),
@@ -167,7 +167,7 @@ plot_multiomics <- function(
   # every input form the unified parameter documents): region string,
   # character vector, BED path, data.frame (xmin/xmax or start/end columns)
   # and list of pairs. A data.frame used to fall through to the locus block's
-  # string-oriented reader and come out garbled — the outermost highlight
+  # string-oriented reader and come out garbled - the outermost highlight
   # silently vanished (gxh 26-9-25). Both blocks receive the same
   # already-parsed interval list.
   hl <- parse_locus_highlights(highlight_region, highlight_color,
@@ -196,7 +196,7 @@ plot_multiomics <- function(
          "(reads block) or a reads source inside locus_args.")
   }
 
-  # One shared width — the locus auto rule, so both blocks agree
+  # One shared width - the locus auto rule, so both blocks agree
   span_kb <- (parsed$end - parsed$start + 1L) / 1e3
   fig_width <- width %||% max(10, min(16, span_kb / 8))
 
@@ -212,14 +212,14 @@ plot_multiomics <- function(
   # Browser-reserved params must not ride in on locus_args: the bigWig block
   # is the composer's own for these (ideogram, unified highlight family,
   # figure width), so an attempt is flagged loudly but does not abort the
-  # figure — the composer's values win (gxh 26-9-27).
+  # figure - the composer's values win (gxh 26-9-27).
   .bw_reserved <- c("chr_axis", "cytoband_file", "highlight_regions",
                     "highlight_color", "highlight_alpha", "width")
   hit <- .bw_reserved[.bw_reserved %in% names(locus_args)]
   if (length(hit) > 0) {
     warning("locus_args contains browser-reserved parameter(s) ",
             paste(sprintf("'%s'", hit), collapse = ", "),
-            "; ignored — plot_multiomics() owns these (set them via its own " ,
+            "; ignored - plot_multiomics() owns these (set them via its own " ,
             "arguments).", call. = FALSE)
     locus_args[hit] <- NULL
   }
@@ -235,7 +235,7 @@ plot_multiomics <- function(
       # The axis belongs to the block it is drawn beside: the bigWig block owns
       # the top of the figure, the locus block the bottom. The other block is
       # told to draw none (plot_locus(x_axis_pos = "none")), or the coordinates
-      # render twice — x_axis = "top" used to print "chr19 (kb)" above the
+      # render twice - x_axis = "top" used to print "chr19 (kb)" above the
       # Genes panel as well as the bigWig block's own top axis.
       x_axis_pos = if (x_axis == "bottom") "bottom" else "none",
       # locus spells the highlight region plural; the browser exposes one
@@ -270,7 +270,7 @@ plot_multiomics <- function(
       args$show_gene_panel <- FALSE
     }
     # Left gutter becomes one shared label column (right-aligned sample /
-    # track names beside every band, matching the bigWig tracks) — the
+    # track names beside every band, matching the bigWig tracks) - the
     # rotated Genes/Reads/... panel names are the composer's to own.
     if (is.null(args$gutter_labels)) args$gutter_labels <- FALSE
     # Default sample labels: full nanopore filenames overflow the shared
@@ -319,7 +319,7 @@ plot_multiomics <- function(
     args$highlight_region <- highlight_region
     args$highlight_color <- highlight_color
     args$highlight_alpha <- highlight_alpha
-    # The locus block resolves a frame window of its own (eff_xlim — the
+    # The locus block resolves a frame window of its own (eff_xlim - the
     # window its band frames anchor on; equals the nominal region unless the
     # caller widened it via x_axis_limits). Anchor the bigWig block on the
     # SAME window via its region: identical coord windows are what makes the
@@ -340,7 +340,7 @@ plot_multiomics <- function(
               c(loc$panels, list(ncol = 1, heights = loc$heights)))
     }
   } else if (is.null(loc)) {
-    # bigWig-only: let plot_bigwig assemble its own stack (default path —
+    # bigWig-only: let plot_bigwig assemble its own stack (default path -
     # .return_panels = TRUE is only passed when a locus block joins). The
     # figure keeps plot_bigwig's own size attributes: the shared height math
     # below needs both blocks' band lists, and this branch has no locus block
@@ -381,7 +381,7 @@ plot_multiomics <- function(
     # one wrap_plots(), all carrying the same coord window (the bigWig
     # block's region was rewritten to the locus block's resolved frame
     # window). patchwork merges the layouts of these same-shaped panels, so
-    # the panel columns coincide EXACTLY — a shared highlight rectangle now
+    # the panel columns coincide EXACTLY - a shared highlight rectangle now
     # lands at the same x fraction in every band (gxh 26-9-27; the nested
     # wrap_plots(p_bw, p_loc) version left the two blocks' panels different
     # widths, so highlights misaligned between signal and reads).

@@ -19,7 +19,7 @@ A ggplot object with attributes `width` and `height` (see
 \description{
 gxh 26-9-10 review: split the DNA and RNA read-level viewers into named
 entry points instead of a boolean `rna_mode` flag. Both forward `...` to
-[plot_locus()] — the implementation, CLI flags and webui codegen all stay
+[plot_locus()] - the implementation, CLI flags and webui codegen all stay
 in the one function, so the wrappers can never drift from it.
 }
 \details{
@@ -43,13 +43,13 @@ argument explicitly):
 | `freq_color_by` | `"mod"` (multi-mod) | `"sample"` (single-mod) | one mod would paint every sample the same registry colour |
 | `read_splice` | `FALSE` | `TRUE` | reads bridge introns; backbones split into exon blocks + thin connectors |
 
-DNA parameters with no RNA meaning (accepted but unused — do not set
+DNA parameters with no RNA meaning (accepted but unused - do not set
 them in RNA mode): `motif`/`motif_size` (CpG-context filtering is
 DNA-only), `show_meth_heatmap`/`meth_ht_color`/`meth_ht_range`
 (smooth-panel extras, panel is off), `smooth_*` styling (same). The
 coverage panel (`show_coverage`, `coverage_*`) works in both modes and
 aggregates over spliced exons in RNA. Conversely `exon_filter` and
-`read_splice` are RNA-only — see the RNA-only parameters section on
+`read_splice` are RNA-only - see the RNA-only parameters section on
 [plot_locus()].
 }
 

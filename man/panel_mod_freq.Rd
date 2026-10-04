@@ -39,7 +39,7 @@ yplot columns (built by [plot_locus()]).}
 
 \item{freq_h}{Panel height in plot units.}
 
-\item{hilites, highlight_alpha, frame_xlim, gutter, track_labels, no_text, }{panel_label_size Shared panel furniture — see [panel_smooth()].}
+\item{hilites, highlight_alpha, frame_xlim, gutter, track_labels, no_text, }{panel_label_size Shared panel furniture - see [panel_smooth()].}
 
 \item{x_col}{Column holding the drawn x positions (`"x_mod"` when the panel
 sits below the mod-link fan, i.e. in mod space); `"genomic_pos"` default.}

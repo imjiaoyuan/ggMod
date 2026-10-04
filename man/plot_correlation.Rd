@@ -38,9 +38,6 @@ dark, light, void, nanopre, track, chrom}
 \item{width}{Plot width in inches. Auto if `NULL`.}
 
 \item{height}{Plot height in inches. Auto if `NULL`.}
-
-\item{prob_binwidth}{Probability bin width for the percentage histogram
-(default: 0.02, i.e. 50 bins over [0, 1])}
 }
 \value{
 A ggplot object.

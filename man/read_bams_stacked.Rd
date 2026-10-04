@@ -25,7 +25,7 @@ One data.frame carrying a \code{sample} factor column
 \description{
 Dispatches a single-file reader (read_mod_bam()/read_rna_bam()/
 read_ct_bam()) over a vector of paths and stacks the frames with a
-\code{sample} factor column — the same convention combine_mod_data()
+\code{sample} factor column - the same convention combine_mod_data()
 established, so every multi-sample QC plot splits on it unchanged.
 Sample names come from the paths' names, falling back to the file
 basename (sans extension), de-duplicated via make.unique(). An explicit

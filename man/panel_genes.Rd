@@ -89,7 +89,7 @@ auto-fit value for dense panels.}
 
 \item{gutter}{Left-gutter offsets (tick marks, ladder labels, panel names) as
 fractions of the drawn span: `c(tick, text, name, name_ladder)`. `NULL`
-falls back to `.LOCUS_GUTTER_DEFAULT` — the constants a 10-inch-wide
+falls back to `.LOCUS_GUTTER_DEFAULT` - the constants a 10-inch-wide
 figure used to get. [plot_locus()] derives them from the plot width and
 the text it measures, so the gutter hugs the frame whatever the region
 size.}

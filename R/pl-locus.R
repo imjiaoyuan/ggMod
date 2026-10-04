@@ -11,24 +11,24 @@
 #'   (e.g. `"chr8:105535000-105650000"`).
 #' @param modcalls_dir Path to a `.modcalls` directory produced earlier by
 #'   [write_modcalls()] (or the WebUI cache under `output/webui_cache/`):
-#'   re-plot the same data without touching the BAM — the "extract once, use
+#'   re-plot the same data without touching the BAM - the "extract once, use
 #'   many times" path. Pass the directory itself, e.g.
 #'   `plot_locus(modcalls_dir = "output/locus_modcalls", "chr19:...")`; the
 #'   chromosome is read from the region string and only that chromosome's
 #'   `chrN.tsv.gz` is scanned.
 #'   When set, skips BAM reading and uses tabix random access instead.
-#' @param bedmethyl_files Optional modkit pileup `bedMethyl.gz` file(s) —
+#' @param bedmethyl_files Optional modkit pileup `bedMethyl.gz` file(s) -
 #'   per-position aggregate methylation (no per-read data). Each file is one
 #'   sample; reads/mod-link/raw-prob panels are disabled, smooth + coverage +
 #'   gene panels render. Mutually exclusive with `bam_files`/`ctbam_files`/
 #'   `modcalls_dir`. See also [read_bedmethyl()].
 #'   Binned values are coverage-weighted (`sum(N_mod) / sum(N_valid)` per bin,
 #'   the convention), so a file whose per-position percentages are
-#'   mostly `0.00` plots near zero however many positions it holds — check
+#'   mostly `0.00` plots near zero however many positions it holds - check
 #'   `awk '$1=="chr1" \{s+=$11; n++\} END \{print s/n\}'` on the file if a curve
 #'   looks lower than expected. Codes may be letters (`m`/`h`/`a`) or numeric
 #'   ChEBI IDs (`27551` = 5mC, `76792` = 5hmC); `mods = "5mC"` matches both.
-#' @param extract_files Optional modkit `extract calls` `.txt.gz` file(s) —
+#' @param extract_files Optional modkit `extract calls` `.txt.gz` file(s) -
 #'   per-read modification calls with true alignment spans. Alone, a complete
 #'   read-level source (reads panel, marks, per-read smooth/coverage, stats).
 #'   Paired with `bedmethyl_files` it adds the read-level panels on top while
@@ -50,7 +50,7 @@
 #' @param meth_thresh Probability threshold for modified calls (0-1). Either a
 #'   single value applied to every modification, or a named vector keyed by
 #'   modification name when one BAM carries several types that need different
-#'   bars — dense 5mC wants a high threshold, a scarce mark such as 6mA a much
+#'   bars - dense 5mC wants a high threshold, a scarce mark such as 6mA a much
 #'   lower one (`c("5mC" = 0.8, "6mA" = 0.2)`). Names are matched
 #'   case-insensitively; unlisted mods fall back to the first value.
 #' @param can_thresh Probability threshold for canonical calls (0-1); the same
@@ -100,7 +100,7 @@
 #'   DNA mode.
 #' @param raster_reads Render the reads panel (backbones + mod marks) as a
 #'   bitmap inside the vector PDF. Deep data (many reads x many calls) paints
-#'   hundreds of thousands of vector objects into the file — 20+ MB PDFs that
+#'   hundreds of thousands of vector objects into the file - 20+ MB PDFs that
 #'   editors struggle to open. Rasterising keeps the panel visually identical
 #'   while the file drops to 1-3 MB; frames, gutters, labels and every other
 #'   panel stay vector. Default FALSE (fully vector).
@@ -120,7 +120,7 @@
 #'   `meth_size`/`unmeth_size` override either one absolutely.
 #' @param read_marker_alpha Marker transparency, applied to modified and canonical
 #'   marks alike; `meth_alpha`/`unmeth_alpha` override per group.
-#' @param read_newstyle Logical; accessible-chromatin colouring mode — modified
+#' @param read_newstyle Logical; accessible-chromatin colouring mode - modified
 #'   marks red filled, canonical marks blue hollow (see `newstyle_*` params).
 #' @param newstyle_meth_fill Fill colour for modified marks in `read_newstyle`
 #'   mode (default `"#DC267F"`).
@@ -164,20 +164,20 @@
 #'   (geom_tile) instead of line plot. Each sample gets a horizontal strip.
 #' @param smooth_window_size Smoothing window size: the main
 #'   smoothing-strength knob, counted in **called sites** (mod-space
-#'   positions) on the BAM/extract paths — a window of 500 therefore averages
+#'   positions) on the BAM/extract paths - a window of 500 therefore averages
 #'   500 called positions whether they are 200 bp or 20 kb apart, as
 #'   its mod-space `slide_window()` does. On the bedMethyl path it
 #'   is a bp bin width instead. `NULL` (default) auto-scales with the data on
 #'   both paths ([auto_smooth_window_size()]: `0.0167 * sites + 18`, forced
-#'   even — the same rule  auto-sets its `--smoothwindowsize`
+#'   even - the same rule  auto-sets its `--smoothwindowsize`
 #'   with), which keeps the window a fixed fraction of the called sites
 #'   instead of a fixed genomic span. Smoothing is skipped when the window
 #'   reaches the data length. If the curve looks jittery, double this before
 #'   touching anything else; sparse mods (e.g. 6mA) typically want 200-500, a
 #'   dense CpG track ~30-60. It is the hanning length applied ONCE on top of the
-#'   per-site methylation fractions — the same stack  uses
+#'   per-site methylation fractions - the same stack  uses
 #'   (`--slidingwindowsize` 2 window, then a `--smoothwindowsize` hanning
-#'   convolution) — and the coverage track is convolved with the same window,
+#'   convolution) - and the coverage track is convolved with the same window,
 #'   so the curve and the coverage panel carry the same features.
 #' @param smooth_window_step Sliding window step: spacing of window centres in
 #'   called sites. Only affects point density (and cost), never smoothing
@@ -185,7 +185,7 @@
 #'   overlap and half the points; `size` makes windows non-overlapping
 #'   (cheapest on wide regions).
 #' @param smooth_func Window kernel (default `"hanning"`): a two-stage
-#'   smoother — each window's raw frequency is `modified / (modified +
+#'   smoother - each window's raw frequency is `modified / (modified +
 #'   canonical)` calls, then the frequency series is convolved with the kernel.
 #'   `"hanning"` weights neighbours by a raised-cosine bell (centre-heavy),
 #'   `"flat"` is a plain moving average; also `"hamming"`, `"bartlett"`,
@@ -204,19 +204,19 @@
 #'   (0-1). Windows exceeding this are hidden in the smoothed panel.
 #'
 #' @param show_mod_link Show the mod-space link fan. With it on (and a
-#'   mod-space map available) the panels BELOW the fan — raw probability,
-#'   smoothed frequency, coverage — are drawn in mod space, i.e. against the
+#'   mod-space map available) the panels BELOW the fan - raw probability,
+#'   smoothed frequency, coverage - are drawn in mod space, i.e. against the
 #'   fan's bottom edge rather than the genome, so each connector ends on the
 #'   curve point it describes. With it off the whole figure stays genomic.
 #'   **RNA only off:** the link fan is a DNA locus convention and is skipped
 #'   in RNA mode (`show_mod_link = TRUE` there draws no Links panel and
-#'   prints a notice) — RNA figures are exon-focused, without the per-call
+#'   prints a notice) - RNA figures are exon-focused, without the per-call
 #'   fan.
 #' @param min_mods_coverage Minimum modification calls per mod-space position.
 #'
 #' @param show_mod_prob Show the raw probability panel: one dot per mod call
 #'   (dot height = the call's ML probability) over faint reference lines at
-#'   0/0.5/1 — a per-call view of the same data the dual thresholds
+#'   0/0.5/1 - a per-call view of the same data the dual thresholds
 #'   classify. Dots sit on a diverging blue (0) to red (1) ramp by default, so
 #'   the colour reads as the value. `mod_prob_color` sets the ramp (or one flat
 #'   colour), `mod_prob_size` the dot size and `mod_prob_alpha` the dot
@@ -231,24 +231,24 @@
 #'
 #' @param show_mod_freq Show a per-modification frequency peak panel: at every
 #'   mod-space site the fraction of calls classified modified, drawn 0-1 as
-#'   one coloured line per mod (per mod within each sample) — the 
-#'   methy panel. RNA mode: default TRUE — the smooth panel is off there, so
+#'   one coloured line per mod (per mod within each sample) - the 
+#'   methy panel. RNA mode: default TRUE - the smooth panel is off there, so
 #'   this is the aggregate frequency view of the sparse per-read marks; DNA
 #'   keeps the smooth panel. Uses the SAME mod colours as the reads panel
 #'   (legend "Modification" at the bottom, per mod).
 #' @param freq_mincalls Minimum calls (modified + canonical, per sample per
 #'   mod) backing a site; sites below it are dropped from the frequency line
-#'   (default 5 — sparse RNA sites otherwise read as 0/1 noise). `NULL`/`0`
+#'   (default 5 - sparse RNA sites otherwise read as 0/1 noise). `NULL`/`0`
 #'   keeps every site.
 #' @param freq_linewidth Frequency line width (default 0.4).
 #' @param freq_alpha Frequency line transparency (default 0.85).
 #' @param freq_style Frequency line drawing style: `"spike"` draws each
-#'   site as a vertical stem from the baseline (its methy panel —
+#'   site as a vertical stem from the baseline (its methy panel -
 #'   sparse RNA sites otherwise read as a dense connected tangle), `"line"`
 #'   keeps a connected line between sites. Default: `"spike"` in RNA mode,
 #'   `"line"` in DNA mode.
 #' @param freq_color_by What colours a frequency line: `"sample"` (one line
-#'   per sample in the sample colour, matching the reads backbones — the
+#'   per sample in the sample colour, matching the reads backbones - the
 #'   single-modification default) or `"mod"` (per-modification registry
 #'   colours, the multi-modification default so the line colour agrees with
 #'   the mod's marks above).
@@ -258,7 +258,7 @@
 #'   `--plot_coverage` style). Pass a vector to use separate BAMs (lines are
 #'   then labelled by file basename). Lines reuse the sample colours.
 #' @param coverage_ylim_log Log-transform coverage.
-#' @param show_coverage Draw the coverage panel (default FALSE — opt in, like
+#' @param show_coverage Draw the coverage panel (default FALSE - opt in, like
 #'    `-c`). With BAM input, coverage defaults to one line per
 #'   sample BAM; for bedMethyl input it derives per-sample coverage from the
 #'   pileup counts. The panel is always the bottom track of the stack. In
@@ -309,7 +309,7 @@
 #' @param exon_height Exon/CDS rectangle height as a fraction of the row
 #'   height (default 0.6). UTR = `utr_height_ratio` × this height.
 #' @param utr_height_ratio UTR height relative to CDS height (default 0.5,
-#'   the the genome browser/ value — UTR is half the CDS height).
+#'   the the genome browser/ value - UTR is half the CDS height).
 #' @param exon_color Exon fill colour. `NULL` uses gene_palette; a colour
 #'   fills all exons (browser-style single colour). No outline is drawn.
 #' @param exon_color_by Column whose values map to per-gene / per-transcript
@@ -321,10 +321,10 @@
 #' @param intron_width Intron line width.
 #' @param intron_color Intron line colour (`NULL` = inherit exon fill).
 #' @param intron_linetype Intron line style (`"solid"`, `"dashed"`, etc.).
-#' @param arrow_size Overall chevron scale (default 1) — scales height and
+#' @param arrow_size Overall chevron scale (default 1) - scales height and
 #'   depth for both `"open"` and `"closed"` chevrons (open stroke width
 #'   scales along).
-#' @param arrow_color Arrow colour. `NULL` (default) = the genome browser behaviour — white
+#' @param arrow_color Arrow colour. `NULL` (default) = the genome browser behaviour - white
 #'   chevrons on coding blocks, gene colour on introns. A colour overrides all.
 #' @param arrow_type Arrowhead style: `"open"` (hollow, the genome browser default) or `"closed"`.
 #' @param arrow_height_ratio Chevron height as a fraction of the CDS block
@@ -338,7 +338,7 @@
 #'   (e.g. `c("protein_coding","lncRNA")`); NULL keeps all.
 #' @param exclude_genes Regular expression(s) matched against gene_name and
 #'   gene_id; matching genes are dropped entirely (e.g. `"^Gm[0-9]+$"` hides
-#'   mouse predicted Gm genes, which biotype filtering can't remove — many Gm
+#'   mouse predicted Gm genes, which biotype filtering can't remove - many Gm
 #'   genes are themselves protein_coding).
 #' @param gene_label_size Gene name font size in mm; NULL (default) auto-fits
 #'   the gene panel's row height so dense panels don't stack label on label.
@@ -367,7 +367,7 @@
 #' @param phased Split reads by haplotype using the HP tag.
 #' @param phase_colors Haplotype colours replacing the per-sample backbone
 #'   colours for the HP virtual samples. Either a named vector keyed by
-#'   haplotype (`c("HP1" = "red", "HP2" = "blue")` — also matching the
+#'   haplotype (`c("HP1" = "red", "HP2" = "blue")` - also matching the
 #'   custom names given in `phase_labels`) or a positional vector
 #'   (`c("red", "blue")` for HP1, HP2, ... in numeric order). Applies to
 #'   read backbones, smooth/coverage curves and the phasediff panel.
@@ -375,10 +375,10 @@
 #'   difference) curve; default matches `smooth_linewidth`.
 #' @param phasediff_ylim Phasediff panel y-axis range as `c(min, max)` (like
 #'   `meth_ylim`). `NULL` (default) follows the smooth panel's window but
-#'   drops its floor by 0.02 — the difference curve is ≥ 0, and the zero
+#'   drops its floor by 0.02 - the difference curve is ≥ 0, and the zero
 #'   line sitting ON the panel's bottom frame read as "the curve hugs the
 #'   bottom" (gxh 26-9-30; reviewer asked for a deeper gap than the first
-#'   0.01 attempt, 26-10-3). The ladder's printed ticks start at 0.00 —
+#'   0.01 attempt, 26-10-3). The ladder's printed ticks start at 0.00 -
 #'   the floor below is window only, no negative numbers. Pass
 #'   `c(-0.02, 0.5)` for a fixed window: small differences stay low in
 #'   the panel instead of being stretched to the ceiling.
@@ -397,8 +397,8 @@
 #'   VCF per sample). SNVs/indels and structural variants (BND/DEL/DUP/INS/INV,
 #'   sawfish/sniffles VCFs) are both read; SVs overlap the window by their
 #'   POS..END span.
-#' @param variant_split Variant ID to split reads into ref/alt virtual samples
-#'   (deprecated alias: `splitvar`).
+#' @param variant_split Variant ID to split reads into ref/alt virtual samples.
+#' @param splitvar Deprecated alias of `variant_split`.
 #' @param variant_type Keep only these variant types (case-insensitive):
 #'   `"SNV"`, `"INDEL"`, or SVTYPE values such as `"DEL"`, `"DUP"`, `"INS"`,
 #'   `"INV"`, `"BND"`. `NULL` (default) keeps everything.
@@ -415,14 +415,14 @@
 #'
 #' @param panel_ratios Relative panel heights in canonical panel order:
 #'   gene model, variants, reads, mod-link, raw probability, smoothed frequency,
-#'   mod frequency, coverage, phasediff — counting only the panels actually
+#'   mod frequency, coverage, phasediff - counting only the panels actually
 #'   shown (a gene + reads + link + smooth figure takes 4 values, e.g.
 #'   `c(1, 4, 1, 2)`; each unit is 0.25 in of physical height, inter-panel gaps
 #'   stay fixed). `NULL` for data-driven defaults. Fewer values than shown
 #'   panels is an error-free
 #'   no-op (defaults are kept), so check the count when a change seems
 #'   ignored; MORE values than shown panels warns and applies the surplus
-#'   in shown order — a hidden gene panel (no `gtf_file`/`bed_file`)
+#'   in shown order - a hidden gene panel (no `gtf_file`/`bed_file`)
 #'   shrinks the count, which used to shift every downstream panel by one.
 #' @param panel_label_size Panel label text size (default 3.5).
 #' @param gutter_labels Draw the rotated panel names (Genes/Reads/...) in the
@@ -434,12 +434,12 @@
 #'   turns the smoothed panel off by default (RNA mods are discrete sites,
 #'   drawn directly as per-read marks; pass `show_meth_smooth = TRUE` to
 #'   override).
-#' @param exon_filter **RNA only** — with `rna_mode` and a `gtf_file`, keep
+#' @param exon_filter **RNA only** - with `rna_mode` and a `gtf_file`, keep
 #'   only modification calls inside annotated exons (default). `FALSE`
 #'   disables the mark filter; the gene track is drawn from the GTF either
 #'   way. DNA mode has no exon concept (genomic DNA is contiguous), so a
 #'   non-default `exon_filter = FALSE` under `rna_mode = FALSE` warns.
-#' @param read_splice **RNA only** — draw spliced reads as thick exon blocks
+#' @param read_splice **RNA only** - draw spliced reads as thick exon blocks
 #'   joined by thin connectors (see above). DNA alignments are contiguous, so
 #'   there is nothing to splice: under `rna_mode = FALSE` the argument is
 #'   ignored and an explicit `read_splice = TRUE` warns.
@@ -447,12 +447,12 @@
 #' In RNA mode the frequency and coverage bands render as COMPARISON stacks:
 #' one track per (sample, mod) pair in the frequency band and one track per
 #' sample in the coverage band, each with its own frame and bold name in the
-#' label column. All tracks within a band share ONE y scale — the fixed 0-1
+#' label column. All tracks within a band share ONE y scale - the fixed 0-1
 #' fraction for frequency, one depth window for coverage (`coverage_ylim`,
-#' otherwise 0 to the global data maximum) — so heights read against a
+#' otherwise 0 to the global data maximum) - so heights read against a
 #' common axis; there is no per-track ylim. With a GTF available the two
 #' bands are computed over exons only (the mod-link fan is skipped entirely
-#' in RNA mode — see `show_mod_link`).
+#' in RNA mode - see `show_mod_link`).
 #'
 #' @section RNA-only parameters:
 #' `exon_filter` and `read_splice` are RNA-only (marked **RNA only** above):
@@ -460,21 +460,21 @@
 #' scoped to exons, neither of which applies to contiguous genomic DNA. Used
 #' with `rna_mode = FALSE` they draw a `warning()` naming the parameter; the
 #' value is ignored and the DNA behaviour is unchanged. The remaining
-#' RNA/DNA differences below are *defaults*, not RNA-only params — passing
+#' RNA/DNA differences below are *defaults*, not RNA-only params - passing
 #' them explicitly is meaningful in both modes.
 #' @param show_mod_freq Draw the methylation-frequency panel (per
 #'   sample/mod). Defaults `TRUE` in RNA mode (when the smoothed panel is
 #'   off) and `FALSE` in DNA.
 #' @param freq_style Spike/line shape of the frequency panel. RNA-mode default
-#'   (`"spike"`) — sparse RNA sites draw as vertical stems; the DNA default
+#'   (`"spike"`) - sparse RNA sites draw as vertical stems; the DNA default
 #'   is `"line"`.
 #' @param freq_color_by Colour key of the frequency panel. RNA-mode default
-#'   (`"sample"` for single-mod input) — one mod would paint every sample the
+#'   (`"sample"` for single-mod input) - one mod would paint every sample the
 #'   same registry colour; the DNA default is `"mod"`.
 #' @param theme ggplot2 theme: `"bw"`, `"classic"`, `"minimal"`, `"gray"`,
 #'   `"dark"`, `"light"`, `"void"`, `"nanopre"`, `"track"`, or `"chrom"`. The theme owns
 #'   the panel border and the legend; each band draws its own frame, so no axis
-#'   line is drawn — a theme axis line runs along the panel edge, which the
+#'   line is drawn - a theme axis line runs along the panel edge, which the
 #'   left gutter stretches, and would overhang the frames.
 #' @param split_strand Split each sample into \code{+}/\code{-} strand virtual
 #'   samples: separate read blocks and frequency tracks per strand. The `-`
@@ -532,12 +532,12 @@
 #' `plot_locus()` is a convenience wrapper that stacks six panel functions
 #' in a vertical layout (top to bottom):
 #' \enumerate{
-#'   \item \code{\link{panel_genes}} — gene models + BED annotations
-#'   \item \code{\link{panel_reads}} — per-read alignments with modification marks
-#'   \item \code{\link{panel_mod_link}} — genomic to mod-space tick mapping
-#'   \item \code{\link{panel_raw_prob}} — per-read raw modification probabilities (optional)
-#'   \item \code{\link{panel_smooth}} — smoothed methylation fraction (line or heatmap)
-#'   \item \code{\link{panel_coverage}} — read coverage track (optional, bottom)
+#'   \item \code{\link{panel_genes}} - gene models + BED annotations
+#'   \item \code{\link{panel_reads}} - per-read alignments with modification marks
+#'   \item \code{\link{panel_mod_link}} - genomic to mod-space tick mapping
+#'   \item \code{\link{panel_raw_prob}} - per-read raw modification probabilities (optional)
+#'   \item \code{\link{panel_smooth}} - smoothed methylation fraction (line or heatmap)
+#'   \item \code{\link{panel_coverage}} - read coverage track (optional, bottom)
 #' }
 #' Use \code{\link{custom_mod_plot}()} + layer functions for custom compositions.
 #' Each panel function can also be used standalone for maximum control.
@@ -746,7 +746,7 @@ plot_locus <- function(
   }
   # `splitvar` is deprecated in favour of `variant_split` but STAYS a named
   # signature argument (removing it would break positional callers), so it
-  # never reaches `...` and the renamed_variant loop below can't see it —
+  # never reaches `...` and the renamed_variant loop below can't see it -
   # resolve it here by hand.
   if (!is.null(splitvar)) {
     if (!("variant_split" %in% names(match.call())[-1])) {
@@ -820,7 +820,7 @@ plot_locus <- function(
     dots_locus[[old_name]] <- NULL
   }
   # Phase-family naming pass ( alignment): `phasediff` was the
-  # placeholder flag for a phase-difference panel — it is now a regular
+  # placeholder flag for a phase-difference panel - it is now a regular
   # logical (`show_phasediff`). `color_by_hp`/`color_by_phase` fold into
   # `phase_colors`, which colours the HP virtual samples directly.
   renamed_phase <- c(
@@ -956,27 +956,27 @@ plot_locus <- function(
   # is misleading, so the smooth panel defaults OFF in RNA mode and per-read
   # marks draw directly. DNA keeps the smooth panel. In its place the RNA
   # figure gets the per-modification frequency peak panel (its
-  # methy panel) — an explicit show_meth_smooth = TRUE in RNA mode keeps the
+  # methy panel) - an explicit show_meth_smooth = TRUE in RNA mode keeps the
   # freq panel too unless it is explicitly turned off.
   show_meth_smooth <- show_meth_smooth %||% !rna_mode
   # Frequency-panel defaults follow the mode: its methy panel draws
   # sparse RNA sites as vertical spikes (a connected line tangles them into a
   # dense band), and with a single modification the line colour keys to the
-  # SAMPLE (the reads panel's backbones) — with several mods it keys to the
+  # SAMPLE (the reads panel's backbones) - with several mods it keys to the
   # mod, matching the marks' registry colours.
   # RNA figures drop the mod-link fan (gxh req 26-10-4): the Links panel is a
-  # DNA locus convention — RNA tracks are exon-focused, and the per-call fan
+  # DNA locus convention - RNA tracks are exon-focused, and the per-call fan
   # belongs to contiguous-DNA mod-space browsing. Forcing it off here (before
   # the panel ratios) zeroes the band's slot so no empty gap is reserved, and
   # the aggregate panels keep genomic coordinates (no mod-space bridge).
   if (isTRUE(rna_mode) && isTRUE(show_mod_link)) {
-    message("rna_mode: show_mod_link ignored — the mod-link fan is skipped ",
+    message("rna_mode: show_mod_link ignored - the mod-link fan is skipped ",
             "in RNA mode (exon-focused figure)")
     show_mod_link <- FALSE
   }
   freq_style <- (freq_style %||% if (isTRUE(rna_mode)) "spike" else "line")
   freq_style <- match.arg(freq_style, c("spike", "line"))
-  # freq_color_by also defaults off multi_mod, which the parse decides —
+  # freq_color_by also defaults off multi_mod, which the parse decides -
   # resolved right after multi_mod is known (below the read loop). The
   # fallback here only matters for the default path; DNA keeps "mod" even
   # for a single modification (the pre-RNA behaviour), RNA keys a single
@@ -991,21 +991,21 @@ plot_locus <- function(
   mods <- canonical_mod_names(mods, rna_mode = rna_mode)
 
   # RNA-only parameters used in DNA mode are meaningless (DNA mods sit on
-  # contiguous genomic DNA — no exons, no splicing), so say so instead of
+  # contiguous genomic DNA - no exons, no splicing), so say so instead of
   # silently accepting them. `exon_filter` ships TRUE as its DNA-safe default
   # (the CLI/webui forward it unconditionally), so only an explicit
-  # `exon_filter = FALSE` — the value that would matter — warns. Warnings are
+  # `exon_filter = FALSE` - the value that would matter - warns. Warnings are
   # issued here, after the RNA defaults above are resolved, so this block can
   # read the final `read_splice`; and before any I/O, so the caller hears it
   # even when the run dies later on missing data.
   if (!isTRUE(rna_mode)) {
     if (isFALSE(exon_filter))
       warning("`exon_filter = FALSE` is an RNA-only setting (exon filtering ",
-              "needs `rna_mode = TRUE`); ignored in DNA mode — genomic DNA ",
+              "needs `rna_mode = TRUE`); ignored in DNA mode - genomic DNA ",
               "is contiguous, there are no exons to filter to.", call. = FALSE)
     if (isTRUE(read_splice))
       warning("`read_splice = TRUE` is an RNA-only setting (spliced read ",
-              "backbones need `rna_mode = TRUE`); ignored in DNA mode — DNA ",
+              "backbones need `rna_mode = TRUE`); ignored in DNA mode - DNA ",
               "alignments are contiguous.", call. = FALSE)
   }
 
@@ -1013,7 +1013,7 @@ plot_locus <- function(
   # post-hoc exon filter inside the loop has them available. Defer until after
   # `parsed` exists so we can scope the scan to the plotted chromosome.
   # A mistyped gtf_file must stop at load_exon_regions(), never silently
-  # switch the exon filter off — silent RNA calls outside exons are wrong data.
+  # switch the exon filter off - silent RNA calls outside exons are wrong data.
   rna_gtf_file <- if (rna_mode && !is.null(gtf_file)) gtf_file else NULL
 
   n_native <- length(bam_files)
@@ -1098,7 +1098,7 @@ plot_locus <- function(
     # phased / split_strand expand BOTH vectors per virtual sample AFTER
     # this point (one BAM → HP1/HP2 groups), so bam_labels may legitimately
     # already hold the final count here while colors still has one per
-    # input BAM — naming with the full labels vector crashed on the length
+    # input BAM - naming with the full labels vector crashed on the length
     # mismatch. Name only the slots that exist; the expanded vectors are
     # re-named after the split.
     n0 <- min(length(labels), length(colors))
@@ -1144,7 +1144,7 @@ plot_locus <- function(
 
   # User colours merge over the registry defaults (merge_mod_colors was added
   # in the 26-9-10 review but never wired in, so a custom 5mC colour was
-  # silently dropped — gxh's multi-mod recolouring question).
+  # silently dropped - gxh's multi-mod recolouring question).
   mod_colors <- merge_mod_colors(.env_mod_colors, mod_colors)
 
   # Motif verification: keep only calls whose reference context matches
@@ -1323,7 +1323,7 @@ plot_locus <- function(
   # phased mode the fill switches from per-TYPE colours to the phase colours
   # (shapes carry the types); unphased keeps the type palette. GT "1|0" →
   # HP1 (upper row), "0|1" → HP2 (lower); unphased GTs draw on row 1.
-  # `is.list()` is TRUE for data.frames too — the shared single-VCF table
+  # `is.list()` is TRUE for data.frames too - the shared single-VCF table
   # must be told apart from a per-sample list by !is.data.frame().
   has_variant_strip <- !is.null(variants) && is.data.frame(variants) &&
     nrow(variants) > 0
@@ -1532,7 +1532,7 @@ plot_locus <- function(
       multi_mod <- length(unique(smooth_data$mod_name)) > 1L
       if (bin_w >= 2L && nrow(smooth_data) > 1L) {
         smooth_data$bin <- smooth_data$genomic_pos %/% bin_w
-        # Coverage-weighted mean per (bin, sample, mod) in one rowsum pass —
+        # Coverage-weighted mean per (bin, sample, mod) in one rowsum pass -
         # one data.frame per cell via split/lapply is 10^5-10^6 allocations
         # on dense all-C bedMethyl input
         key <- paste(smooth_data$bin, smooth_data$sample,
@@ -1759,7 +1759,7 @@ plot_locus <- function(
     }  # end of BAM path
 
     # Motif (reference-context) filter, applied once every per-call source has
-    # produced meth_df — BAM MM/ML, modkit extract and .modcalls inputs all
+    # produced meth_df - BAM MM/ML, modkit extract and .modcalls inputs all
     # filter identically. Per-call strand comes from meth_df$strand when the
     # source stores it (.modcalls) and from the read flag otherwise (BAM reads
     # carry `flag`); the helper column is dropped again so the panels below
@@ -1786,7 +1786,7 @@ plot_locus <- function(
         has_name <- !is.na(new_names)
         if (any(has_name)) meth_df$mod_name[has_name] <- new_names[has_name]
       }
-      # Filter on RNA names (m6A/m5C/...) AFTER the rename — C was asked not
+      # Filter on RNA names (m6A/m5C/...) AFTER the rename - C was asked not
       # to filter above, so `--rna --mods m6A` now works.
       if (!is.null(mods)) {
         avail <- unique(meth_df$mod_name)
@@ -1823,7 +1823,7 @@ plot_locus <- function(
     # Display-only read subsampling: cap the reads panel to `max_reads` reads
     # per sample, drawn uniformly at random over that sample's reads (the old
     # leftmost-N rule re-drew the same block every time). Aggregate panels
-    # (smooth/coverage/mod-space) keep the full set — full_meth is finalized
+    # (smooth/coverage/mod-space) keep the full set - full_meth is finalized
     # through the identical pipeline and collected below, so subsampling
     # changes only what the reads panel draws.
     full_meth <- meth_df
@@ -1950,7 +1950,7 @@ plot_locus <- function(
         }
         all_data <- new_all
         # Mirror into all_meth_for_modspace so combined_meth (built from it)
-        # carries mod-name sample labels — the smooth/coverage panels filter
+        # carries mod-name sample labels - the smooth/coverage panels filter
         # by sample==labels[s] (now mod names) and the colour scale matches
         all_meth_for_modspace <- lapply(seq_along(mods_present), function(k) {
           mn <- mods_present[k]
@@ -1965,7 +1965,7 @@ plot_locus <- function(
         pack_base <- length(mods_present) * block  # reflect all mod blocks
         mod_lanes <- TRUE
         # bedMethyl-paired mode: smooth/coverage were prebuilt with the
-        # original sample labels — remap to mod names so the panels' sample
+        # original sample labels - remap to mod names so the panels' sample
         # filters and colour scales still match (mirrors the rename above).
         # Coverage is mod-agnostic, so it is duplicated per lane like the
         # per-read path duplicates it.
@@ -2035,7 +2035,7 @@ plot_locus <- function(
   # from the mod-space map / frequency track only, so the reads panel kept
   # drawing isolated single-read dots in regions the curve had already
   # discarded. Now the count is pooled across every sample in the plot
-  # (ambiguous excluded — same counting as the mod-space filter) and the
+  # (ambiguous excluded - same counting as the mod-space filter) and the
   # positions are dropped from the reads panel and the statistics alike.
   if (!is.null(min_mods_coverage) && min_mods_coverage > 1 && nrow(combined_meth) > 0) {
     call_tab <- table(combined_meth$pos[combined_meth$call != "ambiguous"])
@@ -2078,11 +2078,11 @@ plot_locus <- function(
   # Now that multi_mod is known: RNA keys a single-modification freq line to
   # the SAMPLE colour (it reads as the sample's aggregate curve), multi-mod
   # keeps the per-mod registry colours so a line matches its mod's marks
-  # above. DNA always keys to the mod — the pre-RNA behaviour.
+  # above. DNA always keys to the mod - the pre-RNA behaviour.
   if (!freq_color_by_given)
     freq_color_by <- if (isTRUE(rna_mode) && !multi_mod) "sample" else "mod"
   # Mod-lane mode already expanded mods into virtual samples, so the per-mod
-  # dimension is now the sample dimension — force the single-mod code path so
+  # dimension is now the sample dimension - force the single-mod code path so
   # reads/smooth/coverage reuse the multi-sample rendering verbatim (black
   # dots, hollow canonical, per-block stacking) instead of the mod overlay.
   if (mod_lanes) multi_mod <- FALSE
@@ -2108,11 +2108,11 @@ plot_locus <- function(
   }
 
   # Frequency-panel aggregation: the SAME mod-space map the smooth panel
-  # builds (shared ranks — the fan and every x_mod below agree with it), fed
+  # builds (shared ranks - the fan and every x_mod below agree with it), fed
   # by combined_meth. The smooth block owns its map (only when it runs), so
   # the freq block builds its own when the smooth panel is off. No mask
   # smooth-upstream-of-agg: freq sites with < freq_mincalls backing calls are
-  # simply dropped (NA sites break geom_line and draw nothing) — sparse RNA
+  # simply dropped (NA sites break geom_line and draw nothing) - sparse RNA
   # sites otherwise read as 0/1 noise.
   freq_rows <- data.frame()
   if (show_mod_freq && nrow(stats_meth) > 0 && !use_bedmethyl) {
@@ -2133,7 +2133,7 @@ plot_locus <- function(
       }
     }
     # stats_meth was copied BEFORE combined_meth$mod_space was initialised, and
-    # the assignment above writes the per-call ranks into combined_meth only —
+    # the assignment above writes the per-call ranks into combined_meth only -
     # refresh the subset or fm filters an all-NA column and the panel never
     # draws (the smooth block's later refresh runs after this block, too late).
     stats_meth$mod_space <- combined_meth$mod_space[stats_idx]
@@ -2142,7 +2142,7 @@ plot_locus <- function(
       fm$is_mod <- as.integer(fm$call == "modified")
       # Two scalar aggregates + merge: a FUN returning c(n, k) makes
       # aggregate() fold the column into an n×2 MATRIX whose `[[i]]` reads
-      # single column-major elements instead of per-group slices — every
+      # single column-major elements instead of per-group slices - every
       # n/k came back NA and the panel silently drew nothing.
       agg_n <- aggregate(
         cbind(n = rep(1L, nrow(fm))) ~ sample + mod_name + mod_space,
@@ -2167,7 +2167,7 @@ plot_locus <- function(
           mod_name = as.character(agg$mod_name),
           stringsAsFactors = FALSE, row.names = NULL)
         # RNA comparison figure (gxh req 26-10-4): one track per (sample,
-        # mod) PAIR — the aggregate above is keyed by sample + mod_name +
+        # mod) PAIR - the aggregate above is keyed by sample + mod_name +
         # mod_space, so both keys already ride every row and the panel can
         # stack tracks by the pair. The DNA aggregate keeps its shape.
         freq_rows <- freq_rows[order(freq_rows$sample, freq_rows$mod_name,
@@ -2181,7 +2181,7 @@ plot_locus <- function(
       mod_positions <- sort(unique(stats_meth$pos))
       mod_map <- build_mod_space_map(mod_positions)
 
-      # Filter by min_mods_coverage — now using C for counting+filter+rank
+      # Filter by min_mods_coverage - now using C for counting+filter+rank
       if (min_mods_coverage > 0 && nrow(mod_map) > 0) {
         ms <- mod_space_assign_cpp(stats_meth$pos, as.integer(min_mods_coverage))
         mod_map <- data.frame(
@@ -2198,15 +2198,15 @@ plot_locus <- function(
       }
     }
 
-    # The smoothing window is counted in called sites — that is the unit
-    # auto_smooth_window_size() (and smooth_window_size) is expressed in — so
+    # The smoothing window is counted in called sites - that is the unit
+    # auto_smooth_window_size() (and smooth_window_size) is expressed in - so
     # the stats subset carries the mod-space coordinate and the window centres
     # come back in mod-space, mapped to genomic positions for the panels below.
     if (!is.null(mod_map) && nrow(mod_map) > 0)
       stats_meth$mod_space <- combined_meth$mod_space[stats_idx]
 
     # Smoothing runs after mod-space assignment (either path above). Paired
-    # bedMethyl+extract keeps the bedMethyl aggregate smooth track — the
+    # bedMethyl+extract keeps the bedMethyl aggregate smooth track - the
     # recompute below would replace it with a threshold-dependent per-read
     # curve. The mod-space map above still gets built (link panel needs it).
     if (!is.null(mod_map) && nrow(mod_map) > 0 &&
@@ -2406,11 +2406,11 @@ plot_locus <- function(
   }
 
   # RNA exon focus (gxh req 26-10-4): with a GTF available, the coverage and
-  # frequency tracks are computed over EXON sequence only — the coverage
+  # frequency tracks are computed over EXON sequence only - the coverage
   # query window becomes the exon union clipped to the region, and sites/
   # bins outside every exon are dropped, so an intron reads as empty track
   # instead of baseline noise. Without a GTF (or when no exon overlaps the
-  # window) the full region stays — a warning says so.
+  # window) the full region stays - a warning says so.
   exons_df <- NULL
   if (isTRUE(rna_mode) && !use_bedmethyl) {
     rna_gtf_track <- if (!is.null(gtf_file)) gtf_file else
@@ -2437,7 +2437,7 @@ plot_locus <- function(
   )
 
   # RNA exon focus (gxh req 26-10-4): with a GTF available the coverage and
-  # frequency tracks are computed over EXON sequence only — the query region
+  # frequency tracks are computed over EXON sequence only - the query region
   # is the exon union clipped to the window (RNA displays don't spend track
   # height on introns). Depth and sites outside every exon are dropped, so a
   # big intron reads as empty track rather than as baseline noise. Without a
@@ -2451,7 +2451,7 @@ plot_locus <- function(
         end = pmin(exons_df$end[ov], r_end)))
     } else {
       warning("rna_mode: no exons overlap ", chrom, ":", r_start, "-", r_end,
-              " in the GTF — frequency/coverage tracks keep the full region",
+              " in the GTF - frequency/coverage tracks keep the full region",
               call. = FALSE)
     }
   }
@@ -2477,7 +2477,7 @@ plot_locus <- function(
           c(r_start, r_end)
         cov_list <- list()
         for (ci in seq_along(cover_bams)) {
-          # extract input: no BAM to scan — derive coverage from read spans
+          # extract input: no BAM to scan - derive coverage from read spans
           if (is.null(coverage_bams) && use_extract) {
             message("Computing coverage from extract reads: ", labels[ci])
             cdat <- extract_coverage(all_data[[ci]]$reads,
@@ -2579,13 +2579,13 @@ plot_locus <- function(
   # read as a stub next to the panel it diffs from).
   ratios[8] <- if (show_phasediff && show_meth_smooth) ratios[5] else 0
   # Variants band (27-11 PDF): a thin strip directly above the reads panel
-  # holding the shared-VCF markers — single row unphased, HP1/HP2 two rows
+  # holding the shared-VCF markers - single row unphased, HP1/HP2 two rows
   # phased. Off unless a shared VCF actually contributed in-window variants.
   ratios[9] <- if (has_variant_strip) 1.1 else 0
   # Apply user panel_ratios only when explicitly set and enough values provided
   if (!is.null(panel_ratios) && length(panel_ratios) >= sum(ratios > 0)) {
     if (length(panel_ratios) > sum(ratios > 0)) {
-      # Surplus values used to be consumed silently slot by slot — with the
+      # Surplus values used to be consumed silently slot by slot - with the
       # gene panel hidden (no GTF/bed) an 8-value vector shifted every
       # downstream panel by one (reads got the gene slot's height) and the
       # figure read as a layout bug (gxh 26-10-3). Apply the shown count in
@@ -2648,7 +2648,7 @@ plot_locus <- function(
   }
 
   # Auto gene-label size and UTR height from the gene panel's physical row
-  # height (final ratios): labels are fixed-mm text over data-scaled rows —
+  # height (final ratios): labels are fixed-mm text over data-scaled rows -
   # taller than their row they stack onto the label above (floor 1.2mm); UTR
   # rects below ~0.3mm read as hairlines, so the ratio rises toward CDS
   # height, browser-style for cramped rows.
@@ -2695,7 +2695,7 @@ plot_locus <- function(
   y_offsets <- numeric(9)
   current_y <- 0
   # Bottom-up: coverage, phasediff, freq, smoothed, raw, modlink, reads,
-  # variants, gene — coverage at the very bottom (gxh 26-9-10), the variants
+  # variants, gene - coverage at the very bottom (gxh 26-9-10), the variants
   # strip just above the reads band it annotates, genes at the top.
   for (i in c(7, 8, 6, 5, 4, 3, 2, 9, 1)) { # bottom-up
     if (ratios[i] > 0) {
@@ -2714,7 +2714,7 @@ plot_locus <- function(
   # Pack order (sample 1 at the BOTTOM) is deliberate: the 26-9-30 round
   # mirrored the blocks so the first sample read top-down, but the reviewer
   # found the empty strip it left under the last block uglier than the old
-  # bottom-up stack and asked for the revert (gxh 26-10-3) — pack order it
+  # bottom-up stack and asked for the revert (gxh 26-10-3) - pack order it
   # is, sample 1 at the bottom, HP2 above HP1.
   for (s in seq_len(n_samples)) {
     rd <- all_data[[s]]$reads
@@ -2769,19 +2769,19 @@ plot_locus <- function(
   if (!is.null(smooth_data) && nrow(smooth_data) > 0 && is.null(ylim)) {
     # Data-max window: round the top up to a pretty value so the label reads
     # as an axis bound rather than a data artefact. The floor is a small
-    # constant, NOT 1 — `max(1, ...)` re-pinned every track whose maximum sat
+    # constant, NOT 1 - `max(1, ...)` re-pinned every track whose maximum sat
     # below 1 back to a 0-1 axis, which is exactly the flat 6mA curve the
     # reviewer could not move by changing thresholds.
     smooth_ymax <- max(0.05, ceiling(smax * 10) / 10)
   }
 
   # Phasediff rows sit on the SAME fraction scale as the smooth panel, so
-  # the difference curve reads against the window the curves above use —
+  # the difference curve reads against the window the curves above use -
   # except the floor: the difference is >= 0, so the smooth band's floor
   # (0) put the zero line ON the bottom frame and small diffs hugged it
-  # (gxh 26-9-30). The default window drops the floor 0.02 below zero —
+  # (gxh 26-9-30). The default window drops the floor 0.02 below zero -
   # the reviewer asked for a deeper gap than the first 0.01 attempt
-  # (26-10-3) — and the ladder LABELS start at 0.00: the printed ticks read
+  # (26-10-3) - and the ladder LABELS start at 0.00: the printed ticks read
   # 0.00 … max, only the frame sits below the zero line, so no negative
   # number ever appears (a -0.02 tick under a curve that is ≥ 0 read as a
   # bug). phasediff_ylim = c(min, max) still sets an explicit window.
@@ -2824,7 +2824,7 @@ plot_locus <- function(
 
   # Effective x-axis extent: use user-specified limits when zooming,
   # otherwise use the queried region bounds directly (no data-driven
-  # tightening — that causes out-of-sync positioning with panel elements
+  # tightening - that causes out-of-sync positioning with panel elements
   # like frequency ticks and gene labels that reference r_start/r_end).
   eff_xlim <- if (is.null(x_axis_limits)) c(r_start, r_end) else x_axis_limits
 
@@ -2859,7 +2859,7 @@ plot_locus <- function(
       format(cov_ticks, big.mark = ",", scientific = FALSE, trim = TRUE), 2.2)))
   }
   # The phasediff band prints its own ladder next to its name (same shared
-  # gutter column), and its labels can be wider than the others' — the deep
+  # gutter column), and its labels can be wider than the others' - the deep
   # default floor still prints from 0.00 (labels start at zero; see the
   # window note above), so measure the exact strings the panel will draw
   # (same pretty + sprintf pipeline), or the name sat on top of the numbers
@@ -2915,7 +2915,7 @@ plot_locus <- function(
     # Key the band tag on its OWN length: `length(L)` was already incremented
     # by the line above, so every tag landed one slot late (L_bands[1] stayed
     # the auto-padded NULL) and .return_panels handed each band its
-    # PREDECESSOR's layers — the reads highlight leaked into the Links panel
+    # PREDECESSOR's layers - the reads highlight leaked into the Links panel
     # and the coverage panel lost its highlight rects (gxh 26-9-29 PDF).
     L_bands[[length(L_bands) + 1]] <<- band
     invisible(NULL)
@@ -2934,7 +2934,7 @@ plot_locus <- function(
   # `hilites_mod` below maps the genomic intervals through the same mod-space
   # frame the bands are drawn on. Deriving smooth's boxes from the link
   # fans' x_bot extents instead shrank every interval to its called-site
-  # span — an interval whose ends fell in call gaps drew nothing at all
+  # span - an interval whose ends fell in call gaps drew nothing at all
   # (gxh 26-9-29 PDF, the purple box that stopped at the fan).
 
   # Clip all panel data to visible x-range (prevents overflow with clip="off")
@@ -2949,7 +2949,7 @@ plot_locus <- function(
   gene_model    <- clipped$gene_model
   diff_data     <- clipped$diff_data
   # Freq rows share the smooth panel's genomic_pos column and precomputed
-  # yplot — clip on genomic_pos and RE-derive yplot for the survivors, the
+  # yplot - clip on genomic_pos and RE-derive yplot for the survivors, the
   # same way smooth_data is rebuilt in clip_panels_to_xlim().
   if (nrow(freq_rows) > 0) {
     freq_rows <- freq_rows[freq_rows$genomic_pos >= eff_xlim[1] &
@@ -2963,8 +2963,8 @@ plot_locus <- function(
   # Everything below the fan is drawn in mod space (its layout): the
   # fan's bottom edge, the raw-probability dots, the frequency curve and the
   # coverage envelope all use `mod_frame_x()`, so a connector ends on the curve
-  # point it describes. The genomic columns stay untouched — clipping, the
-  # smooth CSV export and the highlight ranges are genomic — and the panels take
+  # point it describes. The genomic columns stay untouched - clipping, the
+  # smooth CSV export and the highlight ranges are genomic - and the panels take
   # `x_col = "x_mod"`. Without a mod-space map (bedMethyl-only input) or with
   # the link panel off there is no fan to bridge, and the whole figure stays
   # genomic as before (gxh 26-9-20).
@@ -2995,7 +2995,7 @@ plot_locus <- function(
     # edges BRACKET the interval (gxh 26-9-29 PDF): the left edge is the last
     # called site before `start` (rank 0 when none) and the right edge the
     # first called site after `end` (max_rank when none), so the rectangle
-    # covers the whole interval including its call gaps — intersecting the
+    # covers the whole interval including its call gaps - intersecting the
     # interval used to clip the box to its called-site span, visibly narrower
     # than the same highlight in the genomic bands above.
     hilites_mod <- lapply(hilites, function(h) {
@@ -3063,7 +3063,7 @@ plot_locus <- function(
       panel_label_size = name_size$freq,
       # RNA comparison figure (gxh req 26-10-4): one stacked track per
       # (sample, mod) pair inside the freq band, all on ONE shared 0-1 scale
-      # — a comparison needs a common axis, so no per-track ylim knob.
+      # - a comparison needs a common axis, so no per-track ylim knob.
       # Sample names move into the band's label column (one bold label per
       # track); the gutter keeps its own "Freq" name.
       split_tracks = isTRUE(rna_mode),
@@ -3090,7 +3090,7 @@ plot_locus <- function(
   if (show_mod_link && nrow(link_data) > 0) {
     # One connector per called site is moire soup at a dense locus (1922 lines
     # over a ~640 pt panel): thin them evenly, endpoints kept, so individual
-    # links stay readable — its --modspace spacing (auto there too).
+    # links stay readable - its --modspace spacing (auto there too).
     max_links <- max(200L, as.integer(panel_pt / 1.5))
     if (nrow(link_data) > max_links) {
       link_data <- link_data[round(seq(1, nrow(link_data), length.out = max_links)), ,
@@ -3223,7 +3223,7 @@ plot_locus <- function(
   }
 
   # Theme dispatch. The theme owns the panel border and the legend; locus
-  # draws no axis line of its own — every band frames itself, and a theme axis
+  # draws no axis line of its own - every band frames itself, and a theme axis
   # line is drawn along the PANEL edge, which stretches left to hold the
   # gutter. It used to overhang the frames by the whole gutter width.
   base_theme <- switch(theme,
@@ -3310,7 +3310,7 @@ plot_locus <- function(
     paste(chrom, "(Mb)")
   }
 
-  # Compute x-axis breaks — strictly inside plot boundaries, no edge labels
+  # Compute x-axis breaks - strictly inside plot boundaries, no edge labels
   if (!is.null(x_axis_breaks)) {
     x_breaks_vals <- if (is.character(x_axis_breaks)) {
       as.numeric(strsplit(x_axis_breaks, ",")[[1]])
@@ -3326,7 +3326,7 @@ plot_locus <- function(
 
   # Frame boxes for the split panels (.return_panels = TRUE,
   # plot_multiomics): every band draws its own border rect, and neighbouring
-  # frames are CONTIGUOUS — the mod-link band pads its frame by GAP into the
+  # frames are CONTIGUOUS - the mod-link band pads its frame by GAP into the
   # gaps so its fan can span them, the other bands' frames sit edge to edge.
   # The split panels key their y windows off these boxes (not off the padded
   # slots band_*() receives), so two neighbours' frames land on ONE device
@@ -3384,7 +3384,7 @@ plot_locus <- function(
         margin = ggplot2::margin(b = 6)
       ),
       # Every band draws its own frame, and the theme's x-axis line runs along
-      # the panel edge — which the gutter stretches leftwards — so it used to
+      # the panel edge - which the gutter stretches leftwards - so it used to
       # stick out past the frames on the axis side. Blanked: the frames are
       # the rules (gxh 26-9-14).
       axis.line.x        = ggplot2::element_blank(),
@@ -3393,7 +3393,7 @@ plot_locus <- function(
       axis.line.y        = ggplot2::element_blank(),
       axis.line.y.right  = ggplot2::element_blank(),
       # panel.border (bw/gray/light/dark) frames the whole panel, and the left
-      # gutter (tick/ladder/label bands) lives INSIDE it — the border reads as
+      # gutter (tick/ladder/label bands) lives INSIDE it - the border reads as
       # one giant outer box around the gutter, stacked on top of the per-band
       # frames. Every band frames itself; blank the theme's border whatever
       # the theme (gxh 26-9-24).
@@ -3452,7 +3452,7 @@ plot_locus <- function(
     # The legend keys need a layer that MAPS the colour aesthetic. In DNA
     # figures the smooth panel's `color = sample` line feeds the scale; an
     # RNA figure (smooth off, freq on) draws every layer with fixed colours,
-    # so the scale above had no data — ggplot warned "No shared levels found
+    # so the scale above had no data - ggplot warned "No shared levels found
     # between `names(values)` of the manual scale and the data's colour
     # values" and the figure showed no sample legend at all (the RNA-mode gap
     # in the 26-9-29 PDF). One zero-size point per sample, far below the
@@ -3471,7 +3471,7 @@ plot_locus <- function(
       p <- p + ggplot2::geom_point(
         data = key_df, ggplot2::aes(x = x, y = y, color = sample),
         size = 0, alpha = 0) +
-        # The key glyphs inherit the layer's size/alpha (both zero) — the
+        # The key glyphs inherit the layer's size/alpha (both zero) - the
         # legend would render as invisible colourless keys. Restore visible
         # keys in the GUIDE only; the drawn points stay zero-size.
         ggplot2::guides(color = ggplot2::guide_legend(
@@ -3487,20 +3487,20 @@ plot_locus <- function(
   # The region label heads the TRACKS, not the scale ladder. The left gutter
   # (ladder labels, panel names) is drawn as data layers LEFT of the frame, so
   # a default hjust = 0 title starts at the gutter's edge and reads as one more
-  # scale label; the frame — and with it the ideogram strip's chromosome bar —
+  # scale label; the frame - and with it the ideogram strip's chromosome bar -
   # starts a fixed share into the panel, and hjust is measured in panel widths.
   x_rng <- ggplot2::ggplot_build(p)$layout$panel_params[[1]]$x.range
   p <- p + ggplot2::theme(plot.title = ggplot2::element_text(
     hjust = max(0, (eff_xlim[1] - x_rng[1]) / diff(x_rng))))
 
   # Mod-frequency panel: a bottom legend row mapping the line colours to mod
-  # names — the same registry colours the reads marks carry above. Only when
+  # names - the same registry colours the reads marks carry above. Only when
   # the freq lines ARE keyed by mod: freq_color_by = "sample" hands colour
   # duty to the sample legend (the same registry colours the marks carry
   # would otherwise mislabel the lines). Built as a separate invisible-geom
   # plot joined UNDER the figure, so the data layers and the sample colour
   # scale stay untouched. After the title pass (its
-  # ggplot_build needs the raw ggplot) and only on the assembled path — the
+  # ggplot_build needs the raw ggplot) and only on the assembled path - the
   # composer assembles its own figure (gxh 26-9-29).
   if (show_mod_freq && nrow(freq_rows) > 0 && !isTRUE(.return_panels) &&
       identical(freq_color_by, "mod")) {
@@ -3543,7 +3543,7 @@ plot_locus <- function(
     vl_cols <- unname(variant_color_map[vl_lv])
     vl_shp <- unname(variant_shape_map[vl_lv])
     if (isTRUE(variant_strip_phased)) {
-      # Phased: fill is the phase colour, so TYPE rides on shape — one key
+      # Phased: fill is the phase colour, so TYPE rides on shape - one key
       # per type with a fixed grey fill, glyph = the type's pch
       var_key <- data.frame(x = 0, vtype = factor(vl_lv, vl_lv))
       var_legend <- ggplot2::ggplot(var_key,
@@ -3594,11 +3594,11 @@ plot_locus <- function(
 
   # -- Composer mode: hand back one sub-plot per track band, top-down, so a
   # caller can assemble locus + bigWig panels in ONE patchwork. Each sub-plot
-  # keeps ONLY its own band's layers — the full L draws every band inside
+  # keeps ONLY its own band's layers - the full L draws every band inside
   # every sub-plot's clip="off" window (the bands would bleed into each
   # other, rendering the reads panel six times over). Shared coord window
   # (x exactly eff_xlim, y the band's ink window) makes patchwork merge the
-  # layouts and land the panel columns strictly coincident — the highlight
+  # layouts and land the panel columns strictly coincident - the highlight
   # rectangles then share one x mapping with the bigWig block (gxh 26-9-27).
   # The ideogram strip is NOT split off here: composers draw it on the bigWig
   # block (multiomics forces chr_axis = "default").
@@ -3636,7 +3636,7 @@ plot_locus <- function(
             t = 0, r = right_margin_pt, b = 0, l = left_margin_pt),
           # The main assembly blanks the y axis and the theme's panel border
           # (every band frames itself, the gutter lives inside the border).
-          # Split panels carry the same blanks — without them the reads band
+          # Split panels carry the same blanks - without them the reads band
           # leaked its numeric y scale into the gutter (gxh 26-9-28).
           axis.line.y = ggplot2::element_blank(),
           axis.line.y.right = ggplot2::element_blank(),
@@ -3669,7 +3669,7 @@ plot_locus <- function(
       # panels each need their own copy (reads backbones / coverage lines map
       # the sample colour). Only the bottom band shows the legend. An RNA
       # band set (smooth off) maps colour on NO layer, so an invisible key
-      # point feeds the scale here too — otherwise the legend silently
+      # point feeds the scale here too - otherwise the legend silently
       # disappears and ggplot warns about unshared levels (26-9-29 PDF).
       if (!multi_mod && n_samples > 0) {
         p_band <- p_band +
@@ -3756,7 +3756,7 @@ plot_locus <- function(
       p_chr <- p_chr + ggplot2::theme(
         plot.margin = ggplot2::margin(t = 4, r = 2, b = 2, l = 2))
       # The strip is sized to hold the Mb labels and a bar tall enough to read
-      # the cytobands — the reviewer's double-height band overcorrected (it
+      # the cytobands - the reviewer's double-height band overcorrected (it
       # dwarfed the tracks) and is scaled back to ~0.6 of it; the locus panels
       # keep their own heights, so the figure only grows by the strip's extra
       # inch.
@@ -3768,7 +3768,7 @@ plot_locus <- function(
 
   attr(p, "width") <- plot_w
   attr(p, "height") <- plot_h
-  # The frame window every band frame is anchored on — a composer
+  # The frame window every band frame is anchored on - a composer
   # (plot_multiomics) reads it back to hand the identical window to the next
   # block, so the frames coincide under patchwork's panel alignment.
   attr(p, "frame_xlim") <- eff_xlim
@@ -3786,33 +3786,33 @@ plot_locus <- function(
 #' @section Layer functions:
 #' Add these with \code{+} to build tracks:
 #' \itemize{
-#'   \item \code{\link{layer_read_segments}()} — read backbone lines
-#'   \item \code{\link{layer_mod_marks}()} — modification mark points
-#'   \item \code{\link{layer_frequency_track}()} — raw frequency line
-#'   \item \code{\link{layer_smoothed_frequency}()} — smoothed methylation line
-#'   \item \code{\link{layer_smoothed_heatmap}()} — smoothed methylation heatmap
-#'   \item \code{\link{layer_raw_probability}()} — raw probability tile
-#'   \item \code{\link{layer_coverage}()} — coverage bar
-#'   \item \code{\link{layer_gene_model}()} — gene annotation
-#'   \item \code{\link{layer_mod_link}()} — genomic-to-mod-space ticks
-#'   \item \code{\link{layer_bed_annotations}()} — BED annotation track
+#'   \item \code{\link{layer_read_segments}()} - read backbone lines
+#'   \item \code{\link{layer_mod_marks}()} - modification mark points
+#'   \item \code{\link{layer_frequency_track}()} - raw frequency line
+#'   \item \code{\link{layer_smoothed_frequency}()} - smoothed methylation line
+#'   \item \code{\link{layer_smoothed_heatmap}()} - smoothed methylation heatmap
+#'   \item \code{\link{layer_raw_probability}()} - raw probability tile
+#'   \item \code{\link{layer_coverage}()} - coverage bar
+#'   \item \code{\link{layer_gene_model}()} - gene annotation
+#'   \item \code{\link{layer_mod_link}()} - genomic-to-mod-space ticks
+#'   \item \code{\link{layer_bed_annotations}()} - BED annotation track
 #' }
 #'
 #' @section Panel functions:
 #' Pre-built panels for standalone use or composition:
 #' \itemize{
-#'   \item \code{\link{panel_reads}()} — reads + modification marks
-#'   \item \code{\link{panel_smooth}()} — smoothed methylation fraction
-#'   \item \code{\link{panel_mod_link}()} — mod-space link
-#'   \item \code{\link{panel_raw_prob}()} — raw probability
-#'   \item \code{\link{panel_coverage}()} — coverage track
-#'   \item \code{\link{panel_genes}()} — gene models
+#'   \item \code{\link{panel_reads}()} - reads + modification marks
+#'   \item \code{\link{panel_smooth}()} - smoothed methylation fraction
+#'   \item \code{\link{panel_mod_link}()} - mod-space link
+#'   \item \code{\link{panel_raw_prob}()} - raw probability
+#'   \item \code{\link{panel_coverage}()} - coverage track
+#'   \item \code{\link{panel_genes}()} - gene models
 #' }
 #'
 #' @section Data preparation:
 #' \itemize{
-#'   \item \code{\link{prepare_per_read_data}()} — per-read data for layer_read_segments
-#'   \item \code{\link{create_frequency_data}()} — binned frequency for layer_frequency_track
+#'   \item \code{\link{prepare_per_read_data}()} - per-read data for layer_read_segments
+#'   \item \code{\link{create_frequency_data}()} - binned frequency for layer_frequency_track
 #' }
 #'
 #' @param mod_data Modification data from read_mod_bam()
@@ -3902,7 +3902,7 @@ custom_mod_plot <- function(mod_data, chrom, start, end, ...) {
 #' @param mod_colors Mod-name-to-colour vector (the reads panel's own scale).
 #' @param freq_linewidth,freq_alpha Line styling.
 #' @param hilites,highlight_alpha,frame_xlim,gutter,track_labels,no_text,
-#'   panel_label_size Shared panel furniture — see [panel_smooth()].
+#'   panel_label_size Shared panel furniture - see [panel_smooth()].
 #' @return A list of ggplot2 layers.
 #' @export
 #' @keywords internal
@@ -3928,7 +3928,7 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
       fill = h$color, alpha = highlight_alpha)
   }
 
-  # Faint gridlines at the 0 / 0.5 / 1 fraction levels behind the lines —
+  # Faint gridlines at the 0 / 0.5 / 1 fraction levels behind the lines -
   # the panel IS a fraction, and the fixed levels read better than a pretty
   # ladder that 0-1 axes always collapse to the same three lines anyway.
   fx1 <- frame_xlim[1] %||% r_start
@@ -3942,7 +3942,7 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
 
   # One line (or spike set) per (sample, mod). Colour source: `mod` keys to
   # the reads panel's per-mod registry colours (multi-mod default); `sample`
-  # keys to the sample colour the backbones carry (single-mod default — with
+  # keys to the sample colour the backbones carry (single-mod default - with
   # one mod, per-mod colour makes every sample the same red). Spikes draw
   # each site as a vertical stem from the baseline (its methy
   # panel): a geom_line over sparse RNA sites connects them into a dense
@@ -3950,7 +3950,7 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
   freq_style <- match.arg(freq_style)
   freq_color_by <- match.arg(freq_color_by)
   # Comparison layout (gxh req 26-10-4): split_tracks stacks ONE track per
-  # (sample, mod) pair inside the band — each series gets its own lane and
+  # (sample, mod) pair inside the band - each series gets its own lane and
   # its own frame, all sharing ONE 0-1 scale, so differences read against a
   # common axis (no per-track ylim; the caller owns the single scale).
   # Key order is the freq_rows row order (sample-major, mod within sample).
@@ -3961,7 +3961,7 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
     kd_list <- split(freq_rows, factor(
       paste(freq_rows$sample, freq_rows$mod_name, sep = "\r"), levels = keys))
     # Unequal stack: total band split evenly, then given back only where a
-    # series has data — empty pairs (filtered by freq_mincalls, or a mod
+    # series has data - empty pairs (filtered by freq_mincalls, or a mod
     # absent from a sample) leave no hole.
     n_tr <- length(kd_list)
     tr_h <- freq_h / n_tr
@@ -3974,7 +3974,7 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
       kd <- kd_list[[i]]
       tb <- yb + tr_cum[i] * tr_h
       # The caller's yplot spans the FULL band (its own ylim window, clamped
-      # to the band edges) — normalise onto the band's 0-1 axis first, then
+      # to the band edges) - normalise onto the band's 0-1 axis first, then
       # place inside this track's sub-window (a raw offset would overflow the
       # slot whenever the caller's window is taller than tr_h).
       rel <- pmin(1, pmax(0, (kd$yplot - yb) / freq_h))
@@ -4082,7 +4082,7 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
     fill = NA, color = "#444444", linewidth = 0.3)
 
   # Rotated panel name in the ladder gutter (fixed 0-1 axis carries no
-  # numeric ladder — the gridlines say the range), yielding to a composer's
+  # numeric ladder - the gridlines say the range), yielding to a composer's
   # shared label column like every other band (gxh 26-9-28).
   if (!no_text && is.null(track_labels)) {
     L[[length(L) + 1]] <- ggplot2::annotate("text",
@@ -4135,7 +4135,7 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
 #'   maps meth_diff onto the band with exactly this window, so the tick
 #'   labels read the same scale the curve is drawn on). A negative \code{ymin}
 #'   (e.g. from \code{phasediff_ylim} or its default 0.02 floor gap) is
-#'   window only — the printed ticks and labels start at 0.
+#'   window only - the printed ticks and labels start at 0.
 #' @inheritParams panel_mod_freq
 #' @keywords internal
 panel_phasediff <- function(diff_data, r_start, r_end, yb, yt, phasediff_h,
@@ -4158,11 +4158,11 @@ panel_phasediff <- function(diff_data, r_start, r_end, yb, yt, phasediff_h,
   }
 
   # Numeric tick ladder (gxh 26-9-30: the panel had guides but no values,
-  # so the axis was unreadable). Driven by the caller's data window — the
-  # same (ymin, ymax) the diff values are mapped onto — not a fixed 0-1.
+  # so the axis was unreadable). Driven by the caller's data window - the
+  # same (ymin, ymax) the diff values are mapped onto - not a fixed 0-1.
   # The PRINTED ticks start at 0, not at the window floor: the difference
   # is >= 0, so the -0.02 tick the deep default floor produced read as a
-  # bug (gxh 26-10-3) — the floor keeps its frame, the ticks + numbers
+  # bug (gxh 26-10-3) - the floor keeps its frame, the ticks + numbers
   # start at the 0.00 baseline.
   fx1 <- frame_xlim[1] %||% r_start
   fx2 <- frame_xlim[2] %||% r_end
@@ -4204,7 +4204,7 @@ panel_phasediff <- function(diff_data, r_start, r_end, yb, yt, phasediff_h,
       linewidth = if (is_zero) 0.3 else 0.15)
     # One gutter slot cannot hold both a numeric ladder and the composer's
     # sample names, so the ticks + numbers yield to the names (their
-    # in-panel gridlines stay) — same rule as the smooth band.
+    # in-panel gridlines stay) - same rule as the smooth band.
     if (is.null(track_labels)) {
       L[[length(L) + 1]] <- ggplot2::annotate("segment",
         x = locus_gutter_x(gutter[["tick"]], frame_xlim, r_start, r_end),
@@ -4258,7 +4258,7 @@ panel_phasediff <- function(diff_data, r_start, r_end, yb, yt, phasediff_h,
     xmin = fx1, xmax = fx2, ymin = yb, ymax = yt,
     fill = NA, color = "#444444", linewidth = 0.3)
 
-  # Rotated panel name in the LADDER gutter — this band now draws a numeric
+  # Rotated panel name in the LADDER gutter - this band now draws a numeric
   # ladder, so the name must clear it (same slot the Coverage name uses; the
   # narrow slot put the name on top of the tick numbers). Yields to a
   # composer's shared label column like every other band.
@@ -4293,7 +4293,7 @@ panel_phasediff <- function(diff_data, r_start, r_end, yb, yt, phasediff_h,
 }
 
 # Variant strip (27-11 PDF): the shared-VCF markers on a thin band directly
-# above the reads panel — one row unphased, HP1/HP2 two rows phased (thin
+# above the reads panel - one row unphased, HP1/HP2 two rows phased (thin
 # dashed separator). Fill and shape arrive pre-computed on the table (fill =
 # per-type palette, or the phase colours phased; shape = per-type pch). Not
 # exported; panel_phasediff is the precedent for internal band builders.
@@ -4385,7 +4385,7 @@ panel_variants <- function(variants, r_start, r_end, yb, yt, variants_h,
 #' @param no_text If TRUE, suppress panel labels.
 #' @param gutter Left-gutter offsets (tick marks, ladder labels, panel names) as
 #'   fractions of the drawn span: `c(tick, text, name, name_ladder)`. `NULL`
-#'   falls back to `.LOCUS_GUTTER_DEFAULT` — the constants a 10-inch-wide
+#'   falls back to `.LOCUS_GUTTER_DEFAULT` - the constants a 10-inch-wide
 #'   figure used to get. [plot_locus()] derives them from the plot width and
 #'   the text it measures, so the gutter hugs the frame whatever the region
 #'   size.
@@ -4446,7 +4446,7 @@ panel_smooth <- function(smooth_data, sample_order, labels, colors,
         # The gutter ticks + numbers give way when sample names occupy the
         # name column (a composer's shared label column, gxh 26-9-25): one
         # slot cannot hold both, and the bigWig tracks above draw no ladder
-        # either — the lines keep their in-panel gridlines.
+        # either - the lines keep their in-panel gridlines.
         if (is.null(track_labels)) {
           L[[length(L) + 1]] <- ggplot2::annotate("segment",
             x = locus_gutter_x(gutter[["tick"]], frame_xlim, r_start, r_end),
@@ -4519,7 +4519,7 @@ panel_smooth <- function(smooth_data, sample_order, labels, colors,
   # overlap heavily in practice (the lines share one scale), so the centres
   # get a one-dimensional de-collision pass: sort by y, then push overlapping
   # labels apart to a minimum pitch of one line height, clamped to the band.
-  # Needs a numeric yplot — in heatmap mode the tiles have none, so labels
+  # Needs a numeric yplot - in heatmap mode the tiles have none, so labels
   # are skipped.
   if (!is.null(track_labels) && !is.null(smooth_data) && nrow(smooth_data) > 0 &&
       !is.null(smooth_data$yplot)) {
@@ -4579,7 +4579,7 @@ panel_smooth <- function(smooth_data, sample_order, labels, colors,
 #'   (`"gradient"` = the diverging blue (0) to red (1) ramp).
 #' @param gutter Left-gutter offsets (tick marks, ladder labels, panel names) as
 #'   fractions of the drawn span: `c(tick, text, name, name_ladder)`. `NULL`
-#'   falls back to `.LOCUS_GUTTER_DEFAULT` — the constants a 10-inch-wide
+#'   falls back to `.LOCUS_GUTTER_DEFAULT` - the constants a 10-inch-wide
 #'   figure used to get. [plot_locus()] derives them from the plot width and
 #'   the text it measures, so the gutter hugs the frame whatever the region
 #'   size.
@@ -4615,7 +4615,7 @@ panel_raw_prob <- function(meth_data, r_start, r_end, yb, yt,
       color = if (p == 0) "#BBBBBB" else "#EEEEEE", linewidth = 0.15)
     # One gutter slot cannot hold both a numeric ladder and the composer's
     # sample names, so the ticks + numbers yield to the names (their in-panel
-    # gridlines stay) — same rule as the smooth band (gxh 26-9-28).
+    # gridlines stay) - same rule as the smooth band (gxh 26-9-28).
     if (is.null(track_labels)) {
       L[[length(L) + 1]] <- ggplot2::annotate("segment",
         x = locus_gutter_x(gutter[["tick"]], frame_xlim, r_start, r_end),
@@ -4642,7 +4642,7 @@ panel_raw_prob <- function(meth_data, r_start, r_end, yb, yt,
     # modified end) unless the caller pins one colour, so the colour itself
     # carries the value, not just the height. Colours are baked per point via
     # I() (identity scale) because the figure's single colour aesthetic belongs
-    # to the sample legend — a ggplot colour scale here would collide with it
+    # to the sample legend - a ggplot colour scale here would collide with it
     # (and a continuous one aborts the draw against the discrete sample scale).
     cols <- color %||% if (identical(raw_color, "gradient"))
       c("#2166AC", "#F4A582", "#D7301F") else raw_color
@@ -4688,8 +4688,8 @@ panel_raw_prob <- function(meth_data, r_start, r_end, yb, yt,
 #' mod-space rank positions, creating the characteristic diagonal
 #' "fan" pattern.
 #'
-#' The bottom edge is `mod_frame_x()` — the same map the panels below the fan
-#' are drawn with — so a connector terminates on the point of the curve it
+#' The bottom edge is `mod_frame_x()` - the same map the panels below the fan
+#' are drawn with - so a connector terminates on the point of the curve it
 #' refers to.
 #'
 #' @param link_data data.frame with x_top, x_bot, yb, yt columns.
@@ -4743,8 +4743,8 @@ panel_mod_link <- function(link_data, r_start, r_end, yb, yt,
 
   # Panel frame + rotated name. Every band frames itself (the theme's border
   # is blanked). The fan's connectors deliberately OVERFLOW the band by the
-  # inter-panel GAP on both ends — their whole point is to bridge the reads
-  # panel above to the aggregate panels below — so the frame anchors on the
+  # inter-panel GAP on both ends - their whole point is to bridge the reads
+  # panel above to the aggregate panels below - so the frame anchors on the
   # INK extent, not the band: it sits flush against the neighbours' frames and
   # no line pokes outside it (a band-tight frame left the connector ends
   # crossing the border into the gaps, gxh 26-9-25).
@@ -4792,7 +4792,7 @@ strand_linetype <- function(label, base = "solid") {
 #' @param no_text If TRUE, suppress label.
 #' @param gutter Left-gutter offsets (tick marks, ladder labels, panel names) as
 #'   fractions of the drawn span: `c(tick, text, name, name_ladder)`. `NULL`
-#'   falls back to `.LOCUS_GUTTER_DEFAULT` — the constants a 10-inch-wide
+#'   falls back to `.LOCUS_GUTTER_DEFAULT` - the constants a 10-inch-wide
 #'   figure used to get. [plot_locus()] derives them from the plot width and
 #'   the text it measures, so the gutter hugs the frame whatever the region
 #'   size.
@@ -4856,9 +4856,9 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
   cov_range <- max(cov_max - cov_min, 1)
 
   # Comparison layout (gxh req 26-10-4): split_tracks stacks ONE bigwig-style
-  # ribbon+line track per sample inside the band — the genome browser's coverage lanes, the
+  # ribbon+line track per sample inside the band - the genome browser's coverage lanes, the
   # webui bigwig panel-5 look. All tracks share ONE depth scale (a comparison
-  # needs a common axis — no per-track ylim); the global cov_min/cov_max
+  # needs a common axis - no per-track ylim); the global cov_min/cov_max
   # above stays the single source of the window, and each track's yplot is a
   # translated sub-window of it. Ticks/gridlines ride the FIRST track only.
   split_tracks <- isTRUE(split_tracks) && "sample" %in% names(cov_data) &&
@@ -5032,7 +5032,7 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
   }
   # Shared label column: the Coverage name yields to per-sample track labels
   # when a composer supplies them (one slot, one kind of text). With no
-  # labels it keeps its own name, anchored in the ladder column — the band
+  # labels it keeps its own name, anchored in the ladder column - the band
   # draws a numeric ladder, so its name must clear it.
   cov_name_x <- if (!is.null(track_labels))
     locus_gutter_x(gutter[["name"]], frame_xlim, r_start, r_end) else
@@ -5049,7 +5049,7 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
       cov_s <- unique(as.character(coverage_data$sample))
       # `coverage_data$sample` holds the DISPLAY labels (the caller builds it
       # as `labels[s]`), and the only caller that passes track_labels passes
-      # the very same vector — a bare `labels` here resolved to base::labels
+      # the very same vector - a bare `labels` here resolved to base::labels
       # (a function), so the match died the first time this branch ran
       # (gxh 26-9-28).
       idx <- match(cov_s, track_labels)
@@ -5114,7 +5114,7 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
 #' @param no_text If TRUE, suppress panel labels.
 #' @param gutter Left-gutter offsets (tick marks, ladder labels, panel names) as
 #'   fractions of the drawn span: `c(tick, text, name, name_ladder)`. `NULL`
-#'   falls back to `.LOCUS_GUTTER_DEFAULT` — the constants a 10-inch-wide
+#'   falls back to `.LOCUS_GUTTER_DEFAULT` - the constants a 10-inch-wide
 #'   figure used to get. [plot_locus()] derives them from the plot width and
 #'   the text it measures, so the gutter hugs the frame whatever the region
 #'   size.
@@ -5161,7 +5161,7 @@ panel_genes <- function(gene_model, bed_data = NULL,
   # exact label first, then a label that STARTS WITH the key ("Pomc-LINE1"
   # answers to "Pomc"). Returns the matched lowercased key per row
   # (NA = no match). The lowercased keys index a lowercased copy of
-  # gene_color — indexing the original names case-sensitively returned NA
+  # gene_color - indexing the original names case-sensitively returned NA
   # and dropped every match.
   bed_label_keys <- function(df, keys_lc) {
     hit <- rep(NA_character_, nrow(df))
@@ -5217,7 +5217,7 @@ panel_genes <- function(gene_model, bed_data = NULL,
   }
   # exon_color fills the exons when set (browser-style single colour); otherwise
   # the gene palette colours apply. A matched gene_color entry wins over both
-  # exon_color and exon_color_by for that gene — it is the more specific
+  # exon_color and exon_color_by for that gene - it is the more specific
   # request, and letting the blanket colour override it is why
   # gene_color = c("Pomc" = "red") looked like it did nothing.
   gene_fill <- if (!is.null(exon_color)) {
@@ -5270,7 +5270,7 @@ panel_genes <- function(gene_model, bed_data = NULL,
     # row indices (ypos 0,1,2,...) which must be scaled to panel units or
     # multi-row annotations spread one full data-unit apart (outside the panel).
     # The rows are offset by the panel base `yb`: layer_bed_annotations() takes
-    # absolute y, and without the offset the track was drawn at y ~ 0 — i.e. at
+    # absolute y, and without the offset the track was drawn at y ~ 0 - i.e. at
     # the bottom of the figure, through the smoothed panel (gxh 26-9-10).
     # Clip to the drawn window: BED intervals are stored with their full span
     # (a gene can run past the region), and an over-long rect widens the x-scale
@@ -5351,7 +5351,7 @@ panel_genes <- function(gene_model, bed_data = NULL,
 #' @param raster_dpi Raster resolution in dots per inch.
 #' @param gutter Left-gutter offsets (tick marks, ladder labels, panel names) as
 #'   fractions of the drawn span: `c(tick, text, name, name_ladder)`. `NULL`
-#'   falls back to `.LOCUS_GUTTER_DEFAULT` — the constants a 10-inch-wide
+#'   falls back to `.LOCUS_GUTTER_DEFAULT` - the constants a 10-inch-wide
 #'   figure used to get. [plot_locus()] derives them from the plot width and
 #'   the text it measures, so the gutter hugs the frame whatever the region
 #'   size.
@@ -5400,7 +5400,7 @@ panel_reads <- function(all_data, sample_order, labels, colors,
 
   # Marker shape resolution: `shape_family` picks a filled/hollow pch pair
   # (modified = filled, canonical = hollow); meth_shape/unmeth_shape override
-  # with an exact pch — either an integer (0-25) or a name resolved to its
+  # with an exact pch - either an integer (0-25) or a name resolved to its
   # standard filled variant.
   SHAPE_FAMILY <- list(circle = c(19L, 1L), triangle = c(17L, 2L),
                        square = c(15L, 0L), diamond = c(18L, 5L))
@@ -5471,7 +5471,7 @@ panel_reads <- function(all_data, sample_order, labels, colors,
     }
   }
 
-  # Highlight background rects — drawn behind reads
+  # Highlight background rects - drawn behind reads
   for (h in hilites) {
     L[[length(L) + 1]] <- ggplot2::annotate("rect",
       xmin = h$start, xmax = h$end, ymin = yb, ymax = yt,
@@ -5497,7 +5497,7 @@ panel_reads <- function(all_data, sample_order, labels, colors,
   n_vec_start <- length(L) + 1
 
   # Read backbone lines. Splice-aware mode (RNA): a spliced read's backbone
-  # is thick exon blocks joined by thin intron connectors (the genome browser style) — one
+  # is thick exon blocks joined by thin intron connectors (the genome browser style) - one
   # straight start→end line draws the intron as solid backbone, which is
   # wrong wherever N CIGAR ops exist. Exon rows carry the read's own y so
   # marks (yplot matched per read id) land on them; intron connectors get a
@@ -5536,7 +5536,7 @@ panel_reads <- function(all_data, sample_order, labels, colors,
             }
             pos <- pos + olen
           }
-          # I/S/H consume query only — no reference advance
+          # I/S/H consume query only - no reference advance
         }
         ex_l[[j]] <- blocks; in_l[[j]] <- introns
       }
@@ -5616,7 +5616,7 @@ panel_reads <- function(all_data, sample_order, labels, colors,
     }
   }
 
-  # Modification marks — -style rendering:
+  # Modification marks - -style rendering:
   #   1. Canonical marks: hollow circles with sample-specific edge color, white fill
   #   2. Modified marks: black filled circles rendered ON TOP of canonicals
   #   Read backbones carry sample identity via colour (already done above).
@@ -5672,7 +5672,7 @@ panel_reads <- function(all_data, sample_order, labels, colors,
       }
     } else {
       # Default rendering: -style
-      # Step 1 — canonical (unmodified) marks: hollow, sample edge colour
+      # Step 1 - canonical (unmodified) marks: hollow, sample edge colour
       # (unmeth_color overrides with one uniform colour for every sample)
       meth_can <- combined_marks[combined_marks$call == "canonical", , drop = FALSE]
       if (show_canonical && nrow(meth_can) > 0) {
@@ -5696,7 +5696,7 @@ panel_reads <- function(all_data, sample_order, labels, colors,
           shape = ambig_shape %||% 19L, color = ambig_color)
       }
 
-      # Step 2 — modified marks: filled, shape-differentiated by mod type when
+      # Step 2 - modified marks: filled, shape-differentiated by mod type when
       # several mods are shown together (registry shapes + legend); an explicit
       # meth_shape collapses all types to one uniform mark.
       meth_mod <- combined_marks[combined_marks$call == "modified", , drop = FALSE]
@@ -5742,7 +5742,7 @@ panel_reads <- function(all_data, sample_order, labels, colors,
     ymin = yb, ymax = yt,
     fill = NA, color = "#444444", linewidth = 0.3)
 
-  # Reads panel y-axis label — it yields the name slot to a composer's
+  # Reads panel y-axis label - it yields the name slot to a composer's
   # track labels (track_labels set = the label column is owned elsewhere);
   # standalone plot_locus keeps the name via its fitted no_text flag.
   if (!no_text && is.null(track_labels)) {
@@ -5755,7 +5755,7 @@ panel_reads <- function(all_data, sample_order, labels, colors,
   # Per-sample names in the shared left label column (same slot the smooth
   # band uses): one row per sample block, centred on the block's own y window.
   # The samples stack in panel order without de-collision (blocks never
-  # overlap by construction). Gated on track_labels alone — no_text is
+  # overlap by construction). Gated on track_labels alone - no_text is
   # derived from the fitted panel-name width, which is NA under a composer
   # that owns the gutter.
   if (!is.null(track_labels)) {
@@ -5806,7 +5806,7 @@ panel_reads <- function(all_data, sample_order, labels, colors,
   }
 
   # Per-sample VCF markers (27-11 PDF): each sample's variants stay just
-  # above its own read block, inside the reads band — shared single-VCF
+  # above its own read block, inside the reads band - shared single-VCF
   # markers moved to the dedicated panel_variants strip above the panel.
   # Fill/shape arrive per-row from the type maps computed in plot_locus().
   if (per_sample_vcf && !is.null(variant_rows) && nrow(variant_rows) > 0) {
@@ -5881,11 +5881,11 @@ parse_locus_highlights <- function(highlight_regions = NULL,
         }
       }
     }
-  # Data.frame form (xmin/xmax or start/end columns — e.g. a BED file already
+  # Data.frame form (xmin/xmax or start/end columns - e.g. a BED file already
   # read upstream, or the interval table a composer passes through). Checked
   # BEFORE the list branch: a data.frame IS a list, and the list branch would
   # iterate its COLUMNS, reading the first two values of column 1 as the
-  # interval — the outermost highlight silently vanished (gxh 26-9-25).
+  # interval - the outermost highlight silently vanished (gxh 26-9-25).
   } else if (is.data.frame(highlight_regions)) {
     hr <- highlight_regions
     if (!all(c("start", "end") %in% names(hr))) {
@@ -5900,7 +5900,7 @@ parse_locus_highlights <- function(highlight_regions = NULL,
     ranges <- lapply(seq_len(nrow(hr)),
                      function(i) c(hr$start[i], hr$end[i]))
   } else if (is.list(highlight_regions)) {
-    # Each element is a c(start, end) pair — tolerate a one-row data.frame
+    # Each element is a c(start, end) pair - tolerate a one-row data.frame
     # slipped in as an element.
     ranges <- lapply(highlight_regions, function(rng) {
       if (is.data.frame(rng)) {
@@ -5926,7 +5926,7 @@ parse_locus_highlights <- function(highlight_regions = NULL,
 # (shared with the reads panel above), the bottom edge its mod-space rank on the
 # same frame (`mod_frame_x()`), which is exactly where the aggregate panels
 # below draw it (`x_col = "x_mod"`). Mapping the rank into the SMOOTH DATA's
-# extent instead — as this did — leaned the whole fan left wherever CpG density
+# extent instead - as this did - leaned the whole fan left wherever CpG density
 # departed from the regional average (worst at the CGI, where it is densest) and
 # shifted it bodily whenever that extent differed from the drawn window (the
 # webui's cached windows), so the connectors stopped pointing at the curve
@@ -6156,7 +6156,7 @@ merge_mod_colors <- function(defaults, mod_colors) {
 #'
 #' gxh 26-9-10 review: split the DNA and RNA read-level viewers into named
 #' entry points instead of a boolean `rna_mode` flag. Both forward `...` to
-#' [plot_locus()] — the implementation, CLI flags and webui codegen all stay
+#' [plot_locus()] - the implementation, CLI flags and webui codegen all stay
 #' in the one function, so the wrappers can never drift from it.
 #'
 #' `plot_locus_dna()` is the default behaviour (CpG-style DNA
@@ -6178,13 +6178,13 @@ merge_mod_colors <- function(defaults, mod_colors) {
 #' | `freq_color_by` | `"mod"` (multi-mod) | `"sample"` (single-mod) | one mod would paint every sample the same registry colour |
 #' | `read_splice` | `FALSE` | `TRUE` | reads bridge introns; backbones split into exon blocks + thin connectors |
 #'
-#' DNA parameters with no RNA meaning (accepted but unused — do not set
+#' DNA parameters with no RNA meaning (accepted but unused - do not set
 #' them in RNA mode): `motif`/`motif_size` (CpG-context filtering is
 #' DNA-only), `show_meth_heatmap`/`meth_ht_color`/`meth_ht_range`
 #' (smooth-panel extras, panel is off), `smooth_*` styling (same). The
 #' coverage panel (`show_coverage`, `coverage_*`) works in both modes and
 #' aggregates over spliced exons in RNA. Conversely `exon_filter` and
-#' `read_splice` are RNA-only — see the RNA-only parameters section on
+#' `read_splice` are RNA-only - see the RNA-only parameters section on
 #' [plot_locus()].
 #'
 #' @param ... All [plot_locus()] arguments except `rna_mode`.

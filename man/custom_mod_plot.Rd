@@ -38,16 +38,16 @@ custom_mod_plot(data, "chr1", 1000, 5000) +
 
 Add these with \code{+} to build tracks:
 \itemize{
-  \item \code{\link{layer_read_segments}()} — read backbone lines
-  \item \code{\link{layer_mod_marks}()} — modification mark points
-  \item \code{\link{layer_frequency_track}()} — raw frequency line
-  \item \code{\link{layer_smoothed_frequency}()} — smoothed methylation line
-  \item \code{\link{layer_smoothed_heatmap}()} — smoothed methylation heatmap
-  \item \code{\link{layer_raw_probability}()} — raw probability tile
-  \item \code{\link{layer_coverage}()} — coverage bar
-  \item \code{\link{layer_gene_model}()} — gene annotation
-  \item \code{\link{layer_mod_link}()} — genomic-to-mod-space ticks
-  \item \code{\link{layer_bed_annotations}()} — BED annotation track
+  \item \code{\link{layer_read_segments}()} - read backbone lines
+  \item \code{\link{layer_mod_marks}()} - modification mark points
+  \item \code{\link{layer_frequency_track}()} - raw frequency line
+  \item \code{\link{layer_smoothed_frequency}()} - smoothed methylation line
+  \item \code{\link{layer_smoothed_heatmap}()} - smoothed methylation heatmap
+  \item \code{\link{layer_raw_probability}()} - raw probability tile
+  \item \code{\link{layer_coverage}()} - coverage bar
+  \item \code{\link{layer_gene_model}()} - gene annotation
+  \item \code{\link{layer_mod_link}()} - genomic-to-mod-space ticks
+  \item \code{\link{layer_bed_annotations}()} - BED annotation track
 }
 }
 
@@ -55,20 +55,20 @@ Add these with \code{+} to build tracks:
 
 Pre-built panels for standalone use or composition:
 \itemize{
-  \item \code{\link{panel_reads}()} — reads + modification marks
-  \item \code{\link{panel_smooth}()} — smoothed methylation fraction
-  \item \code{\link{panel_mod_link}()} — mod-space link
-  \item \code{\link{panel_raw_prob}()} — raw probability
-  \item \code{\link{panel_coverage}()} — coverage track
-  \item \code{\link{panel_genes}()} — gene models
+  \item \code{\link{panel_reads}()} - reads + modification marks
+  \item \code{\link{panel_smooth}()} - smoothed methylation fraction
+  \item \code{\link{panel_mod_link}()} - mod-space link
+  \item \code{\link{panel_raw_prob}()} - raw probability
+  \item \code{\link{panel_coverage}()} - coverage track
+  \item \code{\link{panel_genes}()} - gene models
 }
 }
 
 \section{Data preparation}{
 
 \itemize{
-  \item \code{\link{prepare_per_read_data}()} — per-read data for layer_read_segments
-  \item \code{\link{create_frequency_data}()} — binned frequency for layer_frequency_track
+  \item \code{\link{prepare_per_read_data}()} - per-read data for layer_read_segments
+  \item \code{\link{create_frequency_data}()} - binned frequency for layer_frequency_track
 }
 }
 

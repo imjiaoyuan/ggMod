@@ -2,7 +2,7 @@
 % Please edit documentation in R/io-bam-core.R
 \name{assert_bam_index}
 \alias{assert_bam_index}
-\title{Shared BAM I/O utilities — used by both DNA and RNA modification pipelines.}
+\title{Shared BAM I/O utilities - used by both DNA and RNA modification pipelines.}
 \usage{
 assert_bam_index(bam_path)
 }

@@ -47,7 +47,7 @@ with their \code{name}/\code{region_id} (default 0 = none). Requires the
 \item{label_max}{Length at which labels are truncated (default 24).}
 
 \item{palette}{Colour palette for the up/down/point directions
-(\code{\link{palette_colors()}}, default \code{"Set1"}).}
+(\code{palette_colors()}, default \code{"Set1"}).}
 
 \item{title}{Plot title; NULL auto-builds one from samples/mods.}
 

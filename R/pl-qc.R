@@ -812,8 +812,6 @@ plot_cooccurrence <- function(mod_data, sample_labels = NULL,
 }
 
 
-#' @param combine A combined per-call data.frame (combine_mod_data() adds the
-#'   `sample` factor column to several per-sample data.frames).
 #' @rdname plot_mod_frequency
 #' @export
 #' @keywords internal
@@ -856,8 +854,6 @@ plot_mod_density.combine_mod_data <- function(mod_data, separate = TRUE,
 #' @param palette Color palette name (default: `"Blues"`).
 #' @param show_values Display correlation values in tiles. Auto if `NULL`.
 #' @param reorder Reorder samples by hierarchical clustering.
-#' @param prob_binwidth Probability bin width for the percentage histogram
-#'   (default: 0.02, i.e. 50 bins over [0, 1])
 #' @param theme Theme name: classic (default, framed), bw, minimal, gray,
 #'   dark, light, void, nanopre, track, chrom
 #' @param width Plot width in inches. Auto if `NULL`.

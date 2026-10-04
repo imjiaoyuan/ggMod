@@ -48,8 +48,8 @@ mod-space rank positions, creating the characteristic diagonal
 "fan" pattern.
 }
 \details{
-The bottom edge is `mod_frame_x()` — the same map the panels below the fan
-are drawn with — so a connector terminates on the point of the curve it
+The bottom edge is `mod_frame_x()` - the same map the panels below the fan
+are drawn with - so a connector terminates on the point of the curve it
 refers to.
 }
 \keyword{internal}

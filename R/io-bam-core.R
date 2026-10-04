@@ -1,4 +1,4 @@
-#' Shared BAM I/O utilities — used by both DNA and RNA modification pipelines.
+#' Shared BAM I/O utilities - used by both DNA and RNA modification pipelines.
 #'
 #' Core functions for MM/ML tag parsing, chunk processing, and coverage
 #' calculation.  DNA-specific logic lives in \code{io-dna-bam.R}; RNA-specific
@@ -165,7 +165,7 @@ duplex_keep <- function(chunk, mode = c("all", "duplex", "simplex")) {
   if (mode == "all") return(rep(TRUE, n))
   dx <- chunk$tag$dx
   # Non-duplex BAM: the tag is absent (NULL, or length 0 when Rsamtools
-  # drops an all-missing tag) — nothing to filter on
+  # drops an all-missing tag) - nothing to filter on
   if (is.null(dx) || length(dx) == 0) return(rep(TRUE, n))
   if (mode == "duplex") return(!is.na(dx) & dx == 1)
   is.na(dx) | dx != 1
@@ -175,7 +175,7 @@ duplex_keep <- function(chunk, mode = c("all", "duplex", "simplex")) {
 #'
 #' Dispatches a single-file reader (read_mod_bam()/read_rna_bam()/
 #' read_ct_bam()) over a vector of paths and stacks the frames with a
-#' \code{sample} factor column — the same convention combine_mod_data()
+#' \code{sample} factor column - the same convention combine_mod_data()
 #' established, so every multi-sample QC plot splits on it unchanged.
 #' Sample names come from the paths' names, falling back to the file
 #' basename (sans extension), de-duplicated via make.unique(). An explicit
@@ -195,13 +195,13 @@ read_bams_stacked <- function(bam_paths, reader, ...,
                               sample_labels = NULL, verbose = TRUE) {
   if (length(bam_paths) == 0L) stop("no BAM files given")
   nm <- names(bam_paths)
-  # as.character() strips names — capture them first
+  # as.character() strips names - capture them first
   bam_paths <- as.character(bam_paths)
 
   if (is.null(nm)) nm <- rep("", length(bam_paths))
   blank <- !nzchar(nm)
   # explicit sample_labels only fill the slots the named-vector pass left
-  # blank — a per-path name is the most local statement and wins
+  # blank - a per-path name is the most local statement and wins
   if (!is.null(sample_labels)) {
     if (anyNA(sample_labels)) stop("sample_labels contains NA")
     sample_labels <- as.character(sample_labels)
@@ -216,13 +216,13 @@ read_bams_stacked <- function(bam_paths, reader, ...,
   if (any(blank)) {
     nm[blank] <- tools::file_path_sans_ext(basename(bam_paths[blank]))
   }
-  # explicit duplicate names are ambiguous — error (combine_mod_data rule);
+  # explicit duplicate names are ambiguous - error (combine_mod_data rule);
   # basename collisions among unnamed paths just get make.unique() suffixes
   dup <- duplicated(nm) | duplicated(nm, fromLast = TRUE)
   if (any(dup & !blank)) {
     stop("duplicate sample names: ",
          paste(unique(nm[dup & !blank]), collapse = ", "),
-         " — pass named paths or distinct files")
+         " - pass named paths or distinct files")
   }
   if (anyDuplicated(nm)) nm <- make.unique(nm, sep = ".")
 
@@ -236,7 +236,7 @@ read_bams_stacked <- function(bam_paths, reader, ...,
     frames[[i]]$sample <- nm[i]
   }
 
-  # readers may return different column sets (e.g. ct vs dna) — union them so
+  # readers may return different column sets (e.g. ct vs dna) - union them so
   # rbind() cannot silently drop or reorder anything (combine_mod_data rule)
   cols <- unique(unlist(lapply(frames, names)))
   frames <- lapply(frames, function(d) {
@@ -291,7 +291,7 @@ read_bam_chunked <- function(bam_path, sbp, max_reads, process_chunk,
     chunk$tag <- coalesce_mod_tags(chunk$tag)
     # A param carrying `which` (region-restricted scan) makes Rsamtools ignore
     # yieldSize and return the whole range as ONE chunk, so max_reads has to
-    # trim the chunk itself instead of only bounding the loop — the cap used to
+    # trim the chunk itself instead of only bounding the loop - the cap used to
     # be silently ignored (max_reads = 5 scanned all of chr19).
     if (!is.null(max_reads) && total_reads + length(chunk$qname) > max_reads) {
       chunk <- subset_scanbam_chunk(
@@ -364,7 +364,7 @@ process_bam_chunk <- function(chunk, meth_thresh = 0.8, can_thresh = 0.8,
     # Add chromosome column (from chunk)
     if (!is.null(chunk$rname) && length(chunk$rname) > 0) {
       # Map each call's qname back to its chromosome via read index.
-      # NB: match() returns first occurrence — paired-end reads with the same
+      # NB: match() returns first occurrence - paired-end reads with the same
       # qname on different chromosomes will get the first mate's chromosome.
       # This is correct for single-end data and the vast majority of paired-end
       # data where both mates map to the same chromosome.
@@ -397,7 +397,7 @@ process_bam_chunk <- function(chunk, meth_thresh = 0.8, can_thresh = 0.8,
     return(result)
   }
 
-  # Standard MM/ML-based path — batch C processing with CIGAR→genomic
+  # Standard MM/ML-based path - batch C processing with CIGAR→genomic
   # mapping so `pos` is a reference coordinate, not a read-relative one.
   assert_mod_tags(chunk, bam_path)
   result <- process_locus_chunk_full(
@@ -419,14 +419,14 @@ process_bam_chunk <- function(chunk, meth_thresh = 0.8, can_thresh = 0.8,
   }
 
   # Add chromosome column (from chunk)
-  # NB: match() returns first occurrence — paired-end reads with the same
+  # NB: match() returns first occurrence - paired-end reads with the same
   # qname on different chromosomes will get the first mate's chromosome.
   read_idx <- match(as.character(result$id), as.character(chunk$qname))
   result$chr <- as.character(chunk$rname[read_idx])
 
   # Rename id→read_id and reorder columns by reference (no data copy).
   # C_process_locus_chunk_full returns: id, pos, call, mod_name, probability,
-  # mod_code, read_pos, strand — we add chr and reorder.
+  # mod_code, read_pos, strand - we add chr and reorder.
   names(result)[names(result) == "id"] <- "read_id"
   keep_cols <- c("read_id", "chr", "pos", "strand", "mod_code",
                  "mod_name", "probability", "read_pos", "call")
@@ -537,7 +537,7 @@ calculate_bam_coverage <- function(bam_path, chrom, start, end,
   }
   ends <- starts + widths - 1L
 
-  # Depth AT GIVEN POSITIONS —  reads its coverage with a pileup
+  # Depth AT GIVEN POSITIONS -  reads its coverage with a pileup
   # over the sites the methylation curve is drawn on (`bam_pileupcover`), so
   # the two tracks share their features. depth(p) = #spans covering p, from one
   # binary search per position over the sorted span edges.

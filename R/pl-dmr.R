@@ -36,7 +36,7 @@
 #'   \code{ggrepel} namespace at draw time when n > 0.
 #' @param label_max Length at which labels are truncated (default 24).
 #' @param palette Colour palette for the up/down/point directions
-#'   (\code{\link{palette_colors()}}, default \code{"Set1"}).
+#'   (\code{palette_colors()}, default \code{"Set1"}).
 #' @param title Plot title; NULL auto-builds one from samples/mods.
 #' @param width,height Figure size in inches.
 #' @return A ggplot object with attributes \code{width} and \code{height}.

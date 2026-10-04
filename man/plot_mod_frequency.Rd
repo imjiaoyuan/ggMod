@@ -54,9 +54,6 @@ renames safe), an unnamed vector must cover every sample in order}
 
 \item{theme}{Theme name: classic (default, framed), bw, minimal, gray,
 dark, light, void, nanopre, track, chrom}
-
-\item{combine}{A combined per-call data.frame (combine_mod_data() adds the
-`sample` factor column to several per-sample data.frames).}
 }
 \value{
 A ggplot object
