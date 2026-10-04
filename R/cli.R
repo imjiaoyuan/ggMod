@@ -878,8 +878,20 @@ locus_specs <- function() {
       "VCF file with variants (one per bam, or a single shared file)",
       category = "Variants"
     ),
+    flag_spec("--variant-split", "variant_split", "str", NULL,
+      "Variant ID for sample splitting (alias: --splitvar)",
+      category = "Variants"
+    ),
     flag_spec("--splitvar", "splitvar", "str", NULL,
-      "Variant ID for sample splitting",
+      "(deprecated, use --variant-split) Variant ID for sample splitting",
+      category = "Variants"
+    ),
+    flag_spec("--variant-type", "variant_type", "str_list", NULL,
+      "Keep only these variant types (SNV/INDEL/DEL/DUP/INS/INV/BND)",
+      category = "Variants"
+    ),
+    flag_spec("--variant-shape", "variant_shape", "str_list", NULL,
+      "Marker pch per type: single pch or TYPE=pch pairs (e.g. DEL=25,INS=17)",
       category = "Variants"
     ),
     flag_spec("--split-strand", "split_strand", "flag", FALSE,
@@ -898,8 +910,8 @@ locus_specs <- function() {
       "Dorado duplex read selection (all/duplex/simplex)",
       category = "Variants"
     ),
-    flag_spec("--variant-palette", "variant_palette", "str", "Set1",
-      "Variant marker color palette",
+    flag_spec("--variant-palette", "variant_palette", "str_list", "Set1",
+      "Variant marker colors by type: palette name or TYPE=color pairs",
       category = "Variants"
     ),
     flag_spec("--variant-size", "variant_size", "num", 4,
@@ -1001,6 +1013,14 @@ Examples:
   # Variant highlighting
   Rscript ggMod.R chr8:105535000-105650000 \\
       --bams test/NC.bam --mods 5mC --variants test/variants.vcf.gz
+
+  # Structural variants (sawfish/sniffles VCF): type-filtered strip above reads
+  Rscript ggMod.R chr19:56600000-57000000 \\
+      --bams sample.bam --mods 5mC \\
+      --variants sample.sawfish.vcf.gz \\
+      --variant-type DEL,DUP,INS \\
+      --variant-shape DEL=25,DUP=17,INS=15 \\
+      --variant-palette DEL=#E41A1C,DUP=#377EB8,INS=#4DAF4A
 "
   )
 }
@@ -1166,6 +1186,28 @@ parse_locus_args <- function(args) {
   params$ctbam_files <- ctbam_files
   params$region <- sprintf("%s:%d-%d", chrom, r_start, r_end)
   params$show_gene <- !opt$no_gene
+  # --splitvar is the deprecated spelling of --variant-split; passing both
+  # would silently drop one (flag_spec dedupe keeps the LAST occurrence).
+  if (!is.null(params$splitvar) && !is.null(params$variant_split)) {
+    stop("--splitvar and --variant-split are the same setting; pass only one",
+         call. = FALSE)
+  }
+  if (is.null(params$variant_split) && !is.null(params$splitvar)) {
+    params$variant_split <- params$splitvar
+  }
+  params$splitvar <- NULL
+  # --variant-shape: a bare token is a single pch ("25" / "triangle");
+  # TYPE=pch pairs become a named character vector — resolve_variant_shape()
+  # in plot_locus() turns names and digit strings into pch integers.
+  if (!is.null(params$variant_shape) && length(params$variant_shape) > 0L &&
+      is.null(names(params$variant_shape))) {
+    kv <- strsplit(params$variant_shape, "=", fixed = TRUE)
+    if (all(lengths(kv) == 2L)) {
+      vals <- vapply(kv, `[`, character(1), 2L)
+      names(vals) <- vapply(kv, `[`, character(1), 1L)
+      params$variant_shape <- vals
+    }
+  }
   # Named colour lists (`--mod-colors 5mC=#E69F00,6mA=#0072B2`) arrive as
   # "key=value" strings and must become a named vector for plot_locus().
   if (!is.null(params$mod_colors) && length(params$mod_colors) > 0L &&
@@ -1175,6 +1217,17 @@ parse_locus_args <- function(args) {
       vals <- vapply(kv, `[`, character(1), 2L)
       names(vals) <- vapply(kv, `[`, character(1), 1L)
       params$mod_colors <- vals
+    }
+  }
+  # --variant-palette shares the key=value spelling (DEL=red,DUP=blue);
+  # a bare palette name (Set1) passes through untouched.
+  if (!is.null(params$variant_palette) && length(params$variant_palette) > 0L &&
+      is.null(names(params$variant_palette))) {
+    kv <- strsplit(params$variant_palette, "=", fixed = TRUE)
+    if (all(lengths(kv) == 2L)) {
+      vals <- vapply(kv, `[`, character(1), 2L)
+      names(vals) <- vapply(kv, `[`, character(1), 1L)
+      params$variant_palette <- vals
     }
   }
   # --phase-colors shares the key=value spelling (HP1=red,HP2=blue); a

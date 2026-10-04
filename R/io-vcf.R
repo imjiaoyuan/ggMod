@@ -23,9 +23,18 @@ recycle_vcf_paths <- function(vcf_file, n_samples) {
 #' @param chrom Chromosome name
 #' @param start Region start (1-based)
 #' @param end Region end (1-based)
-#' @return data.frame with columns: pos, vid, ref, alt, or NULL if no variants
+#' @param variant_type Optional character vector of variant types to keep
+#'   (e.g. `c("SNV", "DEL", "INS", "DUP", "INV", "BND")`; case-insensitive).
+#'   `NULL` keeps everything. Unknown values warn and fall back to all types.
+#' @param sv_pad Upstream padding (bp) applied to the tabix query so SVs whose
+#'   POS sits left of the window but whose POS..END span crosses it are still
+#'   fetched (tabix indexes POS only). The C parser keeps a record when its
+#'   span intersects the query window.
+#' @return data.frame with columns: pos, vid, ref, alt, type, svlen, end, gt,
+#'   ps (gt/ps `"."` when absent), or NULL if no variants
 #' @keywords internal
-read_vcf_region <- function(vcf_file, chrom, start, end) {
+read_vcf_region <- function(vcf_file, chrom, start, end,
+                            variant_type = NULL, sv_pad = 250000) {
   if (!file.exists(vcf_file)) stop("VCF file not found: ", vcf_file)
 
   # Auto-index if needed (bgzip + tabix)
@@ -66,7 +75,15 @@ read_vcf_region <- function(vcf_file, chrom, start, end) {
 
   tbx <- Rsamtools::TabixFile(gz_path)
 
-  gr <- GenomicRanges::GRanges(chrom, IRanges::IRanges(start, end))
+  # SV records are point-indexed at POS but SPAN POS..END, so a DEL starting
+  # 100 kb upstream of the window still crosses it. Widen the tabix query
+  # leftward (clamped at 1) and let the C parser's overlap filter keep only
+  # records that actually intersect [start, end]; SNV/INDEL records keep the
+  # exact point filter. Records whose span is unknown (no END/SVLEN) also
+  # pass through when POS is inside the widened query — their span cannot be
+  # tested, and dropping them would hide long-sequence ALT calls.
+  q_start <- if (is.finite(sv_pad) && sv_pad > 0) max(1L, start - sv_pad) else start
+  gr <- GenomicRanges::GRanges(chrom, IRanges::IRanges(q_start, end))
   lines <- Rsamtools::scanTabix(tbx, param = gr)[[1]]
   if (length(lines) == 0) {
     return(NULL)
@@ -75,6 +92,23 @@ read_vcf_region <- function(vcf_file, chrom, start, end) {
   variants <- parse_vcf_lines_cpp(lines, chrom, start, end)
   if (is.null(variants) || nrow(variants) == 0) {
     return(NULL)
+  }
+
+  # Type filter (case-insensitive): an unknown value would silently empty
+  # the plot, so say which types the file actually offers.
+  if (!is.null(variant_type) && length(variant_type) > 0L) {
+    keep_types <- toupper(unique(as.character(variant_type)))
+    have <- unique(as.character(variants$type))
+    unknown <- setdiff(keep_types, toupper(have))
+    if (length(unknown) > 0 && length(setdiff(keep_types, unknown)) == 0L) {
+      warning("variant_type ", paste(unknown, collapse = ", "),
+              " not found in VCF (available: ",
+              paste(have, collapse = ", "), "); keeping all types",
+              call. = FALSE)
+    } else {
+      variants <- variants[toupper(variants$type) %in% keep_types, , drop = FALSE]
+      if (nrow(variants) == 0) return(NULL)
+    }
   }
 
   # Remove duplicate positions (keep first)

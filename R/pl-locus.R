@@ -394,17 +394,32 @@
 #'
 #' @param vcf_file Path to VCF file for variant highlighting; a vector of
 #'   length equal to the number of BAMs draws sample-specific markers (one
-#'   VCF per sample).
-#' @param splitvar Variant ID to split reads into ref/alt virtual samples.
-#' @param variant_palette Variant marker colour palette name.
+#'   VCF per sample). SNVs/indels and structural variants (BND/DEL/DUP/INS/INV,
+#'   sawfish/sniffles VCFs) are both read; SVs overlap the window by their
+#'   POS..END span.
+#' @param variant_split Variant ID to split reads into ref/alt virtual samples
+#'   (deprecated alias: `splitvar`).
+#' @param variant_type Keep only these variant types (case-insensitive):
+#'   `"SNV"`, `"INDEL"`, or SVTYPE values such as `"DEL"`, `"DUP"`, `"INS"`,
+#'   `"INV"`, `"BND"`. `NULL` (default) keeps everything.
+#' @param variant_shape Marker pch per variant type: a single value (default
+#'   `25`, filled inverted triangle) or a named vector such as
+#'   `c(DEL = 25, INS = 17)`; accepts pch integers or the names
+#'   circle/triangle/square/diamond/inverted-triangle. Phased figures key
+#'   colour on the haplotype, so shape is how types stay distinguishable.
+#' @param variant_palette Variant marker colours, by type: a palette name
+#'   (`"Set1"` default), a named vector `c(DEL = "red", DUP = "blue")`, or a
+#'   positional vector aligned with `variant_type`. A bottom legend maps the
+#'   colours (unphased) or shapes (phased) to types.
 #' @param variant_size Variant marker size.
 #'
 #' @param panel_ratios Relative panel heights in canonical panel order:
-#'   gene model, reads, mod-link, raw probability, smoothed frequency,
-#'   coverage — counting only the panels actually shown (a gene + reads +
-#'   link + smooth figure takes 4 values, e.g. `c(1, 4, 1, 2)`; each unit is
-#'   0.25 in of physical height, inter-panel gaps stay fixed). `NULL` for
-#'   data-driven defaults. Fewer values than shown panels is an error-free
+#'   gene model, variants, reads, mod-link, raw probability, smoothed frequency,
+#'   mod frequency, coverage, phasediff — counting only the panels actually
+#'   shown (a gene + reads + link + smooth figure takes 4 values, e.g.
+#'   `c(1, 4, 1, 2)`; each unit is 0.25 in of physical height, inter-panel gaps
+#'   stay fixed). `NULL` for data-driven defaults. Fewer values than shown
+#'   panels is an error-free
 #'   no-op (defaults are kept), so check the count when a change seems
 #'   ignored; MORE values than shown panels warns and applies the surplus
 #'   in shown order — a hidden gene panel (no `gtf_file`/`bed_file`)
@@ -691,6 +706,9 @@ plot_locus <- function(
   phase_labels = NULL,
   include_unphased = FALSE,
   vcf_file = NULL,
+  variant_type = NULL,
+  variant_shape = 25,
+  variant_split = NULL,
   splitvar = NULL,
   variant_palette = "Set1",
   variant_size = 4,
@@ -725,6 +743,17 @@ plot_locus <- function(
             "(inverted logic: show_mod_align = FALSE hides the reads panel).")
     show_mod_align <- !isTRUE(dots_locus$skip_align_plot)
     dots_locus$skip_align_plot <- NULL
+  }
+  # `splitvar` is deprecated in favour of `variant_split` but STAYS a named
+  # signature argument (removing it would break positional callers), so it
+  # never reaches `...` and the renamed_variant loop below can't see it —
+  # resolve it here by hand.
+  if (!is.null(splitvar)) {
+    if (!("variant_split" %in% names(match.call())[-1])) {
+      warning("`splitvar` is deprecated; use `variant_split`.", call. = FALSE)
+      variant_split <- splitvar
+    }
+    splitvar <- NULL
   }
 
   # 26-9-10 revision: renamed arguments still resolve through `...` with a
@@ -799,6 +828,20 @@ plot_locus <- function(
     color_by_hp    = "phase_colors",
     color_by_phase = "phase_colors"
   )
+  # Variant-family naming pass (27-11 PDF): `splitvar` reads better as
+  # `variant_split`; the old spelling keeps working through `...`.
+  # `splitvar` → `variant_split` is handled above (named-argument case);
+  # keep this map empty placeholder for future variant-family renames.
+  renamed_variant <- c(
+  )
+  for (old_name in intersect(names(dots_locus), names(renamed_variant))) {
+    new_name <- renamed_variant[[old_name]]
+    warning("`", old_name, "` is deprecated; use `", new_name, "`.",
+            call. = FALSE)
+    if (alias_wins(new_name))
+      assign(new_name, dots_locus[[old_name]])
+    dots_locus[[old_name]] <- NULL
+  }
   for (old_name in intersect(names(dots_locus), names(renamed_phase))) {
     new_name <- renamed_phase[[old_name]]
     warning("`", old_name, "` is deprecated; use `", new_name, "`.",
@@ -1127,7 +1170,7 @@ plot_locus <- function(
 
   variants <- NULL
   allele_groups <- list()
-  use_splitvar <- !is.null(vcf_file) && !is.null(splitvar)
+  use_splitvar <- !is.null(vcf_file) && !is.null(variant_split)
   if (!is.null(vcf_file)) {
     vcf_paths <- recycle_vcf_paths(vcf_file, n_samples)
     # Every user-supplied VCF path must exist: whole-file absence (or one bad
@@ -1138,39 +1181,35 @@ plot_locus <- function(
       stop("VCF file not found: ", paste(unique(missing_vcf), collapse = ", "))
     if (length(unique(vcf_paths)) == 1L) {
       # One VCF shared by all samples (original behaviour)
-      variants <- read_vcf_region(unique(vcf_paths), chrom, r_start, r_end)
+      variants <- read_vcf_region(unique(vcf_paths), chrom, r_start, r_end,
+                                  variant_type = variant_type)
       if (!is.null(variants)) {
         message(sprintf("VCF: %d variant(s) in region", nrow(variants)))
-        if (is.null(splitvar)) {
-          # Palette for variant markers
-          n_vars <- nrow(variants)
-          variants$color <- palette_colors(variant_palette, n_vars)[seq_len(n_vars)]
-        }
       }
     } else {
       # One VCF per sample: read each into a per-sample list
       if (use_splitvar)
-        stop("splitvar requires a single VCF, got ", length(unique(vcf_paths)))
+        stop("variant_split requires a single VCF, got ", length(unique(vcf_paths)))
       variants <- lapply(seq_along(vcf_paths), function(s) {
-        v <- read_vcf_region(vcf_paths[s], chrom, r_start, r_end)
+        v <- read_vcf_region(vcf_paths[s], chrom, r_start, r_end,
+                             variant_type = variant_type)
         if (!is.null(v) && nrow(v) > 0) {
           message(sprintf("VCF [%s]: %d variant(s) in region",
                           labels[s], nrow(v)))
-          v$color <- palette_colors(variant_palette, nrow(v))[seq_len(nrow(v))]
         }
         v
       })
     }
     # If splitvar: find and use variant for sample splitting
     if (use_splitvar && !is.null(variants)) {
-      split_idx <- which(variants$vid == splitvar)
+      split_idx <- which(variants$vid == variant_split)
       if (length(split_idx) == 0) {
-        warning("splitvar ID not found in VCF: ", splitvar)
+        warning("variant_split ID not found in VCF: ", variant_split)
         use_splitvar <- FALSE
       } else {
         message(sprintf(
-          "  splitvar: %s (pos=%d, ref=%s/%s)",
-          splitvar, variants$pos[split_idx[1]],
+          "  variant_split: %s (pos=%d, ref=%s/%s)",
+          variant_split, variants$pos[split_idx[1]],
           variants$ref[split_idx[1]], variants$alt[split_idx[1]]
         ))
         # Classify reads per BAM by allele
@@ -1197,7 +1236,117 @@ plot_locus <- function(
         labels <- split_labels
         colors <- split_colors
         n_samples <- length(bam_paths)
-        message(sprintf("  splitvar: %d virtual samples", n_samples))
+        message(sprintf("  variant_split: %d virtual samples", n_samples))
+      }
+    }
+  }
+
+  # Variant marker styling, resolved ONCE from the union of types across
+  # every VCF (shared or per-sample): variant_palette may be a palette name,
+  # a named c(DEL="red", DUP="blue") vector, or a positional vector aligned
+  # with variant_type; variant_shape takes a single pch or a per-type named
+  # vector. The lookup lives here (not in panel_reads) so the per-sample
+  # list and the shared frame share one colour/shape map and one legend.
+  variant_levels <- character(0)
+  if (!is.null(variants)) {
+    vtabs <- if (is.list(variants) && !is.data.frame(variants)) variants else list(variants)
+    variant_levels <- unique(unlist(lapply(vtabs, function(v)
+      if (is.null(v) || nrow(v) == 0) character(0) else unique(as.character(v$type)))))
+  }
+  variant_color_map <- NULL
+  variant_shape_map <- NULL
+  if (length(variant_levels) > 0) {
+    lv <- variant_levels
+    is_palette_name <- is.character(variant_palette) && length(variant_palette) == 1L &&
+      is.null(names(variant_palette)) &&
+      variant_palette %in% c("Set1", "viridis", "magma", "mako", "Blues", "tab10")
+    if (is_palette_name) {
+      # Palette name: one colour per type, in first-seen order
+      variant_color_map <- stats::setNames(palette_colors(variant_palette, length(lv)), lv)
+    } else if (is.character(variant_palette) && !is.null(names(variant_palette)) &&
+               all(nzchar(names(variant_palette)))) {
+      # Named per-type colours c(DEL="red", DUP="blue"): matched by name,
+      # types without an entry fall back to the palette order
+      hit <- toupper(names(variant_palette))
+      base <- palette_colors("Set1", length(lv))
+      variant_color_map <- stats::setNames(base, lv)
+      mt <- match(toupper(lv), hit)
+      for (k in seq_along(lv)) if (!is.na(mt[k]))
+        variant_color_map[k] <- unname(as.character(variant_palette)[mt[k]])
+    } else if (length(variant_palette) >= length(lv)) {
+      # Positional colours aligned with variant_type's requested types
+      variant_color_map <- stats::setNames(as.character(variant_palette)[seq_along(lv)], lv)
+    } else {
+      variant_color_map <- stats::setNames(palette_colors("Set1", length(lv)), lv)
+    }
+    # Shapes: single pch applies to all; a named vector matches by type,
+    # a positional vector follows variant_type order
+    if (length(variant_shape) == 1L && is.null(names(variant_shape))) {
+      variant_shape_map <- stats::setNames(rep(resolve_variant_shape(variant_shape), length(lv)), lv)
+    } else {
+      if (is.null(names(variant_shape))) {
+        variant_shape_map <- stats::setNames(
+          vapply(as.character(variant_shape)[seq_along(lv)],
+                 resolve_variant_shape, integer(1)), lv)
+      } else {
+        base <- rep(resolve_variant_shape(25), length(lv))
+        variant_shape_map <- stats::setNames(base, lv)
+        hit2 <- toupper(names(variant_shape))
+        mt2 <- match(toupper(lv), hit2)
+        for (k in seq_along(lv)) if (!is.na(mt2[k]))
+          variant_shape_map[k] <- resolve_variant_shape(unname(variant_shape)[mt2[k]])
+      }
+    }
+  }
+  # Row-level colour/shape columns ride on the variant tables themselves
+  tag_variant_style <- function(v) {
+    if (is.null(v) || nrow(v) == 0) return(v)
+    v$shape <- unname(variant_shape_map[toupper(as.character(v$type))])
+    v$shape[is.na(v$shape)] <- 25L
+    v$fill <- unname(variant_color_map[as.character(v$type)])
+    # Unknown type (user-filtered subset, hand-built table): fall back to
+    # the first palette colour so the marker still draws
+    v$fill[is.na(v$fill)] <- unname(variant_color_map[1])
+    v
+  }
+  if (!is.null(variants)) {
+    if (is.list(variants) && !is.data.frame(variants)) {
+      variants <- lapply(variants, tag_variant_style)
+    } else {
+      variants <- tag_variant_style(variants)
+    }
+  }
+
+  # Shared-VCF markers get their own thin band above the reads panel (the
+  # 27-11 PDF: variants off the per-read lines, phased two rows keyed by the
+  # GT allele / PS). Per-sample VCFs keep their per-block top markers. In
+  # phased mode the fill switches from per-TYPE colours to the phase colours
+  # (shapes carry the types); unphased keeps the type palette. GT "1|0" →
+  # HP1 (upper row), "0|1" → HP2 (lower); unphased GTs draw on row 1.
+  # `is.list()` is TRUE for data.frames too — the shared single-VCF table
+  # must be told apart from a per-sample list by !is.data.frame().
+  has_variant_strip <- !is.null(variants) && is.data.frame(variants) &&
+    nrow(variants) > 0
+  variant_strip_phased <- FALSE
+  if (has_variant_strip) {
+    hp_row <- rep(1L, nrow(variants))
+    if (phased) {
+      gt <- toupper(as.character(variants$gt))
+      # Hap row from the phased GT: 1|0 = allele on HP1, 0|1 = HP2. Multi-
+      # allele or unphased calls (0/1, ./.) stay on the upper row.
+      hp_row[gt == "0|1"] <- 2L
+      variants$hp_row <- hp_row
+      variant_strip_phased <- any(hp_row == 2L)
+      if (variant_strip_phased) {
+        hp1_col <- if (!is.null(phase_colors) && !is.null(names(phase_colors)) &&
+                        "HP1" %in% names(phase_colors)) unname(phase_colors[["HP1"]]) else
+                  if (!is.null(phase_colors) && length(phase_colors) >= 1L)
+                    unname(as.character(phase_colors)[1]) else "#377EB8"
+        hp2_col <- if (!is.null(phase_colors) && !is.null(names(phase_colors)) &&
+                        "HP2" %in% names(phase_colors)) unname(phase_colors[["HP2"]]) else
+                  if (!is.null(phase_colors) && length(phase_colors) >= 2L)
+                    unname(as.character(phase_colors)[2]) else "#E41A1C"
+        variants$fill <- ifelse(hp_row == 2L, hp2_col, hp1_col)
       }
     }
   }
@@ -2429,6 +2578,10 @@ plot_locus <- function(
   # ratio unit for it, so the default mirrors the smooth band (half height
   # read as a stub next to the panel it diffs from).
   ratios[8] <- if (show_phasediff && show_meth_smooth) ratios[5] else 0
+  # Variants band (27-11 PDF): a thin strip directly above the reads panel
+  # holding the shared-VCF markers — single row unphased, HP1/HP2 two rows
+  # phased. Off unless a shared VCF actually contributed in-window variants.
+  ratios[9] <- if (has_variant_strip) 1.1 else 0
   # Apply user panel_ratios only when explicitly set and enough values provided
   if (!is.null(panel_ratios) && length(panel_ratios) >= sum(ratios > 0)) {
     if (length(panel_ratios) > sum(ratios > 0)) {
@@ -2438,7 +2591,7 @@ plot_locus <- function(
       # figure read as a layout bug (gxh 26-10-3). Apply the shown count in
       # shown order and say which panels matched.
       shown <- c("gene", "reads", "mod-link", "raw-prob", "smooth",
-                 "freq", "coverage", "phasediff")[ratios > 0]
+                 "freq", "coverage", "phasediff", "variants")[ratios > 0]
       warning("panel_ratios has ", length(panel_ratios), " values but only ",
               sum(ratios > 0), " panels are shown (", paste(shown, collapse = ", "),
               "); applying the first ", sum(ratios > 0), " in shown order. ",
@@ -2530,6 +2683,7 @@ plot_locus <- function(
   freq_h <- ratios[6] * unit_h
   coverage_h <- ratios[7] * unit_h
   phasediff_h <- ratios[8] * unit_h
+  variants_h <- ratios[9] * unit_h
 
   # Read panel: adjust row height with internal padding
   reads_pad <- reads_h_raw * 0.04
@@ -2538,12 +2692,12 @@ plot_locus <- function(
   GAP <- 0.06
 
   # Build y-offsets
-  y_offsets <- numeric(8)
+  y_offsets <- numeric(9)
   current_y <- 0
-  # Bottom-up: coverage, phasediff, freq, smoothed, raw, modlink, reads, gene
-  # — coverage at the very bottom (gxh 26-9-10) and its phasediff
-  # band just above it, below the frequency curves; genes stay at the top.
-  for (i in c(7, 8, 6, 5, 4, 3, 2, 1)) { # bottom-up
+  # Bottom-up: coverage, phasediff, freq, smoothed, raw, modlink, reads,
+  # variants, gene — coverage at the very bottom (gxh 26-9-10), the variants
+  # strip just above the reads band it annotates, genes at the top.
+  for (i in c(7, 8, 6, 5, 4, 3, 2, 9, 1)) { # bottom-up
     if (ratios[i] > 0) {
       if (i == 2) {
         y_offsets[i] <- current_y
@@ -2577,6 +2731,7 @@ plot_locus <- function(
   y_smooth_base <- y_offsets[5]
   y_freq_base <- y_offsets[6]
   y_diff_base <- y_offsets[8]
+  y_variants_base <- y_offsets[9]
 
   # Frequency-panel scaling: fixed 0-1 axis (the panel IS a fraction); the
   # user's ylim stretches it exactly like the smooth panel's window.
@@ -2749,7 +2904,8 @@ plot_locus <- function(
     freq     = fit_name("Freq", freq_h),
     phased   = fit_name("Phasediff", phasediff_h),
     raw      = fit_name(mod_prob_label %||% "LLR/Prob", rawstat_h, 2.8),
-    link     = fit_name("Links", modlink_h)
+    link     = fit_name("Links", modlink_h),
+    variants = fit_name("Variants", variants_h)
   )
 
   L <- list()
@@ -2947,6 +3103,18 @@ plot_locus <- function(
       panel_label_size = name_size$link,
       no_text = is.na(name_size$link) || !isTRUE(gutter_labels))
     for (ly in ll) add_layer("modlink", ly)
+  }
+
+  if (has_variant_strip) {
+    vl <- panel_variants(variants, r_start, r_end,
+      y_variants_base, y_variants_base + variants_h, variants_h,
+      frame_xlim = eff_xlim, gutter = gutter,
+      hilites = hilites, highlight_alpha = highlight_alpha,
+      two_rows = variant_strip_phased,
+      variant_size = variant_size,
+      panel_label_size = name_size$variants,
+      no_text = is.na(name_size$variants) || !isTRUE(gutter_labels))
+    for (ly in vl) add_layer("variants", ly)
   }
 
   if (show_mod_align) {
@@ -3170,6 +3338,9 @@ plot_locus <- function(
     list(id = "reads",
          present = show_mod_align,
          fy0 = y_reads_base, fy1 = y_reads_base + reads_h),
+    list(id = "variants",
+         present = has_variant_strip,
+         fy0 = y_variants_base, fy1 = y_variants_base + variants_h),
     list(id = "modlink",
          present = show_mod_link,
          fy0 = y_modlink_base - GAP, fy1 = y_modlink_base + modlink_h + GAP),
@@ -3360,6 +3531,65 @@ plot_locus <- function(
       p <- patchwork::wrap_plots(p, freq_legend, ncol = 1,
         heights = c(1, 0.05 + 0.03 * length(freq_mods)))
     }
+  }
+
+  # Variant-type legend (27-11 PDF #5): a second bottom row mapping the
+  # marker colours (unphased) or shapes (phased, where fill follows the
+  # phase colours) to SV/variant types. Same invisible-geom idiom as the
+  # mod legend; only on the assembled path.
+  if (has_variant_strip && length(variant_levels) > 0 &&
+      !isTRUE(.return_panels)) {
+    vl_lv <- variant_levels
+    vl_cols <- unname(variant_color_map[vl_lv])
+    vl_shp <- unname(variant_shape_map[vl_lv])
+    if (isTRUE(variant_strip_phased)) {
+      # Phased: fill is the phase colour, so TYPE rides on shape — one key
+      # per type with a fixed grey fill, glyph = the type's pch
+      var_key <- data.frame(x = 0, vtype = factor(vl_lv, vl_lv))
+      var_legend <- ggplot2::ggplot(var_key,
+          ggplot2::aes(x = x, y = x, shape = vtype)) +
+        ggplot2::geom_point(alpha = 0) +
+        ggplot2::scale_shape_manual(
+          values = stats::setNames(vl_shp, vl_lv), breaks = vl_lv,
+          name = "Variant type",
+          guide = ggplot2::guide_legend(
+            direction = "horizontal", title.position = "top",
+            override.aes = list(alpha = 1, size = 3, color = "#555555"))) +
+        ggplot2::theme_void() +
+        ggplot2::theme(legend.position = "bottom",
+                       legend.direction = "horizontal",
+                       legend.box = "horizontal",
+                       legend.title = ggplot2::element_text(
+                         size = 7, color = "#333333"),
+                       legend.text = ggplot2::element_text(
+                         size = 7, color = "#333333"),
+                       legend.key = ggplot2::element_rect(
+                         fill = "white", colour = NA))
+    } else {
+      var_key <- data.frame(x = 0, vtype = factor(vl_lv, vl_lv))
+      var_legend <- ggplot2::ggplot(var_key,
+          ggplot2::aes(x = x, y = x, colour = vtype)) +
+        ggplot2::geom_point(alpha = 0) +
+        ggplot2::scale_colour_manual(
+          values = stats::setNames(vl_cols, vl_lv), breaks = vl_lv,
+          name = "Variant type",
+          guide = ggplot2::guide_legend(
+            direction = "horizontal", title.position = "top",
+            override.aes = list(alpha = 1, size = 3))) +
+        ggplot2::theme_void() +
+        ggplot2::theme(legend.position = "bottom",
+                       legend.direction = "horizontal",
+                       legend.box = "horizontal",
+                       legend.title = ggplot2::element_text(
+                         size = 7, color = "#333333"),
+                       legend.text = ggplot2::element_text(
+                         size = 7, color = "#333333"),
+                       legend.key = ggplot2::element_rect(
+                         fill = "white", colour = NA))
+    }
+    p <- patchwork::wrap_plots(p, var_legend, ncol = 1,
+      heights = c(1, 0.05 + 0.03 * length(vl_lv)))
+    plot_h <- plot_h + 0.5
   }
 
   # -- Composer mode: hand back one sub-plot per track band, top-down, so a
@@ -4057,6 +4287,77 @@ panel_phasediff <- function(diff_data, r_start, r_end, yb, yt, phasediff_h,
           vjust = 0.5, color = "#333333")
       }
     }
+  }
+
+  L
+}
+
+# Variant strip (27-11 PDF): the shared-VCF markers on a thin band directly
+# above the reads panel — one row unphased, HP1/HP2 two rows phased (thin
+# dashed separator). Fill and shape arrive pre-computed on the table (fill =
+# per-type palette, or the phase colours phased; shape = per-type pch). Not
+# exported; panel_phasediff is the precedent for internal band builders.
+panel_variants <- function(variants, r_start, r_end, yb, yt, variants_h,
+    frame_xlim = NULL,
+    hilites = NULL, highlight_alpha = 0.25,
+    two_rows = FALSE,
+    variant_size = 4,
+    gutter = NULL, track_labels = NULL, no_text = FALSE,
+    panel_label_size = 3.5) {
+  L <- list()
+  gutter <- gutter %||% .LOCUS_GUTTER_DEFAULT
+  fx1 <- frame_xlim[1] %||% r_start
+  fx2 <- frame_xlim[2] %||% r_end
+
+  # Highlight background rects
+  for (h in hilites) {
+    L[[length(L) + 1]] <- ggplot2::annotate("rect",
+      xmin = h$start, xmax = h$end, ymin = yb, ymax = yt,
+      fill = h$color, alpha = highlight_alpha)
+  }
+
+  pad <- variants_h * 0.18
+  y0 <- yb + pad
+  y1 <- yt - pad
+  if (two_rows) {
+    row_h <- (y1 - y0) / 2
+    hp <- if (!is.null(variants$hp_row) && !any(is.na(variants$hp_row)))
+      variants$hp_row else rep(1L, nrow(variants))
+    variants$marker_y <- y1 - (hp - 0.5) * row_h
+    L[[length(L) + 1]] <- ggplot2::annotate("segment",
+      x = fx1, xend = fx2, y = y1 - row_h, yend = y1 - row_h,
+      color = "#CCCCCC", linewidth = 0.2, linetype = "dashed")
+    # HP row tags at the frame's right edge, inside the band
+    L[[length(L) + 1]] <- ggplot2::annotate("text",
+      x = fx2 - (fx2 - fx1) * 0.006, y = y1 - row_h * 0.5,
+      label = "HP1", hjust = 1, vjust = 0.5, size = 2.2, color = "#666666")
+    L[[length(L) + 1]] <- ggplot2::annotate("text",
+      x = fx2 - (fx2 - fx1) * 0.006, y = y0 + row_h * 0.5,
+      label = "HP2", hjust = 1, vjust = 0.5, size = 2.2, color = "#666666")
+  } else {
+    variants$marker_y <- (y0 + y1) / 2
+  }
+
+  fl <- if (!is.null(variants$fill)) variants$fill else
+    (if (!is.null(variants$color)) variants$color else "#E41A1C")
+  sh <- if (!is.null(variants$shape)) variants$shape else 25L
+  L[[length(L) + 1]] <- ggplot2::geom_point(
+    data = variants,
+    ggplot2::aes(x = .data$pos, y = .data$marker_y),
+    fill = fl, shape = sh, size = variant_size,
+    color = "#333333", stroke = 0.3)
+
+  # Frame box (every band frames itself; the band's own rule)
+  L[[length(L) + 1]] <- ggplot2::annotate("rect",
+    xmin = fx1, xmax = fx2, ymin = yb, ymax = yt,
+    fill = NA, color = "#444444", linewidth = 0.3)
+
+  # Rotated panel name in the narrow (no-ladder) gutter slot
+  if (!no_text && is.null(track_labels)) {
+    L[[length(L) + 1]] <- ggplot2::annotate("text",
+      x = locus_gutter_x(gutter[["name"]], frame_xlim, r_start, r_end),
+      y = (yb + yt) / 2, label = "Variants", angle = 90,
+      size = panel_label_size, color = "#333333", hjust = 0.5)
   }
 
   L
@@ -5504,27 +5805,21 @@ panel_reads <- function(all_data, sample_order, labels, colors,
     }
   }
 
-  # Variant markers
-  if (per_sample_vcf) {
-    if (!is.null(variant_rows) && nrow(variant_rows) > 0) {
-      variant_rows$marker_y <- pmin(variant_rows$marker_y,
-                                    yt - (yt - yb) * 0.02)
-      L[[length(L) + 1]] <- ggplot2::geom_point(
-        data = variant_rows,
-        ggplot2::aes(x = .data$pos, y = .data$marker_y),
-        fill = variant_rows$color,
-        shape = 25, size = variant_size, color = "#333333", stroke = 0.3)
-    }
-  } else if (!is.null(variants) && nrow(variants) > 0) {
-    marker_y <- yb - (yt - yb) * 0.02
-    if (!"color" %in% names(variants)) {
-      variants$color <- "#E41A1C"
-    }
+  # Per-sample VCF markers (27-11 PDF): each sample's variants stay just
+  # above its own read block, inside the reads band — shared single-VCF
+  # markers moved to the dedicated panel_variants strip above the panel.
+  # Fill/shape arrive per-row from the type maps computed in plot_locus().
+  if (per_sample_vcf && !is.null(variant_rows) && nrow(variant_rows) > 0) {
+    vr <- variant_rows
+    vr$marker_y <- pmin(vr$marker_y, yt - (yt - yb) * 0.012)
+    sh <- if (!is.null(vr$shape)) vr$shape else 25L
+    fl <- if (!is.null(vr$fill)) vr$fill else
+      (if (!is.null(vr$color)) vr$color else "#E41A1C")
     L[[length(L) + 1]] <- ggplot2::geom_point(
-      data = variants,
-      ggplot2::aes(x = .data$pos, y = marker_y),
-      fill = variants$color,
-      shape = 25, size = variant_size, color = "#333333", stroke = 0.3)
+      data = vr,
+      ggplot2::aes(x = .data$pos, y = .data$marker_y),
+      fill = fl, shape = sh, size = variant_size,
+      color = "#333333", stroke = 0.3)
   }
 
   L
@@ -5532,6 +5827,22 @@ panel_reads <- function(all_data, sample_order, labels, colors,
 
 
 # ---- plot_locus private helpers (factored from the body) ----
+
+# Variant marker shape resolution: a pch integer (0-25, the CLI passes
+# numeric flags as strings) or one of the standard filled names. Shares the
+# NAME_TO_PCH table with panel_reads' mod marks.
+resolve_variant_shape <- function(val) {
+  if (is.numeric(val)) return(as.integer(val))
+  key <- tolower(as.character(val[1]))
+  if (grepl("^[0-9]+$", key)) return(as.integer(key))
+  hit <- unname(c(circle = 16L, triangle = 17L, square = 15L,
+                  diamond = 18L, `inverted-triangle` = 25L)[key])
+  if (is.na(hit))
+    stop("unknown variant_shape: ", val,
+         " (use circle/triangle/square/diamond/inverted-triangle or a pch integer)",
+         call. = FALSE)
+  hit
+}
 
 # Parse highlight specifiers (character vector / CSV string / BED file / list
 # of c(start, end) pairs) into a uniform list of data.frame(start, end, color).

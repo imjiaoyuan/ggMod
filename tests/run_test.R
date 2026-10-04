@@ -23,7 +23,13 @@ H <- list(
   # multi-sample phased input
   pb_hg002 = "test/human/pacbio/Pacbio_HG002_GRCh38_haplotagged_sort_chr19.bam",
   pb_use1  = "test/human/pacbio/pb_hg002_use1_haplotagged_chr19.bam",
-  pb_use2  = "test/human/pacbio/pb_hg002_use2_haplotagged_chr19.bam"
+  pb_use2  = "test/human/pacbio/pb_hg002_use2_haplotagged_chr19.bam",
+  # EA260778 Revio (RAVEN-D-1-120Gb) haplotagged chr19 BAM + sawfish 2.1.1
+  # calls: structural (BND/DEL/DUP/INS/INV) and small (SNV/INDEL) variants,
+  # both phased — the plot_locus variant-strip fixtures
+  raven    = "test/human/pacbio/m84009_250920_065744_s3.120Gb.GRCh38.haplotagged_sort_chr19.bam",
+  raven_sv = "test/human/vcf/m84009_250920_065744_s3.120Gb.structural_variants.phased.vcf.gz",
+  raven_sm = "test/human/vcf/m84009_250920_065744_s3.120Gb.small_variants.phased.vcf.gz"
 )
 M <- list(
   nc   = "test/mouse/dna_bam/Mouse_PTFE_NC_dorado_1.0.2_5mC_5hmC_6mA_model_align_mm10_sort_Agrp_gene.bam",
@@ -98,7 +104,8 @@ need <- c(H$bam, H$ct, H$gtf, H$bed, H$fa, H$rna_bam, H$rna_bm, H$rna_bw,
           H2$atcc, H2$ecacc, M$ig_nc, M$ig_t1, M$ig_t2, M$gtf_full, M$ig_bed,
           M$chrm_nc_f, M$chrm_nc_r, M$chrm_t1_f, M$chrm_t1_r,
           M$chrm_gatc_f, M$chrm_gatc_r, M$chrm_gatc_bed,
-          Z$rna_ab, Z$rna_tu, Z$pb_ab, Z$pb_tu, H$pb_hg002, H$pb_use1, H$pb_use2)
+          Z$rna_ab, Z$rna_tu, Z$pb_ab, Z$pb_tu, H$pb_hg002, H$pb_use1, H$pb_use2,
+          H$raven, H$raven_sv, H$raven_sm)
 if (!all(file.exists(need)))
   stop("missing test data: ", paste(basename(need[!file.exists(need)]), collapse = ", "))
 
@@ -370,7 +377,7 @@ tgroup("human: variants/phasing sweep")
 # HP-tagged (WhatsHap) BAM. Skip with a message if the fixtures appear later.
 if (!is.null(H$vcf) && file.exists(H$vcf)) {
   save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", bam_labels = "MCF7",
-    vcf_file = H$vcf, splitvar = "rs_test", variant_palette = "Dark2",
+    vcf_file = H$vcf, splitvar = "rs_test", variant_palette = "viridis",
     variant_size = 5), "output/human/locus_variants.pdf")
 } else {
   message("variant params (vcf_file/splitvar/variant_*) need a VCF fixture — skipped")
@@ -430,6 +437,34 @@ save_plot(plot_locus(c(H$pb_use1, H$pb_use2),
   bam_labels = c("Use1", "Use2"), bam_colors = c("#4C72B0", "#DD8452"),
   max_reads = 50),
   "output/human/locus_pacbio_multisample_phased.pdf")
+
+## ---- EA260778 Revio + sawfish SVs: the variant strip (PDF 27-11 requests) -----
+# test/human/vcf/ holds the sawfish 2.1.1 calls for the EA260778 Revio run
+# (H$raven BAM): structural variants (BND/DEL/DUP/INS/INV, SVLEN/END/PS) and
+# small variants (SNV/INDEL). Window chr19:56600000-57000000 carries 13 SVs
+# (7 DEL + 6 INS, 2 phased: one 1|0 one 0|1) — the dedicated strip above the
+# reads band renders them without touching the reads themselves.
+tgroup("human: Revio sawfish SV variant strip")
+# Shared single VCF: strip slot 9, one row (unphased), type palette + legend
+save_plot(plot_locus(H$raven, region = "chr19:56600000-57000000", mods = "5mC",
+  max_reads = 40, vcf_file = H$raven_sv, gtf_file = H$gtf),
+  "output/human/locus_raven_sv_strip.pdf")
+# Phased: HP1/HP2 two rows in the strip (phase fill, type shape) + phasediff
+save_plot(plot_locus(H$raven, region = "chr19:56600000-57000000", mods = "5mC",
+  max_reads = 40, vcf_file = H$raven_sv, gtf_file = H$gtf, phased = TRUE),
+  "output/human/locus_raven_sv_strip_phased.pdf")
+# Type filter + per-type shapes and palette (named vectors)
+save_plot(plot_locus(H$raven, region = "chr19:56600000-57000000", mods = "5mC",
+  max_reads = 40, vcf_file = H$raven_sv, variant_type = c("DEL"),
+  variant_shape = c(DEL = "inverted-triangle", INS = 17),
+  variant_palette = c(DEL = "#E41A1C", INS = "#377EB8")),
+  "output/human/locus_raven_sv_typed.pdf")
+# Small variants over the  walkthrough region: 79 SNV/INDEL,
+# 63 phased — the splitvar (deprecated spelling of variant_split) alias
+# path with the per-variant highlight
+save_plot(plot_locus(H$raven, region = "chr19:56779437-56871371", mods = "5mC",
+  max_reads = 40, vcf_file = H$raven_sm, splitvar = "rs"),
+  "output/human/locus_raven_smallvars.pdf")
 
 ## ---- HUMAN / DNA BAM : phasing + remaining locus params ----------------------
 save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", min_mapq = 20, min_mods_calls = 1, min_mods_frac = 0, max_mods_frac = 1, reads_mask = NULL, meth_ylim = c(0, 1), show_gene_panel = TRUE, mod_prob_label = NULL, show_mod_align = TRUE, width = 10, height = 4, max_mask_frac = 0.5, bam_labels = "MCF7"), "output/human/locus_misc_params.pdf")

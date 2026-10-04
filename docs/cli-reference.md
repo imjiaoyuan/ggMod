@@ -53,8 +53,10 @@ Rscript ggMod.R <bam1,bam2,...> --gene NAME --gtf annot.gtf [options]
 | `--mod-colors` | str_list | auto | Per-mod colours, `5mC=#E69F00,6mA=#0072B2` |
 | `--motif` | str | — | Reference-context filter, e.g. `CG` (locus mode only, needs `--ref`) |
 | `--motif-size` | int | auto | Motif length (default `nchar(motif)`) |
-| `--variants` | str | — | VCF (`.vcf.gz` + `.tbi`) for variant markers |
-| `--splitvar` | str | — | Split reads by variant allele |
+| `--variants` | str | — | VCF (`.vcf.gz` + `.tbi`) for variant markers; one per BAM (sample-specific strips) or a single shared file (dedicated Variants band above the reads). SV VCFs (sawfish/sniffles) overlap the window by POS..END |
+| `--variant-type` | str_list | all | Keep only these types: `SNV`/`INDEL`/SVTYPE values (`DEL,DUP,INS,INV,BND`), case-insensitive |
+| `--variant-split` | str | — | Variant ID for sample splitting (replaces `--splitvar`) |
+| `--splitvar` | str | — | Split reads by variant allele (deprecated: `--variant-split`) |
 | `--min-mapq` | int | 0 | Minimum mapping quality |
 | `--ambiguous` / `--no-ambiguous` | flag | off | Draw between-threshold calls as gray dots (display-only, never counted in statistics) |
 | `--no-exon-filter` | neg_flag | off | Disable RNA exon-only mark filtering (`--rna` + `--gtf`; gene track unaffected) |
@@ -244,7 +246,9 @@ browser-style gene track: `arrow_size` scales the strand chevrons overall
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `--duplex` | str | all | Dorado duplex read selection (all/duplex/simplex) |
-| `--variant-palette` | str | Set1 | Variant marker color palette |
+| `--variant-type` | str_list | all | Keep only these variant types (`SNV`/`INDEL`/`DEL`/`DUP`/`INS`/`INV`/`BND`), case-insensitive |
+| `--variant-shape` | str_list | 25 | Marker pch per type: a single pch or `TYPE=pch` pairs (`DEL=25,INS=17`); accepts pch integers or circle/triangle/square/diamond/inverted-triangle |
+| `--variant-palette` | str | Set1 | Variant marker colours by type: palette name or `TYPE=color` pairs (`DEL=#E41A1C,DUP=#377EB8`) |
 | `--variant-size` | num | 4 | Size of variant markers |
 
 
@@ -275,7 +279,14 @@ Rscript ggMod.R rna.bam chr1:1000-50000 --rna --mods m6A --gtf genes.gtf.gz
 
 # Variant highlighting + split by allele
 Rscript ggMod.R sample.bam chr8:105535000-105650000 --mods 5mC \
-    --variants snps.vcf.gz --splitvar sample1
+    --variants snps.vcf.gz --variant-split sample1
+
+# Structural variants (sawfish VCF): type filter + per-type shape/colour
+Rscript ggMod.R sample.bam chr19:56600000-57000000 --mods 5mC \
+    --variants sample.sawfish.vcf.gz \
+    --variant-type DEL,DUP,INS \
+    --variant-shape DEL=25,DUP=17,INS=15 \
+    --variant-palette DEL=#E41A1C,DUP=#377EB8,INS=#4DAF4A
 ```
 
 ---

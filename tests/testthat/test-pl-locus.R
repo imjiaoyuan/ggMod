@@ -365,7 +365,8 @@ test_that("plot_locus argument order follows the 27-9-18 final list", {
     "max_mask_frac", "ctbam_files", "phased", "phase_colors",
     "phased_linewidth", "phasediff_ylim", "ignore_ps", "show_phasediff",
     "phase_labels", "include_unphased",
-    "vcf_file", "splitvar", "variant_palette", "variant_size",
+    "vcf_file", "variant_type", "variant_shape", "variant_split", "splitvar",
+    "variant_palette", "variant_size",
     "extract_files", "bedmethyl_files", "rna_mode", "exon_filter",
     "max_reads", "theme", "width", "height", "...",
     # `.return_panels` is the composer hook: it sits AFTER `...` (naming-only

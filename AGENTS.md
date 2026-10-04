@@ -457,7 +457,14 @@ HP/PS — the phased walkthrough file) plus two Revio movies
 (`pb_hg002_use1/use2_haplotagged_chr19.bam`, MM/ML + HP/PS, Use2's shipped `.bai` renamed to
 match its BAM stem, Use1's index regenerated with samtools), used over
 `chr19:56779437-56871371` for phased locus tests (`tests/run_test.R` +
-`test-pl-locus.R`).
+`test-pl-locus.R`). `test/human/vcf/` holds the sawfish 2.1.1 calls for the EA260778 Revio
+run (RAVEN-D-1-120Gb): `*structural_variants.phased.vcf.gz` (BND/DEL/DUP/INS/INV with
+SVLEN/END/PS) and `*small_variants.phased.vcf.gz` (SNV/INDEL), paired 1:1 with the
+haplotagged chr19 BAM `m84009_250920_065744_s3.120Gb.GRCh38.haplotagged_sort_chr19.bam`
+(also in `test/human/pacbio/`) — the `plot_locus()` variant-strip fixtures. Window
+`chr19:56600000-57000000` carries 13 SVs (7 DEL + 6 INS, 2 phased: one `1|0` one `0|1`, same
+PS) for the strip/two-row/filter cases; the walkthrough region `chr19:56779437-56871371`
+carries 79 small variants (63 phased).
 
 ```bash
 # Human DNA convenience vars
