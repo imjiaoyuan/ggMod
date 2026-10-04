@@ -148,6 +148,9 @@ plot_locus(
   phase_labels = NULL,
   include_unphased = FALSE,
   vcf_file = NULL,
+  variant_type = NULL,
+  variant_shape = 25,
+  variant_split = NULL,
   splitvar = NULL,
   variant_palette = "Set1",
   variant_size = 4,
@@ -520,11 +523,12 @@ there is no site grid (bedMethyl input).}
 \item{coverage_linewidth}{Coverage line width.}
 
 \item{panel_ratios}{Relative panel heights in canonical panel order:
-gene model, reads, mod-link, raw probability, smoothed frequency,
-coverage — counting only the panels actually shown (a gene + reads +
-link + smooth figure takes 4 values, e.g. `c(1, 4, 1, 2)`; each unit is
-0.25 in of physical height, inter-panel gaps stay fixed). `NULL` for
-data-driven defaults. Fewer values than shown panels is an error-free
+gene model, variants, reads, mod-link, raw probability, smoothed frequency,
+mod frequency, coverage, phasediff — counting only the panels actually
+shown (a gene + reads + link + smooth figure takes 4 values, e.g.
+`c(1, 4, 1, 2)`; each unit is 0.25 in of physical height, inter-panel gaps
+stay fixed). `NULL` for data-driven defaults. Fewer values than shown
+panels is an error-free
 no-op (defaults are kept), so check the count when a change seems
 ignored; MORE values than shown panels warns and applies the surplus
 in shown order — a hidden gene panel (no `gtf_file`/`bed_file`)
@@ -704,11 +708,27 @@ entries (`c("HP1=Maternal","HP2=Paternal")`) or -style
 
 \item{vcf_file}{Path to VCF file for variant highlighting; a vector of
 length equal to the number of BAMs draws sample-specific markers (one
-VCF per sample).}
+VCF per sample). SNVs/indels and structural variants (BND/DEL/DUP/INS/INV,
+sawfish/sniffles VCFs) are both read; SVs overlap the window by their
+POS..END span.}
 
-\item{splitvar}{Variant ID to split reads into ref/alt virtual samples.}
+\item{variant_type}{Keep only these variant types (case-insensitive):
+`"SNV"`, `"INDEL"`, or SVTYPE values such as `"DEL"`, `"DUP"`, `"INS"`,
+`"INV"`, `"BND"`. `NULL` (default) keeps everything.}
 
-\item{variant_palette}{Variant marker colour palette name.}
+\item{variant_shape}{Marker pch per variant type: a single value (default
+`25`, filled inverted triangle) or a named vector such as
+`c(DEL = 25, INS = 17)`; accepts pch integers or the names
+circle/triangle/square/diamond/inverted-triangle. Phased figures key
+colour on the haplotype, so shape is how types stay distinguishable.}
+
+\item{variant_split}{Variant ID to split reads into ref/alt virtual samples
+(deprecated alias: `splitvar`).}
+
+\item{variant_palette}{Variant marker colours, by type: a palette name
+(`"Set1"` default), a named vector `c(DEL = "red", DUP = "blue")`, or a
+positional vector aligned with `variant_type`. A bottom legend maps the
+colours (unphased) or shapes (phased) to types.}
 
 \item{variant_size}{Variant marker size.}
 

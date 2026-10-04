@@ -4,7 +4,14 @@
 \alias{read_vcf_region}
 \title{Parse a VCF file for variants in a genomic region}
 \usage{
-read_vcf_region(vcf_file, chrom, start, end)
+read_vcf_region(
+  vcf_file,
+  chrom,
+  start,
+  end,
+  variant_type = NULL,
+  sv_pad = 250000
+)
 }
 \arguments{
 \item{vcf_file}{Path to a .vcf or .vcf.gz file}
@@ -14,9 +21,19 @@ read_vcf_region(vcf_file, chrom, start, end)
 \item{start}{Region start (1-based)}
 
 \item{end}{Region end (1-based)}
+
+\item{variant_type}{Optional character vector of variant types to keep
+(e.g. `c("SNV", "DEL", "INS", "DUP", "INV", "BND")`; case-insensitive).
+`NULL` keeps everything. Unknown values warn and fall back to all types.}
+
+\item{sv_pad}{Upstream padding (bp) applied to the tabix query so SVs whose
+POS sits left of the window but whose POS..END span crosses it are still
+fetched (tabix indexes POS only). The C parser keeps a record when its
+span intersects the query window.}
 }
 \value{
-data.frame with columns: pos, vid, ref, alt, or NULL if no variants
+data.frame with columns: pos, vid, ref, alt, type, svlen, end, gt,
+  ps (gt/ps `"."` when absent), or NULL if no variants
 }
 \description{
 Parse a VCF file for variants in a genomic region
