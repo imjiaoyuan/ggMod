@@ -2001,6 +2001,10 @@ plot_locus <- function(
           sample = as.character(agg$sample),
           mod_name = as.character(agg$mod_name),
           stringsAsFactors = FALSE, row.names = NULL)
+        # RNA comparison figure (gxh req 26-10-4): one track per (sample,
+        # mod) PAIR — the aggregate above is keyed by sample + mod_name +
+        # mod_space, so both keys already ride every row and the panel can
+        # stack tracks by the pair. The DNA aggregate keeps its shape.
         freq_rows <- freq_rows[order(freq_rows$sample, freq_rows$mod_name,
                                      freq_rows$genomic_pos), , drop = FALSE]
       }
@@ -2885,9 +2889,13 @@ plot_locus <- function(
       sample_colors = colors, labels = labels,
       no_text = is.na(name_size$freq) || !isTRUE(gutter_labels),
       panel_label_size = name_size$freq,
-      # Sample names stay in the reads band; the freq band keeps its own
-      # gutter name (gxh 26-9-29 PDF, same rule as smooth/coverage).
-      track_labels = NULL)
+      # RNA comparison figure (gxh req 26-10-4): one stacked track per
+      # (sample, mod) pair inside the freq band, all on ONE shared 0-1 scale
+      # — a comparison needs a common axis, so no per-track ylim knob.
+      # Sample names move into the band's label column (one bold label per
+      # track); the gutter keeps its own "Freq" name.
+      split_tracks = isTRUE(rna_mode),
+      track_labels = if (isTRUE(rna_mode)) labels else NULL)
     for (ly in fl) add_layer("freq", ly)
   }
 
@@ -3657,7 +3665,8 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
     freq_style = c("line", "spike"),
     freq_color_by = c("mod", "sample"),
     sample_colors = NULL, labels = NULL,
-    gutter = NULL, track_labels = NULL, no_text = FALSE,
+    gutter = NULL, split_tracks = FALSE, track_labels = NULL,
+    no_text = FALSE,
     panel_label_size = 3.5) {
   L <- list()
   gutter <- gutter %||% .LOCUS_GUTTER_DEFAULT
@@ -3690,6 +3699,96 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
   # tangle that reads as noise (26-9-29 PDF, page 6 reference).
   freq_style <- match.arg(freq_style)
   freq_color_by <- match.arg(freq_color_by)
+  # Comparison layout (gxh req 26-10-4): split_tracks stacks ONE track per
+  # (sample, mod) pair inside the band — each series gets its own lane and
+  # its own frame, all sharing ONE 0-1 scale, so differences read against a
+  # common axis (no per-track ylim; the caller owns the single scale).
+  # Key order is the freq_rows row order (sample-major, mod within sample).
+  split_tracks <- isTRUE(split_tracks) && !is.null(freq_rows$sample) &&
+    !is.null(freq_rows$mod_name)
+  if (split_tracks) {
+    keys <- unique(paste(freq_rows$sample, freq_rows$mod_name, sep = "\r"))
+    kd_list <- split(freq_rows, factor(
+      paste(freq_rows$sample, freq_rows$mod_name, sep = "\r"), levels = keys))
+    # Unequal stack: total band split evenly, then given back only where a
+    # series has data — empty pairs (filtered by freq_mincalls, or a mod
+    # absent from a sample) leave no hole.
+    n_tr <- length(kd_list)
+    tr_h <- freq_h / n_tr
+    tr_slot <- vapply(seq_len(n_tr), function(i) {
+      length(kd_list[[i]]$yplot) > 0L
+    }, logical(1))
+    tr_cum <- cumsum(tr_slot) - 1L
+    for (i in seq_len(n_tr)) {
+      if (!tr_slot[i]) next
+      kd <- kd_list[[i]]
+      tb <- yb + tr_cum[i] * tr_h
+      # The caller's yplot spans the FULL band (its own ylim window, clamped
+      # to the band edges) — normalise onto the band's 0-1 axis first, then
+      # place inside this track's sub-window (a raw offset would overflow the
+      # slot whenever the caller's window is taller than tr_h).
+      rel <- pmin(1, pmax(0, (kd$yplot - yb) / freq_h))
+      kd$yplot <- tb + rel * tr_h
+      kd_tb <- tb + tr_h
+      for (h in hilites) {
+        L[[length(L) + 1]] <- ggplot2::annotate("rect",
+          xmin = h$start, xmax = h$end, ymin = tb, ymax = kd_tb,
+          fill = h$color, alpha = highlight_alpha)
+      }
+      for (lv in c(0, 1)) {
+        ly <- tb + lv * tr_h
+        L[[length(L) + 1]] <- ggplot2::annotate("segment",
+          x = fx1, xend = fx2, y = ly, yend = ly,
+          color = "#EEEEEE", linewidth = 0.15)
+      }
+      col <- switch(freq_color_by,
+        mod = {
+          c <- mod_colors[[kd$mod_name[1]]]
+          if (is.null(c) || is.na(c)) "#999999" else c
+        },
+        sample = {
+          si <- match(kd$sample[1], labels)
+          if (!is.na(si) && !is.null(sample_colors) && si <= length(sample_colors))
+            unname(sample_colors[si]) else "#999999"
+        })
+      if (freq_style == "spike") {
+        L[[length(L) + 1]] <- ggplot2::geom_segment(
+          data = kd,
+          ggplot2::aes(x = .data[[x_col]], xend = .data[[x_col]],
+                       y = tb, yend = .data$yplot),
+          color = col, linewidth = freq_linewidth, alpha = freq_alpha,
+          lineend = "butt", na.rm = TRUE)
+        L[[length(L) + 1]] <- ggplot2::geom_point(
+          data = kd,
+          ggplot2::aes(x = .data[[x_col]], y = .data$yplot),
+          shape = 16, size = freq_linewidth * 0.9,
+          color = col, alpha = pmin(1, freq_alpha + 0.1), na.rm = TRUE)
+      } else {
+        L[[length(L) + 1]] <- ggplot2::geom_line(
+          data = kd,
+          ggplot2::aes(x = .data[[x_col]], y = .data$yplot),
+          color = col, linewidth = freq_linewidth, alpha = freq_alpha,
+          na.rm = TRUE)
+      }
+      L[[length(L) + 1]] <- ggplot2::annotate("rect",
+        xmin = fx1, xmax = fx2, ymin = tb, ymax = kd_tb,
+        fill = NA, color = "#444444", linewidth = 0.3)
+      # Bold label per track, right-aligned in the name column (the same
+      # bold convention the bed/link tracks use).
+      if (!no_text && !is.null(track_labels) && length(track_labels) > 0) {
+        lab_x <- locus_gutter_x(gutter[["name"]], frame_xlim, r_start, r_end)
+        idx <- match(kd$sample[1], track_labels)
+        nm <- track_labels[if (is.na(idx)) 1 else idx]
+        if (!is.na(nm) && nzchar(nm)) {
+          L[[length(L) + 1]] <- ggplot2::annotate("text",
+            x = lab_x, y = (tb + kd_tb) / 2, label = nm,
+            size = 7.5 / ggplot2::.pt, fontface = "bold", hjust = 1,
+            vjust = 0.5, color = "#333333")
+        }
+      }
+    }
+    L
+  } else {
   key <- paste(freq_rows$sample, freq_rows$mod_name, sep = "\r")
   for (k in unique(key)) {
     kd <- freq_rows[key == k, , drop = FALSE]
@@ -3762,6 +3861,8 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
           vjust = 0.5, color = "#333333")
       }
     }
+  }
+
   }
 
   L

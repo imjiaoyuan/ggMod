@@ -23,7 +23,6 @@ panel_coverage(
   cov_colors = NULL,
   gutter = NULL,
   x_col = "pos",
-  split_tracks = FALSE,
   track_labels = NULL
 )
 }
