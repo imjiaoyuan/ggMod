@@ -23,6 +23,7 @@ panel_mod_freq(
   sample_colors = NULL,
   labels = NULL,
   gutter = NULL,
+  split_tracks = FALSE,
   track_labels = NULL,
   no_text = FALSE,
   panel_label_size = 3.5

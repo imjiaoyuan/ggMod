@@ -208,6 +208,10 @@
 #'   smoothed frequency, coverage — are drawn in mod space, i.e. against the
 #'   fan's bottom edge rather than the genome, so each connector ends on the
 #'   curve point it describes. With it off the whole figure stays genomic.
+#'   **RNA only off:** the link fan is a DNA locus convention and is skipped
+#'   in RNA mode (`show_mod_link = TRUE` there draws no Links panel and
+#'   prints a notice) — RNA figures are exon-focused, without the per-call
+#'   fan.
 #' @param min_mods_coverage Minimum modification calls per mod-space position.
 #'
 #' @param show_mod_prob Show the raw probability panel: one dot per mod call
@@ -901,6 +905,16 @@ plot_locus <- function(
   # dense band), and with a single modification the line colour keys to the
   # SAMPLE (the reads panel's backbones) — with several mods it keys to the
   # mod, matching the marks' registry colours.
+  # RNA figures drop the mod-link fan (gxh req 26-10-4): the Links panel is a
+  # DNA locus convention — RNA tracks are exon-focused, and the per-call fan
+  # belongs to contiguous-DNA mod-space browsing. Forcing it off here (before
+  # the panel ratios) zeroes the band's slot so no empty gap is reserved, and
+  # the aggregate panels keep genomic coordinates (no mod-space bridge).
+  if (isTRUE(rna_mode) && isTRUE(show_mod_link)) {
+    message("rna_mode: show_mod_link ignored — the mod-link fan is skipped ",
+            "in RNA mode (exon-focused figure)")
+    show_mod_link <- FALSE
+  }
   freq_style <- (freq_style %||% if (isTRUE(rna_mode)) "spike" else "line")
   freq_style <- match.arg(freq_style, c("spike", "line"))
   # freq_color_by also defaults off multi_mod, which the parse decides —
@@ -2222,6 +2236,24 @@ plot_locus <- function(
     gene_model <- clip_genes_to_view(gene_model, r_start, r_end)
   }
 
+  # RNA exon focus (gxh req 26-10-4): with a GTF available, the coverage and
+  # frequency tracks are computed over EXON sequence only — the coverage
+  # query window becomes the exon union clipped to the region, and sites/
+  # bins outside every exon are dropped, so an intron reads as empty track
+  # instead of baseline noise. Without a GTF (or when no exon overlaps the
+  # window) the full region stays — a warning says so.
+  exons_df <- NULL
+  if (isTRUE(rna_mode) && !use_bedmethyl) {
+    rna_gtf_track <- if (!is.null(gtf_file)) gtf_file else
+      if (exists("auto_gtf", inherits = FALSE) && length(auto_gtf) > 0)
+        auto_gtf[1] else NULL
+    if (!is.null(rna_gtf_track) && file.exists(rna_gtf_track)) {
+      message("rna_mode: focusing frequency/coverage tracks on exons (",
+              basename(rna_gtf_track), ")")
+      exons_df <- load_exon_regions(rna_gtf_track, chroms = chrom)
+    }
+  }
+
   bed_data <- NULL
   if (!is.null(bed_file)) {
     bed_data <- read_bed_annotations(bed_file, chrom, r_start, r_end)
@@ -2235,10 +2267,25 @@ plot_locus <- function(
     chrom = chrom, r_start = r_start, r_end = r_end
   )
 
-  # Coverage panel: one line per sample,  --plot_coverage style.
-  # cover_bams defaults to the sample BAMs themselves (so show_coverage = TRUE
-  # alone is enough); coverage_bams can override with a per-sample vector or a
-  # separate BAM (then that file's basename labels the line).
+  # RNA exon focus (gxh req 26-10-4): with a GTF available the coverage and
+  # frequency tracks are computed over EXON sequence only — the query region
+  # is the exon union clipped to the window (RNA displays don't spend track
+  # height on introns). Depth and sites outside every exon are dropped, so a
+  # big intron reads as empty track rather than as baseline noise. Without a
+  # GTF (or with no exons overlapping the window) the full region stays.
+  exons_ci <- NULL
+  if (!is.null(exons_df) && nrow(exons_df) > 0) {
+    ov <- exons_df$end > r_start & exons_df$start < r_end
+    if (any(ov)) {
+      exons_ci <- IRanges::reduce(IRanges(
+        start = pmax(exons_df$start[ov] + 1L, r_start),
+        end = pmin(exons_df$end[ov], r_end)))
+    } else {
+      warning("rna_mode: no exons overlap ", chrom, ":", r_start, "-", r_end,
+              " in the GTF — frequency/coverage tracks keep the full region",
+              call. = FALSE)
+    }
+  }
   if (!use_bedmethyl) {
     coverage_data <- NULL
     if ((show_coverage || show_mod_freq || !is.null(coverage_bams)) &&
@@ -2253,21 +2300,32 @@ plot_locus <- function(
         # the site curve.
         site_pos <- if (!is.null(mod_map) && nrow(mod_map) > 0)
           sort(unique(as.numeric(mod_map$genomic_pos))) else NULL
+        # RNA exon focus: compute the depth over the exon union only (gxh req
+        # 26-10-4) and keep exonic bins/sites afterwards, so the tracks read
+        # over exons like the frequency band. DNA keeps the full region.
+        cov_rng <- if (!is.null(exons_ci))
+          c(min(IRanges::start(exons_ci)), max(IRanges::end(exons_ci))) else
+          c(r_start, r_end)
         cov_list <- list()
         for (ci in seq_along(cover_bams)) {
           # extract input: no BAM to scan — derive coverage from read spans
           if (is.null(coverage_bams) && use_extract) {
             message("Computing coverage from extract reads: ", labels[ci])
             cdat <- extract_coverage(all_data[[ci]]$reads,
-              r_start, r_end, n_bins = coverage_nbins, positions = site_pos,
+              cov_rng[1], cov_rng[2], n_bins = coverage_nbins, positions = site_pos,
               log = coverage_ylim_log)
           } else {
             message("Computing coverage from: ", cover_bams[ci])
             cdat <- calculate_bam_coverage(
-              cover_bams[ci], chrom, r_start, r_end,
+              cover_bams[ci], chrom, cov_rng[1], cov_rng[2],
               n_bins = coverage_nbins, positions = site_pos,
               log = coverage_ylim_log
             )
+          }
+          if (!is.null(exons_ci) && nrow(cdat) > 0) {
+            keep_i <- IRanges::overlapsAny(
+              IRanges::IRanges(cdat$pos, cdat$pos), exons_ci)
+            cdat <- cdat[keep_i, , drop = FALSE]
           }
           if (is.null(cdat)) next
           if (!is.null(site_pos) && !is.null(sw_size) && sw_size >= 3L &&

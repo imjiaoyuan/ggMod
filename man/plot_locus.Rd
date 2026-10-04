@@ -371,7 +371,11 @@ prefix on a different chromosome is skipped with a warning.}
 mod-space map available) the panels BELOW the fan — raw probability,
 smoothed frequency, coverage — are drawn in mod space, i.e. against the
 fan's bottom edge rather than the genome, so each connector ends on the
-curve point it describes. With it off the whole figure stays genomic.}
+curve point it describes. With it off the whole figure stays genomic.
+**RNA only off:** the link fan is a DNA locus convention and is skipped
+in RNA mode (`show_mod_link = TRUE` there draws no Links panel and
+prints a notice) — RNA figures are exon-focused, without the per-call
+fan.}
 
 \item{show_mod_prob}{Show the raw probability panel: one dot per mod call
 (dot height = the call's ML probability) over faint reference lines at
@@ -478,7 +482,10 @@ same registry colour; the DNA default is `"mod"`.}
 \item{show_coverage}{Draw the coverage panel (default FALSE — opt in, like
  `-c`). With BAM input, coverage defaults to one line per
 sample BAM; for bedMethyl input it derives per-sample coverage from the
-pileup counts. The panel is always the bottom track of the stack.}
+pileup counts. The panel is always the bottom track of the stack. In
+RNA mode the panel splits into ONE bigwig/browser-style ribbon track per
+sample on a single shared depth scale (see `coverage_ylim`), computed
+over exons only when a GTF is available.}
 
 \item{coverage_bams}{BAM path(s) for the coverage track. Defaults to the
 sample BAMs themselves, drawing one coverage line per sample (
@@ -494,7 +501,9 @@ are never removed, only averaged.}
 \item{coverage_ylim}{Coverage track y-axis range `c(min, max)`, like `ylim`
 (replaces the old `coverage_ymin`/`coverage_ymax`). `NULL` spans 0 to the
 data maximum; `NA` in either slot leaves that end automatic. Tick lines
-with numeric labels are drawn in the left gutter.}
+with numeric labels are drawn in the left gutter. In RNA mode this one
+range is the SHARED scale behind every per-sample coverage track (a
+comparison needs a common axis; per-track ylim is not exposed).}
 
 \item{coverage_ylim_log}{Log-transform coverage.}
 
@@ -791,6 +800,19 @@ Each panel function can also be used standalone for maximum control.
 Mod-space coordinates use dense-rank transform to compress non-modification
 regions. Canonical marks are shown as unfilled markers by default.
 }
+\section{RNA comparison tracks (frequency + coverage)}{
+
+In RNA mode the frequency and coverage bands render as COMPARISON stacks:
+one track per (sample, mod) pair in the frequency band and one track per
+sample in the coverage band, each with its own frame and bold name in the
+label column. All tracks within a band share ONE y scale — the fixed 0-1
+fraction for frequency, one depth window for coverage (`coverage_ylim`,
+otherwise 0 to the global data maximum) — so heights read against a
+common axis; there is no per-track ylim. With a GTF available the two
+bands are computed over exons only (the mod-link fan is skipped entirely
+in RNA mode — see `show_mod_link`).
+}
+
 \section{RNA-only parameters}{
 
 `exon_filter` and `read_splice` are RNA-only (marked **RNA only** above):
