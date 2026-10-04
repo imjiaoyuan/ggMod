@@ -526,7 +526,9 @@ link + smooth figure takes 4 values, e.g. `c(1, 4, 1, 2)`; each unit is
 0.25 in of physical height, inter-panel gaps stay fixed). `NULL` for
 data-driven defaults. Fewer values than shown panels is an error-free
 no-op (defaults are kept), so check the count when a change seems
-ignored.}
+ignored; MORE values than shown panels warns and applies the surplus
+in shown order — a hidden gene panel (no `gtf_file`/`bed_file`)
+shrinks the count, which used to shift every downstream panel by one.}
 
 \item{panel_label_size}{Panel label text size (default 3.5).}
 
@@ -679,10 +681,12 @@ difference) curve; default matches `smooth_linewidth`.}
 
 \item{phasediff_ylim}{Phasediff panel y-axis range as `c(min, max)` (like
 `meth_ylim`). `NULL` (default) follows the smooth panel's window but
-drops its floor by 0.01 — the difference curve is ≥ 0, and the zero
+drops its floor by 0.02 — the difference curve is ≥ 0, and the zero
 line sitting ON the panel's bottom frame read as "the curve hugs the
-bottom" (gxh 26-9-30); the gap separates the baseline from the frame.
-Pass `c(-0.01, 0.5)` for a fixed window: small differences stay low in
+bottom" (gxh 26-9-30; reviewer asked for a deeper gap than the first
+0.01 attempt, 26-10-3). The ladder's printed ticks start at 0.00 —
+the floor below is window only, no negative numbers. Pass
+`c(-0.02, 0.5)` for a fixed window: small differences stay low in
 the panel instead of being stretched to the ceiling.}
 
 \item{ignore_ps}{Ignore PS tag when scanning haplotypes; read HP only.}

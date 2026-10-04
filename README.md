@@ -920,7 +920,8 @@ p <- plot_locus(mouse_nc, region = "chr8:105535000-105650000", mods = "5mC",
 
 `phased = TRUE` splits reads by the `HP` tag into haplotype groups
 (scanned by `scan_phased_bam()`; `include_unphased`, `phase_labels`,
-`color_by_phase` control the display):
+`phase_colors` control the display, `show_phasediff` draws the
+pointwise HP1 − HP2 difference band):
 
 ```r
 p <- plot_locus(bam, region = region, mods = "5mC", bam_labels = "MCF7",
@@ -1119,11 +1120,12 @@ CDS, thin UTR — UTR = exon \ CDS via `IRanges::setdiff`)
 | `splitvar` | `NULL` | Variant ID splitting reads into ref/alt virtual samples |
 | `variant_palette`, `variant_size` | `"Set1"`, `4` | Variant marker style |
 | `phased` | `FALSE` | Split reads by `HP` tag |
-| `color_by_hp` | `FALSE` | Colour read backbones by haplotype |
+| `phase_colors` | `NULL` | HP colour map: named `c(HP1 = …, HP2 = …)`, or `"hp"`/`"sample"` (the old `color_by_hp`/`color_by_phase` values) to use the sample palette; colours read backbones, smooth/coverage curves and the phasediff panel |
+| `phased_linewidth` | `1` | Phasediff curve line width |
+| `phasediff_ylim` | `NULL` | Phasediff panel y window `c(min, max)`; `NULL` drops the smooth panel's floor by 0.02 so the ≥ 0 difference curve does not sit on the frame (printed ticks start at 0.00) |
 | `include_unphased` | `FALSE` | Keep HP=0 reads |
 | `phase_labels` | `NULL` | `"HP1=Name1,HP2=Name2"` mapping |
-| `color_by_phase` | `NULL` | `"hp"` or `"sample"` phase colouring |
-| `phasediff` | `FALSE` | Phase-difference curve |
+| `show_phasediff` | `FALSE` | Phase-difference curve (the old `phasediff` flag renamed; deprecated alias still accepted with a warning) |
 | `ignore_ps` | `FALSE` | Ignore `PS` blocks when grouping |
 | `split_strand` | `FALSE` | Split reads/frequency by strand |
 | `strand_show` | `"both"` | `"positive"`/`"negative"` shows one strand only (implies `split_strand = TRUE`) |

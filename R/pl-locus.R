@@ -366,10 +366,12 @@
 #'   difference) curve; default matches `smooth_linewidth`.
 #' @param phasediff_ylim Phasediff panel y-axis range as `c(min, max)` (like
 #'   `meth_ylim`). `NULL` (default) follows the smooth panel's window but
-#'   drops its floor by 0.01 — the difference curve is ≥ 0, and the zero
+#'   drops its floor by 0.02 — the difference curve is ≥ 0, and the zero
 #'   line sitting ON the panel's bottom frame read as "the curve hugs the
-#'   bottom" (gxh 26-9-30); the gap separates the baseline from the frame.
-#'   Pass `c(-0.01, 0.5)` for a fixed window: small differences stay low in
+#'   bottom" (gxh 26-9-30; reviewer asked for a deeper gap than the first
+#'   0.01 attempt, 26-10-3). The ladder's printed ticks start at 0.00 —
+#'   the floor below is window only, no negative numbers. Pass
+#'   `c(-0.02, 0.5)` for a fixed window: small differences stay low in
 #'   the panel instead of being stretched to the ceiling.
 #' @param ignore_ps Ignore PS tag when scanning haplotypes; read HP only.
 #' @param show_phasediff Draw the phasediff panel: the pointwise absolute
@@ -395,7 +397,9 @@
 #'   0.25 in of physical height, inter-panel gaps stay fixed). `NULL` for
 #'   data-driven defaults. Fewer values than shown panels is an error-free
 #'   no-op (defaults are kept), so check the count when a change seems
-#'   ignored.
+#'   ignored; MORE values than shown panels warns and applies the surplus
+#'   in shown order — a hidden gene panel (no `gtf_file`/`bed_file`)
+#'   shrinks the count, which used to shift every downstream panel by one.
 #' @param panel_label_size Panel label text size (default 3.5).
 #' @param gutter_labels Draw the rotated panel names (Genes/Reads/...) in the
 #'   left gutter. Composers such as [plot_multiomics()] turn these off when the
@@ -975,7 +979,17 @@ plot_locus <- function(
     }
   }
   labels <- labels %||% default_labels(bam_paths)
-  if (is.null(names(colors))) names(colors) <- labels
+  if (is.null(names(colors))) {
+    # phased / split_strand expand BOTH vectors per virtual sample AFTER
+    # this point (one BAM → HP1/HP2 groups), so bam_labels may legitimately
+    # already hold the final count here while colors still has one per
+    # input BAM — naming with the full labels vector crashed on the length
+    # mismatch. Name only the slots that exist; the expanded vectors are
+    # re-named after the split.
+    n0 <- min(length(labels), length(colors))
+    names(colors) <- c(labels[seq_len(n0)],
+                       rep(NA_character_, length(colors) - n0))
+  }
 
   parsed <- parse_interval(region)
   if (is.null(parsed)) {
@@ -2297,6 +2311,20 @@ plot_locus <- function(
   ratios[8] <- if (show_phasediff && show_meth_smooth) ratios[5] else 0
   # Apply user panel_ratios only when explicitly set and enough values provided
   if (!is.null(panel_ratios) && length(panel_ratios) >= sum(ratios > 0)) {
+    if (length(panel_ratios) > sum(ratios > 0)) {
+      # Surplus values used to be consumed silently slot by slot — with the
+      # gene panel hidden (no GTF/bed) an 8-value vector shifted every
+      # downstream panel by one (reads got the gene slot's height) and the
+      # figure read as a layout bug (gxh 26-10-3). Apply the shown count in
+      # shown order and say which panels matched.
+      shown <- c("gene", "reads", "mod-link", "raw-prob", "smooth",
+                 "freq", "coverage", "phasediff")[ratios > 0]
+      warning("panel_ratios has ", length(panel_ratios), " values but only ",
+              sum(ratios > 0), " panels are shown (", paste(shown, collapse = ", "),
+              "); applying the first ", sum(ratios > 0), " in shown order. ",
+              "A hidden gene panel (no gtf_file/bed_file) shrinks the count.",
+              call. = FALSE)
+    }
     ri <- 1
     for (i in seq_along(ratios)) {
       if (ratios[i] > 0) {
@@ -2387,9 +2415,6 @@ plot_locus <- function(
   reads_pad <- reads_h_raw * 0.04
   row_h <- reads_h_raw * 0.92 / max(total_rows, 1)
   reads_h <- reads_h_raw
-  # Highest packed row index (0-based), for the block mirror in the reads
-  # panel; total_rows = last pack_base, i.e. rows + trailing 2-row gaps.
-  reads_row_top <- max(total_rows - 3L, 0L)
   GAP <- 0.06
 
   # Build y-offsets
@@ -2412,21 +2437,15 @@ plot_locus <- function(
   total_h <- current_y + 0.4
 
   y_reads_base <- y_offsets[2]
-  # Vertical mirror of the read blocks: the packer stacks sample 1 at the
-  # BOTTOM of the reads panel (pack order), but the panel must READ top-down
-  # — HP1 above HP2 (the genome browser/its phased view), first input above the
-  # rest in general (gxh 26-9-30). Reversing the PACK would drop max_reads
-  # from the wrong end and break multi-mod lane offsets, so the packed
-  # geometry is flipped as a whole: each block's rows map to
-  # (n_rows_total - 1 - row) and the rows keep their relative packing.
-  # Sample 1's block then sits flush against the TOP frame edge.
-  reads_flip_pad <- reads_pad
-  reads_row_base <- reads_row_top
-  for (s in rev(seq_len(n_samples))) {
+  # Pack order (sample 1 at the BOTTOM) is deliberate: the 26-9-30 round
+  # mirrored the blocks so the first sample read top-down, but the reviewer
+  # found the empty strip it left under the last block uglier than the old
+  # bottom-up stack and asked for the revert (gxh 26-10-3) — pack order it
+  # is, sample 1 at the bottom, HP2 above HP1.
+  for (s in seq_len(n_samples)) {
     rd <- all_data[[s]]$reads
     if (nrow(rd) > 0) {
-      all_data[[s]]$reads$yplot <- y_reads_base + reads_flip_pad +
-        (reads_row_base - rd$ypos) * row_h
+      all_data[[s]]$reads$yplot <- y_reads_base + reads_pad + rd$ypos * row_h
     }
     if (nrow(all_data[[s]]$meth) > 0) {
       all_data[[s]]$meth$yplot <- all_data[[s]]$reads$yplot[
@@ -2485,15 +2504,18 @@ plot_locus <- function(
   # the difference curve reads against the window the curves above use —
   # except the floor: the difference is >= 0, so the smooth band's floor
   # (0) put the zero line ON the bottom frame and small diffs hugged it
-  # (gxh 26-9-30). phasediff_ylim lifts the floor by 0.01 (fixed window via
-  # c(-0.01, 0.5) is equally valid) so the baseline reads as a gridline in
-  # from the frame.
+  # (gxh 26-9-30). The default window drops the floor 0.02 below zero —
+  # the reviewer asked for a deeper gap than the first 0.01 attempt
+  # (26-10-3) — and the ladder LABELS start at 0.00: the printed ticks read
+  # 0.00 … max, only the frame sits below the zero line, so no negative
+  # number ever appears (a -0.02 tick under a curve that is ≥ 0 read as a
+  # bug). phasediff_ylim = c(min, max) still sets an explicit window.
   # diff_ymin/diff_ymax are that window; panel_phasediff()'s tick ladder is
   # driven by the same pair so labels and curve share one scale.
   diff_ymin <- y_lo
   diff_ymax <- smooth_ymax
   if (is.null(phasediff_ylim)) {
-    diff_ymin <- diff_ymin - 0.01
+    diff_ymin <- diff_ymin - 0.02
   } else if (length(phasediff_ylim) >= 2L && all(is.finite(phasediff_ylim[1:2])) &&
              phasediff_ylim[2] > phasediff_ylim[1]) {
     diff_ymin <- phasediff_ylim[1]
@@ -2523,13 +2545,7 @@ plot_locus <- function(
 
   y_coverage_base <- y_offsets[7]
 
-  # Draw panels in REVERSE declaration order: the packed read blocks are
-  # mirrored below (first sample ends up on TOP), so this makes every
-  # per-sample overlay follow the same top-down reading — z-order (smooth /
-  # diff curves draw top-sample first), the right-edge opt-in label stack
-  # (which counts blocks bottom-up and has no access to geometry), and the
-  # label column all agree that sample 1 is the top sample (gxh 26-9-30).
-  sample_order <- rev(seq_len(n_samples))
+  sample_order <- seq_len(n_samples)
 
   # Effective x-axis extent: use user-specified limits when zooming,
   # otherwise use the queried region bounds directly (no data-driven
@@ -2568,14 +2584,15 @@ plot_locus <- function(
       format(cov_ticks, big.mark = ",", scientific = FALSE, trim = TRUE), 2.2)))
   }
   # The phasediff band prints its own ladder next to its name (same shared
-  # gutter column), and its labels can be wider than the others' — a lifted
-  # floor prints "-0.01" where the LLR band prints "0.00". Measure the exact
-  # strings the panel will draw (same pretty + sprintf pipeline), or the name
-  # sat on top of the numbers (gxh 26-9-30).
+  # gutter column), and its labels can be wider than the others' — the deep
+  # default floor still prints from 0.00 (labels start at zero; see the
+  # window note above), so measure the exact strings the panel will draw
+  # (same pretty + sprintf pipeline), or the name sat on top of the numbers
+  # (gxh 26-9-30).
   if (show_phasediff && !is.null(diff_data) && nrow(diff_data) > 0) {
-    pd_cand <- unique(signif(c(diff_ymin, diff_ymax, 0,
+    pd_cand <- unique(signif(c(0, diff_ymax,
                                pretty(c(diff_ymin, diff_ymax), n = 5)), 10))
-    pd_cand <- pd_cand[pd_cand >= diff_ymin - 1e-9 & pd_cand <= diff_ymax + 1e-9]
+    pd_cand <- pd_cand[pd_cand >= 0 & pd_cand <= diff_ymax + 1e-9]
     ladder_pt <- max(ladder_pt, max(lab_pt(sprintf("%.2f", sort(pd_cand)), 2.2)))
   }
   name_half_pt <- panel_label_size * 2.8346 / 2   # rotated text, half height
@@ -3666,8 +3683,8 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
 #' @param ymin,ymax The value range the curve's y window spans (the caller
 #'   maps meth_diff onto the band with exactly this window, so the tick
 #'   labels read the same scale the curve is drawn on). A negative \code{ymin}
-#'   (e.g. from \code{phasediff_ylim = c(-0.01, ...)} or its default gap)
-#'   prints as the band's floor tick.
+#'   (e.g. from \code{phasediff_ylim} or its default 0.02 floor gap) is
+#'   window only — the printed ticks and labels start at 0.
 #' @inheritParams panel_mod_freq
 #' @keywords internal
 panel_phasediff <- function(diff_data, r_start, r_end, yb, yt, phasediff_h,
@@ -3691,20 +3708,23 @@ panel_phasediff <- function(diff_data, r_start, r_end, yb, yt, phasediff_h,
 
   # Numeric tick ladder (gxh 26-9-30: the panel had guides but no values,
   # so the axis was unreadable). Driven by the caller's data window — the
-  # same (ymin, ymax) the diff values are mapped onto — not a fixed 0-1:
-  # a phasediff_ylim = c(-0.01, 0.5) window must print -0.01/0.50 at the
-  # frames, not ghost ticks at 0 and 1.
+  # same (ymin, ymax) the diff values are mapped onto — not a fixed 0-1.
+  # The PRINTED ticks start at 0, not at the window floor: the difference
+  # is >= 0, so the -0.02 tick the deep default floor produced read as a
+  # bug (gxh 26-10-3) — the floor keeps its frame, the ticks + numbers
+  # start at the 0.00 baseline.
   fx1 <- frame_xlim[1] %||% r_start
   fx2 <- frame_xlim[2] %||% r_end
   pd_range <- max(ymax - ymin, 1e-9)
   pd_ticks <- pretty(c(ymin, ymax), n = 5)
-  pd_ticks <- unique(signif(c(ymin, ymax, pd_ticks), 10))
-  pd_ticks <- sort(pd_ticks[pd_ticks >= ymin - 1e-9 & pd_ticks <= ymax + 1e-9])
-  # A lifted floor can print two labels one hundredth apart (the -0.01 floor
-  # tick under the 0 line's own 0.00), which no font size survives. Drop
-  # ladder labels closer than a text line IN DATA units (the endpoint ticks
-  # are the candidates to go: an interior gridline's number says the level
-  # better than a frame value), but keep every gridline.
+  pd_ticks <- unique(signif(c(0, ymax, pd_ticks), 10))
+  pd_ticks <- sort(pd_ticks[pd_ticks >= 0 & pd_ticks <= ymax + 1e-9])
+  pd_bottom <- max(ymin, 0)   # lowest printed level, for label nudging
+  # A window floor just under 0 can print two labels one hundredth apart
+  # (the 0.00 baseline and an interior 0.02), which no font size survives.
+  # Drop ladder labels closer than a text line IN DATA units (the endpoint
+  # ticks are the candidates to go: an interior gridline's number says the
+  # level better than a frame value), but keep every gridline.
   if (length(pd_ticks) > 1L) {
     min_gap <- diff(range(pd_ticks)) * 0.045
     keep <- rep(TRUE, length(pd_ticks))
@@ -3745,7 +3765,7 @@ panel_phasediff <- function(diff_data, r_start, r_end, yb, yt, phasediff_h,
       # label. Symmetric top and bottom, or the band reads lopsided
       # (gxh 26-9-14).
       label_y <- ly
-      if (ft <= ymin + 1e-9) label_y <- yb + 0.045
+      if (ft <= pd_bottom + 1e-9) label_y <- yb + 0.045
       if (ft >= ymax - 1e-9) label_y <- yt - 0.045
       if (!ft %in% pd_labels) next
       L[[length(L) + 1]] <- ggplot2::annotate("text",

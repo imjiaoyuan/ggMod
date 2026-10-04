@@ -48,8 +48,8 @@ sits below the mod-link fan, i.e. in mod space); `"genomic_pos"` default.}
 \item{ymin, ymax}{The value range the curve's y window spans (the caller
 maps meth_diff onto the band with exactly this window, so the tick
 labels read the same scale the curve is drawn on). A negative \code{ymin}
-(e.g. from \code{phasediff_ylim = c(-0.01, ...)} or its default gap)
-prints as the band's floor tick.}
+(e.g. from \code{phasediff_ylim} or its default 0.02 floor gap) is
+window only — the printed ticks and labels start at 0.}
 }
 \description{
 Panel: phasediff - HP1 vs HP2 methylation difference curve

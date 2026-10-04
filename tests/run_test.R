@@ -416,7 +416,7 @@ save_plot(plot_locus(H$pb_hg002, region = "chr19:56779437-56871371", mods = "5mC
   phased = TRUE, phase_labels = "1:Father,2:Mother",
   phase_colors = c(HP1 = "#D7301F", HP2 = "#2166AC"),
   show_phasediff = TRUE, max_reads = 100,
-  panel_ratios = c(1, 4, 1, 2, 3, 3, 3, 3), height = 10),
+  panel_ratios = c(1, 4, 1, 2, 3, 3), height = 10),
   "output/human/locus_pacbio_hg002_phasediff.pdf")
 # Same region, defaults everywhere (no phasediff): HP groups keep per-sample
 # colours, exercising the plain --phased path.
