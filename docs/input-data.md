@@ -1,0 +1,352 @@
+# Input data and readers
+
+← Back to the [documentation index](README.md)
+
+## Input data
+
+### Modification names and registry
+
+Every reader and plot shares one registry (`const.R`) keyed by the SAM/MM mod-code token, and you select types with display names via `mods =`. The names are case-sensitive canonical tokens in the readers; `plot_locus()` additionally resolves them case-insensitively and accepts raw SAM codes (`"m"`, `"a"`, `"21839"`) and synonyms (`"Inosine"`, `"pseU"`, `"m6A"`), so `mods = "6mA"`, `"6ma"`, `"a"` and `"m6A"` all resolve, and an unknown name warns with the valid list instead of silently plotting nothing:
+
+- DNA: `5mC 5hmC 5fC 5caC 5hmU 5fU 5caU 6mA 8oxoG Xao 4mC Inosine pseU 2OmeC 2OmeA 2OmeG 2OmeU`
+- RNA (`rna_mode = TRUE`; ambiguous letter codes flip meaning): `m6A m5C Inosine pseU 2OmeC 2OmeA 2OmeG 2OmeU`
+
+The single-letter codes `a`/`m` are DNA/RNA-shared: A+a is 6mA in DNA but m6A in RNA, C+m is 5mC in DNA but m5C in RNA, `rna_mode` decides which name you see. Numeric ChEBI codes (`21839` = 4mC, `17596` = Inosine, `17802` = pseU, `19228`/`69426`/`19229`/`19227` = 2OmeC/A/G/U) are unambiguous. In RNA mode the smoothed panel is off by default, RNA modifications are discrete sites, so per-read marks draw directly and a smoothed frequency curve would be misleading (DNA plots keep it; pass `show_meth_smooth = TRUE` to force it back on).
+
+The full registry table (MM token, ChEBI id, reference base), the dual-threshold call classification and what the locus "marks" counter includes are documented in [modifications.md](modifications.md).
+
+### DNA modification BAMs (MM/ML tags)
+
+Dorado/guppy basecalls with `MM`/`ML` tags: `MM` lists per-strand modification deltas relative to the canonical base (e.g. `C+m` = 5mC on C), `ML` carries the per-call probability scaled 0-255. Both tags are parsed in C (`modparse.c`) in one pass per chunk; calls are classified immediately (see [Plot semantics](formats-semantics.md#plot-semantics)) so the returned data.frame already carries a `call` column. `mods = c("5mC", "5hmC")` filters by modification type, mod codes are resolved through the unified registry in `const.R`, and unregistered codes are silently dropped on the C path, so new mod types must be registered there first.
+
+### RNA modification BAMs
+
+Same MM/ML format, different naming: `A+a` becomes `m6A` (not `6mA`), `C+m` becomes `m5C`, plus `Inosine`, `pseU`, `2OmeC`. `rna_mode = TRUE` (or `read_rna_bam()`) switches naming, colours, and enables exon-only filtering via `gtf_file` (RNA reads align across introns, so calls inside introns are dropped before plotting).
+
+### C/T substitution BAMs (WGBS / EM-seq)
+
+Bisulfite/EM-seq alignments without MM/ML: cytosines are located on the **reference**, the read position must align to a reference C with a reference G immediately 3' of it (the MD tag is decoded against the CIGAR, as  does), and the query base then gives the state: T = canonical, C = modified. Reads without an MD tag are skipped. `read_ct_bam()` applies `min_qual` base-quality filtering.
+
+### modkit bedMethyl (pileup)
+
+`ont-modkit pileup` output, `.bedMethyl.gz`: per-position aggregate counts. Reads/mod-link/raw-probability panels are impossible (no per-read data), smooth, coverage and gene panels render normally. `read_bedmethyl()` streams the file in C and caches region queries.
+
+### modkit extract calls
+
+`ont-modkit extract` per-read output, `.txt.gz` (~300 MB per sample uncompressed): true alignment spans plus per-read calls. A complete read-level source on its own, or paired 1:1 with `--bedMethyl` files so the reads panel comes from extract while smooth/coverage tracks stay on pileup coordinates. Streamed in C (`C_scan_extract_file`), never `readLines()`.
+
+### Annotation inputs
+
+GTF/GFF (gene models, tabix-indexed), BED3+ (interval tracks, highlights), bigWig (signal tracks, decoded natively by `bigwig.c`, no rtracklayer), VCF (variant highlighting, per-sample or shared), and UCSC `cytoBand.txt.gz` (ideogram chromosome axis, a few KB per assembly from `hgdownload.soe.ucsc.edu/goldenPath/<assembly>/database/`). Chromosome-name mismatches such as `8` vs `chr8` are reconciled automatically against the file's own sequence list.
+
+## Reading modification data
+
+All readers return the same per-call data.frame shape, which every downstream function accepts:
+
+```r
+library(ggMod)
+
+bam <- "MCF7_ATCC.modification_tags.caps_MM_ML.bam"   # dorado MM/ML BAM
+md <- read_mod_bam(bam, chroms = "chr19", max_reads = 2000, verbose = FALSE)
+```
+
+```text
+cols: read_id, chr, pos, strand, mod_code, mod_name, probability, read_pos, call
+
+                               read_id   chr      pos strand mod_code mod_name
+1 3b224f5a-494c-467d-a72e-51ab6c62eb7c chr19 55756437      +        m      5mC
+2 3b224f5a-494c-467d-a72e-51ab6c62eb7c chr19 55756686      +        m      5mC
+3 3b224f5a-494c-467d-a72e-51ab6c62eb7c chr19 55756764      +        m      5mC
+4 3b224f5a-494c-467d-a72e-51ab6c62eb7c chr19 55756839      +        m      5mC
+  probability read_pos      call
+1  0.01757812      306 canonical
+2  0.04101562      555 canonical
+3  0.09570312      633 canonical
+4  0.08398438      708 canonical
+```
+
+`read_mod_bam()` scans the BAM in chunks (`Rsamtools::scanBam`), converts `seq` to character, and hands each chunk to one C call that parses MM/ML, classifies with the dual threshold, filters by `mods`/`duplex`, and maps read coordinates to genomic coordinates through the CIGAR, the same batch pattern used everywhere in the package.
+
+| Argument | Default | Meaning / implementation |
+|---|---|---|
+| `bam_path` | (none) | BAM file path (`.bai`/`.csi` index required) |
+| `chroms` | `NULL` | Restrict to these chromosomes (passed to `ScanBamParam`; `NULL` = all) |
+| `max_reads` | `NULL` | Stop after this many reads, quick exploration on deep BAMs |
+| `ct_bam` | `FALSE` | Parse as C/T substitution data (no MM/ML needed) |
+| `mods` | `NULL` | Keep only these modification types (`NULL` = all found) |
+| `meth_thresh` | `0.8` | Probability ≥ threshold → `modified` (classification in C) |
+| `can_thresh` | `0.8` | Probability ≤ `1 - can_thresh` → `canonical` |
+| `keep_ambiguous` | `FALSE` | Keep calls between the two thresholds as `ambiguous` |
+| `duplex` | `"all"` | Dorado `dx` tag selection: `"duplex"` (dx == 1) or `"simplex"` |
+| `verbose` | `TRUE` | Progress messages |
+
+`read_rna_bam()` takes the same arguments plus `gtf_file` and `exon_filter = TRUE` (keep only exon calls), and renames mods to RNA conventions:
+
+```r
+rna <- read_rna_bam("UHRR_barcode02_reads.bam", chroms = "chr20",
+                    max_reads = 2000, mods = "m6A", verbose = FALSE)
+```
+
+```text
+cols: read_id, chr, pos, strand, mod_code, mod_name, probability, read_pos, call
+
+                               read_id   chr    pos strand mod_code mod_name
+1 d4f2119b-b5b0-44a5-bbb6-201b4c42d5f8 chr20 276158      -        a      m6A
+2 d4f2119b-b5b0-44a5-bbb6-201b4c42d5f8 chr20 276067      -        a      m6A
+3 d4f2119b-b5b0-44a5-bbb6-201b4c42d5f8 chr20 276064      -        a      m6A
+  probability read_pos      call
+1 0.025390625      616 canonical
+2 0.009765625      531 canonical
+3 0.169921875      528 canonical
+```
+
+`read_ct_bam()` reads C/T substitution BAMs (same args plus `min_qual`):
+
+```r
+ct <- read_ct_bam("NA12878.EMSEQ.GAPDH.bam", chroms = "chr12",
+                  max_reads = 1000, verbose = FALSE)
+```
+
+```text
+cols: read_id, chr, pos, strand, mod_code, mod_name, probability, read_pos, call
+
+                read_id   chr     pos strand mod_code mod_name probability
+1 SRR10532144.205508158 chr12 6517076      -        m      5mC       5e-08
+2 SRR10532144.205508158 chr12 6517093      -        m      5mC       5e-08
+3 SRR10532144.205508158 chr12 6517096      -        m      5mC       5e-08
+  read_pos      call
+1        6 canonical
+2       23 canonical
+3       26 canonical
+```
+
+### modkit text inputs
+
+```r
+pileup <- read_bedmethyl("Mouse_NC_...modkit_pileup_bedMethyl.gz",
+                         "chr16", 23884573, 23895958, mods = "5mC")
+```
+
+```text
+    chr      pos mod_name n_modified n_canonical n_total meth_frac coverage
+1 chr16 23884573      5mC          0          22      22         0       22
+2 chr16 23884574      5mC          0          22      22         0       22
+3 chr16 23884575      5mC          0          22      22         0       22
+```
+
+`min_coverage` drops low-depth positions; `cache = TRUE` memoizes region queries (`clear_bedmethyl_cache()` frees them). `read_modkit_extract()` returns a **list** with per-read spans and per-call methylation:
+
+```r
+ext <- read_modkit_extract("Mouse_NC_...modkit_extract_calls_txt.gz",
+                           "chr16", 23884573, 23895958, mods = "5mC")
+```
+
+```text
+names: reads, meth, n_reads  n_reads: 160
+
+$reads:
+                                    id    start      end n_mods flag
+1 4f82f922-9744-44f6-ba28-c82885a51a45 23855090 23892767   1741   16
+2 3ac13640-85ba-4807-9d8c-9c8e28aa9be6 23870927 23884962     89   16
+3 66d80fdd-501b-4c15-bea2-aeca6ee1c8a8 23872088 23887949    700   16
+
+$meth cols: id, pos, call, mod_name, probability, mod_code
+                                    id      pos     call mod_name probability
+1 4f82f922-9744-44f6-ba28-c82885a51a45 23884614 modified      5mC   0.8417969
+2 4f82f922-9744-44f6-ba28-c82885a51a45 23884646 modified      5mC   0.9902344
+3 4f82f922-9744-44f6-ba28-c82885a51a45 23884675 modified      5mC   0.9941404
+```
+
+`$reads` carries the true alignment span (`start`/`end` from the extract file), `n_mods` per read and the SAM `flag`; `$meth` is the per-call frame fed to the reads/smooth panels. Files are streamed in C; queries are cached per file+region (`clear_extract_cache()`).
+
+### `.modcalls` / `.modpos` intermediates
+
+Extract once, plot many times: `write_modcalls()` stores the per-call frame as a bgzip+tabix directory (one `chrN.tsv.gz` + `.tbi` per chromosome), `read_modcalls()` reads a region back through tabix random access:
+
+```r
+write_modcalls(md, "output/example.modcalls")
+y <- read_modcalls("output/example.modcalls", "chr19", 56172382, 56187168)
+```
+
+The `.modcalls` directory is also a first-class input to `plot_locus()`: pass the directory path as `modcalls` instead of `bam_files` and the plot re-renders from the stored calls without touching the BAM, thresholds and aesthetics can be re-tuned at plot speed. The same directory the WebUI leaves under `output/webui_cache/` works the same way:
+
+```r
+# first run: extract from BAM once
+md <- read_mod_bam(bam, "chr19", 56172382, 56187168)
+write_modcalls(md, "output/gapdh.modcalls")
+# later runs: re-plot from the extraction, no BAM needed
+plot_locus(modcalls_dir = "output/gapdh.modcalls", region = "chr19:56172382-56187168")
+```
+
+```text
+wrote output/example.modcalls ; read back 7336 rows
+
+    chr                              read_id      pos mod_name     call
+1 chr19 caa1d55f-e7c2-4556-bc97-7fc3a3a9fcb2 56172450      5mC modified
+2 chr19 45e00fc9-0bdb-44dd-bc66-caae2bd07969 56172450      5mC modified
+3 chr19 0d84ac04-d2d1-415d-ac20-39784601d9c4 56172450      5mC modified
+  probability read_pos strand
+1   0.9902344    38301      +
+2   0.9316406    35097      +
+3   0.9433594    29513      +
+```
+
+`summarize_mod_positions()` aggregates per genomic position (optionally in `bin_width` bins), `write_modpos()` / `read_modpos()` round-trip the per-position form the same way:
+
+```r
+mp <- summarize_mod_positions(md, bin_width = NULL)
+write_modpos(mp, "output/example.modpos")
+read_modpos("output/example.modpos", "chr19", 56172382, 56187168)
+```
+
+```text
+cols: chr, pos, mod_name, n_modified, n_canonical, n_total, meth_frac
+
+    chr      pos mod_name n_modified n_canonical n_total meth_frac
+1 chr19 56172450      5mC          8           3      11         1
+2 chr19 56172451      5mC          8           1       9         1
+3 chr19 56172486      5mC         11           0      11         1
+```
+
+### Annotation readers
+
+`load_gtf_genes()` returns one entry per gene with exon/CDS tables and the transcript list (used by every gene track):
+
+```r
+genes <- load_gtf_genes("Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz",
+                        "chr19", 56172382, 56187168)
+```
+
+```text
+1 genes; first entry:
+
+List of 10
+ $ id             : chr "GALP"
+ $ gene_id        : chr "ENSG00000197487"
+ $ gene_name      : chr "GALP"
+ $ start          : int 56176020
+ $ end            : int 56185775
+ $ strand         : chr "+"
+ $ exons          :'data.frame':  6 obs. of  2 variables:
+ $ cds            :'data.frame':  5 obs. of  2 variables:
+ $ transcript_name: chr "GALP-201"
+ $ transcripts    :List of 3
+```
+
+`transcript_style = "expand"` keeps one labelled entry per transcript; `transcript_show` selects specific isoforms by name; `gene_biotype` filters (e.g. `c("protein_coding", "lncRNA")`), and `exclude_genes` drops name/id regex matches entirely (e.g. `"^Gm[0-9]+$"` for the mouse predicted genes biotype filtering can't catch). `read_bed_annotations()` loads a BED3+ track into a labelled frame (`chrom, start, end, label, strand, color`), `read_bigwig()` decodes a region natively:
+
+```r
+read_bed_annotations("MCF7.example.segments.bed", "chr19", 56172382, 56187168)
+read_bigwig(mouse_bw, "chr8", 105535000, 105650000, bins = 5)
+```
+
+```text
+      start       end    score
+1 105535000 105558000 4.654425
+2 105558000 105581000 8.552591
+3 105581000 105604000 4.816567
+```
+
+## Call classification, thresholds and motifs
+
+The dual-threshold scheme is the package-wide contract:
+
+```r
+d <- data.frame(probability = c(0.05, 0.5, 0.82, 0.93, 0.19))
+classify_calls(d, meth_thresh = 0.8, can_thresh = 0.8)
+```
+
+```text
+  probability      call
+1        0.05 canonical
+2        0.50 ambiguous
+3        0.82  modified
+4        0.93  modified
+5        0.19 canonical
+```
+
+`probability >= meth_thresh` → `modified`, `probability <= 1 - can_thresh` → `canonical`, between → `ambiguous` (kept only with `keep_ambiguous = TRUE`). Classification runs in C (`transform.c`) on the raw ML integer scale, so there is no float round-trip at the boundary.
+
+`auto_threshold()` estimates both thresholds from the data instead: kernel-density antimode between the canonical and modified probability peaks (`method = "density"`), or a quantile heuristic; `min_sep` keeps the two thresholds from collapsing onto each other:
+
+```r
+auto_threshold(md$probability)   # on ~10k sampled calls
+```
+
+```text
+$meth_thresh
+[1] 0.6048924
+
+$can_thresh
+[1] 0.5951076
+```
+
+`filter_by_read()` drops whole reads by per-read call count and modified fraction (modified = +1, canonical = −1, ambiguous = 0, computed in C):
+
+```r
+y <- filter_by_read(md, min_calls = 10, min_frac = 0.05, max_frac = 0.95)
+```
+
+```text
+612273 calls -> 599795 calls after per-read filtering
+```
+
+### Motifs
+
+`resolve_motif()` maps named presets and IUPAC degenerate letters; `expand_motif()` enumerates the literal k-mers (`"DRACH"` → 18 5-mers); `find_motif_sites()` locates motif positions in a sequence; `check_motif()` verifies a set of genomic positions against an indexed reference FASTA (one bulk `scanFa` call; reverse-strand positions are shifted by `motif_size - 1` following the convention):
+
+```r
+mouse_ref <- "mm10_chr8.fa"
+md  <- read_mod_bam(mouse_nc, chroms = "chr8", max_reads = 2000, verbose = FALSE)
+m   <- md[md$pos >= 105535000 & md$pos <= 105650000, ]
+table(check_motif(mouse_ref, "chr8", m$pos, "CG", is_reverse = m$strand == "-"))
+```
+
+```text
+FALSE  TRUE
+81039 30022
+```
+
+A path or an `FaFile` both work; `scanFa` reads lazily so the `FaFile` does not need to be `open()`ed first. IUPAC motifs accept full expansion (`"CG"`, `"CHG"`, `"DRACH"`, …) via `expand_motif()` under the hood.
+
+## Mod-space and smoothing transforms
+
+Mod-space compresses genomic coordinates to the rank of *called* positions so sparse modification landscapes fill the plot width (its key idea;  et al. 2022):
+
+```r
+pos     <- sort(sample(56172382:56187168, 5000))
+map     <- build_mod_space_map(pos)   # genomic <-> mod-space lookup table
+spacing <- auto_mod_space(map)        # stride to stay under max_ticks
+subsample_mod_space(map, spacing)     # the thinned tick frame
+mod_to_genomic(1, map)                # inverse lookup for axis labels
+```
+
+```text
+map rows: 5000  -> auto_mod_space spacing: 4
+subsample_mod_space keeps 1250 ticks
+```
+
+`to_mod_space(positions)` is the plain dense-rank converter. `auto_mod_space()` returns the stride (not a thinned table, apply it with `subsample_mod_space()`); with ≤ `max_ticks` (default 1200) positions the stride is 1, i.e. no thinning.
+
+Smoothing uses windowed sliding averages over mod-space positions:
+
+```r
+w <- generate_window(11, "hanning")   # also hamming / bartlett / blackman / flat
+y <- smooth_np(x, 11, "hanning")      # smooth a numeric series
+```
+
+```text
+hanning(11): 0.00 0.02 0.07 0.13 0.18 0.20 0.18 0.13 0.07 0.02 0.00
+smooth_np: first 5 raw   0.04  0.12 -0.07 -0.39  0.12
+           first 5 smooth -0.00 -0.02 -0.00  0.03  0.09
+```
+
+`slide_window()` runs the window over a call-code table (modified = +1, canonical = −1) producing per-window fractions, this is the engine behind `plot_locus()`'s smoothed panel, whose default `smooth_window_size = NULL` auto-scales via `auto_smooth_window_size()` (0.0167 × the number of mod-space positions + 18, as  auto-sets its `--smoothwindowsize`). `mask_meth_frac()` blanks low-coverage values:
+
+```r
+mask_meth_frac(c(50, 3, 0), cutoff = 20)
+```
+
+```text
+[1] 50 NA NA
+```

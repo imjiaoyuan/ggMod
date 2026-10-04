@@ -72,8 +72,8 @@ Accessible via `library(ggMod)` but not as CLI subcommands:
 
 ## Preparation checklist
 
-1. **BAM index** — every BAM needs `.bai`: `samtools index file.bam`
-2. **FASTA index** — reference genomes need `.fai`: `samtools faidx genome.fa`
-3. **VCF index** — bgzip + tabix: `bgzip file.vcf && tabix -p vcf file.vcf.gz`
-4. **GTF** — `load_gtf_genes()` auto-bgzips+indexes; a pre-indexed `.gtf.gz` is read directly
-5. **MM/ML tags** — modification calls live in these BAM tags (dorado/guppy). Without them, long-read methylation analysis is not possible — use C/T substitution mode (`--ctbams`) for short-read WGBS/EM-seq instead.
+1. **BAM index**, every BAM needs `.bai`: `samtools index file.bam`
+2. **FASTA index**, reference genomes need `.fai`: `samtools faidx genome.fa`
+3. **VCF index**, bgzip + tabix: `bgzip file.vcf && tabix -p vcf file.vcf.gz`
+4. **GTF**, `load_gtf_genes()` auto-bgzips+indexes; a pre-indexed `.gtf.gz` is read directly
+5. **MM/ML tags**, modification calls live in these BAM tags (dorado/guppy). Without them, long-read methylation analysis is not possible, use C/T substitution mode (`--ctbams`) for short-read WGBS/EM-seq instead.

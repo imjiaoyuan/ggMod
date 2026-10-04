@@ -1,0 +1,28 @@
+# Output formats, plot semantics and performance
+
+← Back to the [documentation index](README.md)
+
+## Output file formats
+
+- **`.modcalls`**, bgzip+tabix directory of per-call TSVs   (`chrN.tsv.gz` + `.tbi`), written by `write_modcalls()`.
+- **`.modpos`**, same layout for per-position aggregates   (`write_modpos()`); columns `chr, pos, mod_name, n_modified,   n_canonical, n_total, meth_frac`.
+- **segmeth TSV**, the `run_segmeth()` frame as written by   `write_segmeth()`: `seg_*` keys plus `<sample>_<mod>_meth_calls`,   `_unmeth_calls`, `_no_calls`, `_readcount`, `_methfrac` per sample×mod.
+- **bedMethyl**, `chrom start end mod_name n_valid n_mod meth_frac`   (1-based, inclusive); `write_wgmeth(format = "bedmethyl")`.
+- **DSS**, `chr pos N X` per site; `write_wgmeth(format = "dss")`.
+
+## Plot semantics
+
+- **Dual thresholds.** `probability >= meth_thresh` → modified;   `probability <= 1 - can_thresh` → canonical; between → ambiguous.   Ambiguous calls are drawn as small gray dots in the reads panel   (`show_ambiguous = TRUE` by default, `--no-ambiguous` to hide) and are   always excluded from smoothed statistics, mod-space layout and masking;   readers drop them unless called with `keep_ambiguous = TRUE`.   Defaults 0.8/0.8. `auto_threshold()` estimates both from the score   distribution.
+- **Circular signal rings.** `plot_circos_bigwig()` stacks one ring per   bigWig, bars growing outward from each ring's inner edge, and scales each   ring to its own maximum unless `y_scale = "fixed"` imposes the global   one; `ylim` clamps beforehand. A `bed_files` ring of motif ticks sits   innermost, inside the signal stack. UCSC `chrM` queries resolve Ensembl   `MT` GTF records automatically.
+- **Mod-space.** Genomic coordinates compress to the dense rank of called   positions; the link panel maps between the two axes. Mod-space positions   beyond `max_ticks` are thinned by a constant stride   (`auto_mod_space` → `subsample_mod_space`).
+- **Read packing.** Reads are interval-packed in C: a read lands on the   first row whose last read ends before it starts; row count drives the   auto plot height.
+- **Smoothing.** Windowed mean of ±1 call codes over mod-space positions,   five window functions, auto window size; positions below `mask_cutoff`   reads are masked to `NA` (not zero) unless `nomask = TRUE`.
+- **Segmeth counting is per-call, not per-read.** Each modification call   counts only in the interval containing its genomic position; reads still   overlap-assign to every interval they span. Breaking this inflates   counts ~N×.
+- **Coordinates are genomic everywhere.** Layers that draw in   region-relative coordinates are converted back before plotting; mixing   the two once expanded a locus x-scale to full-chromosome length.
+- **Gene models.** browser-style, continuous backbone, directional arrows,   thick CDS rectangles, thin UTRs (UTR = exon \ CDS). Spans come from the   GTF `gene`/`transcript` records, not from the exons visible in the   window: a gene clipped at a view edge keeps its backbone running to the   edge and its label clamped inside, exactly like a genome browser.   `arrow_size` scales the strand chevrons overall (height, depth and,   for the hollow default, stroke width), and `plot_locus()` and   `plot_bigwig()` expose the same gene-model styling parameters.
+- **Legends sit at the bottom** of the whole figure, never hidden.   Modified marks are filled, canonical marks same-size hollow.
+- **Themes** blank `axis.line` so `panel.border` frames every panel   (`theme_classic` would otherwise draw a conflicting y-axis line).
+
+## Performance
+
+The C batch architecture keeps R out of inner loops. Measured on the MCF7 chr19 test BAM (2,776 reads, 612,273 calls): `read_mod_bam()` 2.4 s, `write_wgmeth()` over the same BAM (61,645 bedMethyl rows at `min_coverage = 3`) 1.6 s, a single-sample `plot_locus()` with GTF gene model (48 reads, 7,336 marks, 29 packed rows) 0.5 s. A ~300 MB gz modkit extract file streams in C at 10.8 s for the first region query and 0.11 s afterwards (per file+region cache). bigWig decode is a direct binary parse with no rtracklayer round-trip.

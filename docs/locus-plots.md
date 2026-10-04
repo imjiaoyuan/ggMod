@@ -1,0 +1,285 @@
+# Per-read locus plots
+
+← Back to the [documentation index](README.md)
+
+## Per-read locus plots: `plot_locus()`
+
+The locus plot is a stack of up to six panels over one genomic region: gene model, per-read marks, mod-space link, raw probabilities, smoothed methylation fraction and coverage. Reads are packed by an interval-packing algorithm in C (`pack.c`) so overlapping reads stack without gaps.
+
+```r
+p <- plot_locus("MCF7_ATCC.modification_tags.caps_MM_ML.bam",
+                region = "chr19:56172382-56187168",
+                mods = "5mC", bam_labels = "MCF7",
+                gtf_file = "Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz")
+save_plot(p, "locus.pdf")
+```
+
+![locus-basic](assets/locus-basic.webp)
+
+Multiple samples stack in the reads panel and get one smoothed line each:
+
+```r
+p <- plot_locus(c(mouse_nc, mouse_ptfe), region = "chr8:105535000-105650000",
+                mods = "5mC", bam_labels = c("NC", "PTFE_400"),
+                bam_colors = c("#1F77B4", "#D62728"))
+```
+
+![locus-two-samples](assets/locus-two-samples.webp)
+
+`show_canonical = TRUE` adds hollow marks for canonical calls (same size as modified marks, per convention):
+
+```r
+p <- plot_locus(bam, region = region, mods = "5mC", bam_labels = "MCF7",
+                gtf_file = gtf, show_canonical = TRUE)
+```
+
+![locus-canonical](assets/locus-canonical.webp)
+
+`show_mod_prob = TRUE` inserts the raw-probability panel (per-call dot whose colour rides a blue→red probability ramp, height = the call's ML probability, over labelled 0-1 axis ticks):
+
+```r
+p <- plot_locus(bam, region = region, mods = "5mC", bam_labels = "MCF7",
+                gtf_file = gtf, show_mod_prob = TRUE)
+```
+
+![locus-rawstat](assets/locus-rawstat.webp)
+
+`split_strand = TRUE` splits each sample into `+_`/`-_` virtual samples, reads panel and smoothed lines both double:
+
+```r
+p <- plot_locus(bam, region = region, mods = "5mC", bam_labels = "MCF7",
+                gtf_file = gtf, split_strand = TRUE)
+```
+
+![locus-split-strand](assets/locus-split-strand.webp)
+
+`show_meth_heatmap = TRUE` renders the smoothed panel as a per-sample tile heatmap instead of lines:
+
+```r
+p <- plot_locus(bam, region = region, mods = "5mC", bam_labels = "MCF7",
+                gtf_file = gtf, show_meth_heatmap = TRUE)
+```
+
+![locus-heatmap](assets/locus-heatmap.webp)
+
+`coverage_bams` adds a coverage track at the bottom of the figure (it defaults to the sample BAMs, so `show_coverage = TRUE` alone is enough; `coverage_ylim_log = TRUE` log-scales it):
+
+```r
+p <- plot_locus(bam, region = region, mods = "5mC", bam_labels = "MCF7", gtf_file = gtf,
+                coverage_bams = bam, show_coverage = TRUE, coverage_ylim_log = TRUE)
+```
+
+![locus-coverage](assets/locus-coverage.webp)
+
+`ref_fasta` + `motif` verify each call against the reference before plotting, here a dorado all-context 5mC model filtered to CpG:
+
+```r
+p <- plot_locus(mouse_nc, region = "chr8:105535000-105650000", mods = "5mC",
+                bam_labels = "NC", ref_fasta = "mm10_chr8.fa", motif = "CG")
+```
+
+![locus-motif](assets/locus-motif.webp)
+
+`phased = TRUE` splits reads by the `HP` tag into haplotype groups (scanned by `scan_phased_bam()`; `include_unphased`, `phase_labels`, `phase_colors` control the display, `show_phasediff` draws the pointwise HP1 − HP2 difference band):
+
+```r
+p <- plot_locus(bam, region = region, mods = "5mC", bam_labels = "MCF7",
+                gtf_file = gtf, phased = TRUE)
+```
+
+![locus-phased](assets/locus-phased.webp)
+
+C/T substitution BAMs go through `ctbam_files` (EM-seq/WGBS, no MM/ML). The cytosines come from the reference (MD tag), and each read is scored on the cytosine its own strand carries, reference `C` for top-strand molecules (`C`/`T`), the complementary cytosine paired with the reference `G` for bottom-strand ones (`G`/`A`), so both strands contribute calls and an unmethylated CpG island is not read as half methylated.
+
+It is a flag on the sample list rather than a second list, the way its `--ctbam` marks one of the `-b/--bam` inputs: a path that is already in `bam_files` keeps its position, label and colour, and simply gets the reference-based mapping. A path that is not in `bam_files` is appended, so the older separate-list call still works:
+
+```r
+# one of two samples is EM-seq
+p <- plot_locus(bam_files = c("sample1.bam", "NA12878.EMSEQ.GAPDH.bam"),
+                ctbam_files = "NA12878.EMSEQ.GAPDH.bam",
+                region = "chr12:6532000-6550000", mods = "5mC",
+                bam_labels = c("sample1", "NA12878 EM-seq"), gtf_file = gtf)
+
+# the whole list is EM-seq
+p <- plot_locus(ctbam_files = "NA12878.EMSEQ.GAPDH.bam",
+                region = "chr12:6532000-6550000", mods = "5mC",
+                bam_labels = "NA12878 EM-seq", gtf_file = gtf)
+```
+
+![locus-ct](assets/locus-ct.webp)
+
+RNA mode (`rna_mode = TRUE`) reads via `read_rna_bam()`, m6A/m5C naming, exon-only filtering with a GTF:
+
+```r
+p <- plot_locus("UHRR_barcode02_reads.bam", region = "chr12:6534000-6544000",
+                rna_mode = TRUE, mods = "m6A", bam_labels = "UHRR", gtf_file = gtf)
+```
+
+![locus-rna](assets/locus-rna.webp)
+
+modkit extract files are a complete read-level source, per-read marks come from `$meth`, read backbones from the true alignment spans in `$reads`:
+
+```r
+p <- plot_locus(extract_files = c(ext_nc, ext_t1, ext_t2),
+                region = "chr16:23884573-23895958",
+                mods = "5mC", bam_labels = c("NC", "Treat1", "Treat2"))
+```
+
+![locus-extract](assets/locus-extract.webp)
+
+…or paired with `bedmethyl_files` so smooth/coverage tracks come from the pileup while the reads panel stays per-read (lengths must match, a single file is recycled):
+
+```r
+p <- plot_locus(extract_files = c(ext_nc, ext_t1, ext_t2),
+                bedmethyl_files = c(pile_nc, pile_t1, pile_t2),
+                region = "chr16:23884573-23895958",
+                mods = "5mC", bam_labels = c("NC", "Treat1", "Treat2"))
+```
+
+![locus-extract-pileup](assets/locus-extract-pileup.webp)
+
+### `plot_locus()` parameter reference
+
+Read-level inputs are mutually exclusive: **one** of `bam_files` / `ctbam_files` / `modcalls` / `extract_files`, plus optional `bedmethyl_files` (pairs with `extract_files`, or alone for aggregate-only plots). `region = "chr:start-end"` (1-based, inclusive).
+
+**Input and filtering**
+
+| Argument | Default | Meaning / implementation |
+|---|---|---|
+| `mods` | `NULL` | Mod types to display; `NULL` = all found |
+| `mod_colors` | `NULL` | Named per-modification colours, e.g. `c("5mC" = "#E69F00", "6mA" = "#0072B2")`; `NULL` = built-in palette (also colours the multi-mod read marks) |
+| `meth_thresh`, `can_thresh` | `0.8` | Dual-threshold classification; calls between them are ambiguous, drawn as gray reads-panel dots when `show_ambiguous = TRUE` and never counted in statistics. A single value applies to every mod; a case-insensitive **named** vector (`c("5mC" = 0.8, "6mA" = 0.3)`) gives each modification its own bar, the C classifier then runs at the loosest value and each call is re-labelled from its probability in R |
+| `exon_filter` | `TRUE` | With `rna_mode` + `gtf_file`, keep only calls inside annotated exons; `FALSE` keeps intronic calls too (gene track unaffected) |
+| `min_mapq` | `0` | Drop reads with MAPQ below this |
+| `min_mods_calls` | `NULL` | Per-read call-count filter (`filter_by_read`) |
+| `min_mods_frac`, `max_mods_frac` | `NULL` | Per-read modified-fraction bounds |
+| `duplex` | `"all"` | Dorado `dx` tag selection: `"duplex"`/`"simplex"` |
+| `x_axis_limits` | `NULL` | X-window `c(min, max)`; all layers pre-filter to it **before packing** (never rely on `coord_cartesian` clipping) |
+
+**Read panel**
+
+| Argument | Default | Meaning / implementation |
+|---|---|---|
+| `show_mod_align` | `TRUE` | Show the reads panel (`FALSE` hides it entirely) |
+| `show_read_lines` | `TRUE` | Read backbone lines (`geom_segment` per read) |
+| `read_linewidth`, `read_line_alpha`, `read_line_type` | `0.7`, `0.55`, `"solid"` | Backbone style |
+| `read_line_color` | `NULL` | Backbone colour override; `NULL` = per-sample palette |
+| `show_canonical` | `TRUE` | Draw canonical (hollow) marks |
+| `show_ambiguous` | `FALSE` | Draw between-threshold calls as small gray dots; display-only, never enters statistics (opt-in since 26-9-10) |
+| `ambig_shape`, `ambig_color`, `ambig_size`, `ambig_alpha` | `NULL`, `"#999999"`, `NULL`, `0.5` | Ambiguous mark style (`NULL` shape = pch 19, `NULL` size = canonical size) |
+| `read_marker_shape` | `"circle"` | Global mark shape family (`"triangle"`, `"square"`, `"diamond"`): modified marks take the filled variant, canonical the hollow one (19/1, 17/2, 15/0, 18/5) |
+| `meth_shape`, `unmeth_shape` | `NULL` | Exact pch override (integer 0-25 or name); `NULL` = follow the `read_marker_shape` family |
+| `read_marker_size` | `NULL` | Mark size anchor in mm (auto-scales with rows when `NULL`); the filled modified dot is 0.55× it, the hollow canonical mark 0.65× |
+| `max_reads` | `NULL` | Cap reads drawn per sample, leftmost first; the smoothed/coverage panels always use the full read set |
+| `read_marker_alpha` | `1` | Mark transparency |
+| `meth_fill`, `meth_color` | `NULL`, `"#000000"` | Modified mark fill/colour; fill `NULL` follows `meth_color` |
+| `meth_size`, `meth_alpha` | `NULL` | Modified mark size/transparency; `NULL` follows `read_marker_size` × 0.55 / `read_marker_alpha` |
+| `unmeth_fill`, `unmeth_size`, `unmeth_alpha` | `NA`, `NULL`, `0.45` | Canonical mark style (`NA` = hollow; `unmeth_size` `NULL` = 0.65 × `read_marker_size`) |
+| `unmeth_color` | `NULL` | Single colour for all canonical marks (overrides the per-sample edge colour) |
+| `reads_mask` | `NULL` | Comma intervals `"start-end,..."` to grey out |
+| `read_newstyle` | `FALSE` | Accessible two-colour mode (magenta/blue, colour-blind safe) |
+| `newstyle_mark_size`, `newstyle_mark_alpha`, `newstyle_meth_fill`, `newstyle_unmeth_fill`, `newstyle_meth_shape`, `newstyle_unmeth_shape` | see signature | Mark size/transparency, per-class fills and exact pch overrides for `read_newstyle` mode (the shapes otherwise follow `read_marker_shape`) |
+
+Sample labels are not drawn: the `sample_box`/`sample_label_*` arguments are gone (26-9-10), and the sample legend under the figure carries the names.
+
+**Smoothed panel**
+
+| Argument | Default | Meaning / implementation |
+|---|---|---|
+| `show_meth_smooth` | `TRUE` | Draw the smoothed fraction panel |
+| `show_meth_heatmap` | `FALSE` | Tile heatmap instead of lines |
+| `meth_ht_color`, `meth_ht_range` | `NULL`, `c(0, 1)` | Heatmap ramp colours and the value range it spans; `meth_ht_range = c(0, 0.2)` is the fix for a low-methylation track whose differences the default 0-1 range flattens away |
+| `smooth_window_size` | `NULL` (auto) | Main smoothing-strength knob: window in mod-space positions (bp bin width on the bedMethyl path); `NULL` = `auto_smooth_window_size()` = `0.0167 * sites + 18` (forced even), the same auto rule  uses, so the window is a fixed fraction of the called sites rather than a fixed genomic span; smoothing skips when the window reaches the data length. Jittery curve: double this first; sparse mods (6mA) want 200-500, dense CpG tracks ~30-60 |
+| `smooth_window_step` | `1` | Spacing of window centres (point density only, never smoothing strength); `size/2` = 50% overlap, `size` = non-overlapping |
+| `smooth_func` | `"hanning"` | Kernel convolved over the per-window `mod/(mod+can)` fractions: `hamming`/`bartlett`/`blackman`/`flat` (moving average, closest to its single-stage equal-weight average) |
+| `smooth_line_alpha`, `smooth_linewidth` | `1`, `1` | Line style |
+| `mask_cutoff` | `1` | Min reads per position before the fraction is drawn (`mask_meth_frac`) |
+| `nomask` | `FALSE` | Disable low-coverage masking |
+| `min_mods_coverage` | `0` | Min calls per mod-space position |
+| `max_mask_frac` | `NULL` | Reject a sample window whose masked fraction exceeds this |
+| `meth_ylim` | `NULL` | Frequency panel y-range `c(min, max)` like `plot_bigwig`; `NULL` = 0 to data max, negatives buy headroom. Ticks + labels span the full window including both endpoints (`c(0, 0.6)` prints 0.00 and 0.60); `NULL` rounds the top to 0.1 |
+| `meth_smooth_csv` | `NULL` | Export the smoothed data as CSV |
+
+**Panels**
+
+| Argument | Default | Meaning / implementation |
+|---|---|---|
+| `show_mod_link` | `TRUE` | Mod-space link panel (diagonals from reads to smooth) |
+| `show_mod_prob` | `FALSE` | Raw probability panel: one dot per call (height = ML probability, alpha tracks it) over labelled 0/0.5/1 axis ticks; dot colour rides a diverging blue (0) → red (1) ramp so the value reads from colour too (`raw_color` on `panel_raw_prob()` reverts to a flat colour) |
+| `mod_prob_label` | `NULL` | Raw panel y-label (`NULL` = `"LLR/Prob"`) |
+| `mod_prob_size` | `NULL` | Dot size in the probability panel (`NULL` = 0.6) |
+| `mod_prob_color` | `NULL` | Dot colour: one flat colour, or a ramp for length >= 2 (`c("blue", "white", "red")` maps probability 0 → 1 across it). `NULL` keeps the built-in diverging blue (0) → red (1) ramp |
+| `mod_prob_alpha` | `NULL` | Dot transparency; `NULL` maps the probability itself onto alpha |
+| `coverage_bams` | `NULL` | Coverage BAM(s); `NULL` = the sample BAMs (so `show_coverage = TRUE` alone is enough) |
+| `show_coverage` | `FALSE` | Opt in to the coverage panel (drawn at the bottom of the figure since 26-9-10) |
+| `coverage_ylim_log` | `FALSE` | Log-transform coverage |
+| `coverage_nbins` | `500` | Number of coverage bins (`calculate_bam_coverage`); counts bins, not bases |
+| `coverage_smooth` | `3` | Centred moving-average width over the coverage counts; raw per-bin counts at `coverage_nbins = 500` render as a sawtooth, `0`/`FALSE` turns smoothing off, larger values give the -style envelope (points are averaged, never dropped) |
+| `coverage_ylim` | `NULL` | Coverage y-range `c(min, max)`; a single value sets the lower bound and the top follows the data (replaces `coverage_ymin`/`coverage_ymax`). The panel draws a left tick ladder (gridline + tick + label) over the visible range, like the frequency panel |
+| `coverage_linetype`, `coverage_linewidth` | `"solid"`, `0.4` | Coverage line style; colour always follows the sample |
+| `panel_ratios` | `NULL` | Relative panel heights in canonical order (gene, reads, mod-link, raw-stat, smooth, coverage) counting only the panels shown; 0.25 in per unit, gaps fixed. Fewer values than shown panels warns and keeps the defaults. Data-driven defaults render at double height (26-9-10: smooth bands read as thin ribbons at single height); explicit vectors pass through untouched |
+| `panel_label_size` | `3.5` | In-panel text size |
+
+**Gene model** (browser-style: continuous backbone, directional arrows, thick CDS, thin UTR, UTR = exon \ CDS via `IRanges::setdiff`)
+
+| Argument | Default | Meaning / implementation |
+|---|---|---|
+| `show_gene_panel`, `gtf_file` | `TRUE`, `NULL` | Gene panel; GTF auto-indexed on first use |
+| `gene_show` | `NULL` | Keep only these gene names (the filter list; not a switch) |
+| `transcript_style` | `"collapse"` | `"expand"` shows one labelled row per isoform |
+| `transcript_show` | `NULL` | Transcript names to keep in expand mode (all by default) |
+| `gene_label` | `"gene_name"` | `gene_id`/`transcript_name`/`none` (`none` also hides the isoform labels expand mode draws) |
+| `gene_biotype` | `NULL` | Filter by GTF `gene_biotype` |
+| `exclude_genes` | `NULL` | Drop genes whose name/id matches these regex patterns (e.g. `"^Gm[0-9]+$"` hides mouse predicted genes, which biotype filtering can't remove, many are `protein_coding`) |
+| `gene_label_size` | `NULL` | Auto-fits the gene-panel row height; set a mm size to override |
+| `gene_palette` | `"browser"` | Per-gene fill palette (blue browser-style default) |
+| `gene_color` | `NULL` | Named vector `c(Gene = "#RRGGBB", ...)`; names match the GTF genes **and** the BED row labels (a `--bed` track labelled like a gene is recoloured too) |
+| `exon_height`, `utr_height_ratio` | `0.6`, `0.5` | CDS height = `exon_height` × row height; UTR = `utr_height_ratio` × CDS (auto-raised for hairline rows) |
+| `exon_color` | `NULL` | Exon fill colour (`NULL` = gene palette; no outline is drawn); `gene_color` wins over the palette for named genes |
+| `exon_color_by` | `NULL` | Map `gene_name`/`gene_id`/`transcript_name` to per-gene/transcript colours |
+| `exon_color_palette` | `NULL` | Palette for `exon_color_by`; `NULL` follows `gene_palette` |
+| `intron_width`, `intron_color`, `intron_linetype` | `0.5`, `NULL`, `"solid"` | Backbone style |
+| `arrow_size`, `arrow_color`, `arrow_type` | `1`, `NULL`, `"open"` | Strand chevrons; `arrow_size` is the overall scale (height and depth, open stroke width follows); `"closed"` = filled; `arrow_color` overrides the the genome browser white-on-CDS behaviour |
+| `arrow_height_ratio` | `0.1` | Chevron height as a fraction of the CDS block |
+| `hide_gene_labels` | `FALSE` | Hide gene names |
+
+**Annotations and highlights**
+
+| Argument | Default | Meaning / implementation |
+|---|---|---|
+| `bed_file` | `NULL` | BED3+ annotation track (`layer_bed_annotations`), drawn as extra rows inside the gene/BED panel |
+| `bed_label` | `TRUE` | Draw the BED row labels |
+| `highlight_regions` | `NULL` | Regions to shade: a character vector of `"chr:start-end"`/`"start-end"` (or comma-separated in one string), a BED path, or `list(c(s,e),...)` |
+| `highlight_color`, `highlight_alpha` | `"#FFE066"`, `0.25` | Highlight style (colour vector recycled across regions) |
+| `highlight` | `NULL` | Deprecated alias for `highlight_regions` (appended with a warning); named formal only so old scripts do not die on R prefix-matching |
+
+**Variants and phasing**
+
+| Argument | Default | Meaning / implementation |
+|---|---|---|
+| `vcf_file` | `NULL` | VCF(s): one per sample or a single shared file (recycled); SNVs render as coloured triangles (`check_variant` on read sequence) |
+| `splitvar` | `NULL` | Variant ID splitting reads into ref/alt virtual samples |
+| `variant_palette`, `variant_size` | `"Set1"`, `4` | Variant marker style |
+| `phased` | `FALSE` | Split reads by `HP` tag |
+| `phase_colors` | `NULL` | HP colour map: named `c(HP1 = …, HP2 = …)`, or `"hp"`/`"sample"` (the old `color_by_hp`/`color_by_phase` values) to use the sample palette; colours read backbones, smooth/coverage curves and the phasediff panel |
+| `phased_linewidth` | `1` | Phasediff curve line width |
+| `phasediff_ylim` | `NULL` | Phasediff panel y window `c(min, max)`; `NULL` drops the smooth panel's floor by 0.02 so the ≥ 0 difference curve does not sit on the frame (printed ticks start at 0.00) |
+| `include_unphased` | `FALSE` | Keep HP=0 reads |
+| `phase_labels` | `NULL` | `"HP1=Name1,HP2=Name2"` mapping |
+| `show_phasediff` | `FALSE` | Phase-difference curve (the old `phasediff` flag renamed; deprecated alias still accepted with a warning) |
+| `ignore_ps` | `FALSE` | Ignore `PS` blocks when grouping |
+| `split_strand` | `FALSE` | Split reads/frequency by strand |
+| `strand_show` | `"both"` | `"positive"`/`"negative"` shows one strand only (implies `split_strand = TRUE`) |
+| `strand_colors` | `NULL` | Strand palette for split mode: two colours (positive, negative), or one to tint only the negative strand |
+| `ref_fasta`, `motif`, `motif_size` | `NULL` | Motif verification (`check_motif`; `motif_size` defaults to `nchar(motif)`) |
+
+**Figure output**
+
+| Argument | Default | Meaning / implementation |
+|---|---|---|
+| `width`, `height` | `NULL` | Inches; `NULL` = auto from the region size and panel count (width capped at 16 in so labels keep their size), attached as attributes for `save_plot()` |
+| `theme` | `"classic"` | `bw`/`minimal`/`dark`/`light`/`void`/`nanopre`/`track`/`chrom`; every band draws its own frame, and no axis line is drawn (a theme axis line runs along the panel edge, which the left gutter stretches, so it used to overhang the frames) |
+| `x_axis_label`, `x_axis_label_size`, `x_axis_text_size`, `x_axis_text_angle` | see signature | Axis title/tick styling; `x_axis_text_angle` rotates the tick labels |
+| `x_axis_breaks` | `NULL` | Tick positions |
+| `x_axis_pos` | `"top"` | -style top axis |
+| `rna_mode` | `FALSE` | RNA naming + exon filtering |
