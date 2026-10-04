@@ -261,7 +261,10 @@
 #' @param show_coverage Draw the coverage panel (default FALSE — opt in, like
 #'    `-c`). With BAM input, coverage defaults to one line per
 #'   sample BAM; for bedMethyl input it derives per-sample coverage from the
-#'   pileup counts. The panel is always the bottom track of the stack.
+#'   pileup counts. The panel is always the bottom track of the stack. In
+#'   RNA mode the panel splits into ONE bigwig/browser-style ribbon track per
+#'   sample on a single shared depth scale (see `coverage_ylim`), computed
+#'   over exons only when a GTF is available.
 #' @param coverage_nbins Coverage track number of bins (default 500). This is a
 #'   bin COUNT, not a bin width: raise it for a finer (noisier) polyline, lower
 #'   it to smooth the shape. On the BAM/extract paths the depth is instead
@@ -272,7 +275,9 @@
 #' @param coverage_ylim Coverage track y-axis range `c(min, max)`, like `ylim`
 #'   (replaces the old `coverage_ymin`/`coverage_ymax`). `NULL` spans 0 to the
 #'   data maximum; `NA` in either slot leaves that end automatic. Tick lines
-#'   with numeric labels are drawn in the left gutter.
+#'   with numeric labels are drawn in the left gutter. In RNA mode this one
+#'   range is the SHARED scale behind every per-sample coverage track (a
+#'   comparison needs a common axis; per-track ylim is not exposed).
 #' @param coverage_linetype Coverage line type (`"solid"`, `"dashed"`, ...).
 #' @param coverage_linewidth Coverage line width.
 #' @param coverage_smooth Centred moving-average width applied to the coverage
@@ -423,6 +428,17 @@
 #'   joined by thin connectors (see above). DNA alignments are contiguous, so
 #'   there is nothing to splice: under `rna_mode = FALSE` the argument is
 #'   ignored and an explicit `read_splice = TRUE` warns.
+#' @section RNA comparison tracks (frequency + coverage):
+#' In RNA mode the frequency and coverage bands render as COMPARISON stacks:
+#' one track per (sample, mod) pair in the frequency band and one track per
+#' sample in the coverage band, each with its own frame and bold name in the
+#' label column. All tracks within a band share ONE y scale — the fixed 0-1
+#' fraction for frequency, one depth window for coverage (`coverage_ylim`,
+#' otherwise 0 to the global data maximum) — so heights read against a
+#' common axis; there is no per-track ylim. With a GTF available the two
+#' bands are computed over exons only (the mod-link fan is skipped entirely
+#' in RNA mode — see `show_mod_link`).
+#'
 #' @section RNA-only parameters:
 #' `exon_filter` and `read_splice` are RNA-only (marked **RNA only** above):
 #' they exist because RNA alignments splice and RNA modification analysis is
@@ -3018,7 +3034,11 @@ plot_locus <- function(
       coverage_smooth = coverage_smooth,
       panel_label_size = name_size$coverage,
       no_text = is.na(name_size$coverage) || !isTRUE(gutter_labels),
-      track_labels = NULL,
+      # RNA comparison figure (gxh req 26-10-4): one bigwig/browser-style ribbon
+      # track per sample, stacked inside the coverage band on ONE shared
+      # depth scale (no per-track ylim); sample names in the label column.
+      split_tracks = isTRUE(rna_mode),
+      track_labels = if (isTRUE(rna_mode)) labels else NULL,
       cov_colors = if (multi_mod || n_samples < 1) NULL else {
         # Reuse the sample colours when the coverage lines are the plot samples
         cov_s <- unique(as.character(coverage_data$sample))
@@ -4486,7 +4506,7 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
     coverage_smooth = 3,
     no_text = FALSE,
     panel_label_size = 3.5, cov_colors = NULL, gutter = NULL,
-    x_col = "pos", track_labels = NULL) {
+    x_col = "pos", split_tracks = FALSE, track_labels = NULL) {
   L <- list()
   gutter <- gutter %||% .LOCUS_GUTTER_DEFAULT
 
@@ -4533,16 +4553,115 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
   cov_max <- if (!is.null(cov_hi)) cov_hi else max(cov_data$count, 1)
   cov_min <- if (!is.null(cov_lo)) cov_lo else 0
   cov_range <- max(cov_max - cov_min, 1)
-  cov_data$yplot <- yb + ((cov_data$count - cov_min) / cov_range) * coverage_h
 
-  # Tick ladder for the left gutter, matching the frequency panel: inner
-  # gridlines behind the line, then short tick marks + numeric labels with both
-  # endpoints included (gxh 26-9-10: coverage had no readable scale).
-  cov_top <- cov_min + cov_range
-  cov_ticks <- pretty(c(cov_min, cov_top), n = 5)
-  cov_ticks <- unique(signif(c(cov_min, cov_top, cov_ticks), 10))
+  # Comparison layout (gxh req 26-10-4): split_tracks stacks ONE bigwig-style
+  # ribbon+line track per sample inside the band — the genome browser's coverage lanes, the
+  # webui bigwig panel-5 look. All tracks share ONE depth scale (a comparison
+  # needs a common axis — no per-track ylim); the global cov_min/cov_max
+  # above stays the single source of the window, and each track's yplot is a
+  # translated sub-window of it. Ticks/gridlines ride the FIRST track only.
+  split_tracks <- isTRUE(split_tracks) && "sample" %in% names(cov_data) &&
+    length(unique(as.character(cov_data$sample))) > 1L
+  fx1 <- frame_xlim[1] %||% r_start
+  fx2 <- frame_xlim[2] %||% r_end
+  cov_ticks <- pretty(c(cov_min, cov_min + cov_range), n = 5)
+  cov_ticks <- unique(signif(c(cov_min, cov_min + cov_range, cov_ticks), 10))
   cov_ticks <- sort(cov_ticks[cov_ticks >= cov_min - 1e-9 &
-                               cov_ticks <= cov_top + 1e-9])
+                              cov_ticks <= cov_min + cov_range + 1e-9])
+
+  if (split_tracks) {
+    cov_samples <- unique(as.character(cov_data$sample))
+    n_tr <- length(cov_samples)
+    tr_h <- coverage_h / n_tr
+    # Unequal stack: a sample with no data in the window leaves no hole.
+    tr_slot <- vapply(cov_samples, function(cs) {
+      any(cov_data$sample == cs)
+    }, logical(1))
+    tr_cum <- cumsum(tr_slot) - 1L
+    if (is.null(cov_colors)) cov_colors <- palette_colors("mako", n_tr)
+    if (length(cov_colors) < n_tr) cov_colors <- rep(cov_colors, length.out = n_tr)
+    names(cov_colors) <- cov_samples
+    for (i in seq_len(n_tr)) {
+      if (!tr_slot[i]) next
+      cs <- cov_samples[i]
+      sd <- cov_data[cov_data$sample == cs, , drop = FALSE]
+      tb <- yb + tr_cum[i] * tr_h
+      sd$yplot <- tb + ((sd$count - cov_min) / cov_range) * tr_h
+      for (h in hilites) {
+        L[[length(L) + 1]] <- ggplot2::annotate("rect",
+          xmin = h$start, xmax = h$end, ymin = tb, ymax = tb + tr_h,
+          fill = h$color, alpha = highlight_alpha)
+      }
+      # bigwig-style signal: filled ribbon anchored AT THE TRACK'S OWN BASE
+      # + line on top (geom_area would fill to the band's coordinate zero,
+      # painting over every track below this one).
+      L[[length(L) + 1]] <- ggplot2::geom_ribbon(
+        data = sd,
+        ggplot2::aes(x = .data[[x_col]], ymin = tb, ymax = .data$yplot),
+        fill = cov_colors[[cs]], alpha = 0.15)
+      L[[length(L) + 1]] <- ggplot2::geom_line(
+        data = sd,
+        ggplot2::aes(x = .data[[x_col]], y = .data$yplot),
+        color = cov_colors[[cs]], linewidth = coverage_linewidth,
+        linetype = strand_linetype(cs, coverage_linetype), na.rm = TRUE)
+      L[[length(L) + 1]] <- ggplot2::annotate("rect",
+        xmin = fx1, xmax = fx2, ymin = tb, ymax = tb + tr_h,
+        fill = NA, color = "#444444", linewidth = 0.3)
+      # Bold sample label per track, right-aligned in the name column.
+      if (!no_text && !is.null(track_labels) && length(track_labels) > 0) {
+        lab_x <- locus_gutter_x(gutter[["name"]], frame_xlim, r_start, r_end)
+        idx <- match(cs, track_labels)
+        nm <- track_labels[if (is.na(idx)) 1 else idx]
+        if (!is.na(nm) && nzchar(nm)) {
+          L[[length(L) + 1]] <- ggplot2::annotate("text",
+            x = lab_x, y = tb + tr_h / 2, label = nm,
+            size = 7.5 / ggplot2::.pt, fontface = "bold", hjust = 1,
+            vjust = 0.5, color = "#333333")
+        }
+      }
+    }
+    # Depth ladder over the FIRST drawn track only (the scale is shared, so
+    # the numbers read for every lane; drawing them per track would repeat).
+    first_tb <- yb + tr_cum[which(tr_slot)[1]] * tr_h
+    cov_tick_y <- pmin(first_tb + tr_h, pmax(first_tb,
+      first_tb + ((cov_ticks - cov_min) / cov_range) * tr_h))
+    for (ty in cov_tick_y) {
+      L[[length(L) + 1]] <- ggplot2::annotate("segment",
+        x = fx1, xend = fx2, y = ty, yend = ty,
+        color = "#EEEEEE", linewidth = 0.15)
+    }
+    if (!no_text && is.null(track_labels)) {
+      for (i in seq_along(cov_ticks)) {
+        ty <- cov_tick_y[i]
+        L[[length(L) + 1]] <- ggplot2::annotate("segment",
+          x = locus_gutter_x(gutter[["tick"]], frame_xlim, r_start, r_end),
+              xend = locus_gutter_x(0, frame_xlim, r_start, r_end),
+          y = ty, yend = ty, color = "#666666", linewidth = 0.25)
+        L[[length(L) + 1]] <- ggplot2::annotate("text",
+          x = locus_gutter_x(gutter[["text"]], frame_xlim, r_start, r_end),
+          y = ty,
+          label = format(signif(cov_ticks[i], 3), big.mark = ",",
+                         scientific = FALSE, trim = TRUE),
+          size = 2.2, color = "#333333", hjust = 1,
+          vjust = if (i == length(cov_ticks)) 1 else 0.5)
+      }
+    }
+    cov_name_x <- if (!is.null(track_labels))
+      locus_gutter_x(gutter[["name"]], frame_xlim, r_start, r_end) else
+      locus_gutter_x(gutter[["name_ladder"]], frame_xlim, r_start, r_end)
+    if (!no_text && is.null(track_labels)) {
+      L[[length(L) + 1]] <- ggplot2::annotate("text",
+        x = cov_name_x, y = (yb + yt) / 2,
+        label = "Coverage", angle = 90, size = panel_label_size,
+        color = "#333333", hjust = 0.5)
+    }
+    return(L)
+  }
+
+  # Legacy single-track draw: the whole band is one track, so yplot spans
+  # the full coverage_h with the SHARED cov_min/cov_range above.
+  cov_data$yplot <- yb + ((cov_data$count - cov_min) / cov_range) * coverage_h
+  cov_top <- cov_min + cov_range
   cov_tick_y <- pmin(yt, pmax(yb, yb + ((cov_ticks - cov_min) / cov_range) * coverage_h))
   for (ty in cov_tick_y) {
     L[[length(L) + 1]] <- ggplot2::annotate("segment",
