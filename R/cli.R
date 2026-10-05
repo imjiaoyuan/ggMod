@@ -919,8 +919,12 @@ locus_specs <- function() {
       validate = c(0.1, 20), category = "Variants"
     ),
 
-    flag_spec("--phased", "phased", "flag", FALSE,
+    flag_spec("--show-phased", "show_phased", "flag", FALSE,
       "Split reads by haplotype (HP)",
+      category = "Advanced"
+    ),
+    flag_spec("--phased", "show_phased", "flag", FALSE,
+      "(deprecated, use --show-phased) Split reads by haplotype (HP tag)",
       category = "Advanced"
     ),
     flag_spec("--phase-colors", "phase_colors", "str_list", NULL,
@@ -936,19 +940,27 @@ locus_specs <- function() {
       category = "Advanced"
     ),
     flag_spec("--phasediff", "show_phasediff", "flag", FALSE,
-      "Draw the HP1-vs-HP2 methylation difference panel (with --phased)",
+      "Draw the HP1-vs-HP2 methylation difference panel (with --show-phased)",
+      category = "Advanced"
+    ),
+    flag_spec("--show-phaseset", "show_phaseset", "flag", FALSE,
+      "Group by PS (phase set) as well as HP: reads from different phase blocks never share a group",
       category = "Advanced"
     ),
     flag_spec("--ignore-ps", "ignore_ps", "flag", FALSE,
-      "Ignore PS tag",
+      "(deprecated, inverted; use --show-phaseset) Ignore PS tag",
       category = "Advanced"
     ),
     flag_spec("--phase-labels", "phase_labels", "str_list", NULL,
       "HP label mapping: HP1=Name1,HP2=Name2 or  1:Dad,2:Mum",
       category = "Advanced"
     ),
-    flag_spec("--include-unphased", "include_unphased", "flag", FALSE,
-      "Include unphased reads",
+    flag_spec("--show-unphased", "show_unphased", "flag", FALSE,
+      "Include unphased (HP=0) reads",
+      category = "Advanced"
+    ),
+    flag_spec("--include-unphased", "show_unphased", "flag", FALSE,
+      "(deprecated, use --show-unphased) Include unphased reads",
       category = "Advanced"
     ),
     flag_spec("--min-mapq", "min_mapq", "int", 0L,
@@ -1246,6 +1258,15 @@ parse_locus_args <- function(args) {
     if (isTRUE(params$skip_align_plot) && is.null(opt$show_mod_align))
       params$show_mod_align <- FALSE
     params$skip_align_plot <- NULL
+  }
+  # --ignore-ps (deprecated, inverted) folds into --show-phaseset. The flag
+  # spec already maps --show-phased/--phased and --show-unphased/
+  # --include-unphased onto the new dests; ignore_ps keeps its own dest so
+  # the inversion is visible here.
+  if (!is.null(params$ignore_ps)) {
+    if (isTRUE(params$ignore_ps) && is.null(opt$show_phaseset))
+      params$show_phaseset <- FALSE
+    params$ignore_ps <- NULL
   }
   # Remove CLI-only keys not in plot_locus() signature
   cli_only <- c("no_gene", "min_prob",

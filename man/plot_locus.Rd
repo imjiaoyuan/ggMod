@@ -139,14 +139,14 @@ plot_locus(
   mask_cutoff = 1,
   max_mask_frac = NULL,
   ctbam_files = NULL,
-  phased = FALSE,
+  show_phased = FALSE,
+  phase_labels = NULL,
   phase_colors = NULL,
   phased_linewidth = 1,
-  phasediff_ylim = NULL,
-  ignore_ps = FALSE,
   show_phasediff = FALSE,
-  phase_labels = NULL,
-  include_unphased = FALSE,
+  phasediff_ylim = NULL,
+  show_phaseset = FALSE,
+  show_unphased = FALSE,
   vcf_file = NULL,
   variant_type = NULL,
   variant_shape = 25,
@@ -671,7 +671,15 @@ that is also in \code{bam_files} is simply flagged as bisulfite/EM-seq
 data there (keeping its position, label and colour); a path that is not is
 appended as an extra C/T sample.}
 
-\item{phased}{Split reads by haplotype using the HP tag.}
+\item{show_phased}{Split reads by haplotype using the HP tag. Renamed
+from `phased`: the old spelling cannot resolve through `...` because it
+is a prefix of both `phased_linewidth` and `phasediff_ylim` (R stops
+with "matches multiple formal arguments" before the deprecation
+handler runs), so `show_phased` is the only valid spelling.}
+
+\item{phase_labels}{Custom phase labels in either form: `"key=label"`
+entries (`c("HP1=Maternal","HP2=Paternal")`) or -style
+`"hp:name"` pairs (`"1:Father,2:Mother"`).}
 
 \item{phase_colors}{Haplotype colours replacing the per-sample backbone
 colours for the HP virtual samples. Either a named vector keyed by
@@ -683,6 +691,11 @@ read backbones, smooth/coverage curves and the phasediff panel.}
 \item{phased_linewidth}{Line width of the phasediff (HP1 − HP2
 difference) curve; default matches `smooth_linewidth`.}
 
+\item{show_phasediff}{Draw the phasediff panel: the pointwise absolute
+difference of the smoothed methylation curves of each HP1/HP2 pair
+(its `--phasediff`), one curve per phased sample, coloured
+with the sample's `phase_colors` colour.}
+
 \item{phasediff_ylim}{Phasediff panel y-axis range as `c(min, max)` (like
 `meth_ylim`). `NULL` (default) follows the smooth panel's window but
 drops its floor by 0.02 - the difference curve is ≥ 0, and the zero
@@ -693,18 +706,18 @@ the floor below is window only, no negative numbers. Pass
 `c(-0.02, 0.5)` for a fixed window: small differences stay low in
 the panel instead of being stretched to the ceiling.}
 
-\item{ignore_ps}{Ignore PS tag when scanning haplotypes; read HP only.}
+\item{show_phaseset}{Group by the PS (phase set) tag as well as HP: reads
+from different phase blocks never share a virtual sample even when their
+HP matches (a partially phased region yields one group per PS per HP
+instead of merging same-HP reads across blocks). Default `FALSE` keeps
+the plain HP grouping; groups without a PS tag behave identically.
+Groups are still paired HP1xHP2 within the same PS for the phasediff
+panel. `FALSE` also skips reading the PS tag. Renamed from `ignore_ps`
+(inverted; the old spelling resolves through `...` with a warning).}
 
-\item{show_phasediff}{Draw the phasediff panel: the pointwise absolute
-difference of the smoothed methylation curves of each HP1/HP2 pair
-(its `--phasediff`), one curve per phased sample, coloured
-with the sample's `phase_colors` colour.}
-
-\item{phase_labels}{Custom phase labels in either form: `"key=label"`
-entries (`c("HP1=Maternal","HP2=Paternal")`) or -style
-`"hp:name"` pairs (`"1:Father,2:Mother"`).}
-
-\item{include_unphased}{Include unphased (HP=0) reads when `phased = TRUE`.}
+\item{show_unphased}{Include unphased (HP=0) reads when `show_phased =
+TRUE`. Renamed from `include_unphased` (the old spelling resolves
+through `...` with a warning).}
 
 \item{vcf_file}{Path to VCF file for variant highlighting; a vector of
 length equal to the number of BAMs draws sample-specific markers (one

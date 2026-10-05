@@ -362,9 +362,9 @@ test_that("plot_locus argument order follows the 27-9-18 final list", {
     "intron_linetype", "arrow_size", "arrow_color", "arrow_type",
     "arrow_height_ratio", "utr_height_ratio", "duplex", "motif",
     "ref_fasta", "motif_size", "nomask", "reads_mask", "mask_cutoff",
-    "max_mask_frac", "ctbam_files", "phased", "phase_colors",
-    "phased_linewidth", "phasediff_ylim", "ignore_ps", "show_phasediff",
-    "phase_labels", "include_unphased",
+    "max_mask_frac", "ctbam_files", "show_phased", "phase_labels",
+    "phase_colors", "phased_linewidth", "show_phasediff", "phasediff_ylim",
+    "show_phaseset", "show_unphased",
     "vcf_file", "variant_type", "variant_shape", "variant_split", "splitvar",
     "variant_palette", "variant_size",
     "extract_files", "bedmethyl_files", "rna_mode", "exon_filter",
@@ -456,22 +456,31 @@ test_that("ref_fasta + motif keep only calls matching the reference context", {
                  "bedMethyl-only")
 })
 
-test_that("phased + include_unphased keeps per-BAM metadata aligned", {
+test_that("show_phased + show_unphased keeps per-BAM metadata aligned", {
   bam <- "../../test/human/dna_bam/MCF7_ATCC.modification_tags.caps_MM_ML.bam"
   skip_if_not(file.exists(bam), "HP-tagged test BAM not available")
   # A partially phased BAM yields an unphased + HP1 group; is_ct/extract_files
   # must expand with them (group 2 used to read NA and fail in `if (ct_bam)`).
   expect_s3_class(
-    plot_locus(bam, region = "chr19:56172382-56187168", mods = "5mC", phased = TRUE,
-               include_unphased = TRUE, bam_labels = "MCF7"),
+    plot_locus(bam, region = "chr19:56172382-56187168", mods = "5mC", show_phased = TRUE,
+               show_unphased = TRUE, bam_labels = "MCF7"),
     "ggplot"
   )
+  # `show_unphased`/`show_phaseset` are the 26-10-3 renames. The old
+  # `phased` spelling cannot be kept: as a call tag it is a prefix of both
+  # `phased_linewidth` and `phasediff_ylim`, so R's partial matching rejects
+  # the call outright ("matches multiple formal arguments").
+  expect_error(
+    plot_locus(bam, region = "chr19:56172382-56187168", mods = "5mC",
+               phased = TRUE),
+    "matches multiple formal arguments")
   g <- build_haplotype_groups(
     hp_by_read = list("a.bam" = c(r1 = 0L, r2 = 1L, r3 = 1L), "b.bam" = c(r4 = 2L)),
     labels = c("A", "B"), colors = c("blue", "red"),
-    bam_paths = c("a.bam", "b.bam"), include_unphased = TRUE)
+    bam_paths = c("a.bam", "b.bam"), show_unphased = TRUE)
   expect_identical(g$orig_index, c(1L, 1L, 2L))
   expect_identical(g$labels, c("A_unphased", "A_HP1", "B_HP2"))
+  expect_identical(g$group_keys, c("unphased", "HP1", "HP2"))
 })
 
 test_that("parse_phase_labels accepts  and key=value forms", {
@@ -503,10 +512,10 @@ test_that("phase_colors + show_phasediff colour HP groups and draw the diff pane
   skip_if_not(length(cands) > 0, "HG002 haplotagged BAM not available")
   bam <- cands[1]
   res <- plot_locus(bam, region = "chr19:56779437-56871371", mods = "5mC",
-                    phased = TRUE, show_phasediff = TRUE,
+                    show_phased = TRUE, show_phasediff = TRUE,
                     phase_colors = c(HP1 = "#D7301F", HP2 = "#2166AC"),
                     phase_labels = "1:Father,2:Mother",
-                    include_unphased = FALSE, max_reads = 60,
+                    show_unphased = FALSE, max_reads = 60,
                     .return_panels = TRUE)
   expect_true("phasediff" %in% names(res$panels))
   expect_s3_class(res$panels$phasediff, "ggplot")
@@ -515,10 +524,10 @@ test_that("phase_colors + show_phasediff colour HP groups and draw the diff pane
   expect_true(any(vapply(pb$data, function(d) "colour" %in% names(d), logical(1))))
   # The full figure renders with the 8-band stack
   p <- plot_locus(bam, region = "chr19:56779437-56871371", mods = "5mC",
-                  phased = TRUE, show_phasediff = TRUE,
+                  show_phased = TRUE, show_phasediff = TRUE,
                   phase_colors = c(HP1 = "#D7301F", HP2 = "#2166AC"),
                   phase_labels = "1:Father,2:Mother",
-                  include_unphased = FALSE, max_reads = 60)
+                  show_unphased = FALSE, max_reads = 60)
   expect_s3_class(p, "ggplot")
 })
 
@@ -529,6 +538,18 @@ test_that("deprecated phase aliases warn and redirect", {
     p <- plot_locus(bam, region = "chr19:56172382-56187168", mods = "5mC",
                     color_by_hp = TRUE),
     "`color_by_hp` is deprecated")
+  expect_s3_class(p, "ggplot")
+  # 26-10-3 renames: include_unphased redirects; ignore_ps inverts
+  expect_warning(
+    p <- plot_locus(bam, region = "chr19:56172382-56187168", mods = "5mC",
+                    show_phased = TRUE, include_unphased = TRUE,
+                    bam_labels = "MCF7"),
+    "`include_unphased` is deprecated")
+  expect_s3_class(p, "ggplot")
+  expect_warning(
+    p <- plot_locus(bam, region = "chr19:56172382-56187168", mods = "5mC",
+                    show_phased = TRUE, ignore_ps = TRUE),
+    "`ignore_ps` is deprecated")
   expect_s3_class(p, "ggplot")
 })
 

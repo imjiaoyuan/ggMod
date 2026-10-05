@@ -364,7 +364,14 @@
 #'   verification.
 #' @param motif Expected motif sequence (e.g. `"CG"`). Requires `ref_fasta`.
 #' @param motif_size Motif length in bp (default: \code{nchar(motif)}).
-#' @param phased Split reads by haplotype using the HP tag.
+#' @param show_phased Split reads by haplotype using the HP tag. Renamed
+#'   from `phased`: the old spelling cannot resolve through `...` because it
+#'   is a prefix of both `phased_linewidth` and `phasediff_ylim` (R stops
+#'   with "matches multiple formal arguments" before the deprecation
+#'   handler runs), so `show_phased` is the only valid spelling.
+#' @param phase_labels Custom phase labels in either form: `"key=label"`
+#'   entries (`c("HP1=Maternal","HP2=Paternal")`) or -style
+#'   `"hp:name"` pairs (`"1:Father,2:Mother"`).
 #' @param phase_colors Haplotype colours replacing the per-sample backbone
 #'   colours for the HP virtual samples. Either a named vector keyed by
 #'   haplotype (`c("HP1" = "red", "HP2" = "blue")` - also matching the
@@ -373,6 +380,10 @@
 #'   read backbones, smooth/coverage curves and the phasediff panel.
 #' @param phased_linewidth Line width of the phasediff (HP1 − HP2
 #'   difference) curve; default matches `smooth_linewidth`.
+#' @param show_phasediff Draw the phasediff panel: the pointwise absolute
+#'   difference of the smoothed methylation curves of each HP1/HP2 pair
+#'   (its `--phasediff`), one curve per phased sample, coloured
+#'   with the sample's `phase_colors` colour.
 #' @param phasediff_ylim Phasediff panel y-axis range as `c(min, max)` (like
 #'   `meth_ylim`). `NULL` (default) follows the smooth panel's window but
 #'   drops its floor by 0.02 - the difference curve is ≥ 0, and the zero
@@ -382,15 +393,17 @@
 #'   the floor below is window only, no negative numbers. Pass
 #'   `c(-0.02, 0.5)` for a fixed window: small differences stay low in
 #'   the panel instead of being stretched to the ceiling.
-#' @param ignore_ps Ignore PS tag when scanning haplotypes; read HP only.
-#' @param show_phasediff Draw the phasediff panel: the pointwise absolute
-#'   difference of the smoothed methylation curves of each HP1/HP2 pair
-#'   (its `--phasediff`), one curve per phased sample, coloured
-#'   with the sample's `phase_colors` colour.
-#' @param phase_labels Custom phase labels in either form: `"key=label"`
-#'   entries (`c("HP1=Maternal","HP2=Paternal")`) or -style
-#'   `"hp:name"` pairs (`"1:Father,2:Mother"`).
-#' @param include_unphased Include unphased (HP=0) reads when `phased = TRUE`.
+#' @param show_phaseset Group by the PS (phase set) tag as well as HP: reads
+#'   from different phase blocks never share a virtual sample even when their
+#'   HP matches (a partially phased region yields one group per PS per HP
+#'   instead of merging same-HP reads across blocks). Default `FALSE` keeps
+#'   the plain HP grouping; groups without a PS tag behave identically.
+#'   Groups are still paired HP1xHP2 within the same PS for the phasediff
+#'   panel. `FALSE` also skips reading the PS tag. Renamed from `ignore_ps`
+#'   (inverted; the old spelling resolves through `...` with a warning).
+#' @param show_unphased Include unphased (HP=0) reads when `show_phased =
+#'   TRUE`. Renamed from `include_unphased` (the old spelling resolves
+#'   through `...` with a warning).
 #'
 #' @param vcf_file Path to VCF file for variant highlighting; a vector of
 #'   length equal to the number of BAMs draws sample-specific markers (one
@@ -697,14 +710,14 @@ plot_locus <- function(
   mask_cutoff = 1,
   max_mask_frac = NULL,
   ctbam_files = NULL,
-  phased = FALSE,
+  show_phased = FALSE,
+  phase_labels = NULL,
   phase_colors = NULL,
   phased_linewidth = 1,
-  phasediff_ylim = NULL,
-  ignore_ps = FALSE,
   show_phasediff = FALSE,
-  phase_labels = NULL,
-  include_unphased = FALSE,
+  phasediff_ylim = NULL,
+  show_phaseset = FALSE,
+  show_unphased = FALSE,
   vcf_file = NULL,
   variant_type = NULL,
   variant_shape = 25,
@@ -850,6 +863,36 @@ plot_locus <- function(
       assign(new_name, dots_locus[[old_name]])
     dots_locus[[old_name]] <- NULL
   }
+  # 26-10-3 reviewer naming pass: the phase family became show_-prefixed
+  # (gxh: "tracks 的参数都是以 show 开头，简洁统一清晰") and the signature was
+  # reordered to the agreed 1-8 list. `include_unphased` -> `show_unphased`
+  # is a plain rename; `ignore_ps` inverts into `show_phaseset` (it no
+  # longer means "ignore": the default already skips PS, TRUE now GROUPS by
+  # it). The old `phased` spelling cannot route through `...` at all: as a
+  # call tag it is a prefix of both `phased_linewidth` and `phasediff_ylim`,
+  # so R's partial matching rejects the call before this body runs. Only
+  # `show_phased` is valid.
+  renamed_phase2 <- c(
+    include_unphased = "show_unphased"
+  )
+  for (old_name in intersect(names(dots_locus), names(renamed_phase2))) {
+    new_name <- renamed_phase2[[old_name]]
+    warning("`", old_name, "` is deprecated; use `", new_name, "`.",
+            call. = FALSE)
+    if (alias_wins(new_name))
+      assign(new_name, dots_locus[[old_name]])
+    dots_locus[[old_name]] <- NULL
+  }
+  if ("ignore_ps" %in% names(dots_locus)) {
+    warning("`ignore_ps` is deprecated; use `show_phaseset` (inverted logic: ",
+            "show_phaseset = TRUE groups by the PS tag).", call. = FALSE)
+    if (alias_wins("show_phaseset"))
+      show_phaseset <- !isTRUE(dots_locus$ignore_ps)
+    dots_locus$ignore_ps <- NULL
+  }
+  # The body keeps `phased` as its short local name; the signature carries
+  # the 26-10-3 show_-prefixed list.
+  phased <- show_phased
   # colors/labels/ylim renamed in the 26-9-10 final list; they map onto
   # local short names (the body reads `labels`/`colors`/`ylim` in ~40 places),
   # so alias them separately from the generic loop above.
@@ -1354,18 +1397,22 @@ plot_locus <- function(
   if (phased) {
     message("Phasing enabled -- scanning HP tags")
     hp_by_read <- list()
+    ps_by_read <- if (show_phaseset) list() else NULL
     phased_chunks <- list()
 
     for (s in seq_len(n_samples)) {
       result <- scan_phased_bam(bam_paths[s], chrom, r_start, r_end,
-                                ignore_ps = ignore_ps, min_mapq = min_mapq)
+                                show_phaseset = show_phaseset,
+                                min_mapq = min_mapq)
       phased_chunks[[bam_paths[s]]] <- result$chunk
       hp_by_read[[bam_paths[s]]] <- result$hp_map
+      if (show_phaseset) ps_by_read[[bam_paths[s]]] <- result$ps_map
     }
 
     groups <- build_haplotype_groups(hp_by_read, labels, colors, bam_paths,
-                                     include_unphased = include_unphased,
-                                     phase_labels = phase_labels)
+                                     show_unphased = show_unphased,
+                                     phase_labels = phase_labels,
+                                     ps_by_read = ps_by_read)
     bam_paths <- groups$bam_paths
     labels <- groups$labels
     colors <- groups$colors
@@ -1618,6 +1665,12 @@ plot_locus <- function(
     message(sprintf("[%d/%d] %s", s, n_samples, labels[s]))
 
     hp_filter <- if (phased) resolve_hp_filter(labels[s], hp_label_map) else NULL
+    # Phase-set mode: filter on the full "PS<ps>|HP<n>" key so same-HP reads
+    # from other phase blocks stay out of this virtual sample.
+    ps_filter <- if (phased && show_phaseset && !is.null(hp_filter) &&
+                     grepl("^PS", hp_filter)) {
+      sub("\\|.*$", "", hp_filter)
+    } else NULL
     ct_bam <- is_ct[s]
     if (ct_bam) message("  C/T substitution mode: reference CpGs, per-strand query base gives the state")
 
@@ -1651,10 +1704,22 @@ plot_locus <- function(
     }
     N <- length(chunk$qname)
 
-    if (phased && !is.null(hp_filter) && !is.null(chunk$tag$HP)) {
-      hp_vals <- chunk$tag$HP
-      hp_vals[is.na(hp_vals)] <- 0L
-      keep_reads <- hp_vals == hp_filter
+    if (phased && !is.null(hp_filter)) {
+      read_keys <- chunk_read_group_keys(chunk, use_ps = !is.null(ps_filter))
+      if (!is.null(ps_filter)) {
+        keep_reads <- read_keys == hp_filter
+      } else {
+        # Plain HP mode: "HP1" matches by number, "unphased" verbatim
+        hp_num <- suppressWarnings(as.integer(sub("^HP", "", hp_filter)))
+        keep_reads <- if (!is.na(hp_num)) {
+          vals <- chunk$tag$HP
+          if (is.null(vals)) vals <- rep(0L, N)
+          vals[is.na(vals)] <- 0L
+          vals == hp_num
+        } else {
+          read_keys == hp_filter
+        }
+      }
     } else {
       keep_reads <- rep(TRUE, N)
     }

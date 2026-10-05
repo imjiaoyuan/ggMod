@@ -4,7 +4,14 @@
 \alias{scan_phased_bam}
 \title{Phasing: split reads by haplotype (HP/PS tags from WhatsHap)}
 \usage{
-scan_phased_bam(bam_path, chrom, start, end, ignore_ps = FALSE, min_mapq = 0L)
+scan_phased_bam(
+  bam_path,
+  chrom,
+  start,
+  end,
+  show_phaseset = FALSE,
+  min_mapq = 0L
+)
 }
 \arguments{
 \item{bam_path}{Path to indexed BAM file.}
@@ -15,13 +22,15 @@ scan_phased_bam(bam_path, chrom, start, end, ignore_ps = FALSE, min_mapq = 0L)
 
 \item{end}{Region end (1-based).}
 
-\item{ignore_ps}{If TRUE, skip PS tag; read HP only.}
+\item{show_phaseset}{If TRUE, also read the PS (phase set) tag so
+grouping can separate same-HP reads from different phase blocks.}
 
 \item{min_mapq}{Minimum MAPQ filter (0 = no filter).}
 }
 \value{
 A list with \code{chunk} (scanBam result) and \code{hp_map}
-  (named integer vector: read_id -> HP value).
+  (named integer vector: read_id -> HP value), plus \code{ps_map}
+  (read_id -> PS phase-set id, NA when the read carries no PS).
 }
 \description{
 When reads carry HP (haplotype) tags, they can be grouped by parental

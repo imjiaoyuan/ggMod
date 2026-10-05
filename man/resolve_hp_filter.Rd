@@ -2,21 +2,23 @@
 % Please edit documentation in R/proc-phasing.R
 \name{resolve_hp_filter}
 \alias{resolve_hp_filter}
-\title{Resolve HP filter value from a phased sample label}
+\title{Resolve the grouping key of a phased virtual sample}
 \usage{
 resolve_hp_filter(label, hp_label_map)
 }
 \arguments{
 \item{label}{A sample label possibly suffixed with \code{_HP<N>},
-\code{_unphased}, or a custom phase label.}
+\code{_PS<ps>_HP<N>}, \code{_unphased}, or a custom phase label.}
 
 \item{hp_label_map}{Resolved label map from \code{build_haplotype_groups()}.}
 }
 \value{
-Integer HP value or NULL.
+Grouping key string or NULL.
 }
 \description{
-Given a label like \code{"sample_HP1"} or \code{"sample_Maternal"},
-returns the integer HP value to filter on, or NULL if unresolvable.
+Given a label like \code{"sample_HP1"}, \code{"sample_Maternal"} or
+(phase-set mode) \code{"sample_PS123_HP1"}, returns the grouping key:
+\code{"HP<n>"} (plain HP mode) or \code{"PS<ps>|HP<n>"} (phase-set
+mode), or NULL if unresolvable.
 }
 \keyword{internal}

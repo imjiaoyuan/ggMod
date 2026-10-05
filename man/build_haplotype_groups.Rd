@@ -9,8 +9,9 @@ build_haplotype_groups(
   labels,
   colors,
   bam_paths,
-  include_unphased = FALSE,
-  phase_labels = NULL
+  show_unphased = FALSE,
+  phase_labels = NULL,
+  ps_by_read = NULL
 )
 }
 \arguments{
@@ -22,13 +23,19 @@ build_haplotype_groups(
 
 \item{bam_paths}{Original BAM paths.}
 
-\item{include_unphased}{If TRUE, include HP=0 reads as "unphased" group.}
+\item{show_unphased}{If TRUE, include HP=0 reads as "unphased" group.}
 
 \item{phase_labels}{Custom HP labels, in either accepted form: a named
 vector (\code{c(HP1 = "Maternal", HP2 = "Paternal")}) or
 -style "hp:name" strings
 (\code{c("1:Father", "2:Mother")} — also accepted as one
 comma-separated string).}
+
+\item{ps_by_read}{Named list of PS maps from \code{scan_phased_bam()}
+(one per BAM; \code{NULL} entries mean phase sets were not read).
+When non-NULL, grouping keys on the (PS, HP) pair: reads from different
+phase sets never share a virtual sample even when their HP matches.
+Groups missing PS keep the plain HP behaviour.}
 }
 \value{
 A list with \code{bam_paths}, \code{labels}, \code{colors}
@@ -36,7 +43,11 @@ A list with \code{bam_paths}, \code{labels}, \code{colors}
   \code{orig_index} (source sample index per virtual sample, so per-BAM
   metadata like \code{is_ct} can follow the expansion),
   \code{hp_by_read} (the input, passed through),
-  and \code{hp_label_map} (resolved label lookup).
+  \code{ps_by_read} (passed through; NULL when absent),
+  \code{group_keys} (per virtual sample, the PS-scoped grouping key:
+  \code{"HP<n>"} or \code{"PS<ps>|HP<n>"} — the PS-scoped form only when
+  \code{ps_by_read} was given), and \code{hp_label_map} (resolved label
+  lookup).
 }
 \description{
 Given per-BAM HP maps, creates expanded sample lists where each

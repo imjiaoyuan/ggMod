@@ -157,8 +157,9 @@ browser-style gene track: `arrow_size` scales the strand chevrons overall (heigh
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `--color-by-phase` | str | (none) | Color by phase group |
-| `--ignore-ps` | flag | off | Ignore PS tag |
-| `--include-unphased` | flag | off | Include unphased reads |
+| `--show-phased` | flag | off | Split reads by haplotype (HP tag); `--phased` is a deprecated alias |
+| `--show-phaseset` | flag | off | Group by PS (phase set) as well as HP; `--ignore-ps` is a deprecated inverted alias |
+| `--show-unphased` | flag | off | Include unphased (HP=0) reads; `--include-unphased` is a deprecated alias |
 | `--max-mod-frac` | num | (none) | Max modified fraction per read |
 | `--min-calls-per-read` | int | (none) | Min mod calls per read |
 | `--min-mod-frac` | num | (none) | Min modified fraction per read |

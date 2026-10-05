@@ -80,11 +80,11 @@ p <- plot_locus(mouse_nc, region = "chr8:105535000-105650000", mods = "5mC",
 
 ![locus-motif](assets/locus-motif.webp)
 
-`phased = TRUE` splits reads by the `HP` tag into haplotype groups (scanned by `scan_phased_bam()`; `include_unphased`, `phase_labels`, `phase_colors` control the display, `show_phasediff` draws the pointwise HP1 − HP2 difference band):
+`show_phased = TRUE` splits reads by the `HP` tag into haplotype groups (scanned by `scan_phased_bam()`; `show_unphased`, `phase_labels`, `phase_colors` control the display, `show_phasediff` draws the pointwise HP1 − HP2 difference band, and `show_phaseset = TRUE` additionally keys groups on the `PS` phase-set tag so same-HP reads from different phase blocks stay apart):
 
 ```r
 p <- plot_locus(bam, region = region, mods = "5mC", bam_labels = "MCF7",
-                gtf_file = gtf, phased = TRUE)
+                gtf_file = gtf, show_phased = TRUE)
 ```
 
 ![locus-phased](assets/locus-phased.webp)
@@ -260,14 +260,14 @@ Sample labels are not drawn: the `sample_box`/`sample_label_*` arguments are gon
 | `vcf_file` | `NULL` | VCF(s): one per sample or a single shared file (recycled); SNVs render as coloured triangles (`check_variant` on read sequence) |
 | `splitvar` | `NULL` | Variant ID splitting reads into ref/alt virtual samples |
 | `variant_palette`, `variant_size` | `"Set1"`, `4` | Variant marker style |
-| `phased` | `FALSE` | Split reads by `HP` tag |
+| `show_phased` | `FALSE` | Split reads by `HP` tag. Renamed from `phased`; the old spelling cannot resolve (R partial-matching: it prefixes `phased_linewidth`/`phasediff_ylim`) and errors before the deprecation handler |
+| `phase_labels` | `NULL` | `"HP1=Name1,HP2=Name2"` mapping |
 | `phase_colors` | `NULL` | HP colour map: named `c(HP1 = …, HP2 = …)`, or `"hp"`/`"sample"` (the old `color_by_hp`/`color_by_phase` values) to use the sample palette; colours read backbones, smooth/coverage curves and the phasediff panel |
 | `phased_linewidth` | `1` | Phasediff curve line width |
-| `phasediff_ylim` | `NULL` | Phasediff panel y window `c(min, max)`; `NULL` drops the smooth panel's floor by 0.02 so the ≥ 0 difference curve does not sit on the frame (printed ticks start at 0.00) |
-| `include_unphased` | `FALSE` | Keep HP=0 reads |
-| `phase_labels` | `NULL` | `"HP1=Name1,HP2=Name2"` mapping |
 | `show_phasediff` | `FALSE` | Phase-difference curve (the old `phasediff` flag renamed; deprecated alias still accepted with a warning) |
-| `ignore_ps` | `FALSE` | Ignore `PS` blocks when grouping |
+| `phasediff_ylim` | `NULL` | Phasediff panel y window `c(min, max)`; `NULL` drops the smooth panel's floor by 0.02 so the ≥ 0 difference curve does not sit on the frame (printed ticks start at 0.00) |
+| `show_phaseset` | `FALSE` | Group by the `PS` (phase set) tag as well as HP: same-HP reads from different phase blocks stay in separate groups (the old `ignore_ps` spelling is an inverted deprecated alias) |
+| `show_unphased` | `FALSE` | Keep HP=0 reads (the old `include_unphased` spelling is a deprecated alias) |
 | `split_strand` | `FALSE` | Split reads/frequency by strand |
 | `strand_show` | `"both"` | `"positive"`/`"negative"` shows one strand only (implies `split_strand = TRUE`) |
 | `strand_colors` | `NULL` | Strand palette for split mode: two colours (positive, negative), or one to tint only the negative strand |

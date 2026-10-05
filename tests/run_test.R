@@ -373,7 +373,7 @@ save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", bam_labels = "MCF7"
 ## ---- variant highlighting + phasing params: guarded (need dedicated fixtures) ----
 tgroup("human: variants/phasing sweep")
 # vcf_file / splitvar / variant_palette / variant_size require a bgzip+tabix VCF
-# (inst/extdata/variants.vcf.gz); shuffle_samples / include_unphased require an
+# (inst/extdata/variants.vcf.gz); shuffle_samples / show_unphased require an
 # HP-tagged (WhatsHap) BAM. Skip with a message if the fixtures appear later.
 if (!is.null(H$vcf) && file.exists(H$vcf)) {
   save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", bam_labels = "MCF7",
@@ -405,7 +405,7 @@ save_plot(plot_locus(rep(H$bam, 2), region = H_REGION, mods = "5mC", bam_labels 
 
 ## ---- HUMAN / DNA BAM : phasing + remaining locus params ----------------------
 tgroup("human: phasing + named args")
-save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", phased = TRUE, phase_colors = c(HP1 = "#D7301F", HP2 = "#2166AC"), phase_labels = c(HP1 = "H1", HP2 = "H2"), show_phasediff = TRUE, phased_linewidth = 1, ignore_ps = FALSE, include_unphased = TRUE, bam_labels = "MCF7"), "output/human/locus_phasing.pdf")
+save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", show_phased = TRUE, phase_colors = c(HP1 = "#D7301F", HP2 = "#2166AC"), phase_labels = c(HP1 = "H1", HP2 = "H2"), show_phasediff = TRUE, phased_linewidth = 1, show_phaseset = FALSE, show_unphased = TRUE, bam_labels = "MCF7"), "output/human/locus_phasing.pdf")
 
 ## ---- PacBio HG002 haplotagged (the  --phased walkthrough) --------
 # test/human/pacbio/ holds the HG002 GRCh38 haplotagged chr19 subsets from the
@@ -420,7 +420,7 @@ tgroup("human: PacBio HG002 phased ( walkthrough)")
 # ( appends to p_ratios) and is coloured with the pair's
 # sample colour (HP1).
 save_plot(plot_locus(H$pb_hg002, region = "chr19:56779437-56871371", mods = "5mC",
-  phased = TRUE, phase_labels = "1:Father,2:Mother",
+  show_phased = TRUE, phase_labels = "1:Father,2:Mother",
   phase_colors = c(HP1 = "#D7301F", HP2 = "#2166AC"),
   show_phasediff = TRUE, max_reads = 100,
   panel_ratios = c(1, 4, 1, 2, 3, 3), height = 10),
@@ -428,12 +428,12 @@ save_plot(plot_locus(H$pb_hg002, region = "chr19:56779437-56871371", mods = "5mC
 # Same region, defaults everywhere (no phasediff): HP groups keep per-sample
 # colours, exercising the plain --phased path.
 save_plot(plot_locus(H$pb_hg002, region = "chr19:56779437-56871371", mods = "5mC",
-  phased = TRUE, max_reads = 80),
+  show_phased = TRUE, max_reads = 80),
   "output/human/locus_pacbio_hg002_phased.pdf")
 # Two Revio movies over the same region: one phased call per BAM in one
 # figure (multi-sample + phased together).
 save_plot(plot_locus(c(H$pb_use1, H$pb_use2),
-  region = "chr19:56779437-56871371", mods = "5mC", phased = TRUE,
+  region = "chr19:56779437-56871371", mods = "5mC", show_phased = TRUE,
   bam_labels = c("Use1", "Use2"), bam_colors = c("#4C72B0", "#DD8452"),
   max_reads = 50),
   "output/human/locus_pacbio_multisample_phased.pdf")
@@ -451,7 +451,7 @@ save_plot(plot_locus(H$raven, region = "chr19:56600000-57000000", mods = "5mC",
   "output/human/locus_raven_sv_strip.pdf")
 # Phased: HP1/HP2 two rows in the strip (phase fill, type shape) + phasediff
 save_plot(plot_locus(H$raven, region = "chr19:56600000-57000000", mods = "5mC",
-  max_reads = 40, vcf_file = H$raven_sv, gtf_file = H$gtf, phased = TRUE),
+  max_reads = 40, vcf_file = H$raven_sv, gtf_file = H$gtf, show_phased = TRUE),
   "output/human/locus_raven_sv_strip_phased.pdf")
 # Type filter + per-type shapes and palette (named vectors)
 save_plot(plot_locus(H$raven, region = "chr19:56600000-57000000", mods = "5mC",
