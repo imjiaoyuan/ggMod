@@ -164,24 +164,25 @@ test_that("coverage ticks form a ladder over coverage_ylim", {
   expect_true(any(ticks == "20"))
 })
 
-test_that("the left gutter is sized from the plot width, not the span", {
+test_that("gutter annotations never widen the x-scale (fixed cartesian window)", {
   skip_if_not(has_test_data, "Test BAM files not available")
-  gutter_bp <- function(w) {
-    p <- plot_locus(NC_BAM, region = "chr8:105535000-105570000", mods = "5mC",
-                    width = w)
+  gutter_bp <- function(w, region) {
+    p <- plot_locus(NC_BAM, region = region, mods = "5mC", width = w)
     pp <- ggplot2::ggplot_build(p)$layout$panel_params[[1]]
-    105535000 - pp$x.range[1]
+    r <- as.numeric(sub(".*:", "", strsplit(region, "-")[[1]][1]))
+    r - pp$x.range[1]
   }
-  # Points -> data units: doubling the panel width must roughly halve the
-  # gutter in base pairs (a share of the span would leave it unchanged).
-  ratio <- gutter_bp(8) / gutter_bp(16)
-  expect_gt(ratio, 1.8)
-  expect_lt(ratio, 2.4)
-  # ... and a wide region must not push it out proportionally either: the old
-  # 0.042-of-the-span names stretched the panel by >4% of the region.
+  # The gutter (ticks, ladder numbers, panel names) lives in the LEFT MARGIN
+  # at a fixed point width, so the data window must stay EXACTLY the queried
+  # region at any device width. Annotation x left of x0 used to widen the
+  # scale itself (expand = c(0, 0)) and squeezed the bands - the RNA track
+  # names once pulled the range 58% left (gxh 26-10-5).
+  expect_equal(gutter_bp(8, "chr8:105535000-105570000"), 0, tolerance = 1e-6)
+  expect_equal(gutter_bp(16, "chr8:105535000-105570000"), 0, tolerance = 1e-6)
   wide <- plot_locus(NC_BAM, region = "chr8:105200000-105900000", mods = "5mC")
   pw <- ggplot2::ggplot_build(wide)$layout$panel_params[[1]]
-  expect_lt((105200000 - pw$x.range[1]) / 700000, 0.02)
+  expect_equal(pw$x.range[1], 105200000, tolerance = 1e-6)
+  expect_equal(pw$x.range[2], 105900000, tolerance = 1e-6)
 })
 
 test_that("x_axis_pos = \"none\" suppresses both axis variants", {
@@ -348,7 +349,8 @@ test_that("plot_locus argument order follows the 27-9-18 final list", {
     "smooth_window_size", "smooth_window_step", "meth_smooth_csv",
     "show_meth_heatmap", "meth_ht_color", "meth_ht_range",
     "show_mod_freq", "freq_mincalls", "freq_linewidth", "freq_alpha",
-    "freq_style", "freq_color_by", "show_coverage",
+    "freq_style", "freq_color_by", "freq_ylim", "freq_ht_color",
+    "freq_ht_range", "show_coverage",
     "coverage_bams", "coverage_smooth", "coverage_ylim", "coverage_ylim_log",
     "coverage_nbins", "coverage_linetype", "coverage_linewidth",
     "panel_ratios", "panel_label_size", "gutter_labels", "chr_axis", "cytoband_file",

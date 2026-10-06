@@ -216,6 +216,12 @@ browser-style gene track: `arrow_size` scales the strand chevrons overall (heigh
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `--coverage-smooth` | int | 3 | Coverage moving-average width (0 = raw polyline) |
+| `--show-mod-freq` / `--no-show-mod-freq` | flag | off | Per-mod frequency peak panel (0-1); RNA mode: on by default, one track per (sample, mod) |
+| `--freq-mincalls` | int | 5 | Min calls backing a frequency site; lower-count sites are dropped |
+| `--freq-linewidth` / `--freq-alpha` | num | 0.4 / 0.85 | Frequency line width / transparency |
+| `--freq-style` | str | auto | Frequency drawing style: `spike` (stem per site, RNA default), `line`, or `heatmap` (per-track heat strip; missing sites draw no tile) |
+| `--freq-ylim` | num_list | (none) | Frequency band y window `min,max` shared by every RNA track (relabels the ladder + heatmap colourbar; NULL follows the smooth band's `--meth-ylim`) |
+| `--freq-color-by` | str | sample | Frequency line colour: `sample` (single-mod default) or `mod` |
 | `--meth-ht-color` | str_list | (none) | Heatmap ramp colours, e.g. blue,white,red |
 | `--meth-ht-range` | num_list | (none) | Heatmap colour range c(min,max), e.g. 0,0.3 |
 | `--mod-prob-label` | str | (none) | Probability panel y-axis label (`--raw-signal-label` still accepted) |
@@ -226,6 +232,7 @@ browser-style gene track: `arrow_size` scales the strand chevrons overall (heigh
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `--max-reads` | int | (none) | Cap reads drawn in the reads panel per sample, leftmost first (default: all) |
+| `--read-splice` / `--no-read-splice` | flag | auto | Splice-aware read backbones (exon blocks + intron connectors; RNA default). `--no-read-splice` = straight start-to-end backbones (DNA default) |
 
 **Smoothing**
 
@@ -273,8 +280,9 @@ Rscript ggMod.R 6mA.bam chr8:105535000-105650000 --mods 5mC,6mA \
     --meth-thresh 5mC=0.8,6mA=0.3 --mod-colors 5mC=#E69F00,6mA=#0072B2 \
     --show-coverage --gtf mm10.gtf
 
-# RNA mode
-Rscript ggMod.R rna.bam chr1:1000-50000 --rna --mods m6A --gtf genes.gtf.gz
+# RNA mode (splice backbones + freq/coverage tracks per sample; labels sit left of the panel)
+Rscript ggMod.R rna.bam chr1:1000-50000 --rna --mods m6A --gtf genes.gtf.gz \
+    --freq-style spike --freq-ylim 0,0.6 --show-coverage --coverage-ylim 40
 
 # Variant highlighting + split by allele
 Rscript ggMod.R sample.bam chr8:105535000-105650000 --mods 5mC \

@@ -245,8 +245,22 @@
 #' @param freq_style Frequency line drawing style: `"spike"` draws each
 #'   site as a vertical stem from the baseline (its methy panel -
 #'   sparse RNA sites otherwise read as a dense connected tangle), `"line"`
-#'   keeps a connected line between sites. Default: `"spike"` in RNA mode,
-#'   `"line"` in DNA mode.
+#'   keeps a connected line between sites, `"heatmap"` draws a per-track
+#'   heat strip (one tile per called site coloured by the methylation
+#'   fraction - the genome browser's missing-data convention: sites absent from a sample
+#'   stay background). RNA-mode lines never connect across an intron.
+#'   Default: `"spike"` in RNA mode, `"line"` in DNA mode.
+#' @param freq_ylim Frequency band y-axis window `c(min, max)`, applied to
+#'   every track of the RNA comparison stack (a band-level knob - there is
+#'   no per-track ylim). `NULL` follows the smooth band's `meth_ylim` window
+#'   (0-1 by default). Also relabels the band ladder (pretty() levels inside
+#'   the window) and the heatmap colourbar breaks.
+#' @param freq_ht_color Two or more colours for the `freq_style = "heatmap"`
+#'   fill gradient (default the smoothed-heatmap ramp). Ignored by the line
+#'   and spike styles.
+#' @param freq_ht_range Authoritative fill limits for the heatmap colourbar
+#'   `c(min, max)` (default `c(0, 1)`), like `meth_ht_range`; values outside
+#'   are squished.
 #' @param freq_color_by What colours a frequency line: `"sample"` (one line
 #'   per sample in the sample colour, matching the reads backbones - the
 #'   single-modification default) or `"mod"` (per-modification registry
@@ -478,9 +492,9 @@
 #' @param show_mod_freq Draw the methylation-frequency panel (per
 #'   sample/mod). Defaults `TRUE` in RNA mode (when the smoothed panel is
 #'   off) and `FALSE` in DNA.
-#' @param freq_style Spike/line shape of the frequency panel. RNA-mode default
-#'   (`"spike"`) - sparse RNA sites draw as vertical stems; the DNA default
-#'   is `"line"`.
+#' @param freq_style Spike/line/heatmap shape of the frequency panel.
+#'   RNA-mode default (`"spike"`) - sparse RNA sites draw as vertical stems;
+#'   the DNA default is `"line"`; `"heatmap"` draws a per-track heat strip.
 #' @param freq_color_by Colour key of the frequency panel. RNA-mode default
 #'   (`"sample"` for single-mod input) - one mod would paint every sample the
 #'   same registry colour; the DNA default is `"mod"`.
@@ -655,6 +669,9 @@ plot_locus <- function(
   freq_alpha = 0.85,
   freq_style = NULL,
   freq_color_by = NULL,
+  freq_ylim = NULL,
+  freq_ht_color = NULL,
+  freq_ht_range = c(0, 1),
   show_coverage = FALSE,
   coverage_bams = NULL,
   coverage_smooth = 3,
@@ -1018,7 +1035,15 @@ plot_locus <- function(
     show_mod_link <- FALSE
   }
   freq_style <- (freq_style %||% if (isTRUE(rna_mode)) "spike" else "line")
-  freq_style <- match.arg(freq_style, c("spike", "line"))
+  freq_style <- match.arg(freq_style, c("spike", "line", "heatmap"))
+  # Heatmap ramp: layer_smoothed_heatmap's palette by default (NULL fills it
+  # here so the panel receives a concrete vector).
+  freq_ht_color <- freq_ht_color %||% c("#FFF7EC", "#E8E8FF", "#1A1A6B")
+  if (!is.numeric(freq_ht_range) || length(freq_ht_range) != 2L ||
+      freq_ht_range[1] >= freq_ht_range[2]) {
+    warning("freq_ht_range must be c(low, high) with low < high - using c(0, 1)")
+    freq_ht_range <- c(0, 1)
+  }
   # freq_color_by also defaults off multi_mod, which the parse decides -
   # resolved right after multi_mod is known (below the read loop). The
   # fallback here only matters for the default path; DNA keeps "mod" even
@@ -2622,21 +2647,25 @@ plot_locus <- function(
   ratios[4] <- if (show_mod_prob) 0.8 else 0
   ratios[5] <- if (show_meth_smooth) max(3, n_samples * 0.8) else 0
   # Frequency peak panel: mirrors the smooth panel's height in DNA figures;
-  # in RNA figures (smooth off, freq on) it IS the aggregate band and keeps
-  # the same 3-unit floor so a lone frequency line still reads.
-  ratios[6] <- if (show_mod_freq) (if (ratios[5] > 0) ratios[5] else 3) else 0
+  # in RNA figures (smooth off, freq on) it IS the aggregate band. The 3-unit
+  # floor made each per-sample track a thin sliver once the band split into
+  # (sample, mod) lanes (gxh 26-10-5) - the RNA figure now scales with the
+  # sample count the same way the reads band does (per-track ~1.2 units),
+  # with a 4-unit floor so a lone track still reads.
+  ratios[6] <- if (show_mod_freq) {
+    if (ratios[5] > 0) ratios[5] else
+      max(4, ceiling(length(labels) * 1.2))
+  } else 0
   # Coverage default = the smooth panel's height (gxh 26-9-25): the 2-unit
   # band read as a squeezed afterthought under its neighbours and the
   # 5-value panel_ratios vector was the only way to even them out. Without a
-  # smooth panel to mirror, keep a fixed 3-unit band (the old absolute height
-  # plus the growth the match implies).
+  # smooth panel to mirror, scale with the per-sample tracks like the freq
+  # band (the RNA figure's coverage band splits into one ribbon per sample -
+  # a fixed 3-unit floor gave each lane under half a unit), floor 4.
   ratios[7] <- if (!is.null(coverage_data)) {
     mirror <- max(ratios[5], ratios[6])
-    if (mirror > 0) mirror else 3
-  } else 0
-  ratios[7] <- if (!is.null(coverage_data)) {
-    mirror <- max(ratios[5], ratios[6])
-    if (mirror > 0) mirror else 3
+    if (mirror > 0) mirror else
+      max(4, ceiling(length(labels) * 1.2))
   } else 0
   # Phasediff panel (its --phasediff): the HP1-vs-HP2 difference
   # curve hangs BELOW the smooth panel;  appends a full extra
@@ -2800,8 +2829,13 @@ plot_locus <- function(
 
   # Frequency-panel scaling: fixed 0-1 axis (the panel IS a fraction); the
   # user's ylim stretches it exactly like the smooth panel's window.
-  freq_lo <- if (!is.null(ylim)) ylim[1] else 0
-  freq_hi <- if (!is.null(ylim)) ylim[2] else 1
+  # Band-level ladder window: freq_ylim is the knob; NULL keeps the old
+  # behaviour of following the smooth band's meth_ylim window, else fixed 0-1.
+  fwin <- freq_ylim %||% ylim
+  freq_lo <- if (!is.null(fwin) && length(fwin) >= 1L && is.finite(fwin[1]))
+    fwin[1] else 0
+  freq_hi <- if (!is.null(fwin) && length(fwin) >= 2L && is.finite(fwin[2]))
+    fwin[2] else 1
   if (!is.finite(freq_hi) || freq_hi <= freq_lo) freq_hi <- freq_lo + 1
   if (nrow(freq_rows) > 0) {
     freq_rows$yplot <- y_freq_base +
@@ -2936,10 +2970,41 @@ plot_locus <- function(
     ladder_pt <- max(ladder_pt, max(lab_pt(sprintf("%.2f", sort(pd_cand)), 2.2)))
   }
   name_half_pt <- panel_label_size * 2.8346 / 2   # rotated text, half height
+  # RNA comparison bands (freq/coverage) draw bold sample names in the label
+  # column instead of a rotated panel name, so the gutter must hold the WIDEST
+  # name - measured, not assumed: filenames run 150+ pt where the default
+  # column reserved ~12 pt and the labels clipped at the device edge
+  # (gxh 26-10-5). The 7.5 pt bold label size lives in the panel functions.
+  track_lab_pt <- 0
+  track_lab_extra <- 0   # label ink that must fit in the LEFT MARGIN, not data
+  if (isTRUE(rna_mode) && isTRUE(gutter_labels) && length(labels) > 0 &&
+      ((!is.null(coverage_data) && nrow(coverage_data) > 0) ||
+       (show_mod_freq && nrow(freq_rows) > 0))) {
+    # Measured against the DEVICE's own point size (strwidth cex scales
+    # par("ps"), not ggplot's mm units): bold adds ~5%. The earlier
+    # cex = size / .pt calibration measured the 7.5 pt labels at ~32 pt
+    # (4x) - the gutter annotation then pulled the x-scale itself 58% wider
+    # (expand = c(0,0) turns annotation x into data range) and every band
+    # squeezed into the right 63% of the figure (gxh 26-10-5, take 2).
+    track_lab_pt <- max(graphics::strwidth(
+      labels, units = "inches", cex = 7.5 / graphics::par("ps"))) * 72.27 * 1.05
+    # The label column must live OUTSIDE the data range: with
+    # expand = c(0, 0) any annotation x left of x0 widens the scale itself
+    # (the bands shrink to the remaining fraction). Pin the cartesian window
+    # to the region (below) and hold the ink in the left margin instead.
+    track_lab_extra <- track_lab_pt
+  }
+  name_frac <- (5 + 2 + name_half_pt) * pt2x    # name: clear of the ticks
+  # Bold track labels RIGHT edge sits just left of the ladder-number column
+  # (from the frame: ticks, numbers, then the names) - hjust = 1 extends the
+  # ink LEFT of the anchor, so anchoring a track_lab_pt-wide label at
+  # 5 + 1 + track_lab_pt left of the frame left that whole width as dead
+  # space AND pushed the ink ~track_lab_pt past the device edge (gxh 26-10-5).
+  if (track_lab_pt > 0) name_frac <- (5 + ladder_pt + 2) * pt2x
   gutter <- c(
     tick        = 1.75 * pt2x,                    # tick mark, ends at the frame
     text        = 5 * pt2x,                       # ladder label anchor (hjust = 1)
-    name        = (5 + 2 + name_half_pt) * pt2x,  # name: clear of the ticks
+    name        = name_frac,
     name_ladder = (5 + ladder_pt + 2 +
                    name_half_pt) * pt2x           # name: also clears a ladder
   )
@@ -3038,6 +3103,16 @@ plot_locus <- function(
   aggregate_modspace <- isTRUE(show_mod_link) && is.finite(max_rank)
   x_col_agg <- if (aggregate_modspace) "x_mod" else "genomic_pos"
 
+  # RNA exon-junction breaks for the line-drawn tracks (gxh 26-10-5): the
+  # freq band's lines must not connect ACROSS an intron - two sites flanking
+  # a splice junction are not adjacent (the ghost diagonals). Runs are keyed
+  # by counting the junction edges each x position sits to the right of, so
+  # any gap shape works (a span threshold can't - CENPO's exons run 100 bp
+  # to 2 kb). NULL = no breaks (DNA, or no exon union).
+  exon_breaks <- if (!is.null(exons_ci) && length(exons_ci) > 1L) {
+    as.numeric(head(IRanges::end(exons_ci), -1))
+  } else NULL
+
   if (aggregate_modspace) {
     mod_x <- function(genomic_pos) {
       mod_frame_x(mod_map$mod_space_pos[match(genomic_pos, mod_map$genomic_pos)],
@@ -3124,6 +3199,13 @@ plot_locus <- function(
       freq_linewidth = freq_linewidth, freq_alpha = freq_alpha,
       freq_style = freq_style, freq_color_by = freq_color_by,
       sample_colors = colors, labels = labels,
+      # Band-level ladder window (freq_ylim zooms every track's shared 0-1
+      # axis together); the heatmap ramp mirrors the meth-heatmap params.
+      freq_ylim = freq_ylim,
+      freq_ht_color = freq_ht_color, freq_ht_range = freq_ht_range,
+      # Line breaks at the exon-union junction edges - never draw across an
+      # intron (the ghost diagonals).
+      line_breaks = exon_breaks,
       no_text = is.na(name_size$freq) || !isTRUE(gutter_labels),
       panel_label_size = name_size$freq,
       # RNA comparison figure (gxh req 26-10-4): one stacked track per
@@ -3506,8 +3588,20 @@ plot_locus <- function(
     ) +
     ggplot2::coord_cartesian(
       clip = "off",
-      xlim = x_axis_limits
+      xlim = if (!is.null(x_axis_limits)) x_axis_limits else c(r_start, r_end)
     ) +
+    # The gutter annotations (ticks, ladder numbers, track names) sit LEFT of
+    # x0. With expand = c(0, 0) their x would otherwise WIDEN the scale
+    # itself: the RNA track-name column pulled the data range 58% to the left
+    # and squeezed every band into the right 63% of the figure. Pinning the
+    # cartesian window to the region keeps the scale frozen; the ink paints
+    # into the left margin (clip = "off" lets it), which must therefore hold
+    # the widest label - widened below from track_lab_extra (gxh 26-10-5).
+    ggplot2::theme(plot.margin = ggplot2::margin(
+      18, right_margin_pt, 18,
+      if (track_lab_extra > 0)
+        max(left_margin_pt, ceiling(track_lab_extra + 12))
+      else left_margin_pt)) +
     ggplot2::theme(legend.position = "bottom")
 
   if (!multi_mod && n_samples > 0) {
@@ -3520,8 +3614,10 @@ plot_locus <- function(
     # so the scale above had no data - ggplot warned "No shared levels found
     # between `names(values)` of the manual scale and the data's colour
     # values" and the figure showed no sample legend at all (the RNA-mode gap
-    # in the 26-9-29 PDF). One zero-size point per sample, far below the
+    # in the 26-9-29 PDF). One invisible line per sample, far below the
     # frame, feeds the scale without touching any pixel of the figure.
+    # LINE keys (gxh 26-10-5): the RNA figure's samples read as backbone /
+    # curve COLOURS, and a dot key used to read as a marker (shape) key.
     # `.return_panels` panels re-assemble under a composer that carries the
     # scale on its own bands (the `is_last` copy at the bottom of this file).
     # Gated on the smooth panel being OFF: DNA figures feed the scale through
@@ -3530,18 +3626,20 @@ plot_locus <- function(
     if ((!isTRUE(.return_panels) || !isTRUE(gutter_labels)) &&
         !isTRUE(show_meth_smooth)) {
       key_df <- data.frame(
-        x = (eff_xlim[1] + eff_xlim[2]) / 2,
-        y = y_offsets[1] * 0.5,
-        sample = factor(labels, levels = names(colors) %||% labels))
-      p <- p + ggplot2::geom_point(
-        data = key_df, ggplot2::aes(x = x, y = y, color = sample),
-        size = 0, alpha = 0) +
-        # The key glyphs inherit the layer's size/alpha (both zero) - the
-        # legend would render as invisible colourless keys. Restore visible
-        # keys in the GUIDE only; the drawn points stay zero-size.
+        x = rep((eff_xlim[1] + eff_xlim[2]) / 2, each = 2),
+        y = rep(y_offsets[1] * 0.5, each = 2),
+        sample = factor(rep(labels, each = 2),
+                        levels = names(colors) %||% labels))
+      p <- p + ggplot2::geom_line(
+        data = key_df,
+        ggplot2::aes(x = x, y = y, color = sample, group = sample),
+        linewidth = 0, alpha = 0) +
+        # The key glyphs inherit the layer's linewidth/alpha (both zero) -
+        # the legend would render as invisible colourless keys. Restore
+        # visible keys in the GUIDE only; the drawn lines stay zero-size.
         ggplot2::guides(color = ggplot2::guide_legend(
           direction = "horizontal", title = NULL,
-          override.aes = list(size = 3, alpha = 1)))
+          override.aes = list(linewidth = 1.2, alpha = 1)))
     }
   }
 
@@ -3977,9 +4075,12 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
     x_col = "genomic_pos",
     mod_colors = MOD_COLORS,
     freq_linewidth = 0.4, freq_alpha = 0.85,
-    freq_style = c("line", "spike"),
+    freq_style = c("line", "spike", "heatmap"),
     freq_color_by = c("mod", "sample"),
     sample_colors = NULL, labels = NULL,
+    freq_ylim = NULL,
+    freq_ht_color = c("#FFF7EC", "#E8E8FF", "#1A1A6B"),
+    freq_ht_range = c(0, 1), line_breaks = NULL,
     gutter = NULL, split_tracks = FALSE, track_labels = NULL,
     no_text = FALSE,
     panel_label_size = 3.5) {
@@ -3993,13 +4094,29 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
       fill = h$color, alpha = highlight_alpha)
   }
 
-  # Faint gridlines at the 0 / 0.5 / 1 fraction levels behind the lines -
-  # the panel IS a fraction, and the fixed levels read better than a pretty
-  # ladder that 0-1 axes always collapse to the same three lines anyway.
+  # Faint gridlines at the ladder levels behind the lines - the panel IS a
+  # fraction; on the default 0-1 window that is the 0 / 0.5 / 1 ladder, on a
+  # zoomed freq_ylim window pretty() picks readable levels.
+  # Ladder window: freq_ylim wins; NULL keeps the caller's window (fixed 0-1
+  # without freq_ylim). Levels: on a 0-1 window the 0 / 0.5 / 1 ladder - on
+  # other windows pretty() picks readable levels.
   fx1 <- frame_xlim[1] %||% r_start
   fx2 <- frame_xlim[2] %||% r_end
-  for (lv in c(0, 0.5, 1)) {
-    ly <- yb + lv * freq_h
+  ladder_lo <- if (!is.null(freq_ylim) && is.finite(freq_ylim[1]))
+    freq_ylim[1] else 0
+  ladder_hi <- if (!is.null(freq_ylim) && length(freq_ylim) >= 2L &&
+                   is.finite(freq_ylim[2])) freq_ylim[2] else 1
+  if (identical(c(ladder_lo, ladder_hi), c(0, 1))) {
+    ladder_vals <- c(0, 0.5, 1)
+    ladder_labs <- c("0", "0.5", "1")
+  } else {
+    ladder_vals <- pretty(c(ladder_lo, ladder_hi), n = 5)
+    ladder_vals <- ladder_vals[ladder_vals >= ladder_lo - 1e-9 &
+                               ladder_vals <= ladder_hi + 1e-9]
+    ladder_labs <- format(signif(ladder_vals, 3), trim = TRUE)
+  }
+  for (lv in ladder_vals) {
+    ly <- yb + (lv - ladder_lo) / (ladder_hi - ladder_lo) * freq_h
     L[[length(L) + 1]] <- ggplot2::annotate("segment",
       x = fx1, xend = fx2, y = ly, yend = ly,
       color = "#EEEEEE", linewidth = 0.15)
@@ -4018,11 +4135,23 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
   # (sample, mod) pair inside the band - each series gets its own lane and
   # its own frame, all sharing ONE 0-1 scale, so differences read against a
   # common axis (no per-track ylim; the caller owns the single scale).
-  # Key order is the freq_rows row order (sample-major, mod within sample).
+  # Track order follows `labels` when the samples are a subset of it (the
+  # reads panel's order, sample 1 packed at the BOTTOM) - the alphabetical
+  # unique() order once read top-down as sample-3, sample-1, sample-2 and
+  # scrambled the colour story next to the reads band. Unknown samples keep
+  # first-seen order after the known ones.
   split_tracks <- isTRUE(split_tracks) && !is.null(freq_rows$sample) &&
     !is.null(freq_rows$mod_name)
   if (split_tracks) {
-    keys <- unique(paste(freq_rows$sample, freq_rows$mod_name, sep = "\r"))
+    tr_samp <- unique(as.character(freq_rows$sample))
+    if (!is.null(labels)) {
+      known <- labels[labels %in% tr_samp]
+      tr_samp <- c(known, tr_samp[!tr_samp %in% known])
+    }
+    keys <- as.vector(t(outer(tr_samp, unique(freq_rows$mod_name),
+                             paste, sep = "\r")))
+    keys <- keys[keys %in% paste(freq_rows$sample, freq_rows$mod_name,
+                                 sep = "\r")]
     kd_list <- split(freq_rows, factor(
       paste(freq_rows$sample, freq_rows$mod_name, sep = "\r"), levels = keys))
     # Unequal stack: total band split evenly, then given back only where a
@@ -4030,6 +4159,29 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
     # absent from a sample) leave no hole.
     n_tr <- length(kd_list)
     tr_h <- freq_h / n_tr
+    if (freq_style == "heatmap") {
+      # Colour ramp: layer_smoothed_heatmap's (range 0-1 like the ladder
+      # says), spread evenly across freq_ht_range unless the breaks match.
+      ramp <- freq_ht_color
+      if (length(ramp) != length(freq_ht_range))
+        ramp <- grDevices::colorRampPalette(ramp)(256)
+      freq_cols <- ramp
+      # Tile width: half the typical site spacing (nearest-neighbour gap in
+      # the x column), floored at 1 bp so single-site tracks stay visible.
+      sp_mode <- unique(freq_rows[[x_col]])
+      tile_w <- if (length(sp_mode) > 1L) {
+        max(1, 0.5 * median(diff(sort(sp_mode))))
+      } else max(1, 0.004 * (fx2 - fx1))
+      L[[length(L) + 1]] <- ggplot2::scale_fill_gradientn(
+        colours = freq_cols,
+        na.value = "#E8E8E8",
+        limits = freq_ht_range,
+        breaks = ladder_vals, labels = ladder_labs,
+        name = NULL,
+        guide = ggplot2::guide_colorbar(
+          barwidth = ggplot2::unit(2.2, "in"),
+          barheight = ggplot2::unit(0.28, "in")))
+    }
     tr_slot <- vapply(seq_len(n_tr), function(i) {
       length(kd_list[[i]]$yplot) > 0L
     }, logical(1))
@@ -4039,9 +4191,9 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
       kd <- kd_list[[i]]
       tb <- yb + tr_cum[i] * tr_h
       # The caller's yplot spans the FULL band (its own ylim window, clamped
-      # to the band edges) - normalise onto the band's 0-1 axis first, then
-      # place inside this track's sub-window (a raw offset would overflow the
-      # slot whenever the caller's window is taller than tr_h).
+      # to the band edges) - normalise onto the band's ladder axis first,
+      # then place inside this track's sub-window (a raw offset would
+      # overflow the slot whenever the caller's window is taller than tr_h).
       rel <- pmin(1, pmax(0, (kd$yplot - yb) / freq_h))
       kd$yplot <- tb + rel * tr_h
       kd_tb <- tb + tr_h
@@ -4050,8 +4202,10 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
           xmin = h$start, xmax = h$end, ymin = tb, ymax = kd_tb,
           fill = h$color, alpha = highlight_alpha)
       }
-      for (lv in c(0, 1)) {
-        ly <- tb + lv * tr_h
+      # Ladder per track on the caller's axis (0 / 0.5 / 1 for the default
+      # window - pretty() levels for a zoomed freq_ylim).
+      for (lv in ladder_vals) {
+        ly <- tb + (lv - ladder_lo) / (ladder_hi - ladder_lo) * tr_h
         L[[length(L) + 1]] <- ggplot2::annotate("segment",
           x = fx1, xend = fx2, y = ly, yend = ly,
           color = "#EEEEEE", linewidth = 0.15)
@@ -4066,7 +4220,26 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
           if (!is.na(si) && !is.null(sample_colors) && si <= length(sample_colors))
             unname(sample_colors[si]) else "#999999"
         })
-      if (freq_style == "spike") {
+      if (freq_style == "heatmap") {
+        # Tile width: the track's median site gap, capped at 2% of the span
+        # (an isolated site shouldn't smear a quarter of the window) and
+        # floored at 1 bp. The min-gap convention collapsed to hairlines on
+        # dense m6A tracks (1 bp minimum spacing at 20x).
+        sp_kd <- sort(unique(kd[[x_col]]))
+        kd_w <- if (length(sp_kd) > 1L) median(diff(sp_kd), na.rm = TRUE) else tile_w
+        kd_w <- max(tile_w, min(0.02 * (fx2 - fx1), kd_w))
+        # Per-sample strip of translucent tiles: one tile per called site,
+        # height = the whole sub-track, colour = the methylation fraction on
+        # a shared 0-1 gradient (layer_smoothed_heatmap's ramp, range 0-1
+        # like the ladder says). Sites absent from a sample stay background
+        # (no tile) - the genome browser's missing-data convention for RNA heat strips.
+        L[[length(L) + 1]] <- ggplot2::geom_tile(
+          data = kd,
+          ggplot2::aes(x = .data[[x_col]], y = tb + tr_h / 2,
+                       width = kd_w, height = tr_h * 0.98,
+                       fill = .data$meth_frac),
+          color = NA, alpha = freq_alpha, na.rm = TRUE)
+      } else if (freq_style == "spike") {
         L[[length(L) + 1]] <- ggplot2::geom_segment(
           data = kd,
           ggplot2::aes(x = .data[[x_col]], xend = .data[[x_col]],
@@ -4079,15 +4252,39 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
           shape = 16, size = freq_linewidth * 0.9,
           color = col, alpha = pmin(1, freq_alpha + 0.1), na.rm = TRUE)
       } else {
+        # Intron-gap kill (see the legacy branch): no line across an N. The
+        # run ids ride as a COLUMN - a bare vector named in aes() is captured
+        # lazily and shared across the loop's layers (the last kd's length
+        # wins, and ggplot dies on the group length mismatch).
+        kd$run <- findInterval(kd[[x_col]], line_breaks)
         L[[length(L) + 1]] <- ggplot2::geom_line(
           data = kd,
-          ggplot2::aes(x = .data[[x_col]], y = .data$yplot),
+          ggplot2::aes(x = .data[[x_col]], y = .data$yplot,
+                       group = .data$run),
           color = col, linewidth = freq_linewidth, alpha = freq_alpha,
           na.rm = TRUE)
       }
       L[[length(L) + 1]] <- ggplot2::annotate("rect",
         xmin = fx1, xmax = fx2, ymin = tb, ymax = kd_tb,
         fill = NA, color = "#444444", linewidth = 0.3)
+      # Ladder ticks + numbers per track in the gutter - this band's tracks
+      # are short (a whole band split four ways), so one shared ladder at the
+      # band edge reads as belonging to nobody. gxh 26-9-30 (phasediff band).
+      # Yields to a composer's shared label column.
+      if (!no_text && is.null(track_labels)) {
+        for (ti in seq_along(ladder_vals)) {
+          ly <- tb + (ladder_vals[ti] - ladder_lo) /
+            (ladder_hi - ladder_lo) * tr_h
+          L[[length(L) + 1]] <- ggplot2::annotate("segment",
+            x = locus_gutter_x(gutter[["tick"]], frame_xlim, r_start, r_end),
+                xend = locus_gutter_x(0, frame_xlim, r_start, r_end),
+            y = ly, yend = ly, color = "#666666", linewidth = 0.25)
+          L[[length(L) + 1]] <- ggplot2::annotate("text",
+            x = locus_gutter_x(gutter[["text"]], frame_xlim, r_start, r_end),
+            y = ly, label = ladder_labs[ti], hjust = 1, size = 2.2,
+            color = "#333333")
+        }
+      }
       # Bold label per track, right-aligned in the name column (the same
       # bold convention the bed/link tracks use).
       if (!no_text && !is.null(track_labels) && length(track_labels) > 0) {
@@ -4118,11 +4315,39 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
         if (!is.na(si) && !is.null(sample_colors) && si <= length(sample_colors))
           unname(sample_colors[si]) else "#999999"
       })
-    if (freq_style == "spike") {
+    if (freq_style == "heatmap") {
+      # Legacy single-lane heatmap strip: same ramp as the split layout.
+      sp_mode <- sort(unique(kd[[x_col]]))
+      tile_w <- if (length(sp_mode) > 1L)
+        max(1, min(0.02 * (fx2 - fx1),
+                   median(diff(sp_mode), na.rm = TRUE))) else
+        max(1, 0.004 * (fx2 - fx1))
+      ramp <- freq_ht_color
+      if (length(ramp) != length(freq_ht_range))
+        ramp <- grDevices::colorRampPalette(ramp)(256)
+      L[[length(L) + 1]] <- ggplot2::geom_tile(
+        data = kd,
+        ggplot2::aes(x = .data[[x_col]], y = (yb + yt) / 2,
+                     width = tile_w, height = freq_h * 0.98,
+                     fill = .data$meth_frac),
+        color = NA, alpha = freq_alpha, na.rm = TRUE)
+      L[[length(L) + 1]] <- ggplot2::scale_fill_gradientn(
+        colours = ramp,
+        na.value = "#E8E8E8",
+        limits = freq_ht_range,
+        breaks = ladder_vals, labels = ladder_labs,
+        name = NULL,
+        guide = ggplot2::guide_colorbar(
+          barwidth = ggplot2::unit(2.2, "in"),
+          barheight = ggplot2::unit(0.28, "in")))
+    } else if (freq_style == "spike") {
+      # Stems anchored at the window's floor (freq_ylim may raise it above
+      # the band's yb; the plain 0-1 window keeps the yb baseline).
+      y_floor <- yb + (ladder_lo - ladder_lo) / (ladder_hi - ladder_lo) * freq_h
       L[[length(L) + 1]] <- ggplot2::geom_segment(
         data = kd,
         ggplot2::aes(x = .data[[x_col]], xend = .data[[x_col]],
-                     y = yb, yend = .data$yplot),
+                     y = y_floor, yend = .data$yplot),
         color = col, linewidth = freq_linewidth, alpha = freq_alpha,
         lineend = "butt", na.rm = TRUE)
       # A cap dot marks the measured value; stems alone read as bars at
@@ -4133,9 +4358,16 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
         shape = 16, size = freq_linewidth * 0.9,
         color = col, alpha = pmin(1, freq_alpha + 0.1), na.rm = TRUE)
     } else {
+      # Splice-mode connector kill: two sites flanking a splice junction are
+      # not adjacent - the measured curve connects INSIDE each exon run,
+      # never across an intron (the RNA figure's ghost diagonals). Runs key
+      # off the caller's junction-edge breaks; a column, not a bare vector
+      # (see the split branch above).
+      kd$run <- findInterval(kd[[x_col]], line_breaks)
       L[[length(L) + 1]] <- ggplot2::geom_line(
         data = kd,
-        ggplot2::aes(x = .data[[x_col]], y = .data$yplot),
+        ggplot2::aes(x = .data[[x_col]], y = .data$yplot,
+                     group = .data$run),
         color = col, linewidth = freq_linewidth, alpha = freq_alpha,
         na.rm = TRUE)
     }
@@ -4161,11 +4393,20 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
     # Label one slot per SAMPLE: the mod dimension is already the colour, and
     # the reads/smooth bands label samples the same way (last on top).
     fr_samples <- unique(as.character(freq_rows$sample))
+    if (!is.null(labels)) {
+      known <- labels[labels %in% fr_samples]
+      fr_samples <- c(known, fr_samples[!fr_samples %in% known])
+    }
     lab_h <- strwidth("M", units = "inches", cex = 7.5 / ggplot2::.pt)
     y <- vapply(fr_samples, function(fs) {
       mean(range(freq_rows$yplot[freq_rows$sample == fs]))
     }, numeric(1))
+    # Sample 1 at the TOP here (reads pack it at the bottom); spread the
+    # labels with the known-sample pairing kept (spread_track_labels may
+    # permute equal-value labels).
+    keep <- order(order(y, decreasing = TRUE))
     y <- rev(spread_track_labels(rev(y), range(freq_rows$yplot), lab_h))
+    y[keep] <- y
     for (i in seq_along(fr_samples)) {
       idx <- match(fr_samples[i], track_labels)
       nm <- track_labels[if (is.na(idx)) 1 else idx]
@@ -4952,7 +5193,12 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
       cs <- cov_samples[i]
       sd <- cov_data[cov_data$sample == cs, , drop = FALSE]
       tb <- yb + tr_cum[i] * tr_h
-      sd$yplot <- tb + ((sd$count - cov_min) / cov_range) * tr_h
+      # Clamped to the lane like the bigwig panels: a count above the window
+      # (coverage_ylim cap, or another sample's bigger peak under the shared
+      # scale) must flat-top at the lane edge instead of flooding the track
+      # above - an unclamped ribbon painted over its neighbour (gxh 26-10-5).
+      sd$yplot <- pmin(tb + tr_h, pmax(tb,
+        tb + ((sd$count - cov_min) / cov_range) * tr_h))
       for (h in hilites) {
         L[[length(L) + 1]] <- ggplot2::annotate("rect",
           xmin = h$start, xmax = h$end, ymin = tb, ymax = tb + tr_h,
@@ -5505,6 +5751,12 @@ panel_reads <- function(all_data, sample_order, labels, colors,
     sd <- all_data[[s]]
     rd <- sd$reads
     if (nrow(rd) == 0) next
+    # True alignment start BEFORE clamping: the splice walker anchors the
+    # CIGAR walk here. Clamping first (the old order) re-walked reads whose
+    # true start is left of the window from the clamped start, throwing every
+    # fragment far past r_end and dragging the whole figure's shared x scale
+    # with it (the broken RNA figure in gxh's 26-10-5 review).
+    rd$aln_start <- rd$start
     rd$start <- pmax(rd$start, r_start)
     rd$end   <- pmin(rd$end, r_end)
     # Clip reads to display limits when user zooms (otherwise reads overflow
@@ -5567,19 +5819,25 @@ panel_reads <- function(all_data, sample_order, labels, colors,
   # wrong wherever N CIGAR ops exist. Exon rows carry the read's own y so
   # marks (yplot matched per read id) land on them; intron connectors get a
   # y a fraction of a row below so they hug the block bottoms.
+  # The walk anchors on the TRUE alignment start (aln_start, kept above the
+  # clamp loop): reads partially clipped out of the window must advance the
+  # CIGAR from their real POS, or every fragment lands a whole offscreen
+  # span to the right of the window (the broken RNA figure - the x scale
+  # ballooned and the panels squeezed into the left corner). Fragments are
+  # clamped to the window afterwards, like every other panel's data.
   splice_splits <- NULL
   if (isTRUE(read_splice) && length(all_reads) > 0) {
     exon_rows <- list(); intron_rows <- list()
     for (i in seq_along(all_reads)) {
       rd <- all_reads[[i]]
-      if (nrow(rd) == 0 || !"cigar" %in% names(rd)) next
+      if (nrow(rd) == 0 || !"cigar" %in% names(rd) || !"aln_start" %in% names(rd)) next
       has_N <- grepl("N", rd$cigar, fixed = TRUE)
       if (!any(has_N)) next
       sp <- rd[has_N, , drop = FALSE]
       ex_l <- vector("list", nrow(sp)); in_l <- vector("list", nrow(sp))
       for (j in seq_len(nrow(sp))) {
         ops <- parse_cigar_ops(sp$cigar[j])
-        pos <- sp$start[j]
+        pos <- sp$aln_start[j]   # real POS, not the window-clamped start
         blocks <- NULL; introns <- NULL
         for (r in seq_len(nrow(ops))) {
           olen <- ops$len[r]
@@ -5606,12 +5864,33 @@ panel_reads <- function(all_data, sample_order, labels, colors,
         ex_l[[j]] <- blocks; in_l[[j]] <- introns
       }
       ex <- do.call(rbind, ex_l); inr <- do.call(rbind, in_l)
+      # Window clip AFTER the walk (fragments from partially-clipped reads
+      # begin left of r_start): clamp coords, drop fully-offscreen fragments.
+      if (!is.null(xlim)) {
+        clip_lo <- xlim[1]; clip_hi <- xlim[2]
+      } else {
+        clip_lo <- r_start; clip_hi <- r_end
+      }
       if (!is.null(ex)) {
+        ex <- ex[ex$end >= clip_lo & ex$start <= clip_hi, , drop = FALSE]
+        if (nrow(ex) > 0) {
+          ex$start <- pmax(ex$start, clip_lo)
+          ex$end   <- pmin(ex$end, clip_hi)
+        }
+      }
+      if (!is.null(inr)) {
+        inr <- inr[inr$end >= clip_lo & inr$start <= clip_hi, , drop = FALSE]
+        if (nrow(inr) > 0) {
+          inr$start <- pmax(inr$start, clip_lo)
+          inr$end   <- pmin(inr$end, clip_hi)
+        }
+      }
+      if (!is.null(ex) && nrow(ex) > 0) {
         ex$yplot <- sp$yplot[match(ex$id, sp$id)]
         ex$sample <- sp$sample[match(ex$id, sp$id)]
         exon_rows[[length(exon_rows) + 1L]] <- ex
       }
-      if (!is.null(inr)) {
+      if (!is.null(inr) && nrow(inr) > 0) {
         inr$yplot <- sp$yplot[match(inr$id, sp$id)] - 0.12
         inr$sample <- sp$sample[match(inr$id, sp$id)]
         intron_rows[[length(intron_rows) + 1L]] <- inr
@@ -5687,6 +5966,30 @@ panel_reads <- function(all_data, sample_order, labels, colors,
   #   Read backbones carry sample identity via colour (already done above).
   if (length(all_marks) > 0) {
     combined_marks <- do.call(rbind, all_marks)
+    # Spliced mode: call sites inside a split read's INTRON belong to no
+    # exon block - drawing them on the empty row gap (or wherever) reads as
+    # floating dots in blank canvas. A mark keeps its row only when its
+    # genomic position lies inside one of its read's exon fragments; the
+    # matched block's y is the same yplot the fragment carries, so this is a
+    # position-in-interval lookup per (id, pos).
+    if (!is.null(splice_splits) && !is.null(splice_splits$exons) &&
+        nrow(combined_marks) > 0) {
+      exs <- splice_splits$exons[, c("id", "start", "end", "yplot")]
+      hits <- IRanges::findOverlaps(
+        IRanges::IRanges(combined_marks$pos, combined_marks$pos),
+        IRanges::IRanges(exs$start, exs$end))
+      qh <- S4Vectors::queryHits(hits)
+      sh <- S4Vectors::subjectHits(hits)
+      ok <- exs$id[sh] == combined_marks$id[qh]   # the mark's OWN read block
+      qh <- qh[ok]; sh <- sh[ok]
+      # Blocks are disjoint per read, so a surviving mark hits exactly one
+      # block; its yplot moves onto that block's row (identical to its own,
+      # but this also repairs any drift) and intron calls drop entirely.
+      keep <- unique(qh)
+      combined_marks$yplot[keep] <- exs$yplot[sh][match(keep, qh)]
+      combined_marks <- combined_marks[
+        seq_len(nrow(combined_marks)) %in% keep, , drop = FALSE]
+    }
     # Clip mark positions to panel bounds so dots don't exceed frame
     xlim1 <- if (!is.null(xlim)) xlim[1] else r_start
     xlim2 <- if (!is.null(xlim)) xlim[2] else r_end

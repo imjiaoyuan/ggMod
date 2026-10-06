@@ -84,6 +84,9 @@ plot_locus(
   freq_alpha = 0.85,
   freq_style = NULL,
   freq_color_by = NULL,
+  freq_ylim = NULL,
+  freq_ht_color = NULL,
+  freq_ht_range = c(0, 1),
   show_coverage = FALSE,
   coverage_bams = NULL,
   coverage_smooth = 3,
@@ -474,13 +477,27 @@ keeps every site.}
 
 \item{freq_alpha}{Frequency line transparency (default 0.85).}
 
-\item{freq_style}{Spike/line shape of the frequency panel. RNA-mode default
-(`"spike"`) - sparse RNA sites draw as vertical stems; the DNA default
-is `"line"`.}
+\item{freq_style}{Spike/line/heatmap shape of the frequency panel.
+RNA-mode default (`"spike"`) - sparse RNA sites draw as vertical stems;
+the DNA default is `"line"`; `"heatmap"` draws a per-track heat strip.}
 
 \item{freq_color_by}{Colour key of the frequency panel. RNA-mode default
 (`"sample"` for single-mod input) - one mod would paint every sample the
 same registry colour; the DNA default is `"mod"`.}
+
+\item{freq_ylim}{Frequency band y-axis window `c(min, max)`, applied to
+every track of the RNA comparison stack (a band-level knob - there is
+no per-track ylim). `NULL` follows the smooth band's `meth_ylim` window
+(0-1 by default). Also relabels the band ladder (pretty() levels inside
+the window) and the heatmap colourbar breaks.}
+
+\item{freq_ht_color}{Two or more colours for the `freq_style = "heatmap"`
+fill gradient (default the smoothed-heatmap ramp). Ignored by the line
+and spike styles.}
+
+\item{freq_ht_range}{Authoritative fill limits for the heatmap colourbar
+`c(min, max)` (default `c(0, 1)`), like `meth_ht_range`; values outside
+are squished.}
 
 \item{show_coverage}{Draw the coverage panel (default FALSE - opt in, like
  `-c`). With BAM input, coverage defaults to one line per
