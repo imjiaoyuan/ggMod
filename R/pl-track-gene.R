@@ -25,7 +25,7 @@
 #'   height (default 0.3, the genome browser-like thin exons). UTR rectangles render at
 #'   \code{utr_height_ratio} × this height.
 #' @param utr_height_ratio UTR height relative to CDS height (default 0.5,
-#'   i.e. UTR is half the CDS height — clearly visible, matching ).
+#'   i.e. UTR is half the CDS height — clearly visible).
 #' @param intron_color Backbone line colour (\code{NULL} = inherit exon fill).
 #' @param intron_width Backbone line width.
 #' @param intron_linetype Backbone line type (\code{"solid"},
@@ -133,7 +133,7 @@ layer_gene_model <- function(gene_data, y_position = 1, gene_height = 0.5,
   # rect (~utr_height_ratio of CDS). Rectangles are sized relative to each
   # row's height (passed in as row_h); exon_height sets the CDS height as a
   # fraction of the row. The intron backbone + strand arrows remain line
-  # segments. exon_width (legacy line width from the old  line
+  # segments. exon_width (legacy line width from the old line
   # style) is ignored.
   bb_lw  <- intron_width
   # View width (genomic) — used to size chevrons relative to the panel scale.
@@ -171,7 +171,7 @@ layer_gene_model <- function(gene_data, y_position = 1, gene_height = 0.5,
     cds_half <- row_h * exon_height / 2   # CDS rect = exon_height * row_h tall
     utr_half <- cds_half * utr_height_ratio
     # Unified colour: intron backbone + strand arrows inherit the exon fill
-    # unless explicitly set (the genome browser /  style — one colour per gene).
+    # unless explicitly set (the genome browser style — one colour per gene).
     bb_col  <- intron_color %||% fill_color
     arr_col <- arrow_color  %||% fill_color
     has_cds <- !is.null(cd) && nrow(cd) > 0
@@ -228,9 +228,10 @@ layer_gene_model <- function(gene_data, y_position = 1, gene_height = 0.5,
     # alone. Chevrons are drawn in DATA units with vertical extent scaled to
     # the CDS block height, so they stay proportionate at any panel size.
     {
-      # Fixed chevron density: 10 per gene span ( mid_place =
-      # seq(0, 1, 0.1)). Guard the degenerate case — a gene shorter than one
-      # step makes seq() error on the 'by' sign — with a single mid-gene mark.
+      # Fixed chevron density: 10 per gene span (evenly spaced from
+      # 0 to 1 in steps of 0.1). Guard the degenerate case — a gene shorter
+      # than one step makes seq() error on the 'by' sign — with a single
+      # mid-gene mark.
       step <- gwidth * 0.1
       if (step < 1) step <- 1
       xs <- if (gwidth > step)

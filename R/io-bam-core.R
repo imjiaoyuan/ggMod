@@ -537,10 +537,10 @@ calculate_bam_coverage <- function(bam_path, chrom, start, end,
   }
   ends <- starts + widths - 1L
 
-  # Depth AT GIVEN POSITIONS -  reads its coverage with a pileup
-  # over the sites the methylation curve is drawn on (`bam_pileupcover`), so
-  # the two tracks share their features. depth(p) = #spans covering p, from one
-  # binary search per position over the sorted span edges.
+  # Depth AT GIVEN POSITIONS - the coverage is a pileup over the sites the
+  # methylation curve is drawn on, so the two tracks share their features.
+  # depth(p) = #spans covering p, from one binary search per position over
+  # the sorted span edges.
   if (!is.null(positions)) {
     pos <- as.numeric(positions)
     if (length(pos) == 0) return(NULL)

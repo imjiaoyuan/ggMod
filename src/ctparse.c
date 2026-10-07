@@ -36,8 +36,7 @@ static char md_ref_base(const char* md, int* md_i, long* matches_left,
 
 // Inline CIGAR (+MD) to reference mapping for a single read: for every read
 // position, its reference position and the reference base sitting there (upper
-// case), i.e. the equivalent of pysam's get_aligned_pairs(with_seq=True) that
-// its bs_parse_mm() relies on. Positions not aligned to the
+// case). Positions not aligned to the
 // reference (insertions, clips) get NA_INTEGER / 0.
 //
 // Bisulfite conversion appears as an MD mismatch (the read carries T where the
@@ -51,7 +50,7 @@ static void cigar_md_to_ref(const char* cigar, const char* md, const char* seq,
   if (cigar == NULL || strcmp(cigar, "*") == 0) return;
 
   // Without a usable MD tag no reference base can be established, so the read
-  // yields no calls ( skips these reads too).
+  // yields no calls.
   int has_md = (md != NULL && md[0] != '\0' && strcmp(md, "*") != 0 &&
                 strcmp(md, "NA") != 0);
   int md_i = 0;

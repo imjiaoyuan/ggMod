@@ -167,9 +167,9 @@ plot_composite <- function(
 
       mod_map <- build_mod_space_map(all_locs)
       meth_df$orig_loc <- meth_df$loc_rel
-      # Windows are counted in called sites (the unit sw_size is in), matching
-      # its rank-based slide_window(); the window centres are then
-      # mapped back to coordinates by mod_space_lookup() below.
+      # Windows are counted in called sites (the unit sw_size is in); the
+      # window centres are then mapped back to coordinates by
+      # mod_space_lookup() below.
       meth_df$mod_space <- mod_map$mod_space_pos[
         match(meth_df$loc_rel, mod_map$genomic_pos)
       ]

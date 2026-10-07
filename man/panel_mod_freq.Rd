@@ -2,7 +2,7 @@
 % Please edit documentation in R/pl-locus.R
 \name{panel_mod_freq}
 \alias{panel_mod_freq}
-\title{Per-modification frequency panel (-style methy peaks)}
+\title{Per-modification frequency panel (per-mod frequency peaks)}
 \usage{
 panel_mod_freq(
   freq_rows,

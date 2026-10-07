@@ -41,8 +41,8 @@ A list of ggplot2 layers.
 \description{
 Draws diagonal gray connector lines between the reads panel (genomic
 coordinates, top) and the smoothed-frequency panel (mod-space
-compressed coordinates, bottom).  This replicates its
-ConnectionPatch behaviour: the top edge of the link panel aligns
+compressed coordinates, bottom). The
+top edge of the link panel aligns
 with genomic positions while the bottom edge follows the compressed
 mod-space rank positions, creating the characteristic diagonal
 "fan" pattern.

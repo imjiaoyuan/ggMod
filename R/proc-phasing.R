@@ -70,7 +70,7 @@ scan_phased_bam <- function(bam_path, chrom, start, end,
 #' @param show_unphased If TRUE, include HP=0 reads as "unphased" group.
 #' @param phase_labels Custom HP labels, in either accepted form: a named
 #'   vector (\code{c(HP1 = "Maternal", HP2 = "Paternal")}) or
-#'   -style "hp:name" strings
+#'   \code{"hp:name"} strings
 #'   (\code{c("1:Father", "2:Mother")} — also accepted as one
 #'   comma-separated string).
 #' @param ps_by_read Named list of PS maps from \code{scan_phased_bam()}
@@ -177,7 +177,7 @@ build_haplotype_groups <- function(hp_by_read, labels, colors, bam_paths,
 #' \itemize{
 #'   \item named vector: \code{c(HP1 = "Maternal", HP2 = "Paternal")}
 #'   (also the older \code{"HP1=Maternal"} string spelling);
-#'   \item -style \code{"hp:name"} strings:
+#'   \item \code{"hp:name"} strings:
 #'     \code{c("1:Father", "2:Mother")} - one entry per haplotype, or a
 #'     single comma-separated string \code{"1:Father,2:Mother"}.
 #' }
@@ -189,7 +189,7 @@ build_haplotype_groups <- function(hp_by_read, labels, colors, bam_paths,
 #' @keywords internal
 parse_phase_labels <- function(phase_labels) {
   if (is.null(phase_labels) || length(phase_labels) == 0) return(list())
-  # A single comma-separated  string ("1:Father,2:Mother")
+  # A single comma-separated string ("1:Father,2:Mother")
   # splits into entries; named-vector and "HP1=X" forms contain no comma.
   if (length(phase_labels) == 1 && grepl(",", phase_labels, fixed = TRUE) &&
       is.null(names(phase_labels))) {

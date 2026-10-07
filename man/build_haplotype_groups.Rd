@@ -27,7 +27,7 @@ build_haplotype_groups(
 
 \item{phase_labels}{Custom HP labels, in either accepted form: a named
 vector (\code{c(HP1 = "Maternal", HP2 = "Paternal")}) or
--style "hp:name" strings
+\code{"hp:name"} strings
 (\code{c("1:Father", "2:Mother")} — also accepted as one
 comma-separated string).}
 

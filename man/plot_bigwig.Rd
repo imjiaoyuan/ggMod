@@ -301,7 +301,7 @@ coding blocks, gene colour on introns).}
 height (default 0.1, small the genome browser-like marks).}
 
 \item{utr_height_ratio}{UTR height relative to CDS height (default 0.5,
-the the genome browser/ value - UTR is half the CDS height).}
+UTR is half the CDS height).}
 
 \item{gene_palette}{Named-gene fill palette (\code{"browser"} default) used
 only when \code{exon_color} is \code{NULL}: one colour per gene, in
@@ -488,7 +488,7 @@ A ggplot2 object assembled by \code{patchwork}, with attributes
 Reads one or more bigWig files and renders a stacked track view with
 optional gene annotation track. Each bigwig file becomes a horizontal
 signal track with its own y-scale. Uses ggplot2 facet_wrap for clean
-per-track layout (inspired by  trackVis).
+per-track layout.
 }
 \details{
 Save with \code{\link{save_plot}} - \code{width}/\code{height} are

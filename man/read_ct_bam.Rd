@@ -50,8 +50,8 @@ A data.frame with columns: read_id, chr, pos, strand (the called
 Reads a BAM file generated from bisulfite-converted sequencing (WGBS,
 EM-seq, etc.) and infers 5mC methylation status from C-to-T conversion
 patterns. No MM/ML tags are required — the cytosines are located at
-**reference** CpG dinucleotides (MD tag against the CIGAR, as 
-does) and each molecule is scored on the cytosine it actually carries:
+**reference** CpG dinucleotides (MD tag against the CIGAR) and each
+molecule is scored on the cytosine it actually carries:
 top-strand molecules at the reference `C` (`C` = methylated, `T` =
 converted), bottom-strand molecules at the complementary cytosine paired
 with the reference `G` (`G` = methylated, `A` = converted). The molecule

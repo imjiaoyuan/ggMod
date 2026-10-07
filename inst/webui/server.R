@@ -241,7 +241,7 @@ build_inspector <- function(mode, s) {
           inp_label("BAM path(s) that are bisulfite/EM-seq, not MM/ML"),
           shiny::textInput("ct_files", NULL, value = s$ct_files %||% "",
             width = "100%", placeholder = "must also appear above"),
-          pane_hint(paste("Calls are read from the reference base (MD tag) instead of MM/ML tags, the way its --ctbam works: the files stay in the BAM list above and keep their order, label and colour — list which of them need the reference-based mapping here."))
+          pane_hint(paste("Calls are read from the reference base (MD tag) instead of MM/ML tags: the files stay in the BAM list above and keep their order, label and colour — list which of them need the reference-based mapping here."))
         ),
         pane_hint("Left-panel checkboxes include/exclude tracks; Go re-renders.")
       ),

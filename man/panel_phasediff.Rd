@@ -3,8 +3,8 @@
 \name{panel_phasediff}
 \alias{panel_phasediff}
 \title{Panel: phasediff - HP1 vs HP2 methylation difference curve
-One curve per HP-paired virtual-sample group (its
---phasediff band): the pointwise difference of the two haplotypes'
+One curve per HP-paired virtual-sample group: the pointwise
+difference of the two haplotypes'
 smoothed methylation curves, drawn with the pair's sample colour
 (overridden by \code{phase_colors} when given). Drawn below the smooth
 panel; the y window is the fraction range the caller maps the curve
@@ -53,8 +53,8 @@ window only - the printed ticks and labels start at 0.}
 }
 \description{
 Panel: phasediff - HP1 vs HP2 methylation difference curve
-One curve per HP-paired virtual-sample group (its
---phasediff band): the pointwise difference of the two haplotypes'
+One curve per HP-paired virtual-sample group: the pointwise
+difference of the two haplotypes'
 smoothed methylation curves, drawn with the pair's sample colour
 (overridden by \code{phase_colors} when given). Drawn below the smooth
 panel; the y window is the fraction range the caller maps the curve

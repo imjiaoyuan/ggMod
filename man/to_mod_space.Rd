@@ -2,7 +2,8 @@
 % Please edit documentation in R/xfm-modspace.R
 \name{to_mod_space}
 \alias{to_mod_space}
-\title{Mod-space coordinate system}
+\title{Mod-space coordinate system
+Convert genomic positions to mod-space indices}
 \usage{
 to_mod_space(positions)
 }
@@ -14,8 +15,5 @@ Integer vector of mod-space indices, same length as positions
 }
 \description{
 Mod-space coordinate system
-}
-\references{
- et al. (2022) , Bioinformatics 38(11):3109-3112
 Convert genomic positions to mod-space indices
 }

@@ -2,7 +2,7 @@
 #' Per-read nanopore methylation visualization (locus plot)
 #'
 #' Renders per-read methylation data from nanopore BAM files as a multi-panel
-#' locus plot, replicating its locus command. Supports
+#' locus plot. Supports
 #' multi-sample comparison, gene annotation, mod-space coordinate
 #' transformation, sliding window smoothing, and motif filtering.
 #'
@@ -22,8 +22,8 @@
 #'   sample; reads/mod-link/raw-prob panels are disabled, smooth + coverage +
 #'   gene panels render. Mutually exclusive with `bam_files`/`ctbam_files`/
 #'   `modcalls_dir`. See also [read_bedmethyl()].
-#'   Binned values are coverage-weighted (`sum(N_mod) / sum(N_valid)` per bin,
-#'   the convention), so a file whose per-position percentages are
+#'   Binned values are coverage-weighted (`sum(N_mod) / sum(N_valid)` per bin),
+#'   so a file whose per-position percentages are
 #'   mostly `0.00` plots near zero however many positions it holds - check
 #'   `awk '$1=="chr1" \{s+=$11; n++\} END \{print s/n\}'` on the file if a curve
 #'   looks lower than expected. Codes may be letters (`m`/`h`/`a`) or numeric
@@ -115,7 +115,7 @@
 #'   exact pch values.
 #' @param read_marker_size Modification marker size anchor, in mm. Auto if
 #'   `NULL` (scales down with read-panel row density). The filled modified dot
-#'   is drawn at 0.55× this anchor (the -style dot) and the hollow
+#'   is drawn at 0.55× this anchor and the hollow
 #'   canonical mark at 0.65×, so one number moves the whole mark family;
 #'   `meth_size`/`unmeth_size` override either one absolutely.
 #' @param read_marker_alpha Marker transparency, applied to modified and canonical
@@ -147,7 +147,7 @@
 #'   them hollow with the sample edge colour.
 #' @param meth_color Colour for modified marks (default black).
 #' @param meth_size Size for modified marks. `NULL` uses `read_marker_size`
-#'   (scaled by 0.55, the -style dot). In `read_newstyle` mode
+#'   (scaled by 0.55). In `read_newstyle` mode
 #'   `newstyle_mark_size` governs instead.
 #' @param meth_alpha Transparency for modified marks. `NULL` follows
 #'   `read_marker_alpha`.
@@ -165,20 +165,17 @@
 #' @param smooth_window_size Smoothing window size: the main
 #'   smoothing-strength knob, counted in **called sites** (mod-space
 #'   positions) on the BAM/extract paths - a window of 500 therefore averages
-#'   500 called positions whether they are 200 bp or 20 kb apart, as
-#'   its mod-space `slide_window()` does. On the bedMethyl path it
+#'   500 called positions whether they are 200 bp or 20 kb apart. On the bedMethyl path it
 #'   is a bp bin width instead. `NULL` (default) auto-scales with the data on
 #'   both paths ([auto_smooth_window_size()]: `0.0167 * sites + 18`, forced
-#'   even - the same rule  auto-sets its `--smoothwindowsize`
-#'   with), which keeps the window a fixed fraction of the called sites
+#'   even), which keeps the window a fixed fraction of the called sites
 #'   instead of a fixed genomic span. Smoothing is skipped when the window
 #'   reaches the data length. If the curve looks jittery, double this before
 #'   touching anything else; sparse mods (e.g. 6mA) typically want 200-500, a
 #'   dense CpG track ~30-60. It is the hanning length applied ONCE on top of the
-#'   per-site methylation fractions - the same stack  uses
-#'   (`--slidingwindowsize` 2 window, then a `--smoothwindowsize` hanning
-#'   convolution) - and the coverage track is convolved with the same window,
-#'   so the curve and the coverage panel carry the same features.
+#'   per-site methylation fractions, and the coverage track is convolved with
+#'   the same window, so the curve and the coverage panel carry the same
+#'   features.
 #' @param smooth_window_step Sliding window step: spacing of window centres in
 #'   called sites. Only affects point density (and cost), never smoothing
 #'   strength. 1 (default) evaluates every called site; `size/2` gives 50%
@@ -189,9 +186,8 @@
 #'   canonical)` calls, then the frequency series is convolved with the kernel.
 #'   `"hanning"` weights neighbours by a raised-cosine bell (centre-heavy),
 #'   `"flat"` is a plain moving average; also `"hamming"`, `"bartlett"`,
-#'   `"blackman"`. Note  instead averages the per-call 0/1 series
-#'   with equal weights in a single stage, so curves differ slightly;
-#'   `smooth_func = "flat"` comes closest to its output.
+#'   `"blackman"`. `smooth_func = "flat"` is the plain equal-weight
+#'   average of the per-site fractions.
 #' @param smooth_line_alpha Smoothed line transparency.
 #' @param smooth_linewidth Smoothed line width.
 #' @param meth_ylim Frequency panel y-axis range as `c(min, max)` (like
@@ -231,8 +227,7 @@
 #'
 #' @param show_mod_freq Show a per-modification frequency peak panel: at every
 #'   mod-space site the fraction of calls classified modified, drawn 0-1 as
-#'   one coloured line per mod (per mod within each sample) - the 
-#'   methy panel. RNA mode: default TRUE - the smooth panel is off there, so
+#'   one coloured line per mod (per mod within each sample). RNA mode: default TRUE - the smooth panel is off there, so
 #'   this is the aggregate frequency view of the sparse per-read marks; DNA
 #'   keeps the smooth panel. Uses the SAME mod colours as the reads panel
 #'   (legend "Modification" at the bottom, per mod).
@@ -243,8 +238,8 @@
 #' @param freq_linewidth Frequency line width (default 0.4).
 #' @param freq_alpha Frequency line transparency (default 0.85).
 #' @param freq_style Frequency line drawing style: `"spike"` draws each
-#'   site as a vertical stem from the baseline (its methy panel -
-#'   sparse RNA sites otherwise read as a dense connected tangle), `"line"`
+#'   site as a vertical stem from the baseline (sparse RNA sites
+#'   otherwise read as a dense connected tangle), `"line"`
 #'   keeps a connected line between sites, `"heatmap"` draws a per-track
 #'   heat strip (one tile per called site coloured by the methylation
 #'   fraction - the genome browser's missing-data convention: sites absent from a sample
@@ -268,12 +263,12 @@
 #'   the mod's marks above).
 #'
 #' @param coverage_bams BAM path(s) for the coverage track. Defaults to the
-#'   sample BAMs themselves, drawing one coverage line per sample (
-#'   `--plot_coverage` style). Pass a vector to use separate BAMs (lines are
+#'   sample BAMs themselves, drawing one coverage line per sample. Pass a
+#'   vector to use separate BAMs (lines are
 #'   then labelled by file basename). Lines reuse the sample colours.
 #' @param coverage_ylim_log Log-transform coverage.
-#' @param show_coverage Draw the coverage panel (default FALSE - opt in, like
-#'    `-c`). With BAM input, coverage defaults to one line per
+#' @param show_coverage Draw the coverage panel (default FALSE - opt in).
+#'   With BAM input, coverage defaults to one line per
 #'   sample BAM; for bedMethyl input it derives per-sample coverage from the
 #'   pileup counts. The panel is always the bottom track of the stack. In
 #'   RNA mode the panel splits into ONE bigwig/browser-style ribbon track per
@@ -282,7 +277,7 @@
 #' @param coverage_nbins Coverage track number of bins (default 500). This is a
 #'   bin COUNT, not a bin width: raise it for a finer (noisier) polyline, lower
 #'   it to smooth the shape. On the BAM/extract paths the depth is instead
-#'   sampled AT the mod-space sites (its pileup over the coordinates
+#'   sampled AT the mod-space sites (a pileup over the coordinates
 #'   the curve is drawn on) and convolved with the same window as the smooth
 #'   curve, so the two panels line up; `coverage_nbins` then applies only where
 #'   there is no site grid (bedMethyl input).
@@ -297,7 +292,7 @@
 #' @param coverage_smooth Centred moving-average width applied to the coverage
 #'   counts (default 3, a short window). Raw per-bin counts at
 #'   `coverage_nbins = 500` render as a sawtooth; `0`/`FALSE` turns the
-#'   smoothing off, larger values give the -style envelope. Points
+#'   smoothing off, larger values give a smoother envelope. Points
 #'   are never removed, only averaged.
 #' @param meth_ht_color Colours for the smoothed-panel heatmap ramp
 #'   (`show_meth_heatmap = TRUE`), e.g. `c("blue", "white", "red")`. `NULL` keeps
@@ -323,7 +318,7 @@
 #' @param exon_height Exon/CDS rectangle height as a fraction of the row
 #'   height (default 0.6). UTR = `utr_height_ratio` × this height.
 #' @param utr_height_ratio UTR height relative to CDS height (default 0.5,
-#'   the the genome browser/ value - UTR is half the CDS height).
+#'   UTR is half the CDS height).
 #' @param exon_color Exon fill colour. `NULL` uses gene_palette; a colour
 #'   fills all exons (browser-style single colour). No outline is drawn.
 #' @param exon_color_by Column whose values map to per-gene / per-transcript
@@ -384,7 +379,7 @@
 #'   with "matches multiple formal arguments" before the deprecation
 #'   handler runs), so `show_phased` is the only valid spelling.
 #' @param phase_labels Custom phase labels in either form: `"key=label"`
-#'   entries (`c("HP1=Maternal","HP2=Paternal")`) or -style
+#'   entries (`c("HP1=Maternal","HP2=Paternal")`) or
 #'   `"hp:name"` pairs (`"1:Father,2:Mother"`).
 #' @param phase_colors Haplotype colours replacing the per-sample backbone
 #'   colours for the HP virtual samples. Either a named vector keyed by
@@ -395,8 +390,8 @@
 #' @param phased_linewidth Line width of the phasediff (HP1 − HP2
 #'   difference) curve; default matches `smooth_linewidth`.
 #' @param show_phasediff Draw the phasediff panel: the pointwise absolute
-#'   difference of the smoothed methylation curves of each HP1/HP2 pair
-#'   (its `--phasediff`), one curve per phased sample, coloured
+#'   difference of the smoothed methylation curves of each HP1/HP2 pair,
+#'   one curve per phased sample, coloured
 #'   with the sample's `phase_colors` colour.
 #' @param phasediff_ylim Phasediff panel y-axis range as `c(min, max)` (like
 #'   `meth_ylim`). `NULL` (default) follows the smooth panel's window but
@@ -526,7 +521,7 @@
 #'   derives the file name from the region).
 #' @param x_axis_limits X-axis window `c(min, max)`. `NULL` uses the queried
 #'   region bounds. A window wider than the region leaves blank margins on
-#'   both sides (-style); the panel labels and frequency ticks stay
+#'   both sides; the panel labels and frequency ticks stay
 #'   outside the frame because they anchor to the window, not the region.
 #' @param x_axis_breaks Numeric vector of x-axis tick positions, or a
 #'   comma-separated string. `NULL` derives them from the window.
@@ -851,7 +846,7 @@ plot_locus <- function(
       assign(new_name, dots_locus[[old_name]])
     dots_locus[[old_name]] <- NULL
   }
-  # Phase-family naming pass ( alignment): `phasediff` was the
+  # Phase-family naming pass: `phasediff` was the
   # placeholder flag for a phase-difference panel - it is now a regular
   # logical (`show_phasediff`). `color_by_hp`/`color_by_phase` fold into
   # `phase_colors`, which colours the HP virtual samples directly.
@@ -1017,12 +1012,12 @@ plot_locus <- function(
   # RNA mods are discrete sparse sites (m6A/m5C): a smoothed frequency curve
   # is misleading, so the smooth panel defaults OFF in RNA mode and per-read
   # marks draw directly. DNA keeps the smooth panel. In its place the RNA
-  # figure gets the per-modification frequency peak panel (its
-  # methy panel) - an explicit show_meth_smooth = TRUE in RNA mode keeps the
+  # figure gets the per-modification frequency peak panel - an explicit
+  # show_meth_smooth = TRUE in RNA mode keeps the
   # freq panel too unless it is explicitly turned off.
   show_meth_smooth <- show_meth_smooth %||% !rna_mode
-  # Frequency-panel defaults follow the mode: its methy panel draws
-  # sparse RNA sites as vertical spikes (a connected line tangles them into a
+  # Frequency-panel defaults follow the mode: sparse RNA sites draw
+  # as vertical spikes (a connected line tangles them into a
   # dense band), and with a single modification the line colour keys to the
   # SAMPLE (the reads panel's backbones) - with several mods it keys to the
   # mod, matching the marks' registry colours.
@@ -1473,7 +1468,7 @@ plot_locus <- function(
     }
     n_samples <- length(bam_paths)
     hp_label_map <- groups$hp_label_map
-    # Haplotype colours (its colour_by_hp): entries keyed "HP1"/
+    # Haplotype colours: entries keyed "HP1"/
     # "HP2" (or the custom phase labels) recolour the matching virtual
     # samples; a positional vector colours HP1, HP2, ... in numeric order.
     # Groups without a key (unphased, HP values beyond the palette) keep
@@ -1614,7 +1609,7 @@ plot_locus <- function(
     }
     # Bin per-position meth_frac into genomic windows for a clean track.
     # Dense modkit bedMethyl data (all C/A positions) renders as noise unless
-    # aggregated; this mirrors how  / genome browsers render it.
+    # aggregated; this mirrors how genome browsers render it.
     # smooth_window_size = bin width in bp (default scales with the region);
     # set to 1 for raw per-position values.
     bin_w <- if (is.null(smooth_window_size))
@@ -1645,8 +1640,9 @@ plot_locus <- function(
       } else {
         smooth_data$cov <- NULL
       }
-      # Methylation fraction is definitionally 0-1, and  pins the
-      # axis at 0-1. That default hides the whole point of the panel on sparse
+      # Methylation fraction is definitionally 0-1, and the axis is
+      # pinned at 0-1 by default. That default hides the whole point of the
+      # panel on sparse
       # mods and low-methylation samples: a 6mA track sitting at 0.02-0.08
       # against a 0-1 axis is a flat line, so raising `can_thresh` moved the
       # reads panel and left the frequency panel looking unchanged. The window
@@ -2325,16 +2321,14 @@ plot_locus <- function(
     if (!is.null(mod_map) && nrow(mod_map) > 0 &&
         !is.null(combined_meth$mod_space) &&
         !(use_bedmethyl && use_extract)) {
-      # Calculate smoothed meth fraction per sample. The stack mirrors
-      # its exactly: a per-site sliding window (`slide_window()` at
-      # its `--slidingwindowsize` locus default of 2, which over integer
+      # Calculate smoothed meth fraction per sample. The stack is a
+      # per-site sliding window (width 2, which over integer
       # mod-space ranks selects that site and its neighbour) followed by ONE
-      # hanning convolution of `smooth_window_size` (`--smoothwindowsize`).
+      # hanning convolution of `smooth_window_size`.
       # Feeding the window size to BOTH steps double-smoothed the curve, and
       # rescaling the auto window by call density instead collapsed it to 2 on
       # a dense CpG track - where `smooth_np()` then returns its input
-      # untouched, so the panel drew raw per-site values (the jagged curve the
-      # reviewer compared against ).
+      # untouched, so the panel drew raw per-site values (a jagged curve).
       slide_w <- 2L
 
       # Window centres are mod-space positions; every panel draws genomic x.
@@ -2426,11 +2420,11 @@ plot_locus <- function(
         smooth_data <- smooth_data[!is.na(smooth_data$meth_frac), , drop = FALSE]
       }
 
-      # Phasediff data (its --phasediff): per HP-pair difference of
+      # Phasediff data: per HP-pair difference of
       # the SMOOTHED curves. The expansion suffixes each group's label with
       # its phase name, so grouping on the stripped label pairs HP1/HP2 rows
       # of one sample; their genomic_pos columns share the same mod-space
-      # sites. (gxh 26-9-30,  alignment)
+      # sites. (gxh 26-9-30)
       if (show_phasediff && isTRUE(phased) && !is.null(smooth_data) &&
           nrow(smooth_data) > 0 && !multi_mod) {
         base_of <- function(lb) sub("_([^_]*)$", "", lb)
@@ -2464,9 +2458,9 @@ plot_locus <- function(
               genomic_pos = a$genomic_pos,
               meth_diff   = abs(a$meth_frac - b$meth_frac),
               sample      = bg,
-              #  colours the difference with the pair's sample
-              # colour (pd_colors <- sample_color[phased_samples[0]]); the
-              # base name is not in the expanded labels, so carry it here.
+              # The difference carries the pair's sample
+              # colour; the base name is not in the expanded labels, so
+              # carry it here.
               sample_color = colors[match(names(hp_members)[ilo], labels)],
               stringsAsFactors = FALSE, row.names = NULL)
           }
@@ -2575,11 +2569,11 @@ plot_locus <- function(
       cover_bams <- if (!is.null(coverage_bams)) coverage_bams else bam_paths
       if (length(cover_bams) > 0) {
         # Depth is sampled at the mod-space SITES and convolved with the same
-        # window as the smooth curve: its coverage track is a pileup
-        # over the coordinates the curve is drawn on (`bam_pileupcover`)
-        # followed by the same hanning convolution, which is why its two panels
-        # carry the same features. A per-region bin average cannot line up with
-        # the site curve.
+        # window as the smooth curve: the coverage track is a pileup
+        # over the coordinates the curve is drawn on
+        # followed by the same hanning convolution, which is why the two
+        # panels carry the same features. A per-region bin average cannot line
+        # up with the site curve.
         site_pos <- if (!is.null(mod_map) && nrow(mod_map) > 0)
           sort(unique(as.numeric(mod_map$genomic_pos))) else NULL
         # RNA exon focus: compute the depth over the exon union only (gxh req
@@ -2690,9 +2684,9 @@ plot_locus <- function(
     if (mirror > 0) mirror else
       max(4, ceiling(length(labels) * 1.2))
   } else 0
-  # Phasediff panel (its --phasediff): the HP1-vs-HP2 difference
-  # curve hangs BELOW the smooth panel;  appends a full extra
-  # ratio unit for it, so the default mirrors the smooth band (half height
+  # Phasediff panel: the HP1-vs-HP2 difference
+  # curve hangs BELOW the smooth panel with a full
+  # ratio unit, so the default mirrors the smooth band (half height
   # read as a stub next to the panel it diffs from).
   ratios[8] <- if (show_phasediff && show_meth_smooth) ratios[5] else 0
   # Variants band (27-11 PDF): a thin strip directly above the reads panel
@@ -3113,7 +3107,7 @@ plot_locus <- function(
         (freq_hi - freq_lo) * freq_h
   }
 
-  # Everything below the fan is drawn in mod space (its layout): the
+  # Everything below the fan is drawn in mod space: the
   # fan's bottom edge, the raw-probability dots, the frequency curve and the
   # coverage envelope all use `mod_frame_x()`, so a connector ends on the curve
   # point it describes. The genomic columns stay untouched - clipping, the
@@ -3260,7 +3254,7 @@ plot_locus <- function(
   if (show_mod_link && nrow(link_data) > 0) {
     # One connector per called site is moire soup at a dense locus (1922 lines
     # over a ~640 pt panel): thin them evenly, endpoints kept, so individual
-    # links stay readable - its --modspace spacing (auto there too).
+    # links stay readable.
     max_links <- max(200L, as.integer(panel_pt / 1.5))
     if (nrow(link_data) > max_links) {
       link_data <- link_data[round(seq(1, nrow(link_data), length.out = max_links)), ,
@@ -4066,7 +4060,7 @@ custom_mod_plot <- function(mod_data, chrom, start, end, ...) {
 }
 
 
-#' Per-modification frequency panel (-style methy peaks)
+#' Per-modification frequency panel (per-mod frequency peaks)
 #'
 #' One coloured line per mod (per mod within each sample): at every mod-space
 #' site the fraction of calls classified modified, drawn 0-1. Colours follow
@@ -4144,8 +4138,8 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
   # the reads panel's per-mod registry colours (multi-mod default); `sample`
   # keys to the sample colour the backbones carry (single-mod default - with
   # one mod, per-mod colour makes every sample the same red). Spikes draw
-  # each site as a vertical stem from the baseline (its methy
-  # panel): a geom_line over sparse RNA sites connects them into a dense
+  # each site as a vertical stem from the baseline: a geom_line
+  # over sparse RNA sites connects them into a dense
   # tangle that reads as noise (26-9-29 PDF, page 6 reference).
   freq_style <- match.arg(freq_style)
   freq_color_by <- match.arg(freq_color_by)
@@ -4369,7 +4363,7 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
         color = col, linewidth = freq_linewidth, alpha = freq_alpha,
         lineend = "butt", na.rm = TRUE)
       # A cap dot marks the measured value; stems alone read as bars at
-      # small widths ( caps its spikes the same way).
+      # small widths.
       L[[length(L) + 1]] <- ggplot2::geom_point(
         data = kd,
         ggplot2::aes(x = .data[[x_col]], y = .data$yplot),
@@ -4447,8 +4441,8 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
 
 #' Panel: phasediff - HP1 vs HP2 methylation difference curve
 #
-#' One curve per HP-paired virtual-sample group (its
-#' --phasediff band): the pointwise difference of the two haplotypes'
+#' One curve per HP-paired virtual-sample group: the pointwise
+#' difference of the two haplotypes'
 #' smoothed methylation curves, drawn with the pair's sample colour
 #' (overridden by \code{phase_colors} when given). Drawn below the smooth
 #' panel; the y window is the fraction range the caller maps the curve
@@ -5018,8 +5012,8 @@ panel_raw_prob <- function(meth_data, r_start, r_end, yb, yt,
 #'
 #' Draws diagonal gray connector lines between the reads panel (genomic
 #' coordinates, top) and the smoothed-frequency panel (mod-space
-#' compressed coordinates, bottom).  This replicates its
-#' ConnectionPatch behaviour: the top edge of the link panel aligns
+#' compressed coordinates, bottom). The
+#' top edge of the link panel aligns
 #' with genomic positions while the bottom edge follows the compressed
 #' mod-space rank positions, creating the characteristic diagonal
 #' "fan" pattern.
@@ -5157,7 +5151,7 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
   cov_data <- coverage_data
   # Coverage bins are noisy at nbins=500 over a short region (a per-bin count
   # of 1-3 next to a peak renders as a sawtooth). A short centred moving
-  # average gives the -style smooth envelope; 0/1/FALSE turns it
+  # average gives a smooth envelope; 0/1/FALSE turns it
   # off. Applied per sample so the lines never borrow each other's counts.
   if (!is.null(coverage_smooth) && !isFALSE(coverage_smooth) &&
       length(coverage_smooth) == 1L && is.finite(coverage_smooth) &&
@@ -5313,7 +5307,7 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
 
   if ("sample" %in% names(cov_data) &&
       length(unique(cov_data$sample)) > 1) {
-    # Per-sample coverage lines ( --plot_coverage style): one
+    # Per-sample coverage lines: one
     # coloured line per sample. Drawn with FIXED colours (one geom per
     # sample) rather than a mapped colour aesthetic, because the smoothed
     # panel already owns the plot's single colour scale (per-sample for
@@ -5761,7 +5755,7 @@ panel_reads <- function(all_data, sample_order, labels, colors,
   m_shape <- resolve_shape(meth_shape, fam[1])
   u_shape <- resolve_shape(unmeth_shape, fam[2])
   marker_size <- read_marker_size %||% 2
-  # -style proportionality off one anchor: the filled modified dot
+  # Proportionality off one anchor: the filled modified dot
   # is 0.55× (the documented `read_marker_size` scale), the hollow canonical
   # mark 0.65× (a hollow glyph needs the extra mm to read). meth_size/
   # unmeth_size override either one directly; meth_alpha defaults to
@@ -5990,7 +5984,7 @@ panel_reads <- function(all_data, sample_order, labels, colors,
     }
   }
 
-  # Modification marks - -style rendering:
+  # Modification marks:
   #   1. Canonical marks: hollow circles with sample-specific edge color, white fill
   #   2. Modified marks: black filled circles rendered ON TOP of canonicals
   #   Read backbones carry sample identity via colour (already done above).
@@ -6069,7 +6063,7 @@ panel_reads <- function(all_data, sample_order, labels, colors,
         }
       }
     } else {
-      # Default rendering: -style
+      # Default rendering:
       # Step 1 - canonical (unmodified) marks: hollow, sample edge colour
       # (unmeth_color overrides with one uniform colour for every sample)
       meth_can <- combined_marks[combined_marks$call == "canonical", , drop = FALSE]
@@ -6576,7 +6570,7 @@ merge_mod_colors <- function(defaults, mod_colors) {
 #' | Parameter | DNA default | RNA default | Why |
 #' |---|---|---|---|
 #' | `show_meth_smooth` | `TRUE` | `FALSE` | RNA mods are discrete sparse sites; a smoothed curve misleads |
-#' | `show_mod_freq` | `FALSE` | `TRUE` | -style per-modification frequency panel replaces the smooth track |
+#' | `show_mod_freq` | `FALSE` | `TRUE` | per-modification frequency panel replaces the smooth track |
 #' | `freq_style` | `"line"` | `"spike"` | sparse sites draw as vertical stems; a connected line tangles them |
 #' | `freq_color_by` | `"mod"` (multi-mod) | `"sample"` (single-mod) | one mod would paint every sample the same registry colour |
 #' | `read_splice` | `FALSE` | `TRUE` | reads bridge introns; backbones split into exon blocks + thin connectors |

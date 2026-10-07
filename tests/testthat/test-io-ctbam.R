@@ -27,7 +27,7 @@ test_that("parse_ct_bam_chunk handles empty chunk", {
   expect_equal(nrow(result), 0)
 })
 
-# --- reference-based CpG identification (mirrors  bs_parse_mm) ---
+# --- reference-based CpG identification (MD tag against the CIGAR) ---
 
 # Fixed reference used by the synthetic chunks below:
 #   chr1:100-104 = T A C G C  -> the only CpG is the C at 102 (G at 103).

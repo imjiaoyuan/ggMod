@@ -65,7 +65,7 @@ A ggplot2 object.
 }
 \description{
 Draws curved links (e.g. chromatin interactions, peak-to-gene connections)
-between pairs of genomic coordinates. Inspired by  linkVis.
+between pairs of genomic coordinates.
 }
 \details{
 Arcs are rendered as normalized half-ellipses with a fixed apex height

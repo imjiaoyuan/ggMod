@@ -262,7 +262,7 @@ build_link_track_data <- function(link_items, link_labels, link_color_col,
 #' Visualize genomic coordinate links as curved arcs
 #'
 #' Draws curved links (e.g. chromatin interactions, peak-to-gene connections)
-#' between pairs of genomic coordinates. Inspired by  linkVis.
+#' between pairs of genomic coordinates.
 #'
 #' Arcs are rendered as normalized half-ellipses with a fixed apex height
 #' (\code{link_arc_height}) so loops of any span draw completely within the

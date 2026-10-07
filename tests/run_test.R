@@ -18,8 +18,8 @@ H <- list(
   rna_bw  = "test/human/bigwig/HG002_barcode01.mods.m6A.bw",
   cytoband = "test/human/cytoband/hg38.cytoBand.txt.gz",
   # PacBio open dataset, HG002 GRCh38 haplotagged chr19 subsets: the 2022
-  # CpG methylation release (MM/Ml + HP/PS, the  --phased
-  # walkthrough BAM) and two Revio movies (MM/ML + HP/PS) usable as
+  # CpG methylation release (MM/Ml + HP/PS) and two Revio movies
+  # (MM/ML + HP/PS) usable as
   # multi-sample phased input
   pb_hg002 = "test/human/pacbio/Pacbio_HG002_GRCh38_haplotagged_sort_chr19.bam",
   pb_use1  = "test/human/pacbio/pb_hg002_use1_haplotagged_chr19.bam",
@@ -294,7 +294,7 @@ save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", gtf_file = H$gtf, t
 save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", gtf_file = H$gtf, gene_show = H_GENE, transcript_style = "expand", transcript_show = "GALP-201", arrow_type = "closed", arrow_color = "red", arrow_size = 1.2, bam_labels = "MCF7"), "output/human/locus_gene_show_isoform.pdf")
 # highlight (character VECTOR of two regions) + x-axis zoom
 save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", highlight_regions = c("chr19:56178000-56180000", "chr19:56181000-56182000"), highlight_alpha = 0.25, highlight_color = "#FFC107", x_axis_limits = c(56175000, 56184000), x_axis_breaks = 6, x_axis_label = "chr19", x_axis_label_size = 9, x_axis_text_size = 7, x_axis_text_angle = 30, x_axis_pos = "bottom", bam_labels = "MCF7"), "output/human/locus_highlight_xlim.pdf")
-# coverage panel (opt-in,  --plot_coverage style): one line per sample
+# coverage panel (opt-in): one line per sample
 # variant 1: per-sample coverage from the sample BAMs themselves (no plot_coverage)
 save_plot(plot_locus(c(M$ig_nc, M$ig_t1, M$ig_t2), region = "chr12:3949951-3965642", mods = "5mC",
   bam_labels = c("NC", "Treat1", "Treat2"), bam_colors = c("#4DAF4A", "#E41A1C", "#377EB8"),
@@ -332,7 +332,7 @@ save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", theme = "chrom",   
 ## ---- smooth_window_size: prove the parameter is wired and effective ----
 tgroup("human: smooth_window_size")
 ## (the dead --sliding-window-size flag was removed; the live flag is
-##  --smooth-window-size, same semantics as its smoothwindowsize:
+##  --smooth-window-size (mod-call-space window width):
 ##  mod-call-space window width — larger value => smoother curve)
 save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", smooth_window_size = 5L, bam_labels = "MCF7"),   "output/human/locus_smooth_w5.pdf")
 save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", smooth_window_size = 300L, bam_labels = "MCF7"),  "output/human/locus_smooth_w300.pdf")
@@ -407,18 +407,15 @@ save_plot(plot_locus(rep(H$bam, 2), region = H_REGION, mods = "5mC", bam_labels 
 tgroup("human: phasing + named args")
 save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", show_phased = TRUE, phase_colors = c(HP1 = "#D7301F", HP2 = "#2166AC"), phase_labels = c(HP1 = "H1", HP2 = "H2"), show_phasediff = TRUE, phased_linewidth = 1, show_phaseset = FALSE, show_unphased = TRUE, bam_labels = "MCF7"), "output/human/locus_phasing.pdf")
 
-## ---- PacBio HG002 haplotagged (the  --phased walkthrough) --------
+## ---- PacBio HG002 haplotagged (phased walkthrough) ----------------------------
 # test/human/pacbio/ holds the HG002 GRCh38 haplotagged chr19 subsets from the
-# PacBio open dataset: the 2022 CpG methylation release BAM (H$pb_hg002,
-# the file its README walkthrough uses) plus two Revio movies
+# PacBio open dataset: the 2022 CpG methylation release BAM (H$pb_hg002)
+# plus two Revio movies
 # (H$pb_use1/pb_use2) for multi-sample phasing.
-tgroup("human: PacBio HG002 phased ( walkthrough)")
-# : locus -b <bam> -r chr19:56,779,437-56,871,371 --phased
-#   --phasediff --phase_labels 1:Father,2:Mother --panelratios 2,5,1,3,3,3
-# phase_labels in the  "hp:name" spelling exercises
-# parse_phase_labels(); the phasediff panel takes a full ratio unit
-# ( appends to p_ratios) and is coloured with the pair's
-# sample colour (HP1).
+tgroup("human: PacBio HG002 phased")
+# phase_labels in the "hp:name" spelling exercises parse_phase_labels();
+# the phasediff panel takes a full ratio unit and is coloured with the
+# pair's sample colour (HP1).
 save_plot(plot_locus(H$pb_hg002, region = "chr19:56779437-56871371", mods = "5mC",
   show_phased = TRUE, phase_labels = "1:Father,2:Mother",
   phase_colors = c(HP1 = "#D7301F", HP2 = "#2166AC"),
@@ -459,7 +456,7 @@ save_plot(plot_locus(H$raven, region = "chr19:56600000-57000000", mods = "5mC",
   variant_shape = c(DEL = "inverted-triangle", INS = 17),
   variant_palette = c(DEL = "#E41A1C", INS = "#377EB8")),
   "output/human/locus_raven_sv_typed.pdf")
-# Small variants over the  walkthrough region: 79 SNV/INDEL,
+# Small variants over the phased walkthrough region: 79 SNV/INDEL,
 # 63 phased — the variant_split ref/alt virtual-sample split with the
 # per-variant highlight (splitvar, the deprecated spelling, still resolves)
 save_plot(suppressWarnings(plot_locus(H$raven, region = "chr19:56779437-56871371", mods = "5mC",

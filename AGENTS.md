@@ -2,7 +2,7 @@
 
 ggMod is an R package (pure R C API + zlib backend, no Rcpp despite the `RcppExports.R`
 filename) for per-read nanopore methylation and RNA-modification visualization from BAM files,
-built on ggplot2 — an R/ggplot2 toolkit for modification landscapes. `inst/webui/` is a standalone
+built on ggplot2. `inst/webui/` is a standalone
 Shiny app shipped inside the installed package and driving the **installed** library in-process
 (no CLI round-trips, no subprocesses): launch with `ggMod::run_webui()` (`shiny`/`DT` are
 optional Suggests, not hard deps). `AGENTS.md`, `docs/`, `test/` and `output/` are excluded
@@ -453,7 +453,7 @@ over chr16 Sst (`chr16:23884573-23895958`); extract files are ~300 MB gz, stream
 (`C_scan_extract_file`), never `readLines`. `test/human/pacbio/` holds HG002 GRCh38
 haplotagged chr19 subsets from the PacBio open dataset (copy from the download; ~3.3 GB): the
 2022 CpG methylation release BAM (`Pacbio_HG002_GRCh38_haplotagged_sort_chr19.bam`, MM/Ml +
-HP/PS — the phased walkthrough file) plus two Revio movies
+HP/PS) plus two Revio movies
 (`pb_hg002_use1/use2_haplotagged_chr19.bam`, MM/ML + HP/PS, Use2's shipped `.bai` renamed to
 match its BAM stem, Use1's index regenerated with samtools), used over
 `chr19:56779437-56871371` for phased locus tests (`tests/run_test.R` +
@@ -490,9 +490,6 @@ REGION="chr19:56172382-56187168"
   `build_<mode>_code()` + `run_<mode>()`, plus `data_key()` when data-affecting.
 - **New analysis modes**: `R/calc-*.R`; use the batch `.Call()` pattern for read/interval loops.
 - **New file readers/writers**: `R/io-*.R`.
-
-
-
 
 ## Commit & PR
 

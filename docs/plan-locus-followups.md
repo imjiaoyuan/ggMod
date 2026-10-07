@@ -21,7 +21,7 @@
 
 现状
 - fan 以下三个面板已是 CpG space，但唯一的刻度尺在顶部且是基因组的 → 会被读成基因组位置。
--  在底部标 CpG index（0..n_cpg），与顶部基因组尺并置。
+- 底部标 CpG index（0..n_cpg），与顶部基因组尺并置。
 
 方案
 - 复用 `build_chr_axis_panel()`（`R/pl-bigwig.R:62`）那套 patchwork strip：新增   `build_mod_axis_panel(max_rank, ...)`，x 尺度 0..`max_rank`，`pretty()` 整数刻度，标签   `CpG index`。

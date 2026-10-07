@@ -39,7 +39,7 @@ A ggplot2 object with \code{width} / \code{height} attributes (one
 }
 \description{
 Reads one or more BED files and renders each file as a horizontal track row.
-Each BED file becomes a separate track with its own label; inspired by
- bedVis and parameterised like the \code{bed_*} arguments of
+Each BED file becomes a separate track with its own label, parameterised
+like the \code{bed_*} arguments of
 \code{\link{plot_bigwig}} (the two share the same layout rules).
 }

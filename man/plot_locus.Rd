@@ -233,7 +233,7 @@ exact pch values.}
 
 \item{read_marker_size}{Modification marker size anchor, in mm. Auto if
 `NULL` (scales down with read-panel row density). The filled modified dot
-is drawn at 0.55× this anchor (the -style dot) and the hollow
+is drawn at 0.55× this anchor and the hollow
 canonical mark at 0.65×, so one number moves the whole mark family;
 `meth_size`/`unmeth_size` override either one absolutely.}
 
@@ -253,7 +253,7 @@ and an explicit value collapses them to one uniform mark.}
 hollow variant of the global `read_marker_shape` family.}
 
 \item{meth_size}{Size for modified marks. `NULL` uses `read_marker_size`
-(scaled by 0.55, the -style dot). In `read_newstyle` mode
+(scaled by 0.55). In `read_newstyle` mode
 `newstyle_mark_size` governs instead.}
 
 \item{unmeth_size}{Size for unmodified marks. `NULL` uses `read_marker_size`.}
@@ -417,9 +417,8 @@ smoother - each window's raw frequency is `modified / (modified +
 canonical)` calls, then the frequency series is convolved with the kernel.
 `"hanning"` weights neighbours by a raised-cosine bell (centre-heavy),
 `"flat"` is a plain moving average; also `"hamming"`, `"bartlett"`,
-`"blackman"`. Note  instead averages the per-call 0/1 series
-with equal weights in a single stage, so curves differ slightly;
-`smooth_func = "flat"` comes closest to its output.}
+`"blackman"`. `smooth_func = "flat"` is the plain equal-weight
+average of the per-site fractions.}
 
 \item{smooth_linewidth}{Smoothed line width.}
 
@@ -428,20 +427,17 @@ with equal weights in a single stage, so curves differ slightly;
 \item{smooth_window_size}{Smoothing window size: the main
 smoothing-strength knob, counted in **called sites** (mod-space
 positions) on the BAM/extract paths - a window of 500 therefore averages
-500 called positions whether they are 200 bp or 20 kb apart, as
-its mod-space `slide_window()` does. On the bedMethyl path it
+500 called positions whether they are 200 bp or 20 kb apart. On the bedMethyl path it
 is a bp bin width instead. `NULL` (default) auto-scales with the data on
 both paths ([auto_smooth_window_size()]: `0.0167 * sites + 18`, forced
-even - the same rule  auto-sets its `--smoothwindowsize`
-with), which keeps the window a fixed fraction of the called sites
+even), which keeps the window a fixed fraction of the called sites
 instead of a fixed genomic span. Smoothing is skipped when the window
 reaches the data length. If the curve looks jittery, double this before
 touching anything else; sparse mods (e.g. 6mA) typically want 200-500, a
 dense CpG track ~30-60. It is the hanning length applied ONCE on top of the
-per-site methylation fractions - the same stack  uses
-(`--slidingwindowsize` 2 window, then a `--smoothwindowsize` hanning
-convolution) - and the coverage track is convolved with the same window,
-so the curve and the coverage panel carry the same features.}
+per-site methylation fractions, and the coverage track is convolved with
+the same window, so the curve and the coverage panel carry the same
+features.}
 
 \item{smooth_window_step}{Sliding window step: spacing of window centres in
 called sites. Only affects point density (and cost), never smoothing
@@ -499,8 +495,8 @@ and spike styles.}
 `c(min, max)` (default `c(0, 1)`), like `meth_ht_range`; values outside
 are squished.}
 
-\item{show_coverage}{Draw the coverage panel (default FALSE - opt in, like
- `-c`). With BAM input, coverage defaults to one line per
+\item{show_coverage}{Draw the coverage panel (default FALSE - opt in).
+With BAM input, coverage defaults to one line per
 sample BAM; for bedMethyl input it derives per-sample coverage from the
 pileup counts. The panel is always the bottom track of the stack. In
 RNA mode the panel splits into ONE bigwig/browser-style ribbon track per
@@ -508,14 +504,14 @@ sample on a single shared depth scale (see `coverage_ylim`), computed
 over exons only when a GTF is available.}
 
 \item{coverage_bams}{BAM path(s) for the coverage track. Defaults to the
-sample BAMs themselves, drawing one coverage line per sample (
-`--plot_coverage` style). Pass a vector to use separate BAMs (lines are
+sample BAMs themselves, drawing one coverage line per sample. Pass a
+vector to use separate BAMs (lines are
 then labelled by file basename). Lines reuse the sample colours.}
 
 \item{coverage_smooth}{Centred moving-average width applied to the coverage
 counts (default 3, a short window). Raw per-bin counts at
 `coverage_nbins = 500` render as a sawtooth; `0`/`FALSE` turns the
-smoothing off, larger values give the -style envelope. Points
+smoothing off, larger values give a smoother envelope. Points
 are never removed, only averaged.}
 
 \item{coverage_ylim}{Coverage track y-axis range `c(min, max)`, like `ylim`
@@ -530,7 +526,7 @@ comparison needs a common axis; per-track ylim is not exposed).}
 \item{coverage_nbins}{Coverage track number of bins (default 500). This is a
 bin COUNT, not a bin width: raise it for a finer (noisier) polyline, lower
 it to smooth the shape. On the BAM/extract paths the depth is instead
-sampled AT the mod-space sites (its pileup over the coordinates
+sampled AT the mod-space sites (a pileup over the coordinates
 the curve is drawn on) and convolved with the same window as the smooth
 curve, so the two panels line up; `coverage_nbins` then applies only where
 there is no site grid (bedMethyl input).}
@@ -575,7 +571,7 @@ not own the shared axis, so the coordinates render once).}
 
 \item{x_axis_limits}{X-axis window `c(min, max)`. `NULL` uses the queried
 region bounds. A window wider than the region leaves blank margins on
-both sides (-style); the panel labels and frequency ticks stay
+both sides; the panel labels and frequency ticks stay
 outside the frame because they anchor to the window, not the region.}
 
 \item{x_axis_breaks}{Numeric vector of x-axis tick positions, or a
@@ -661,7 +657,7 @@ height (default 0.1, small the genome browser-like marks). Chevrons scale with e
 block and stay a consistent shape across genes; raise for larger marks.}
 
 \item{utr_height_ratio}{UTR height relative to CDS height (default 0.5,
-the the genome browser/ value - UTR is half the CDS height).}
+UTR is half the CDS height).}
 
 \item{duplex}{Dorado duplex read selection via the \code{dx} tag:
 "all" (default), "duplex" or "simplex". No effect without the tag.}
@@ -695,7 +691,7 @@ with "matches multiple formal arguments" before the deprecation
 handler runs), so `show_phased` is the only valid spelling.}
 
 \item{phase_labels}{Custom phase labels in either form: `"key=label"`
-entries (`c("HP1=Maternal","HP2=Paternal")`) or -style
+entries (`c("HP1=Maternal","HP2=Paternal")`) or
 `"hp:name"` pairs (`"1:Father,2:Mother"`).}
 
 \item{phase_colors}{Haplotype colours replacing the per-sample backbone
@@ -709,8 +705,8 @@ read backbones, smooth/coverage curves and the phasediff panel.}
 difference) curve; default matches `smooth_linewidth`.}
 
 \item{show_phasediff}{Draw the phasediff panel: the pointwise absolute
-difference of the smoothed methylation curves of each HP1/HP2 pair
-(its `--phasediff`), one curve per phased sample, coloured
+difference of the smoothed methylation curves of each HP1/HP2 pair,
+one curve per phased sample, coloured
 with the sample's `phase_colors` colour.}
 
 \item{phasediff_ylim}{Phasediff panel y-axis range as `c(min, max)` (like
@@ -778,8 +774,8 @@ per-position aggregate methylation (no per-read data). Each file is one
 sample; reads/mod-link/raw-prob panels are disabled, smooth + coverage +
 gene panels render. Mutually exclusive with `bam_files`/`ctbam_files`/
 `modcalls_dir`. See also [read_bedmethyl()].
-Binned values are coverage-weighted (`sum(N_mod) / sum(N_valid)` per bin,
-the convention), so a file whose per-position percentages are
+Binned values are coverage-weighted (`sum(N_mod) / sum(N_valid)` per bin),
+so a file whose per-position percentages are
 mostly `0.00` plots near zero however many positions it holds - check
 `awk '$1=="chr1" \{s+=$11; n++\} END \{print s/n\}'` on the file if a curve
 looks lower than expected. Codes may be letters (`m`/`h`/`a`) or numeric
@@ -832,7 +828,7 @@ With `.return_panels = FALSE` (default) a ggplot object with
 }
 \description{
 Renders per-read methylation data from nanopore BAM files as a multi-panel
-locus plot, replicating its locus command. Supports
+locus plot. Supports
 multi-sample comparison, gene annotation, mod-space coordinate
 transformation, sliding window smoothing, and motif filtering.
 }

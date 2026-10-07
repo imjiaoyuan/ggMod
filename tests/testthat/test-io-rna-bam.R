@@ -143,7 +143,7 @@ test_that("plot_locus rna_mode defaults the smooth panel off", {
   # default == explicitly off (the smooth panel is what changes figure height)
   expect_equal(attr(p_rna, "height"), attr(p_off, "height"))
   # RNA default keeps the smooth panel OFF: the mod-frequency panel takes its
-  # place ( methy peaks) — show_meth_smooth = TRUE swaps the freq
+  # place — show_meth_smooth = TRUE swaps the freq
   # band back for the smooth band (same height, different panel), so the
   # height no longer distinguishes them; .return_panels names the bands.
   bands_of <- function(p) {

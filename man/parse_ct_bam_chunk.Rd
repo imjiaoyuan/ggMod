@@ -32,8 +32,7 @@ A data.frame with columns: id, pos, call, mod_name, probability,
 \description{
 The cytosines are located from the **reference** — the aligned reference base
 must be `C` with a reference `G` immediately 3' of it (an MD tag is decoded
-against the CIGAR for this, the equivalent of its `bs_parse_mm()`
-with pysam's `get_aligned_pairs(with_seq = TRUE)`) — and the methylation
+against the CIGAR for this) — and the methylation
 state is read off the query base of the cytosine the molecule actually
 carries. Conversion hits the cytosines on the read's own strand, so the two
 molecule classes are read differently: a top-strand molecule carries its

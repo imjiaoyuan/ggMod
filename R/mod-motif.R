@@ -66,7 +66,7 @@ check_motif <- function(ref_fa, chrom, positions, motif, motif_size = NULL,
   }
 
   # Adjust positions for reverse strand:
-  # convention: pos -= (motif_size - 1) for reverse reads
+  # pos -= (motif_size - 1) for reverse reads
   adj_positions <- positions
   rev_idx <- which(is_reverse)
   adj_positions[rev_idx] <- adj_positions[rev_idx] - (motif_size - 1L)

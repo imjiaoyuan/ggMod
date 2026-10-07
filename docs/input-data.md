@@ -25,7 +25,7 @@ Same MM/ML format, different naming: `A+a` becomes `m6A` (not `6mA`), `C+m` beco
 
 ### C/T substitution BAMs (WGBS / EM-seq)
 
-Bisulfite/EM-seq alignments without MM/ML: cytosines are located on the **reference**, the read position must align to a reference C with a reference G immediately 3' of it (the MD tag is decoded against the CIGAR, as  does), and the query base then gives the state: T = canonical, C = modified. Reads without an MD tag are skipped. `read_ct_bam()` applies `min_qual` base-quality filtering.
+Bisulfite/EM-seq alignments without MM/ML: cytosines are located on the **reference**, the read position must align to a reference C with a reference G immediately 3' of it (the MD tag is decoded against the CIGAR), and the query base then gives the state: T = canonical, C = modified. Reads without an MD tag are skipped. `read_ct_bam()` applies `min_qual` base-quality filtering.
 
 ### modkit bedMethyl (pileup)
 
@@ -293,7 +293,7 @@ y <- filter_by_read(md, min_calls = 10, min_frac = 0.05, max_frac = 0.95)
 
 ### Motifs
 
-`resolve_motif()` maps named presets and IUPAC degenerate letters; `expand_motif()` enumerates the literal k-mers (`"DRACH"` → 18 5-mers); `find_motif_sites()` locates motif positions in a sequence; `check_motif()` verifies a set of genomic positions against an indexed reference FASTA (one bulk `scanFa` call; reverse-strand positions are shifted by `motif_size - 1` following the convention):
+`resolve_motif()` maps named presets and IUPAC degenerate letters; `expand_motif()` enumerates the literal k-mers (`"DRACH"` → 18 5-mers); `find_motif_sites()` locates motif positions in a sequence; `check_motif()` verifies a set of genomic positions against an indexed reference FASTA (one bulk `scanFa` call; reverse-strand positions are shifted by `motif_size - 1`):
 
 ```r
 mouse_ref <- "mm10_chr8.fa"
@@ -311,7 +311,7 @@ A path or an `FaFile` both work; `scanFa` reads lazily so the `FaFile` does not 
 
 ## Mod-space and smoothing transforms
 
-Mod-space compresses genomic coordinates to the rank of *called* positions so sparse modification landscapes fill the plot width (its key idea;  et al. 2022):
+Mod-space compresses genomic coordinates to the rank of *called* positions so sparse modification landscapes fill the plot width:
 
 ```r
 pos     <- sort(sample(56172382:56187168, 5000))
@@ -341,7 +341,7 @@ smooth_np: first 5 raw   0.04  0.12 -0.07 -0.39  0.12
            first 5 smooth -0.00 -0.02 -0.00  0.03  0.09
 ```
 
-`slide_window()` runs the window over a call-code table (modified = +1, canonical = −1) producing per-window fractions, this is the engine behind `plot_locus()`'s smoothed panel, whose default `smooth_window_size = NULL` auto-scales via `auto_smooth_window_size()` (0.0167 × the number of mod-space positions + 18, as  auto-sets its `--smoothwindowsize`). `mask_meth_frac()` blanks low-coverage values:
+`slide_window()` runs the window over a call-code table (modified = +1, canonical = −1) producing per-window fractions, this is the engine behind `plot_locus()`'s smoothed panel, whose default `smooth_window_size = NULL` auto-scales via `auto_smooth_window_size()` (0.0167 × the number of mod-space positions + 18, forced even). `mask_meth_frac()` blanks low-coverage values:
 
 ```r
 mask_meth_frac(c(50, 3, 0), cutoff = 20)

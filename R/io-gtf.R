@@ -385,7 +385,7 @@ load_gtf_genes <- function(gtf_file, chrom, region_start, region_end,
       )
     })
 
-    # Longest/canonical transcripts first (matches  ranking)
+    # Longest/canonical transcripts first
     tx_len <- vapply(transcripts, function(t) {
       if (nrow(t$exons) > 0) sum(t$exons$end - t$exons$start + 1L) else 0L
     }, integer(1))

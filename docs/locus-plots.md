@@ -26,7 +26,7 @@ p <- plot_locus(c(mouse_nc, mouse_ptfe), region = "chr8:105535000-105650000",
 
 ![locus-two-samples](assets/locus-two-samples.webp)
 
-`show_canonical = TRUE` adds hollow marks for canonical calls (same size as modified marks, per convention):
+`show_canonical = TRUE` adds hollow marks for canonical calls (same size as modified marks):
 
 ```r
 p <- plot_locus(bam, region = region, mods = "5mC", bam_labels = "MCF7",
@@ -91,7 +91,7 @@ p <- plot_locus(bam, region = region, mods = "5mC", bam_labels = "MCF7",
 
 C/T substitution BAMs go through `ctbam_files` (EM-seq/WGBS, no MM/ML). The cytosines come from the reference (MD tag), and each read is scored on the cytosine its own strand carries, reference `C` for top-strand molecules (`C`/`T`), the complementary cytosine paired with the reference `G` for bottom-strand ones (`G`/`A`), so both strands contribute calls and an unmethylated CpG island is not read as half methylated.
 
-It is a flag on the sample list rather than a second list, the way its `--ctbam` marks one of the `-b/--bam` inputs: a path that is already in `bam_files` keeps its position, label and colour, and simply gets the reference-based mapping. A path that is not in `bam_files` is appended, so the older separate-list call still works:
+It is a flag on the sample list rather than a second list: a path that is already in `bam_files` keeps its position, label and colour, and simply gets the reference-based mapping. A path that is not in `bam_files` is appended, so the older separate-list call still works:
 
 ```r
 # one of two samples is EM-seq
@@ -189,9 +189,9 @@ Sample labels are not drawn: the `sample_box`/`sample_label_*` arguments are gon
 | `show_meth_smooth` | `TRUE` | Draw the smoothed fraction panel |
 | `show_meth_heatmap` | `FALSE` | Tile heatmap instead of lines |
 | `meth_ht_color`, `meth_ht_range` | `NULL`, `c(0, 1)` | Heatmap ramp colours and the value range it spans; `meth_ht_range = c(0, 0.2)` is the fix for a low-methylation track whose differences the default 0-1 range flattens away |
-| `smooth_window_size` | `NULL` (auto) | Main smoothing-strength knob: window in mod-space positions (bp bin width on the bedMethyl path); `NULL` = `auto_smooth_window_size()` = `0.0167 * sites + 18` (forced even), the same auto rule  uses, so the window is a fixed fraction of the called sites rather than a fixed genomic span; smoothing skips when the window reaches the data length. Jittery curve: double this first; sparse mods (6mA) want 200-500, dense CpG tracks ~30-60 |
+| `smooth_window_size` | `NULL` (auto) | Main smoothing-strength knob: window in mod-space positions (bp bin width on the bedMethyl path); `NULL` = `auto_smooth_window_size()` = `0.0167 * sites + 18` (forced even), so the window is a fixed fraction of the called sites rather than a fixed genomic span; smoothing skips when the window reaches the data length. Jittery curve: double this first; sparse mods (6mA) want 200-500, dense CpG tracks ~30-60 |
 | `smooth_window_step` | `1` | Spacing of window centres (point density only, never smoothing strength); `size/2` = 50% overlap, `size` = non-overlapping |
-| `smooth_func` | `"hanning"` | Kernel convolved over the per-window `mod/(mod+can)` fractions: `hamming`/`bartlett`/`blackman`/`flat` (moving average, closest to its single-stage equal-weight average) |
+| `smooth_func` | `"hanning"` | Kernel convolved over the per-window `mod/(mod+can)` fractions: `hamming`/`bartlett`/`blackman`/`flat` (plain equal-weight moving average) |
 | `smooth_line_alpha`, `smooth_linewidth` | `1`, `1` | Line style |
 | `mask_cutoff` | `1` | Min reads per position before the fraction is drawn (`mask_meth_frac`) |
 | `nomask` | `FALSE` | Disable low-coverage masking |
@@ -214,7 +214,7 @@ Sample labels are not drawn: the `sample_box`/`sample_label_*` arguments are gon
 | `show_coverage` | `FALSE` | Opt in to the coverage panel (drawn at the bottom of the figure since 26-9-10) |
 | `coverage_ylim_log` | `FALSE` | Log-transform coverage |
 | `coverage_nbins` | `500` | Number of coverage bins (`calculate_bam_coverage`); counts bins, not bases |
-| `coverage_smooth` | `3` | Centred moving-average width over the coverage counts; raw per-bin counts at `coverage_nbins = 500` render as a sawtooth, `0`/`FALSE` turns smoothing off, larger values give the -style envelope (points are averaged, never dropped) |
+| `coverage_smooth` | `3` | Centred moving-average width over the coverage counts; raw per-bin counts at `coverage_nbins = 500` render as a sawtooth, `0`/`FALSE` turns smoothing off, larger values give a smoother envelope (points are averaged, never dropped) |
 | `coverage_ylim` | `NULL` | Coverage y-range `c(min, max)`; a single value sets the lower bound and the top follows the data (replaces `coverage_ymin`/`coverage_ymax`). The panel draws a left tick ladder (gridline + tick + label) over the visible range, like the frequency panel |
 | `coverage_linetype`, `coverage_linewidth` | `"solid"`, `0.4` | Coverage line style; colour always follows the sample |
 | `panel_ratios` | `NULL` | Relative panel heights in canonical order (gene, reads, mod-link, raw-stat, smooth, coverage) counting only the panels shown; 0.25 in per unit, gaps fixed. Fewer values than shown panels warns and keeps the defaults. Data-driven defaults render at double height (26-9-10: smooth bands read as thin ribbons at single height); explicit vectors pass through untouched |
@@ -281,5 +281,5 @@ Sample labels are not drawn: the `sample_box`/`sample_label_*` arguments are gon
 | `theme` | `"classic"` | `bw`/`minimal`/`dark`/`light`/`void`/`nanopre`/`track`/`chrom`; every band draws its own frame, and no axis line is drawn (a theme axis line runs along the panel edge, which the left gutter stretches, so it used to overhang the frames) |
 | `x_axis_label`, `x_axis_label_size`, `x_axis_text_size`, `x_axis_text_angle` | see signature | Axis title/tick styling; `x_axis_text_angle` rotates the tick labels |
 | `x_axis_breaks` | `NULL` | Tick positions |
-| `x_axis_pos` | `"top"` | -style top axis |
+| `x_axis_pos` | `"top"` | Top axis |
 | `rna_mode` | `FALSE` | RNA naming + exon filtering |

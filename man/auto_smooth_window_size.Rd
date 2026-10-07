@@ -13,9 +13,9 @@ auto_smooth_window_size(modspace_n)
 Integer window size (always even)
 }
 \description{
-The window is counted in mod-space SITES and is its own
-`--smoothwindowsize` auto-set - `round(0.0167 * sites + 18)`, forced even -
-so the curve is smoothed exactly as far as  smooths it. The
+The window is counted in mod-space SITES and auto-scales as
+`round(0.0167 * sites + 18)`, forced even - so the curve is smoothed a
+fixed fraction of the way across the sites. The
 rule is scale-free: it is a fixed fraction of the called sites, so a dense
 CpG track and a sparse 6mA track both get a sensible window without any
 correction for how far apart the sites sit in bp.

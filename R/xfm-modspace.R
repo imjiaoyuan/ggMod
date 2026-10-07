@@ -1,6 +1,4 @@
 #' Mod-space coordinate system
-#'
-#' @references  et al. (2022) , Bioinformatics 38(11):3109-3112
 
 
 #' Convert genomic positions to mod-space indices

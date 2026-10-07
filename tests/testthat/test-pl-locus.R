@@ -438,7 +438,7 @@ test_that("ref_fasta + motif keep only calls matching the reference context", {
   chg  <- plot_locus(NC_BAM, region = region, mods = "5mC",
                      ref_fasta = fa, motif = "CHG")
   expect_lt(n_mod(chg), n_mod(base))
-  # motif_size is the  reverse-strand shift; accepting it must not
+  # motif_size is the reverse-strand shift; accepting it must not
   # error and must not change a forward-strand-only subset.
   expect_s3_class(plot_locus(NC_BAM, region = region, mods = "5mC",
                              ref_fasta = fa, motif = "CHG", motif_size = 3),
@@ -485,8 +485,8 @@ test_that("show_phased + show_unphased keeps per-BAM metadata aligned", {
   expect_identical(g$group_keys, c("unphased", "HP1", "HP2"))
 })
 
-test_that("parse_phase_labels accepts  and key=value forms", {
-  #  --phase_labels syntax: "hp:name" pairs in one string
+test_that("parse_phase_labels accepts hp:name and key=value forms", {
+  # "hp:name" pairs in one string
   expect_identical(parse_phase_labels("1:Father,2:Mother"),
                    list(HP1 = "Father", HP2 = "Mother"))
   # one entry per vector element
@@ -616,7 +616,7 @@ test_that("a missing region is reported as such", {
   expect_error(plot_locus(), "Region required")
 })
 
-# ---- mod-frequency panel ( methy peaks) ------------------------
+# ---- mod-frequency panel (per-mod frequency peaks) -------------------------
 
 # The assembled figure is a patchwork when the freq legend rides along, so
 # layer inspection goes through the composer hook's per-band sub-plots.

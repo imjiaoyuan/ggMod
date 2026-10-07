@@ -529,8 +529,8 @@ bw_pill_meta <- function(s, files) {
   list(labels = track_labels(s, files), colors = colors)
 }
 
-# The C/T-flagged subset of the current BAM list.  requires every
-# --ctbam entry to also be in -b/--bams; we mirror that by only honouring the
+# The C/T-flagged subset of the current BAM list. Every --ctbam entry must
+# also be in the main BAM list; we honour only the
 # paths that are already listed (so the sample order, labels and colours the
 # plot derives from bam_files stay aligned).
 ctbam_subset <- function(s, bams) {
@@ -709,7 +709,7 @@ validate_mode_inputs <- function(mode, s) {
 
   # C/T substitution BAMs are a FLAG on the BAM list, so an entry that is not in
   # that list would be silently ignored (and then fail later as "no MM/ML").
-  #  exits for the same reason; say which path is unlisted.
+  # Say which path is unlisted.
   if (mode %in% c("locus", "multiomics")) {
     ct <- split_csv(s$ct_files %||% "")
     unlisted <- ct[!basename(ct) %in% basename(s$bam_files %||% character(0))]
@@ -923,8 +923,8 @@ run_locus <- function(s, cache) {
   if (is.null(entry)) {
     chunk <- capture_msgs({
       lapply(bams, function(b) {
-        # C/T substitution is a per-file flag, the way its --ctbam
-        # marks one of the -b/--bam inputs rather than opening a separate list.
+        # C/T substitution is a per-file flag, marking one of
+        # the BAM inputs rather than opening a separate list.
         is_ct <- basename(b) %in% basename(split_csv(s$ct_files %||% ""))
         if (isTRUE(s$rna_mode)) {
           ggMod::read_rna_bam(b, chroms = parsed$chrom,
@@ -1607,7 +1607,7 @@ build_locus_code <- function(s) {
   args <- c(
     if (length(s$bam_files) == 1) paste0("bam_files = ", qq(s$bam_files))
     else paste0("bam_files = c(", paste(qq(s$bam_files), collapse = ", "), ")"),
-    # C/T substitution is a flag on the BAM list (its --ctbam), so
+    # C/T substitution is a flag on the BAM list, so
     # the flagged paths are printed as a subset of the same bam_files vector
     if (length(split_csv(s$ct_files %||% "")))
       paste0("ctbam_files = c(",

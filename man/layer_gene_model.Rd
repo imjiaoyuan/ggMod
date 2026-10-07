@@ -57,7 +57,7 @@ height (default 0.3, the genome browser-like thin exons). UTR rectangles render 
 \code{utr_height_ratio} × this height.}
 
 \item{utr_height_ratio}{UTR height relative to CDS height (default 0.5,
-i.e. UTR is half the CDS height — clearly visible, matching ).}
+i.e. UTR is half the CDS height — clearly visible).}
 
 \item{intron_color}{Backbone line colour (\code{NULL} = inherit exon fill).}
 

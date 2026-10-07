@@ -2,8 +2,7 @@
 #'
 #' The cytosines are located from the **reference** — the aligned reference base
 #' must be `C` with a reference `G` immediately 3' of it (an MD tag is decoded
-#' against the CIGAR for this, the equivalent of its `bs_parse_mm()`
-#' with pysam's `get_aligned_pairs(with_seq = TRUE)`) — and the methylation
+#' against the CIGAR for this) — and the methylation
 #' state is read off the query base of the cytosine the molecule actually
 #' carries. Conversion hits the cytosines on the read's own strand, so the two
 #' molecule classes are read differently: a top-strand molecule carries its
@@ -90,8 +89,8 @@ parse_ct_bam_chunk <- function(chunk, meth_thresh = 0.8, can_thresh = 0.8,
 #' Reads a BAM file generated from bisulfite-converted sequencing (WGBS,
 #' EM-seq, etc.) and infers 5mC methylation status from C-to-T conversion
 #' patterns. No MM/ML tags are required — the cytosines are located at
-#' **reference** CpG dinucleotides (MD tag against the CIGAR, as 
-#' does) and each molecule is scored on the cytosine it actually carries:
+#' **reference** CpG dinucleotides (MD tag against the CIGAR) and each
+#' molecule is scored on the cytosine it actually carries:
 #' top-strand molecules at the reference `C` (`C` = methylated, `T` =
 #' converted), bottom-strand molecules at the complementary cytosine paired
 #' with the reference `G` (`G` = methylated, `A` = converted). The molecule

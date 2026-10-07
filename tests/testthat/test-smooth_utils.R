@@ -42,8 +42,8 @@ test_that("auto_smooth_window_size returns even integer", {
   expect_true(w >= 2)
 })
 
-test_that("auto_smooth_window_size follows its rule", {
-  # round(0.0167 * sites + 18), forced even - the rule  auto-sets
+test_that("auto_smooth_window_size follows the auto-scale rule", {
+  # round(0.0167 * sites + 18), forced even
   # its --smoothwindowsize with, in mod-space SITES and with no correction for
   # how far apart the sites sit in bp (a density rescale collapsed the window
   # to 2 on a dense CpG track, i.e. no convolution at all).

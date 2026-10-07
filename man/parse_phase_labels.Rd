@@ -7,7 +7,7 @@ Accepts either form for every entry:
 \itemize{
   \item named vector: \code{c(HP1 = "Maternal", HP2 = "Paternal")}
   (also the older \code{"HP1=Maternal"} string spelling);
-  \item -style \code{"hp:name"} strings:
+  \item \code{"hp:name"} strings:
     \code{c("1:Father", "2:Mother")} - one entry per haplotype, or a
     single comma-separated string \code{"1:Father,2:Mother"}.
 }
@@ -28,7 +28,7 @@ Accepts either form for every entry:
 \itemize{
   \item named vector: \code{c(HP1 = "Maternal", HP2 = "Paternal")}
   (also the older \code{"HP1=Maternal"} string spelling);
-  \item -style \code{"hp:name"} strings:
+  \item \code{"hp:name"} strings:
     \code{c("1:Father", "2:Mother")} - one entry per haplotype, or a
     single comma-separated string \code{"1:Father,2:Mother"}.
 }

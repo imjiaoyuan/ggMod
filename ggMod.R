@@ -1,5 +1,5 @@
 #!/usr/bin/env Rscript
-# ggMod CLI -- per-read methylation plot (-compatible)
+# ggMod CLI -- per-read methylation plot (locus mode)
 #
 # Usage:
 #   Rscript ggMod.R <bam1,bam2> <chr:start-end> [options]        # locus mode

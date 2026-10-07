@@ -680,7 +680,7 @@ locus_specs <- function() {
       validate = c(1, 1e9), category = "Reads"
     ),
     flag_spec("--utr-height-ratio", "utr_height_ratio", "num", 0.5,
-      "UTR height relative to CDS height (default 0.5, the genome browser/)",
+      "UTR height relative to CDS height (default 0.5)",
       validate = c(0, 1), category = "Annotations"
     ),
     flag_spec("--gene-palette", "gene_palette", "str", "browser",
@@ -956,7 +956,7 @@ locus_specs <- function() {
       category = "Advanced"
     ),
     flag_spec("--phase-labels", "phase_labels", "str_list", NULL,
-      "HP label mapping: HP1=Name1,HP2=Name2 or  1:Dad,2:Mum",
+      "HP label mapping: HP1=Name1,HP2=Name2 or 1:Dad,2:Mum",
       category = "Advanced"
     ),
     flag_spec("--show-unphased", "show_unphased", "flag", FALSE,
@@ -996,7 +996,7 @@ locus_specs <- function() {
 #' @keywords internal
 print_locus_help <- function() {
   format_help_from_specs(
-    title = "ggMod  -- per-read methylation plots (locus mode)",
+    title = "ggMod locus -- per-read methylation plots (locus mode)",
     usage = "Rscript ggMod.R [--bams bam1,bam2] <chr:start-end> [options]",
     specs = locus_specs(),
     footer = "Dual-threshold filtering:
@@ -1380,7 +1380,7 @@ bigwig_specs <- function() {
       category = "Annotations"
     ),
     flag_spec("--utr-height-ratio", "utr_height_ratio", "num", 0.5,
-      "UTR height relative to CDS height (default 0.5, the genome browser/)",
+      "UTR height relative to CDS height (default 0.5)",
       validate = c(0, 1), category = "Annotations"
     ),
     flag_spec("--bed", "bed_files", "str_list", NULL,
