@@ -4409,7 +4409,7 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
       known <- labels[labels %in% fr_samples]
       fr_samples <- c(known, fr_samples[!fr_samples %in% known])
     }
-    lab_h <- strwidth("M", units = "inches", cex = 7.5 / ggplot2::.pt)
+    lab_h <- graphics::strwidth("M", units = "inches", cex = 7.5 / ggplot2::.pt)
     y <- vapply(fr_samples, function(fs) {
       mean(range(freq_rows$yplot[freq_rows$sample == fs]))
     }, numeric(1))
@@ -4589,7 +4589,7 @@ panel_phasediff <- function(diff_data, r_start, r_end, yb, yt, phasediff_h,
   if (!is.null(track_labels) && length(track_labels) > 0 &&
       "sample" %in% names(diff_data)) {
     lab_x <- locus_gutter_x(gutter[["name"]], frame_xlim, r_start, r_end)
-    lab_h <- strwidth("M", units = "inches", cex = 7.5 / ggplot2::.pt)
+    lab_h <- graphics::strwidth("M", units = "inches", cex = 7.5 / ggplot2::.pt)
     pd_samples <- unique(as.character(diff_data$sample))
     y <- vapply(pd_samples, function(fs) {
       mean(range(diff_data$yplot[diff_data$sample == fs]))
@@ -4862,7 +4862,7 @@ panel_smooth <- function(smooth_data, sample_order, labels, colors,
         length(smooth_data$yplot[smooth_data$sample %in% labels[s]]) > 0
     }, logical(1))]
     if (length(keep) > 0) {
-      lab_h <- strwidth("M", units = "inches", cex = 7.5 / ggplot2::.pt)
+      lab_h <- graphics::strwidth("M", units = "inches", cex = 7.5 / ggplot2::.pt)
       band <- range(smooth_data$yplot)
       # Own-window centres first, then the shared de-collision pass: labels
       # keep the declared sample order (top of the stack = the first sample).
@@ -5394,7 +5394,7 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
                         any(cov_data$sample == cs)
                       }, logical(1)))
       if (length(keep) > 0) {
-        lab_h <- strwidth("M", units = "inches", cex = 7.5 / ggplot2::.pt)
+        lab_h <- graphics::strwidth("M", units = "inches", cex = 7.5 / ggplot2::.pt)
         y <- vapply(keep, function(k) {
           mean(range(cov_data$yplot[cov_data$sample == cov_s[k]]))
         }, numeric(1))

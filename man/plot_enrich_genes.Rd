@@ -21,6 +21,8 @@ always win.}
 
 \item{max_genes}{Cap the gene columns (top rows by term count, then
 alphabetical); gene labels rotate 90 degrees.}
+
+\item{title}{Plot title.}
 }
 \value{
 ggplot figure with \code{width}/\code{height} attributes.

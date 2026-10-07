@@ -416,6 +416,7 @@ plot_enrich_lollipop <- function(x,
 #' @inheritParams plot_enrich_dotplot
 #' @param max_genes Cap the gene columns (top rows by term count, then
 #'   alphabetical); gene labels rotate 90 degrees.
+#' @param title Plot title.
 #' @return ggplot figure with \code{width}/\code{height} attributes.
 #' @export
 plot_enrich_genes <- function(x,
