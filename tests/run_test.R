@@ -372,15 +372,15 @@ save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", bam_labels = "MCF7"
 
 ## ---- variant highlighting + phasing params: guarded (need dedicated fixtures) ----
 tgroup("human: variants/phasing sweep")
-# vcf_file / splitvar / variant_palette / variant_size require a bgzip+tabix VCF
+# vcf_file / variant_split / variant_palette / variant_size require a bgzip+tabix VCF
 # (inst/extdata/variants.vcf.gz); shuffle_samples / show_unphased require an
 # HP-tagged (WhatsHap) BAM. Skip with a message if the fixtures appear later.
 if (!is.null(H$vcf) && file.exists(H$vcf)) {
   save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", bam_labels = "MCF7",
-    vcf_file = H$vcf, splitvar = "rs_test", variant_palette = "viridis",
+    vcf_file = H$vcf, variant_split = "rs_test", variant_palette = "viridis",
     variant_size = 5), "output/human/locus_variants.pdf")
 } else {
-  message("variant params (vcf_file/splitvar/variant_*) need a VCF fixture — skipped")
+  message("variant params (vcf_file/variant_split/variant_*) need a VCF fixture — skipped")
 }
 
 # multi-sample (replicate the BAM as 3 virtual samples) + gene track
@@ -460,10 +460,10 @@ save_plot(plot_locus(H$raven, region = "chr19:56600000-57000000", mods = "5mC",
   variant_palette = c(DEL = "#E41A1C", INS = "#377EB8")),
   "output/human/locus_raven_sv_typed.pdf")
 # Small variants over the  walkthrough region: 79 SNV/INDEL,
-# 63 phased — the splitvar (deprecated spelling of variant_split) alias
-# path with the per-variant highlight
-save_plot(plot_locus(H$raven, region = "chr19:56779437-56871371", mods = "5mC",
-  max_reads = 40, vcf_file = H$raven_sm, splitvar = "rs"),
+# 63 phased — the variant_split ref/alt virtual-sample split with the
+# per-variant highlight (splitvar, the deprecated spelling, still resolves)
+save_plot(suppressWarnings(plot_locus(H$raven, region = "chr19:56779437-56871371", mods = "5mC",
+  max_reads = 40, vcf_file = H$raven_sm, splitvar = "rs")),
   "output/human/locus_raven_smallvars.pdf")
 
 ## ---- HUMAN / DNA BAM : phasing + remaining locus params ----------------------

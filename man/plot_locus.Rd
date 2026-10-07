@@ -758,10 +758,12 @@ colour on the haplotype, so shape is how types stay distinguishable.}
 
 \item{variant_palette}{Variant marker colours, by type: a palette name
 (`"Set1"` default), a named vector `c(DEL = "red", DUP = "blue")`, or a
-positional vector aligned with `variant_type`. A bottom legend maps the
+positional vector aligned with `variant_type`. In phased figures a
+named vector keyed by `HP1`/`HP2` instead colours the two strip rows
+(`c(HP1 = "red", HP2 = "blue")`). A bottom legend maps the
 colours (unphased) or shapes (phased) to types.}
 
-\item{variant_size}{Variant marker size.}
+\item{variant_size}{Variant marker size (default 4).}
 
 \item{extract_files}{Optional modkit `extract calls` `.txt.gz` file(s) -
 per-read modification calls with true alignment spans. Alone, a complete

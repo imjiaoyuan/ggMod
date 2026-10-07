@@ -436,9 +436,11 @@
 #'   colour on the haplotype, so shape is how types stay distinguishable.
 #' @param variant_palette Variant marker colours, by type: a palette name
 #'   (`"Set1"` default), a named vector `c(DEL = "red", DUP = "blue")`, or a
-#'   positional vector aligned with `variant_type`. A bottom legend maps the
+#'   positional vector aligned with `variant_type`. In phased figures a
+#'   named vector keyed by `HP1`/`HP2` instead colours the two strip rows
+#'   (`c(HP1 = "red", HP2 = "blue")`). A bottom legend maps the
 #'   colours (unphased) or shapes (phased) to types.
-#' @param variant_size Variant marker size.
+#' @param variant_size Variant marker size (default 4).
 #'
 #' @param panel_ratios Relative panel heights in canonical panel order:
 #'   gene model, variants, reads, mod-link, raw probability, smoothed frequency,
@@ -1390,7 +1392,11 @@ plot_locus <- function(
   # GT allele / PS). Per-sample VCFs keep their per-block top markers. In
   # phased mode the fill switches from per-TYPE colours to the phase colours
   # (shapes carry the types); unphased keeps the type palette. GT "1|0" →
-  # HP1 (upper row), "0|1" → HP2 (lower); unphased GTs draw on row 1.
+  # HP1 (upper row), "0|1" → HP2 (lower); unphased GTs draw on row 1. Note
+  # the strip's HP order is deliberately opposite to the reads panel's
+  # sample pack (sample 1 / HP1 at the bottom): aligning them would mean
+  # flipping the strip rows or reversing the reads pack, and no reference
+  # frame has been standardised on yet.
   # `is.list()` is TRUE for data.frames too - the shared single-VCF table
   # must be told apart from a per-sample list by !is.data.frame().
   has_variant_strip <- !is.null(variants) && is.data.frame(variants) &&
@@ -1406,15 +1412,32 @@ plot_locus <- function(
       variants$hp_row <- hp_row
       variant_strip_phased <- any(hp_row == 2L)
       if (variant_strip_phased) {
-        hp1_col <- if (!is.null(phase_colors) && !is.null(names(phase_colors)) &&
-                        "HP1" %in% names(phase_colors)) unname(phase_colors[["HP1"]]) else
-                  if (!is.null(phase_colors) && length(phase_colors) >= 1L)
-                    unname(as.character(phase_colors)[1]) else "#377EB8"
-        hp2_col <- if (!is.null(phase_colors) && !is.null(names(phase_colors)) &&
-                        "HP2" %in% names(phase_colors)) unname(phase_colors[["HP2"]]) else
-                  if (!is.null(phase_colors) && length(phase_colors) >= 2L)
-                    unname(as.character(phase_colors)[2]) else "#E41A1C"
+        # Phase colours for the strip: a named `variant_palette` keyed by
+        # HP1/HP2 overrides (the reviewer case: red/blue asked for, the
+        # builtin #377EB8/#E41A1C drawn, because the override only looked at
+        # `phase_colors`); then `phase_colors`, then the builtin pair.
+        var_pal_names <- if (is.character(variant_palette) &&
+            !is.null(names(variant_palette)))
+          toupper(names(variant_palette)) else character(0)
+        hp1_col <- if ("HP1" %in% var_pal_names)
+          unname(as.character(variant_palette)[which(var_pal_names == "HP1")[1]]) else
+          if (!is.null(phase_colors) && !is.null(names(phase_colors)) &&
+              "HP1" %in% names(phase_colors)) unname(phase_colors[["HP1"]]) else
+            if (!is.null(phase_colors) && length(phase_colors) >= 1L)
+              unname(as.character(phase_colors)[1]) else "#377EB8"
+        hp2_col <- if ("HP2" %in% var_pal_names)
+          unname(as.character(variant_palette)[which(var_pal_names == "HP2")[1]]) else
+          if (!is.null(phase_colors) && !is.null(names(phase_colors)) &&
+              "HP2" %in% names(phase_colors)) unname(phase_colors[["HP2"]]) else
+            if (!is.null(phase_colors) && length(phase_colors) >= 2L)
+              unname(as.character(phase_colors)[2]) else "#E41A1C"
         variants$fill <- ifelse(hp_row == 2L, hp2_col, hp1_col)
+        # Hollow pch (0-14; 1 = circle) ignore `fill` - the phase colour
+        # would vanish on every such marker (all pch-1 INDELs rendered
+        # grey). Carry it on `col`; panel_variants maps that column onto
+        # the colour aesthetic so hollow glyphs draw the phase colour as
+        # their border.
+        variants$col <- variants$fill
       }
     }
   }
@@ -3602,7 +3625,14 @@ plot_locus <- function(
       if (track_lab_extra > 0)
         max(left_margin_pt, ceiling(track_lab_extra + 12))
       else left_margin_pt)) +
-    ggplot2::theme(legend.position = "bottom")
+    # Legend text styling for the merged bottom row (sample legend +
+    # Variant type guide side-by-side): keep the 7-pt grey text the old
+    # standalone legend rows used, so merging does not rescale the row.
+    ggplot2::theme(legend.position = "bottom",
+                   legend.title = ggplot2::element_text(
+                     size = 7, color = "#333333"),
+                   legend.text = ggplot2::element_text(
+                     size = 7, color = "#333333"))
 
   if (!multi_mod && n_samples > 0) {
     p <- p + ggplot2::scale_color_manual(
@@ -3656,6 +3686,53 @@ plot_locus <- function(
   p <- p + ggplot2::theme(plot.title = ggplot2::element_text(
     hjust = max(0, (eff_xlim[1] - x_rng[1]) / diff(x_rng))))
 
+  # Variant-type legend (27-11 PDF #5): keys the marker colours (unphased)
+  # or shapes (phased, where fill follows the phase colours) to SV/variant
+  # types. Drawn as an INVISIBLE KEY LAYER on the main plot (same idiom as
+  # the RNA sample-colour keys above) so it lands on the SAME bottom row as
+  # the sample legend - legend.box = "horizontal" packs the two guides
+  # side-by-side. A separate patchwork row under the figure stacked it a
+  # whole legend-height lower with dead whitespace between (reviewer
+  # point 3). Added BEFORE the freq-legend wrap below: adding to a
+  # patchwork object routes the layer to its LAST subplot (the freq legend
+  # row), which pushed the variant guide a full legend-height down again
+  # in multi-mod figures. Only on the assembled path.
+  if (has_variant_strip && length(variant_levels) > 0 &&
+      !isTRUE(.return_panels)) {
+    vl_lv <- variant_levels
+    vl_cols <- unname(variant_color_map[vl_lv])
+    vl_shp <- unname(variant_shape_map[vl_lv])
+    var_key <- data.frame(
+      x = eff_xlim[1], y = y_variants_base,
+      vtype = factor(vl_lv, vl_lv), stringsAsFactors = FALSE)
+    if (isTRUE(variant_strip_phased)) {
+      # Phased: fill is the phase colour, so TYPE rides on shape - grey
+      # filled keys, glyph = the type's pch
+      p <- p + ggplot2::geom_point(
+        data = var_key,
+        ggplot2::aes(x = x, y = y, shape = vtype),
+        alpha = 0, show.legend = TRUE, inherit.aes = FALSE) +
+        ggplot2::scale_shape_manual(
+          values = stats::setNames(vl_shp, vl_lv), breaks = vl_lv,
+          name = "Variant type",
+          guide = ggplot2::guide_legend(
+            direction = "horizontal", title.position = "top",
+            override.aes = list(alpha = 1, size = 3, color = "#555555",
+                                fill = "#555555")))
+    } else {
+      p <- p + ggplot2::geom_point(
+        data = var_key,
+        ggplot2::aes(x = x, y = y, colour = vtype),
+        alpha = 0, show.legend = TRUE, inherit.aes = FALSE) +
+        ggplot2::scale_colour_manual(
+          values = stats::setNames(vl_cols, vl_lv), breaks = vl_lv,
+          name = "Variant type",
+          guide = ggplot2::guide_legend(
+            direction = "horizontal", title.position = "top",
+            override.aes = list(alpha = 1, size = 3)))
+    }
+  }
+
   # Mod-frequency panel: a bottom legend row mapping the line colours to mod
   # names - the same registry colours the reads marks carry above. Only when
   # the freq lines ARE keyed by mod: freq_color_by = "sample" hands colour
@@ -3694,65 +3771,6 @@ plot_locus <- function(
       p <- patchwork::wrap_plots(p, freq_legend, ncol = 1,
         heights = c(1, 0.05 + 0.03 * length(freq_mods)))
     }
-  }
-
-  # Variant-type legend (27-11 PDF #5): a second bottom row mapping the
-  # marker colours (unphased) or shapes (phased, where fill follows the
-  # phase colours) to SV/variant types. Same invisible-geom idiom as the
-  # mod legend; only on the assembled path.
-  if (has_variant_strip && length(variant_levels) > 0 &&
-      !isTRUE(.return_panels)) {
-    vl_lv <- variant_levels
-    vl_cols <- unname(variant_color_map[vl_lv])
-    vl_shp <- unname(variant_shape_map[vl_lv])
-    if (isTRUE(variant_strip_phased)) {
-      # Phased: fill is the phase colour, so TYPE rides on shape - one key
-      # per type with a fixed grey fill, glyph = the type's pch
-      var_key <- data.frame(x = 0, vtype = factor(vl_lv, vl_lv))
-      var_legend <- ggplot2::ggplot(var_key,
-          ggplot2::aes(x = x, y = x, shape = vtype)) +
-        ggplot2::geom_point(alpha = 0) +
-        ggplot2::scale_shape_manual(
-          values = stats::setNames(vl_shp, vl_lv), breaks = vl_lv,
-          name = "Variant type",
-          guide = ggplot2::guide_legend(
-            direction = "horizontal", title.position = "top",
-            override.aes = list(alpha = 1, size = 3, color = "#555555"))) +
-        ggplot2::theme_void() +
-        ggplot2::theme(legend.position = "bottom",
-                       legend.direction = "horizontal",
-                       legend.box = "horizontal",
-                       legend.title = ggplot2::element_text(
-                         size = 7, color = "#333333"),
-                       legend.text = ggplot2::element_text(
-                         size = 7, color = "#333333"),
-                       legend.key = ggplot2::element_rect(
-                         fill = "white", colour = NA))
-    } else {
-      var_key <- data.frame(x = 0, vtype = factor(vl_lv, vl_lv))
-      var_legend <- ggplot2::ggplot(var_key,
-          ggplot2::aes(x = x, y = x, colour = vtype)) +
-        ggplot2::geom_point(alpha = 0) +
-        ggplot2::scale_colour_manual(
-          values = stats::setNames(vl_cols, vl_lv), breaks = vl_lv,
-          name = "Variant type",
-          guide = ggplot2::guide_legend(
-            direction = "horizontal", title.position = "top",
-            override.aes = list(alpha = 1, size = 3))) +
-        ggplot2::theme_void() +
-        ggplot2::theme(legend.position = "bottom",
-                       legend.direction = "horizontal",
-                       legend.box = "horizontal",
-                       legend.title = ggplot2::element_text(
-                         size = 7, color = "#333333"),
-                       legend.text = ggplot2::element_text(
-                         size = 7, color = "#333333"),
-                       legend.key = ggplot2::element_rect(
-                         fill = "white", colour = NA))
-    }
-    p <- patchwork::wrap_plots(p, var_legend, ncol = 1,
-      heights = c(1, 0.05 + 0.03 * length(vl_lv)))
-    plot_h <- plot_h + 0.5
   }
 
   # -- Composer mode: hand back one sub-plot per track band, top-down, so a
@@ -4622,13 +4640,18 @@ panel_variants <- function(variants, r_start, r_end, yb, yt, variants_h,
       fill = h$color, alpha = highlight_alpha)
   }
 
-  pad <- variants_h * 0.18
+  pad <- variants_h * (if (two_rows) 0.07 else 0.18)
   y0 <- yb + pad
   y1 <- yt - pad
   if (two_rows) {
     row_h <- (y1 - y0) / 2
     hp <- if (!is.null(variants$hp_row) && !any(is.na(variants$hp_row)))
       variants$hp_row else rep(1L, nrow(variants))
+    # Row centres, not row edges: `y1 - (hp - 0.5) * row_h` already lands on
+    # each row's centre, but the 0.18 padding used to eat half the band, so
+    # row 1's centre sat just above the separator and row 2's just below -
+    # the "hugging the dashed line" look. The tighter pad above keeps the
+    # separator equidistant from BOTH row centres (reviewer point 2).
     variants$marker_y <- y1 - (hp - 0.5) * row_h
     L[[length(L) + 1]] <- ggplot2::annotate("segment",
       x = fx1, xend = fx2, y = y1 - row_h, yend = y1 - row_h,
@@ -4647,11 +4670,18 @@ panel_variants <- function(variants, r_start, r_end, yb, yt, variants_h,
   fl <- if (!is.null(variants$fill)) variants$fill else
     (if (!is.null(variants$color)) variants$color else "#E41A1C")
   sh <- if (!is.null(variants$shape)) variants$shape else 25L
+  # Hollow pch (0-14) ignore `fill`; when the style table carries a `col`
+  # (the phased strip's phase colour) use it as the border colour so hollow
+  # glyphs still show the haplotype colour. Filled pch (15-25 minus 21-25's
+  # stroke) keep the neutral #333 border/stroke so filled markers stay crisp.
+  hollow <- !is.na(sh) & sh >= 0 & sh <= 14
+  mk_col <- if (!is.null(variants$col)) as.character(variants$col) else "#333333"
+  border_col <- ifelse(hollow, mk_col, "#333333")
   L[[length(L) + 1]] <- ggplot2::geom_point(
     data = variants,
     ggplot2::aes(x = .data$pos, y = .data$marker_y),
     fill = fl, shape = sh, size = variant_size,
-    color = "#333333", stroke = 0.3)
+    color = border_col, stroke = 0.3)
 
   # Frame box (every band frames itself; the band's own rule)
   L[[length(L) + 1]] <- ggplot2::annotate("rect",
@@ -6183,11 +6213,16 @@ panel_reads <- function(all_data, sample_order, labels, colors,
     sh <- if (!is.null(vr$shape)) vr$shape else 25L
     fl <- if (!is.null(vr$fill)) vr$fill else
       (if (!is.null(vr$color)) vr$color else "#E41A1C")
+    # Same hollow-pch rule as panel_variants: a phase colour riding on `col`
+    # must reach the border colour or hollow glyphs lose it entirely.
+    hollow <- !is.na(sh) & sh >= 0 & sh <= 14
+    border_col <- ifelse(hollow,
+      if (!is.null(vr$col)) as.character(vr$col) else "#333333", "#333333")
     L[[length(L) + 1]] <- ggplot2::geom_point(
       data = vr,
       ggplot2::aes(x = .data$pos, y = .data$marker_y),
       fill = fl, shape = sh, size = variant_size,
-      color = "#333333", stroke = 0.3)
+      color = border_col, stroke = 0.3)
   }
 
   L
