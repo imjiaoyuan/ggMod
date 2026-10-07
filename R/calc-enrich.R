@@ -525,7 +525,7 @@ enrich_great <- function(regions,
 
 # One-shot enrichment plot -----------------------------------------------------
 
-#' One-shot region enrichment plot (assign → GO/KEGG/GREAT → dotplot)
+#' One-shot region enrichment plot (assign → GO/KEGG/GREAT → native dotplot)
 #
 #' The whole enrichment chain in one call: assign query regions to genes via
 #' \code{\link{assign_region_genes}} (GREAT-style TSS windows), run
@@ -555,6 +555,16 @@ enrich_great <- function(regions,
 #'   to the org.*.eg.db / KEGG code internally; \code{method = "great"}
 #'   passes it on as the GREAT assembly name (e.g. \code{"mm10"}).
 #' @param show_category Terms in each panel.
+#' @param terms Character: draw ONLY these terms (matched against both ID and
+#'   description, case-insensitive, regex allowed) - the师弟 requirement:
+#'   show the default top-N, or exactly the GO terms the story needs. Named
+#'   entries not present in the result stop with the valid top terms listed.
+#'   Only honoured on the native plot path (see `style`).
+#' @param style \code{"dotplot"} (default) or \code{"barplot"}/
+#'   \code{"lollipop"} - which native \code{plot_enrich_*()} figure the
+#'   one-shot call draws. \code{"enrichplot"} keeps the old
+#'   enrichplot::dotplot + graphics::barplot pair for direct comparison
+#'   (needs the enrichplot package installed).
 #' @param ont GO ontology (\code{"BP"}/\code{"CC"}/\code{"MF"}), GO/KEGG only.
 #' @param pvalue_cutoff Reported-row cutoff: passed to enrichGO()/enrichKEGG(),
 #'   applied to the returned table for GREAT (whose API has no cutoff).
@@ -562,7 +572,8 @@ enrich_great <- function(regions,
 #'   attributes attached - useful to reuse the result objects directly.
 #' @param ... Further arguments to the underlying enrich_*() call
 #'   (\code{org_db}, \code{key_type}, \code{universe}, \code{rule}, …).
-#' @return patchwork figure (dotplot | barplot) with \code{width}/\code{height}
+#' @return patchwork figure (enrichplot path) or a single ggplot figure
+#'   (native styles) with \code{width}/\code{height}
 #'   and \code{enrichment}/\code{gene_assignment} attributes; NULL when
 #'   \code{plot = FALSE}. NULL (with a message) when nothing passes the
 #'   cutoff - check \code{attr(, "gene_assignment")} for the gene lists.
@@ -581,11 +592,16 @@ plot_enrichment <- function(regions,
                             method       = c("go", "kegg", "great"),
                             species      = NULL,
                             show_category = 10,
+                            terms        = NULL,
+                            style        = c("dotplot", "barplot",
+                                             "lollipop", "enrichplot"),
                             ont          = "BP",
                             pvalue_cutoff = 0.05,
                             plot         = TRUE,
                             ...) {
   method <- match.arg(method)
+  style <- match.arg(style)
+  regions <- as_regions(regions)
 
   ga <- NULL
   res <- NULL
@@ -626,55 +642,66 @@ plot_enrichment <- function(regions,
     return(res)
   }
 
-  .need_packages(c("enrichplot", "clusterProfiler"))
   title <- switch(method, go = paste0("GO ", ont), kegg = "KEGG pathway",
                   great = "GREAT")
-  # barplot: newer enrichplot no longer exports the generic - its S3 methods
-  # (barplot.enrichResult / barplot.compareClusterResult) are registered
-  # against graphics::barplot instead; resolve the method directly so dispatch
-  # works whether or not the packages are attached. The GREAT result is a
-  # plain data.frame with no S3 method - ggplot2 bars on the stacked table.
-  great_shape <- method == "great" || !"GeneRatio" %in% names(as.data.frame(res))
-  if (great_shape) {
-    tab <- as.data.frame(res)
-    tab <- tab[order(tab$pvalue), , drop = FALSE]
-    tab <- head(tab, show_category)
-    tab <- tab[rev(seq_len(nrow(tab))), , drop = FALSE]  # bars read bottom-up
-    x <- if (any(!is.na(tab$fold_enrichment))) tab$fold_enrichment
-         else -log10(pmax(tab$pvalue, .Machine$double.xmin))
-    p1 <- ggplot2::ggplot(tab,
-                          ggplot2::aes(x = x, y = reorder(description, x),
-                                       fill = pvalue)) +
-      ggplot2::geom_col(width = 0.7) +
-      ggplot2::scale_fill_gradientn(
-        colours = palette_colors("mako", 10)[10:1], name = "pvalue") +
-      ggplot2::labs(x = if (any(!is.na(tab$fold_enrichment)))
-                        "Fold enrichment" else expression(-log[10](p)),
-                    y = NULL, title = title) +
-      theme_nanopre(base_size = 11)
-    p2 <- ggplot2::ggplot(tab,
-                          ggplot2::aes(x = pvalue,
-                                       y = reorder(description, -pvalue))) +
-      ggplot2::geom_point(ggplot2::aes(size = -log10(pvalue)),
-                          colour = palette_colors("mako", 10)[4]) +
-      ggplot2::labs(x = "pvalue", y = NULL,
-                    size = expression(-log[10](p)), title = title) +
-      theme_nanopre(base_size = 11)
-  } else {
-    p1 <- enrichplot::dotplot(res, showCategory = show_category) +
-      ggplot2::ggtitle(title)
-    p2 <- tryCatch(
+  if (style == "enrichplot") {
+    # Legacy comparison path: the enrichplot dotplot + graphics::barplot pair.
+    .need_packages(c("enrichplot", "clusterProfiler"))
+    # barplot: newer enrichplot no longer exports the generic - its S3 methods
+    # (barplot.enrichResult / barplot.compareClusterResult) are registered
+    # against graphics::barplot instead; resolve the method directly so dispatch
+    # works whether or not the packages are attached. The GREAT result is a
+    # plain data.frame with no S3 method - ggplot2 bars on the stacked table.
+    great_shape <- method == "great" ||
+      !"GeneRatio" %in% names(as.data.frame(res))
+    if (great_shape) {
+      tab <- as.data.frame(res)
+      tab <- tab[order(tab$pvalue), , drop = FALSE]
+      tab <- head(tab, show_category)
+      tab <- tab[rev(seq_len(nrow(tab))), , drop = FALSE]  # bars read bottom-up
+      x <- if (any(!is.na(tab$fold_enrichment))) tab$fold_enrichment
+           else -log10(pmax(tab$pvalue, .Machine$double.xmin))
+      p1 <- ggplot2::ggplot(tab,
+                            ggplot2::aes(x = x, y = reorder(description, x),
+                                         fill = pvalue)) +
+        ggplot2::geom_col(width = 0.7) +
+        ggplot2::scale_fill_gradientn(
+          colours = palette_colors("mako", 10)[10:1], name = "pvalue") +
+        ggplot2::labs(x = if (any(!is.na(tab$fold_enrichment)))
+                          "Fold enrichment" else expression(-log[10](p)),
+                      y = NULL, title = title) +
+        theme_nanopre(base_size = 11)
+    } else {
+      p1 <- enrichplot::dotplot(res, showCategory = show_category) +
+        ggplot2::ggtitle(title)
+    }
+    p2 <- if (great_shape) {
+      ggplot2::ggplot(tab,
+                      ggplot2::aes(x = pvalue,
+                                   y = reorder(description, -pvalue))) +
+        ggplot2::geom_point(ggplot2::aes(size = -log10(pvalue)),
+                            colour = palette_colors("mako", 10)[4]) +
+        ggplot2::labs(x = "pvalue", y = NULL,
+                      size = expression(-log[10](p)), title = title) +
+        theme_nanopre(base_size = 11)
+    } else tryCatch(
       get_s3_method("barplot", class(res)[1])(res,
                                               showCategory = show_category),
       error = function(e) {
         enrichplot::dotplot(res, showCategory = show_category, x = "count") +
           ggplot2::ggtitle(title)
       })
+    p <- patchwork::wrap_plots(p1, p2, ncol = 2)
+    attr(p, "width") <- 13
+    attr(p, "height") <- 6
+  } else {
+    # Native path: the ggplot2 rewrites in pl-enrich.R (no enrichplot).
+    draw_fn <- switch(style,
+                      dotplot = plot_enrich_dotplot,
+                      barplot = plot_enrich_barplot,
+                      lollipop = plot_enrich_lollipop)
+    p <- draw_fn(res, terms = terms, n_terms = show_category, title = title)
   }
-
-  p <- patchwork::wrap_plots(p1, p2, ncol = 2)
-  attr(p, "width") <- 13
-  attr(p, "height") <- 6
   attr(p, "enrichment") <- res
   attr(p, "gene_assignment") <- ga
   p

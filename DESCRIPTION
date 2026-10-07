@@ -67,6 +67,7 @@ Collate:
     pl-bed.R
     pl-circular.R
     pl-composite.R
+    pl-enrich.R
     pl-haplotype.R
     pl-heatmap.R
     pl-link.R

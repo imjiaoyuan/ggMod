@@ -1364,6 +1364,9 @@ run_enrich <- function(s) {
   display <- s$enr_display %||% "features"
   cpg <- if (nzchar(s$enr_cpg %||% "")) s$enr_cpg else NULL
   bg <- if (nzchar(s$enr_bg %||% "")) s$enr_bg else NULL
+  # native plot views (dotplot/barplot/lollipop) render the enrichment figure
+  plot_views <- c("dotplot", "barplot", "lollipop")
+  is_plot_view <- display %in% plot_views
 
   chunk <- capture_msgs({
     annotated <- ggMod::annotate_regions(s$enr_regions, gtf_file = s$enr_gtf,
@@ -1389,8 +1392,22 @@ run_enrich <- function(s) {
     }
     if (isTRUE(s$enr_great))
       great <- ggMod::enrich_great(s$enr_regions, species = s$enr_genome)
+    fig <- NULL
+    if (is_plot_view) {
+      fig_res <- go %||% kegg %||% great
+      if (is.null(fig_res)) {
+        warning("plot view needs a GO/KEGG/GREAT result - tick one above")
+      } else {
+        terms <- if (nzchar(s$enr_terms %||% "")) split_csv(s$enr_terms) else NULL
+        draw_fn <- switch(display, dotplot = ggMod::plot_enrich_dotplot,
+                          barplot = ggMod::plot_enrich_barplot,
+                          lollipop = ggMod::plot_enrich_lollipop)
+        fig <- draw_fn(fig_res, terms = terms,
+                       n_terms = as.integer(s$enr_topn %||% 15))
+      }
+    }
     list(annotated = annotated, feat = feat, ga = ga,
-         go = go, kegg = kegg, great = great)
+         go = go, kegg = kegg, great = great, fig = fig)
   })
   if (!chunk$ok) {
     return(list(status = "ERROR", msg = map_error(chunk$error, "enrich", s),
@@ -1436,6 +1453,14 @@ run_enrich <- function(s) {
                  note = "KEGG enrichment not requested or no terms"))),
     great   = list(kind = "table", object = as.data.frame(parts$great %||% data.frame(
                  note = "GREAT not requested or returned no terms"))),
+    dotplot =, barplot =, lollipop = {
+      if (is.null(parts$fig)) list(kind = "table", object = data.frame(
+        note = paste0(display,
+                      " needs a GO/KEGG/GREAT result - tick one above and re-run")))
+      else list(kind = "plot", object = parts$fig,
+                attrs = c(w = attr(parts$fig, "width") %||% 8,
+                          h = attr(parts$fig, "height") %||% 5))
+    },
     ai      = list(kind = "md", object = md %||% "AI interpretation not requested"),
     stop("unknown enr_display: ", display))
   if (identical(display, "ai") && is.null(md)) {
@@ -1918,6 +1943,16 @@ build_enrich_code <- function(s) {
     if (isTRUE(s$enr_great))
       paste0("great <- ggMod::enrich_great(", qq(s$enr_regions),
              ", species = ", qq(s$enr_genome), ")\n") else "",
+    if (s$enr_display %in% c("dotplot", "barplot", "lollipop")) {
+      fig_src <- if (isTRUE(s$enr_go)) "go" else if (isTRUE(s$enr_kegg)) "kegg" else
+        if (isTRUE(s$enr_great)) "great" else "go"
+      terms_arg <- if (nzchar(s$enr_terms %||% ""))
+        paste0(", terms = c(",
+               paste(paste0("\"", split_csv(s$enr_terms), "\""), collapse = ", "),
+               ")") else ""
+      paste0("p <- ggMod::plot_enrich_", s$enr_display, "(", fig_src,
+             ", n_terms = ", s$enr_topn %||% 15, terms_arg, ")\n")
+    } else "",
     if (isTRUE(s$enr_ai))
       paste0("md <- ggMod::interpret_enrichment(annotated = annot,",
              " feature_enrichment = ", if (nzchar(s$enr_bg %||% "")) "enr" else "NULL",
@@ -2049,7 +2084,7 @@ default_state <- function() {
       enr_display = "features", enr_upkb = 5, enr_downkb = 1, enr_topn = 15,
       enr_species = "", enr_genome = "mm10",
       enr_go = FALSE, enr_kegg = FALSE, enr_great = FALSE, enr_ai = FALSE,
-      enr_ai_provider = "anthropic", enr_ai_model = ""
+      enr_ai_provider = "anthropic", enr_ai_model = "", enr_terms = ""
     ),
     qc = list(
       qc_bam = "", max_reads = 20000L, qc_plot = "genomic",

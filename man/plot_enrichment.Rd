@@ -2,7 +2,7 @@
 % Please edit documentation in R/calc-enrich.R
 \name{plot_enrichment}
 \alias{plot_enrichment}
-\title{One-shot region enrichment plot (assign → GO/KEGG/GREAT → dotplot)
+\title{One-shot region enrichment plot (assign → GO/KEGG/GREAT → native dotplot)
 The whole enrichment chain in one call: assign query regions to genes via
 \code{\link{assign_region_genes}} (GREAT-style TSS windows), run
 \code{\link{enrich_go}} / \code{\link{enrich_kegg}} / \code{\link{enrich_great}},
@@ -23,6 +23,8 @@ plot_enrichment(
   method = c("go", "kegg", "great"),
   species = NULL,
   show_category = 10,
+  terms = NULL,
+  style = c("dotplot", "barplot", "lollipop", "enrichplot"),
   ont = "BP",
   pvalue_cutoff = 0.05,
   plot = TRUE,
@@ -50,6 +52,18 @@ passes it on as the GREAT assembly name (e.g. \code{"mm10"}).}
 
 \item{show_category}{Terms in each panel.}
 
+\item{terms}{Character: draw ONLY these terms (matched against both ID and
+description, case-insensitive, regex allowed) - the师弟 requirement:
+show the default top-N, or exactly the GO terms the story needs. Named
+entries not present in the result stop with the valid top terms listed.
+Only honoured on the native plot path (see `style`).}
+
+\item{style}{\code{"dotplot"} (default) or \code{"barplot"}/
+\code{"lollipop"} - which native \code{plot_enrich_*()} figure the
+one-shot call draws. \code{"enrichplot"} keeps the old
+enrichplot::dotplot + graphics::barplot pair for direct comparison
+(needs the enrichplot package installed).}
+
 \item{ont}{GO ontology (\code{"BP"}/\code{"CC"}/\code{"MF"}), GO/KEGG only.}
 
 \item{pvalue_cutoff}{Reported-row cutoff: passed to enrichGO()/enrichKEGG(),
@@ -62,13 +76,14 @@ attributes attached - useful to reuse the result objects directly.}
 (\code{org_db}, \code{key_type}, \code{universe}, \code{rule}, …).}
 }
 \value{
-patchwork figure (dotplot | barplot) with \code{width}/\code{height}
+patchwork figure (enrichplot path) or a single ggplot figure
+  (native styles) with \code{width}/\code{height}
   and \code{enrichment}/\code{gene_assignment} attributes; NULL when
   \code{plot = FALSE}. NULL (with a message) when nothing passes the
   cutoff - check \code{attr(, "gene_assignment")} for the gene lists.
 }
 \description{
-One-shot region enrichment plot (assign → GO/KEGG/GREAT → dotplot)
+One-shot region enrichment plot (assign → GO/KEGG/GREAT → native dotplot)
 The whole enrichment chain in one call: assign query regions to genes via
 \code{\link{assign_region_genes}} (GREAT-style TSS windows), run
 \code{\link{enrich_go}} / \code{\link{enrich_kegg}} / \code{\link{enrich_great}},

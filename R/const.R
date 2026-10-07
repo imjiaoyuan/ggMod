@@ -351,3 +351,103 @@ SPECIES_KEGG_CODE <- c(
   dna_names <- unname(MOD_CONSTANTS$MOD_NAMES)
   set_mod_mapping(dna_codes, dna_names)
 }
+
+# Genomic-regions container: the common currency of the DMR downstream chain
+# (annotate -> assign -> enrich -> plot). A validated chrom/start/end
+# data.frame - NOT a new storage format; the class tag only lets functions
+# accept `regions` inputs directly without re-validating at every hop.
+
+#' Create a regions object
+#'
+#' Wraps an already-validated chrom/start/end table as a \code{regions}
+#' object. Column order is normalised to \code{region_id, chrom, start, end}
+#' first, any extra columns ride along after them.
+#'
+#' @param df A data.frame with \code{region_id, chrom, start, end} columns.
+#' @return A data.frame with class \code{c("regions", "data.frame")}.
+#' @seealso \code{\link{as_regions}}
+#' @export
+new_regions <- function(df) {
+  stopifnot(is.data.frame(df),
+            all(c("region_id", "chrom", "start", "end") %in% names(df)))
+  df <- df[, unique(c("region_id", "chrom", "start", "end", names(df))),
+           drop = FALSE]
+  class(df) <- c("regions", "data.frame")
+  df
+}
+
+#' Coerce input into a regions object
+#'
+#' The accepted currency of the annotation/enrichment chain: a BED/TSV file
+#' path, a data.frame with \code{chrom/start/end} (or \code{chr/start/end},
+#' or the \code{seg_chrom/seg_start/seg_end} columns of
+#' \code{dmr_test()}/\code{run_segmeth()} output), or an existing
+#' \code{regions} object (returned as-is, possibly re-deduplicated).
+#' Coordinates are validated (1-based inclusive), rows ordered by
+#' (chrom, start), and duplicated coordinates collapsed - a long
+#' \code{dmr_test()} table carries one row per modification, and downstream
+#' annotation wants one row per region.
+#'
+#' @param x File path (BED or headered TSV), data.frame, or regions object.
+#' @param dedupe Collapse duplicated \code{chrom/start/end} rows.
+#' @return A \code{regions} object: data.frame with columns
+#'   \code{region_id, chrom, start, end} (extra input columns follow).
+#' @seealso \code{\link{annotate_regions}}, \code{\link{assign_region_genes}}
+#' @export
+#' @examples
+#' \dontrun{
+#' regs <- as_regions("dmrs.bed")          # BED path
+#' regs <- as_regions(dmr_test_output)     # dmr_test() long table
+#' annotate_regions(regs, gtf_file = gtf)  # the class feeds straight in
+#' }
+as_regions <- function(x, dedupe = TRUE) {
+  if (inherits(x, "regions")) {
+    if (!dedupe) return(x)
+    keep <- !duplicated(x[c("chrom", "start", "end")])
+    return(new_regions(x[keep, , drop = FALSE]))
+  }
+  if (is.character(x) && length(x) == 1L) {
+    # Files go through the annotation-chain sniffer; its canonical 4-column
+    # output is already region_id-lead and validated.
+    return(new_regions(coerce_regions(x, dedupe = dedupe)))
+  }
+  if (!is.data.frame(x)) stop("regions must be a data.frame or a file path")
+
+  # data.frame branch: same column resolution as coerce_regions() but extra
+  # columns ride along, and rows get the documented (chrom, start) order.
+  has_seg   <- all(c("seg_chrom", "seg_start", "seg_end") %in% names(x))
+  has_plain <- all(c("chrom", "start", "end") %in% names(x))
+  has_chr   <- all(c("chr", "start", "end") %in% names(x))
+  if (!has_seg && !has_plain && !has_chr) {
+    stop("regions needs chrom/start/end columns (or seg_chrom/seg_start/",
+         "seg_end as in dmr_test()/run_segmeth() output, or a BED file)")
+  }
+  if (has_seg) {
+    chrom <- x$seg_chrom; start <- x$seg_start; end <- x$seg_end
+  } else if (has_plain) {
+    chrom <- x$chrom; start <- x$start; end <- x$end
+  } else {
+    chrom <- x$chr; start <- x$start; end <- x$end
+  }
+  id_col <- intersect(c("region_id", "seg_id", "seg_name", "name", "label"),
+                      names(x))
+  region_id <- if (length(id_col) > 0L) as.character(x[[id_col[1]]]) else
+    paste0(chrom, ":", start, "-", end)
+  start <- as.integer(start); end <- as.integer(end)
+  if (anyNA(start) || anyNA(end) || any(start < 1L) || any(end < start)) {
+    stop("invalid region coordinates: start must be >= 1 and <= end")
+  }
+  # Re-key every remaining column onto the resolved 4-column core so notes,
+  # q-values, strand etc. follow their region through the chain.
+  used <- c("chr", "chrom", "seg_chrom", "seg_start", "seg_end",
+            "start", "end", id_col)
+  extra <- x[, setdiff(names(x), used), drop = FALSE]
+  out <- data.frame(region_id = region_id, chrom = as.character(chrom),
+                    start = start, end = end, extra, stringsAsFactors = FALSE)
+  if (dedupe) out <- out[!duplicated(out[c("chrom", "start", "end")]),
+                         , drop = FALSE]
+  if (nrow(out) == 0L) stop("no regions to annotate")
+  out <- out[order(out$chrom, out$start), , drop = FALSE]
+  rownames(out) <- NULL
+  new_regions(out)
+}

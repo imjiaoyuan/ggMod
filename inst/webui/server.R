@@ -725,7 +725,10 @@ build_inspector <- function(mode, s) {
                 value = s$enr_downkb %||% d$enr_downkb, min = 0, step = 1, width = "90px"))),
           inp_label("Top rows per table (also caps the AI prompt)"),
           shiny::numericInput("enr_topn", NULL,
-            value = s$enr_topn %||% d$enr_topn, min = 1, max = 500, width = "90px")
+            value = s$enr_topn %||% d$enr_topn, min = 1, max = 500, width = "90px"),
+          inp_label("Plot terms (comma-separated IDs/name fragments; empty = top N)"),
+          shiny::textInput("enr_terms", NULL, value = s$enr_terms %||% d$enr_terms,
+                           width = "100%")
         )
       ),
       ipane("appearance",
@@ -1219,7 +1222,8 @@ server <- function(input, output, session) {
           shiny::radioButtons("enr_display", NULL,
             choices = c("Feature enrichment" = "features", "Gene targets" = "genes",
                         "GO" = "go", "KEGG" = "kegg", "GREAT" = "great",
-                        "AI report" = "ai"),
+                        "Dotplot" = "dotplot", "Barplot" = "barplot",
+                        "Lollipop" = "lollipop", "AI report" = "ai"),
             selected = s$enr_display %||% "features", width = "100%")))
     } else if (state$mode == "multiomics") {
       bams <- files_or_empty(s$bam_files)
@@ -1682,6 +1686,7 @@ server <- function(input, output, session) {
         enr_ai = isTRUE(pick("enr_ai", isTRUE(s$enr_ai))),
         enr_ai_provider = pick("enr_ai_provider", s$enr_ai_provider %||% d$enr_ai_provider),
         enr_ai_model = pick("enr_ai_model", s$enr_ai_model %||% ""),
+        enr_terms = pick("enr_terms", s$enr_terms %||% d$enr_terms),
         enr_display = pick("enr_display", s$enr_display %||% d$enr_display))
     }
   }
@@ -1981,6 +1986,7 @@ server <- function(input, output, session) {
       shiny::updateCheckboxInput(session, "enr_ai", value = FALSE)
       shiny::updateSelectInput(session, "enr_ai_provider", selected = d$enr_ai_provider)
       shiny::updateTextInput(session, "enr_ai_model", value = "")
+      shiny::updateTextInput(session, "enr_terms", value = "")
       shiny::updateRadioButtons(session, "enr_display", selected = d$enr_display)
     }
     state$bump <- state$bump + 1L

@@ -2265,6 +2265,15 @@ enrich_specs <- function() {
       "GREAT assembly name",
       category = "Enrichment"
     ),
+    flag_spec("--plot", "plot", "str", "dotplot",
+      "Enrichment figure style (drawn next to the TSVs)",
+      validate = c("dotplot", "barplot", "lollipop", "none"),
+      category = "Plot"
+    ),
+    flag_spec("--terms", "terms", "str_list", NULL,
+      "Draw only these GO/KEGG terms (IDs or name fragments, comma-separated;",
+      category = "Plot"
+    ),
     flag_spec("--topn", "topn", "int", 15L,
       "Top rows per table (also feeds the AI prompt)",
       validate = c(1, 500), category = "AI"
@@ -2301,7 +2310,8 @@ print_enrich_help <- function() {
                   "--gtf GTF [--background bg] [--go --species mouse] [--ai]"),
     specs = enrich_specs(),
     footer = paste("Outputs (only the requested ones): <stem>_feature_enrichment.tsv,",
-                   "_gene_targets.tsv, _go.tsv, _kegg.tsv, _great.tsv,",
+                   "_gene_targets.tsv, _go.tsv, _kegg.tsv, _great.tsv, _dotplot.pdf",
+                   "(--plot style; --terms selects IDs/name fragments),",
                    "_interpretation.md. GO/KEGG/GREAT/AI are optional extensions:",
                    "the needed packages must already be installed.")
   )
@@ -2338,6 +2348,8 @@ parse_enrich_args <- function(args) {
     keytype      = opt$keytype,
     great        = opt$great,
     genome       = opt$genome,
+    plot         = opt$plot,
+    terms        = opt$terms,
     topn         = opt$topn,
     ai           = opt$ai,
     ai_provider  = opt$ai_provider,
@@ -2433,6 +2445,23 @@ parse_enrich_args <- function(args) {
   if (parsed$great) {
     great_res <- enrich_great(parsed$regions_file, species = parsed$genome)
     write_tsv(as.data.frame(great_res), "_great.tsv")
+  }
+
+  # Enrichment figure: the native ggplot2 plots over whichever result the
+  # user asked for (GO preferred, then KEGG, then GREAT).
+  if (parsed$plot != "none") {
+    fig_res <- go_res %||% kegg_res %||% great_res
+    if (is.null(fig_res)) {
+      message("enrich: no GO/KEGG/GREAT result to plot - skipping the figure ",
+              "(enable --go/--kegg/--great)")
+    } else {
+      draw_fn <- switch(parsed$plot, dotplot = plot_enrich_dotplot,
+                        barplot = plot_enrich_barplot,
+                        lollipop = plot_enrich_lollipop)
+      p <- draw_fn(fig_res, terms = parsed$terms, n_terms = 15)
+      fig_path <- save_plot(p, paste0(stem, "_", parsed$plot, ".pdf"))
+      message("Saved: ", fig_path)
+    }
   }
 
   if (parsed$ai) {
