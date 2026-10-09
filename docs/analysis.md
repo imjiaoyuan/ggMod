@@ -247,3 +247,48 @@ Rscript ggMod.R enrich annotated.tsv --gtf mm10.gtf.gz \
   --background bg_intervals.bed --go --species mouse --ai \
   --output enrich_run
 ```
+
+## AI analysis orchestration
+
+One level above interpretation: instead of reading finished result tables,
+`plan_analysis()` reads the DATA INVENTORY (file paths, sizes, assay labels — never file
+contents) plus the analysis GOAL and orchestrates — which ggMod functions to run, in what
+order, with which arguments, ending in a runnable R script skeleton.
+
+```r
+plan <- plan_analysis(
+  inventory = list(
+    list(path = "ko.bam",  assay = "dna_bam", label = "KO"),
+    list(path = "wt.bam",  assay = "dna_bam", label = "WT"),
+    list(path = "mm10.gtf.gz", assay = "gtf"),
+    list(path = "regions.bed", assay = "bed")),
+  goal = "find hypothalamus DMRs between KO and WT",
+  samples = c("KO", "WT"), species = "mouse", genome = "mm10")
+
+attr(plan, "source")          # "ai" or "heuristic"
+writeLines(attr(plan, "md"), "plan.md")
+writeLines(plan$script, "plan.R")   # runnable skeleton: parse -> QC -> locus ->
+                                  # segmeth -> DMR -> annotate -> enrich
+```
+
+The inventory can also be a plain character vector of paths (kinds are guessed from
+extensions); `assay` labels (`dna_bam`/`rna_bam`/`bedmethyl`/`bigwig`/`gtf`/`bed`/`extract`)
+sharpen the recommendation when extensions are ambiguous. The model may only recommend
+functions from the built-in capability catalogue (unknown names are dropped with a warning)
+and must return strict JSON (strategy/steps/script/caveats); a missing script is synthesised
+from the steps it did give.
+
+`ai = FALSE` (CLI `--no-ai`, no key needed) builds the deterministic heuristic plan locally
+from the inventory file kinds — the same skeleton the AI path is asked to improve on. The AI
+endpoint and key use the same `ai_config()` resolution as `interpret_enrichment()` above.
+
+The CLI exposes it as `recommend`; the webui enrich tab has an "AI plan" view (goal box +
+data-file uploads). On AI failure the webui degrades to the heuristic plan with a warning
+instead of erroring.
+
+```bash
+Rscript ggMod.R recommend ko.bam,wt.bam,genes.gtf.gz,regions.bed \
+  --goal "find DMRs between KO and WT hypothalamus" \
+  --samples KO,WT --species mouse --genome mm10
+# writes plan_<date>_plan.md + plan_<date>_plan.R (--output overrides the stem)
+```

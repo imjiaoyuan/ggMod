@@ -58,6 +58,7 @@ Collate:
     calc-annotate.R
     calc-enrich.R
     calc-interpret.R
+    calc-recommend.R
     xfm-modspace.R
     xfm-smooth.R
     pl-locus.R

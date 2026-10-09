@@ -69,6 +69,8 @@ UPLOAD_FIELDS <- list(
                         label = "Upload CpG BED"),
   lp_up_enr_bg      = list(text = "enr_bg",      state = "enr_bg",      multiple = FALSE,
                         label = "Upload background"),
+  lp_up_enr_plan    = list(text = "enr_plan_files", state = "enr_plan_files", multiple = TRUE,
+                        label = "Upload data files"),
   lp_up_cytoband    = list(text = "cytoband_file", state = "cytoband_file", multiple = FALSE,
                         label = "Upload cytoband")
 )
@@ -147,7 +149,9 @@ LP_GROUPS <- list(
     list(title = "Background", key = NULL, always = TRUE,
          fields = "enr_bg",      upload = "lp_up_enr_bg"),
     list(title = "CpG",        key = NULL, always = TRUE,
-         fields = "enr_cpg",     upload = "lp_up_enr_cpg")
+         fields = "enr_cpg",     upload = "lp_up_enr_cpg"),
+    list(title = "Plan data",  key = NULL, always = TRUE,
+         fields = "enr_plan_files", upload = "lp_up_enr_plan")
   )
 )
 
@@ -689,6 +693,8 @@ validate_mode_inputs <- function(mode, s) {
     paths <- c(paths, split_csv(s$qc_bam))
   } else if (mode == "enrich") {
     paths <- c(paths, s$enr_regions)
+    # the AI-plan view runs on the plan-files inventory instead of regions
+    paths <- c(paths, paths_of(s$enr_plan_files))
     if (nzchar(s$enr_gtf %||% ""))  paths <- c(paths, s$enr_gtf)
     if (nzchar(s$enr_cpg %||% ""))  paths <- c(paths, s$enr_cpg)
     if (nzchar(s$enr_bg %||% ""))   paths <- c(paths, s$enr_bg)
@@ -1368,6 +1374,10 @@ run_enrich <- function(s) {
   plot_views <- c("dotplot", "barplot", "lollipop")
   is_plot_view <- display %in% plot_views
 
+  # The AI-plan view orchestrates instead of analysing: it needs the file
+  # inventory + the goal, not the annotate chain, so it short-circuits here.
+  if (identical(display, "plan")) return(.run_enrich_plan(s, t0))
+
   chunk <- capture_msgs({
     annotated <- ggMod::annotate_regions(s$enr_regions, gtf_file = s$enr_gtf,
                                          cpg_file = cpg, verbose = FALSE)
@@ -1472,6 +1482,65 @@ run_enrich <- function(s) {
        msg = sprintf("[OK] %d region(s) annotated, %d target gene(s)",
                      nrow(parts$annotated), nrow(parts$ga$targets)),
        elapsed_ms = now_ms() - t0)
+}
+
+# The "AI plan" result view: orchestrate instead of analyse. The inventory is
+# the plan-files list (plus regions/gtf when set), the goal comes from the
+# goal box. An AI failure (no key / no client / offline) degrades to the local
+# heuristic plan instead of an error, so the view always returns something.
+.run_enrich_plan <- function(s, t0) {
+  goal <- trimws(s$enr_goal %||% "")
+  if (!nzchar(goal)) {
+    return(list(status = "INVALID", result = NULL, elapsed_ms = now_ms() - t0,
+      msg = "[STATUS: INVALID] AI plan needs a goal - type the biological question into the Goal box"))
+  }
+  files <- unique(c(paths_of(s$enr_plan_files), paths_of(s$enr_regions),
+                     paths_of(s$enr_gtf)))
+  if (length(files) == 0L) {
+    return(list(status = "NO_INPUT", result = NULL, elapsed_ms = now_ms() - t0,
+      msg = "[STATUS: NO_INPUT] AI plan needs data files - list them under Plan data (left panel)"))
+  }
+  chunk <- capture_msgs({
+    ggMod::plan_analysis(
+      inventory = files, goal = goal,
+      species = if (nzchar(s$enr_species %||% "")) s$enr_species else NULL,
+      genome  = if (nzchar(s$enr_genome %||% "")) s$enr_genome else NULL,
+      provider = if (nzchar(s$enr_ai_provider %||% "")) s$enr_ai_provider else NULL,
+      model = if (nzchar(s$enr_ai_model %||% "")) s$enr_ai_model else NULL,
+      verbose = FALSE)
+  })
+  if (chunk$ok) {
+    plan <- chunk$value
+    return(list(status = "OK",
+      result = list(kind = "md", object = attr(plan, "md")),
+      msgs = chunk$msgs,
+      msg = sprintf("[OK] %s plan: %d step(s)%s",
+                    attr(plan, "source") %||% "ai", length(plan$steps),
+                    if (identical(attr(plan, "source"), "ai")) "" else
+                      " (local heuristic - no AI key reachable)"),
+      elapsed_ms = now_ms() - t0))
+  }
+  # degrade to the heuristic plan, never a dead end
+  hchunk <- capture_msgs({
+    ggMod::plan_analysis(inventory = files, goal = goal, ai = FALSE,
+      species = if (nzchar(s$enr_species %||% "")) s$enr_species else NULL,
+      genome  = if (nzchar(s$enr_genome %||% "")) s$enr_genome else NULL,
+      verbose = FALSE)
+  })
+  if (!hchunk$ok) {
+    return(list(status = "ERROR", result = NULL,
+      msg = map_error(hchunk$error, "enrich", s), msgs = chunk$msgs,
+      elapsed_ms = now_ms() - t0))
+  }
+  plan <- hchunk$value
+  list(status = "OK",
+    result = list(kind = "md", object = attr(plan, "md")),
+    msgs = c(chunk$msgs, hchunk$msgs),
+    warns = paste0("AI plan failed (", conditionMessage(chunk$error),
+                   ") - served the local heuristic plan"),
+    msg = sprintf("[OK] heuristic plan: %d step(s) (AI call failed)",
+                  length(plan$steps)),
+    elapsed_ms = now_ms() - t0)
 }
 
 # --- QC ------------------------------------------------------------------
@@ -1919,6 +1988,18 @@ build_qc_code <- function(s) {
 }
 
 build_enrich_code <- function(s) {
+  # the plan view orchestrates instead of analysing - one call, no chain
+  if (identical(s$enr_display %||% "", "plan")) {
+    files <- unique(c(paths_of(s$enr_plan_files), paths_of(s$enr_regions),
+                      paths_of(s$enr_gtf)))
+    return(paste0(
+      "plan <- ggMod::plan_analysis(inventory = ",
+      if (length(files)) paste0("c(",
+        paste(qq(files), collapse = ", "), ")") else "NULL",
+      ", goal = ", qq(trimws(s$enr_goal %||% "")),
+      ")\n",
+      "md <- attr(plan, \"md\")\n"))
+  }
   paste0(
     "annot <- ggMod::annotate_regions(", qq(s$enr_regions),
     ", gtf_file = ", qq(s$enr_gtf),
@@ -2084,7 +2165,8 @@ default_state <- function() {
       enr_display = "features", enr_upkb = 5, enr_downkb = 1, enr_topn = 15,
       enr_species = "", enr_genome = "mm10",
       enr_go = FALSE, enr_kegg = FALSE, enr_great = FALSE, enr_ai = FALSE,
-      enr_ai_provider = "anthropic", enr_ai_model = "", enr_terms = ""
+      enr_ai_provider = "anthropic", enr_ai_model = "", enr_terms = "",
+      enr_goal = "", enr_plan_files = ""
     ),
     qc = list(
       qc_bam = "", max_reads = 20000L, qc_plot = "genomic",

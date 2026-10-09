@@ -15,7 +15,7 @@ for the live API.
 
 ## Project Structure
 
-`R/` modules are prefix-named (`const.R` loads first, `cli.R` last): 49 source files.
+`R/` modules are prefix-named (`const.R` loads first, `cli.R` last): 50 source files.
 
 | Prefix | Role | Files | Key contents |
 |--------|------|-------|--------------|
@@ -23,7 +23,7 @@ for the live API.
 | `io-*` | I/O | 13 | `read_mod_bam()` (dna), `read_rna_bam()`, `read_ct_bam()`, `read_bedmethyl()`, `read_modkit_extract()` (per-read text), `load_gtf_genes()`, `read_bigwig()`, VCF/BED readers |
 | `mod-*` | Detection | 3 | `classify_calls()`, `check_motif()`, `auto_threshold()` |
 | `proc-*` | Pipelines | 2 | phasing (`scan_phased_bam`); `run_pipeline()` is deprecated — call `read_mod_bam()` → `write_modcalls()` → `summarize_mod_positions()` explicitly |
-| `calc-*` | Computation | 6 | `run_segmeth()`, `write_wgmeth()`, stats (`calc-stats.R`: `ks_test_meth()`/`ks_test_segmeth()`, `summarize_read_mods()`, `methylation_entropy()`; `calc-annotate.R`/`calc-enrich.R`/`calc-interpret.R`: region-annotation region annotation, native hypergeometric/GREAT-style enrichment + runtime-detected clusterProfiler/rGREAT wrappers, and the dual-protocol AI interpretation (`interpret_enrichment()`, HTTP clients are optional Suggests) |
+| `calc-*` | Computation | 7 | `run_segmeth()`, `write_wgmeth()`, stats (`calc-stats.R`: `ks_test_meth()`/`ks_test_segmeth()`, `summarize_read_mods()`, `methylation_entropy()`; `calc-annotate.R`/`calc-enrich.R`/`calc-interpret.R`/`calc-recommend.R`: region-annotation region annotation, native hypergeometric/GREAT-style enrichment + runtime-detected clusterProfiler/rGREAT wrappers, the dual-protocol AI interpretation (`interpret_enrichment()`), and the AI orchestration layer (`plan_analysis()` — inventory + goal → recommended steps + runnable script; HTTP clients are optional Suggests) |
 | `pl-*` | Plotting | 20 | `plot_locus()`, `plot_bigwig()`, standalone motif track (`plot_motif()`, `pl-motif.R`), gene-body metagene (`pl-metagene.R`), QC plots (`pl-qc.R`), themes, `layer_*()`/`panel_*()` composable API |
 | `xfm-*` | Transforms | 2 | mod-space transforms, `smooth_np()`, window functions |
 | `cli` | CLI framework | 1 | `flag_spec()`, per-mode `parse_<mode>_args()`, `ggMod_cli()` |
@@ -35,7 +35,7 @@ sits on top. `layer_bed_annotations()` in `io-bed.R` is the deliberate exception
 layer kept near its reader; it draws in **genomic coordinates** (region-relative `rel_start`
 only as fallback) so it composes with absolute-coordinate panels.
 
-### CLI (8 modes, all parsing centralized in `cli.R`)
+### CLI (9 modes, all parsing centralized in `cli.R`)
 
 | Mode | Core function | Purpose |
 |------|---------------|---------|
@@ -45,6 +45,7 @@ only as fallback) so it composes with absolute-coordinate panels.
 | `bigwig` | `plot_bigwig()` | multi-track bigWig browser |
 | `annotate` | `annotate_regions()` | region-annotation region annotation → TSV |
 | `enrich` | `enrich_features()` + friends | feature/gene/GO/KEGG/GREAT enrichment (+ `--ai`) |
+| `recommend` | `plan_analysis()` | AI/heuristic analysis plan: steps + runnable script |
 | `metagene` | `plot_metagene_heatmap()` | per-gene gene-body heatmap from `.modcalls` |
 | `annotation` | `list_annotations()` / `install_annotation()` / `remove_annotation()` | built-in genome annotation catalogue (`list`/`install`/`remove`) → user cache (`R/io-annot.R`) |
 
@@ -67,7 +68,13 @@ parameters (Reference FASTA upload/text + motif/motif size in the locus inspecto
 (`calc-interpret.R`): `GG_MOD_AI_PROVIDER` = `anthropic`|`openai` (default anthropic), key from
 explicit `api_key =` > `GG_MOD_AI_API_KEY` > `ANTHROPIC_API_KEY`/`OPENAI_API_KEY`, plus optional
 `GG_MOD_AI_BASE_URL` (proxies/gateways) and `GG_MOD_AI_MODEL`. Without a key it `stop()`s with
-"no AI API key found".
+"no AI API key found". `plan_analysis()` (`calc-recommend.R`, CLI `recommend`, webui enrich
+"AI plan" view) shares the same `ai_config()` resolution; with `ai = FALSE` (CLI `--no-ai`)
+it builds a deterministic heuristic plan locally from the inventory file kinds (no key, no
+network). The model sees only file paths/sizes/assay labels, never file contents, and may
+only recommend functions from `mod_capability_catalogue()` (unknown names are dropped with a
+warning). It returns a `ggMod_plan` object (`strategy`/`steps`/`script`/`caveats`, `attr "md"`)
+plus a fallback script synthesised from the steps when the model omits one.
 
 ## Critical Build Rules
 
@@ -142,8 +149,12 @@ if data is missing. CI (`.github/workflows/R-CMD-check.yaml`) runs the check mat
 
 Five modes (locus/bigwig/circos/qc/enrich — the segmeth tab was removed; the CLI's `ggMod.R segmeth`
 covers interval tables); the enrich mode runs the annotation/enrichment
-chain and returns `kind = "table"` views or `kind = "md"` (AI report, rendered verbatim) — the
-only non-plot result kind. `ggMod::run_webui()` (in `R/cli.R`; RStudio Addins entry via
+chain and returns `kind = "table"` views or `kind = "md"` (AI report / AI plan, rendered
+verbatim) — the only non-plot result kind. The enrich tab's "AI plan" view
+(`enr_display = "plan"`) short-circuits the chain: `.run_enrich_plan()` runs
+`plan_analysis()` over the goal box + uploaded data files and returns the plan markdown
+(`kind = "md"`); on AI failure it degrades to the heuristic plan with a warning, and
+`build_enrich_code()` mirrors it as a `plan_analysis()` call instead of the annotate chain. `ggMod::run_webui()` (in `R/cli.R`; RStudio Addins entry via
 `inst/rstudio/addins.dcf`) is the package-level launcher: port walk-forward + browser auto-open,
 then `shiny::runApp`. `app.R` is the source-checkout launcher (fixed port 8790, auto-falls
 forward to a free port); it locates the app dir across entry points (`Rscript --file=` argv,
@@ -221,7 +232,7 @@ fatal errors.
 
 ## NAMESPACE and mods
 
-- `NAMESPACE` is manually maintained (102 exports). Check tests before removing an export.
+- `NAMESPACE` is manually maintained (125 exports). Check tests before removing an export.
 - **New mod types** must be registered in the unified registry in `R/const.R`
   (`MOD_NAMES`/`MOD_BASE`/`MOD_CHEBI`/`MOD_COLORS`/`MOD_SHAPES`, keyed by the full SAM code token
   — single-letter `m`/`a` OR numeric ChEBI such as `17596`), plus `RNA_NAMES`/`NAME_TO_CODE` for

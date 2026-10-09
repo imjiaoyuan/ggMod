@@ -2592,6 +2592,144 @@ parse_metagene_args <- function(args) {
   )
 }
 
+#' recommend mode CLI flag specifications
+#'
+#' AI (or heuristic) analysis orchestration: ggMod reads the data inventory
+#' and the stated goal, then writes a step-by-step plan plus a runnable R
+#' script. Files are positional (comma-separated for multiple), like other
+#' modes' inputs.
+#' @return List of flag_spec entries
+#' @keywords internal
+recommend_specs <- function() {
+  list(
+    flag_spec("--goal", "goal", "str", NULL,
+      "The biological question in one or two sentences (required)",
+      category = "Planning"
+    ),
+    flag_spec("--samples", "samples", "str_list", NULL,
+      "Sample labels matching the input files order (comma-separated)",
+      category = "Planning"
+    ),
+    flag_spec("--species", "species", "str", NULL,
+      "Species name (mouse, human, ...) for GO/KEGG step selection",
+      category = "Planning"
+    ),
+    flag_spec("--genome", "genome", "str", NULL,
+      "Genome build (mm10, hg38, ...)",
+      category = "Planning"
+    ),
+    flag_spec("--mods", "mods", "str_list", NULL,
+      "Modification types of interest (5mC, 6mA, m6A, ...)",
+      category = "Planning"
+    ),
+    flag_spec("--constraints", "constraints", "str", NULL,
+      "Extra constraints the plan must respect (quoted string)",
+      category = "Planning"
+    ),
+    flag_spec("--no-ai", "no_ai", "flag", FALSE,
+      "Skip the AI call: build the local heuristic skeleton instead",
+      category = "AI"
+    ),
+    flag_spec("--ai-provider", "ai_provider", "str", NULL,
+      "anthropic (default) or openai; env GG_MOD_AI_PROVIDER",
+      validate = c("anthropic", "openai"), category = "AI"
+    ),
+    flag_spec("--ai-model", "ai_model", "str", NULL,
+      "Model name; env GG_MOD_AI_MODEL (default claude-opus-5)",
+      category = "AI"
+    ),
+    flag_spec("--ai-base-url", "ai_base_url", "str", NULL,
+      "API endpoint; env GG_MOD_AI_BASE_URL (OpenAI-compatible services)",
+      category = "AI"
+    ),
+    flag_spec("--output", "output", "str", NULL,
+      "Output stem (files: <stem>_plan.md and <stem>_plan.R)",
+      category = "Output"
+    )
+  )
+}
+
+#' Print recommend mode help text
+#' @keywords internal
+print_recommend_help <- function() {
+  format_help_from_specs(
+    title = "ggMod recommend -- AI analysis orchestration",
+    usage = paste("Rscript ggMod.R recommend <file1.bam,file2.bam,...gtf,bed>",
+                  "--goal 'find DMRs between KO and WT' [--samples KO,WT]"),
+    specs = recommend_specs(),
+    footer = paste("Writes <stem>_plan.md (the plan) and <stem>_plan.R",
+                   "(a runnable script skeleton). The AI only sees file names,",
+                   "sizes and assay labels - never file contents. Without an API",
+                   "key use --no-ai for the local heuristic plan.")
+  )
+}
+
+#' Parse CLI arguments for recommend mode
+#' @keywords internal
+parse_recommend_args <- function(args) {
+  if (length(args) < 1L || grepl("^--", args[1])) {
+    stop("Usage: Rscript ggMod.R recommend <files> --goal 'question'")
+  }
+  files <- strsplit(args[1], ",")[[1]]
+  opt <- parse_flag_args(args, recommend_specs(), start_idx = 2L)
+  if (is.null(opt$goal) || !nzchar(opt$goal)) {
+    stop("--goal is required: describe the biological question")
+  }
+  missing_files <- files[!file.exists(files)]
+  if (length(missing_files)) {
+    stop("input file not found: ", paste(missing_files, collapse = ", "))
+  }
+  if (!is.null(opt$samples) && length(opt$samples) > length(files)) {
+    stop("--samples has ", length(opt$samples), " labels but only ",
+         length(files), " files were given")
+  }
+  default_stem <- paste0("plan_", format(Sys.Date(), "%Y%m%d"))
+  output <- opt$output %||% file.path(getwd(), default_stem)
+
+  list(
+    files        = files,
+    goal         = opt$goal,
+    samples      = opt$samples,
+    species      = opt$species,
+    genome       = opt$genome,
+    mods         = opt$mods,
+    constraints  = opt$constraints,
+    ai           = !opt$no_ai,
+    provider     = opt$ai_provider,
+    model        = opt$ai_model,
+    base_url     = opt$ai_base_url,
+    output_stem  = output
+  )
+}
+
+#' Run the recommend subcommand: plan + script to disk
+#' @keywords internal
+.run_recommend_cli <- function(parsed) {
+  plan <- plan_analysis(
+    inventory   = parsed$files,
+    goal        = parsed$goal,
+    species     = parsed$species,
+    genome      = parsed$genome,
+    mods        = parsed$mods,
+    samples     = parsed$samples,
+    constraints = parsed$constraints,
+    ai          = parsed$ai,
+    provider    = parsed$provider,
+    model       = parsed$model,
+    base_url    = parsed$base_url,
+    verbose     = TRUE)
+
+  stem <- parsed$output_stem
+  dir.create(dirname(stem), showWarnings = FALSE, recursive = TRUE)
+  md_path <- paste0(stem, "_plan.md")
+  writeLines(attr(plan, "md"), md_path)
+  message("Saved: ", md_path)
+  r_path <- paste0(stem, "_plan.R")
+  writeLines(plan$script, r_path)
+  message("Saved: ", r_path)
+  invisible(plan)
+}
+
 #' Annotation mode CLI flag specifications
 #'
 #' @return List of flag_spec entries
@@ -2898,7 +3036,8 @@ parse_multiomics_args <- function(args) {
 #' @export
 ggMod_cli <- function(args = commandArgs(trailingOnly = TRUE)) {
   SUBCOMMANDS <- c("segmeth", "wgmeth", "bigwig", "multiomics",
-                   "annotate", "enrich", "metagene", "annotation")
+                   "annotate", "enrich", "recommend", "metagene",
+                   "annotation")
 
   HELP_FUNS <- list(
     segmeth    = print_segmeth_help,
@@ -2907,6 +3046,7 @@ ggMod_cli <- function(args = commandArgs(trailingOnly = TRUE)) {
     multiomics = print_multiomics_help,
     annotate   = print_annotate_help,
     enrich     = print_enrich_help,
+    recommend  = print_recommend_help,
     metagene   = print_metagene_help,
     annotation = print_annotation_help
   )
@@ -2985,6 +3125,9 @@ ggMod_cli <- function(args = commandArgs(trailingOnly = TRUE)) {
 
   } else if (subcommand == "enrich") {
     .run_enrich_cli(parse_enrich_args(args))
+
+  } else if (subcommand == "recommend") {
+    .run_recommend_cli(parse_recommend_args(args))
 
   } else if (subcommand == "metagene") {
     parsed <- parse_metagene_args(args)

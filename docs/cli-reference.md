@@ -637,7 +637,54 @@ Rscript ggMod.R metagene <dir1,dir2,...> --gtf GTF --chrom chr [options]
 
 ---
 
-## 8. Annotation mode
+## 8. Recommend mode
+
+AI/heuristic analysis orchestration: instead of reading finished results, the model (or the
+local heuristic, with `--no-ai`) reads the DATA INVENTORY (file paths, sizes, assay labels —
+never file contents) plus the analysis GOAL and writes which ggMod functions to run, in what
+order, with which arguments — ending in a runnable R script skeleton. One level above
+`enrich --ai` (interpretation): that reads finished tables, this plans the analysis.
+
+```bash
+Rscript ggMod.R recommend <file1,file2,...> --goal "..." [options]
+```
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `<files>` | str_list | (none) | Data inventory, comma-separated paths (positional): BAM/bigWig/GTF/BED/bedMethyl/modkit TSV — kind is guessed from the extension |
+| `--goal` | str | (required) | The biological question, one or two sentences |
+| `--samples` | str_list | file stems | Sample/condition labels; two or more switch on the DMR branch |
+| `--species` | str | (none) | Species (e.g. `mouse`) for GO/KEGG steps |
+| `--genome` | str | (none) | Genome build (e.g. `mm10`) |
+| `--mods` | str_list | auto | Modification types of interest |
+| `--constraints` | str | (none) | Free-text constraints (compute budget, must-include analyses, chromosome subsets) |
+| `--no-ai` | flag | off | Skip the LLM: build the deterministic heuristic plan locally (no key needed) |
+| `--ai-provider` | str | `GG_MOD_AI_PROVIDER` | `anthropic` \| `openai` |
+| `--ai-model` | str | provider default | Override the chat model |
+| `--ai-base-url` | str | official endpoint | Proxy/gateway base URL |
+| `--output` | str | `plan_<YYYYMMDD>` | Output stem: writes `<stem>_plan.md` (the plan) and `<stem>_plan.R` (the script) |
+
+The AI path uses the same `ai_config()` resolution as `enrich --ai` (key from `GG_MOD_AI_API_KEY`
+> `ANTHROPIC_API_KEY`/`OPENAI_API_KEY`); without a key it stops. The model may only recommend
+functions from the built-in capability catalogue (unknown names are dropped with a warning),
+and it must return strict JSON (strategy/steps/script/caveats); a missing script is synthesised
+from the steps it did give. `--no-ai` plans offline: BAMs → QC → locus → segmeth → DMR →
+annotate → enrich (when the inventory carries BED intervals and ≥2 samples), bigWigs →
+`plot_bigwig()`, bedMethyl pileups → `read_bedmethyl()`.
+
+```bash
+# full AI-orchestrated plan (needs GG_MOD_AI_API_KEY)
+Rscript ggMod.R recommend ko.bam,wt.bam,genes.gtf.gz,regions.bed \
+  --goal "find DMRs between KO and WT hypothalamus" \
+  --samples KO,WT --species mouse --genome mm10
+
+# deterministic offline skeleton
+Rscript ggMod.R recommend sample.bw --goal "browse H3K4me3 around genes" --no-ai
+```
+
+---
+
+## 9. Annotation mode
 
 Built-in genome annotation catalogue: download a GTF or a UCSC cytoBand once into the user cache, then point any other mode at it with `--genome` instead of `--gtf` / `--cytoband`.
 

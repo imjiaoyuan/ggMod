@@ -759,6 +759,18 @@ build_inspector <- function(mode, s) {
           inp_label("Model (empty = provider default / GG_MOD_AI_MODEL)"),
           shiny::textInput("enr_ai_model", NULL, value = s$enr_ai_model %||% "",
                            width = "100%")
+        ),
+        fieldset("AI PLAN (orchestration)",
+          inp_label("Goal - the biological question, one or two sentences"),
+          shiny::textAreaInput("enr_goal", NULL,
+            value = s$enr_goal %||% d$enr_goal, rows = 3,
+            placeholder = "e.g. find DMRs between KO and WT hypothalamus samples",
+            width = "100%"),
+          inp_label("Data files for the plan (BAM/bigWig/GTF/BED, comma-separated;"),
+          inp_label("or use the Plan data group in the left panel)"),
+          shiny::textInput("enr_plan_files", NULL,
+            value = paste(paths_of(s$enr_plan_files), collapse = ", "),
+                           width = "100%")
         )
       ),
       ipane("labels", pane_hint("Choose the result view from the left panel."))
@@ -1223,7 +1235,8 @@ server <- function(input, output, session) {
             choices = c("Feature enrichment" = "features", "Gene targets" = "genes",
                         "GO" = "go", "KEGG" = "kegg", "GREAT" = "great",
                         "Dotplot" = "dotplot", "Barplot" = "barplot",
-                        "Lollipop" = "lollipop", "AI report" = "ai"),
+                        "Lollipop" = "lollipop", "AI report" = "ai",
+                        "AI plan" = "plan"),
             selected = s$enr_display %||% "features", width = "100%")))
     } else if (state$mode == "multiomics") {
       bams <- files_or_empty(s$bam_files)
@@ -1687,6 +1700,9 @@ server <- function(input, output, session) {
         enr_ai_provider = pick("enr_ai_provider", s$enr_ai_provider %||% d$enr_ai_provider),
         enr_ai_model = pick("enr_ai_model", s$enr_ai_model %||% ""),
         enr_terms = pick("enr_terms", s$enr_terms %||% d$enr_terms),
+        enr_goal = pick("enr_goal", s$enr_goal %||% d$enr_goal),
+        enr_plan_files = pick("enr_plan_files",
+          paste(paths_of(s$enr_plan_files), collapse = ", ")),
         enr_display = pick("enr_display", s$enr_display %||% d$enr_display))
     }
   }
