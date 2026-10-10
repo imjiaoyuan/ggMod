@@ -238,13 +238,12 @@
 #' @param freq_linewidth Frequency line width (default 0.4).
 #' @param freq_alpha Frequency line transparency (default 0.85).
 #' @param freq_style Frequency line drawing style: `"spike"` draws each
-#'   site as a vertical stem from the baseline (sparse RNA sites
-#'   otherwise read as a dense connected tangle), `"line"`
+#'   site as a vertical stem from the baseline, `"line"`
 #'   keeps a connected line between sites, `"heatmap"` draws a per-track
 #'   heat strip (one tile per called site coloured by the methylation
 #'   fraction - the genome browser's missing-data convention: sites absent from a sample
 #'   stay background). RNA-mode lines never connect across an intron.
-#'   Default: `"spike"` in RNA mode, `"line"` in DNA mode.
+#'   Default: `"line"` in both modes (gxh 26-10-4).
 #' @param freq_ylim Frequency band y-axis window `c(min, max)`, applied to
 #'   every track of the RNA comparison stack (a band-level knob - there is
 #'   no per-track ylim). `NULL` follows the smooth band's `meth_ylim` window
@@ -490,8 +489,8 @@
 #'   sample/mod). Defaults `TRUE` in RNA mode (when the smoothed panel is
 #'   off) and `FALSE` in DNA.
 #' @param freq_style Spike/line/heatmap shape of the frequency panel.
-#'   RNA-mode default (`"spike"`) - sparse RNA sites draw as vertical stems;
-#'   the DNA default is `"line"`; `"heatmap"` draws a per-track heat strip.
+#'   Default `"line"` in both modes; `"heatmap"` draws a per-track heat
+#'   strip.
 #' @param freq_color_by Colour key of the frequency panel. RNA-mode default
 #'   (`"sample"` for single-mod input) - one mod would paint every sample the
 #'   same registry colour; the DNA default is `"mod"`.
@@ -1031,7 +1030,7 @@ plot_locus <- function(
             "in RNA mode (exon-focused figure)")
     show_mod_link <- FALSE
   }
-  freq_style <- (freq_style %||% if (isTRUE(rna_mode)) "spike" else "line")
+  freq_style <- (freq_style %||% "line")   # line everywhere (gxh 26-10-4)
   freq_style <- match.arg(freq_style, c("spike", "line", "heatmap"))
   # Heatmap ramp: layer_smoothed_heatmap's palette by default (NULL fills it
   # here so the panel receives a concrete vector).
@@ -2666,23 +2665,32 @@ plot_locus <- function(
   # Frequency peak panel: mirrors the smooth panel's height in DNA figures;
   # in RNA figures (smooth off, freq on) it IS the aggregate band. The 3-unit
   # floor made each per-sample track a thin sliver once the band split into
-  # (sample, mod) lanes (gxh 26-10-5) - the RNA figure now scales with the
-  # sample count the same way the reads band does (per-track ~1.2 units),
-  # with a 4-unit floor so a lone track still reads.
+  # (sample, mod) lanes (gxh 26-10-5); 1.2 units per lane was still cramped
+  # once four lanes stacked (2 samples x 2 mods) - the reviewer asked for
+  # roughly half again (gxh 26-10-4), so ~1.8 units per track with the
+  # 4-unit floor for a lone track.
   ratios[6] <- if (show_mod_freq) {
-    if (ratios[5] > 0) ratios[5] else
-      max(4, ceiling(length(labels) * 1.2))
+    if (ratios[5] > 0) ratios[5] else {
+      # RNA stacks one lane per (sample, mod) pair - the band is empty air
+      # until it counts those lanes, not just the samples (2x2 used to get
+      # a 2-lane budget: every lane half-height).
+      n_lanes <- if (isTRUE(rna_mode) && nrow(freq_rows) > 0)
+        length(unique(paste(freq_rows$sample, freq_rows$mod_name))) else
+        length(labels)
+      max(4, ceiling(n_lanes * 1.8))
+    }
   } else 0
   # Coverage default = the smooth panel's height (gxh 26-9-25): the 2-unit
   # band read as a squeezed afterthought under its neighbours and the
   # 5-value panel_ratios vector was the only way to even them out. Without a
   # smooth panel to mirror, scale with the per-sample tracks like the freq
-  # band (the RNA figure's coverage band splits into one ribbon per sample -
-  # a fixed 3-unit floor gave each lane under half a unit), floor 4.
+  # band (the RNA figure's coverage band splits into one track per sample -
+  # a fixed 3-unit floor gave each lane under half a unit), floor 4; the
+  # 1.8-unit per-lane pitch matches the freq band's (gxh 26-10-4).
   ratios[7] <- if (!is.null(coverage_data)) {
     mirror <- max(ratios[5], ratios[6])
     if (mirror > 0) mirror else
-      max(4, ceiling(length(labels) * 1.2))
+      max(4, ceiling(length(labels) * 1.8))
   } else 0
   # Phasediff panel: the HP1-vs-HP2 difference
   # curve hangs BELOW the smooth panel with a full
@@ -3371,8 +3379,10 @@ plot_locus <- function(
       # depth scale (no per-track ylim); sample names in the label column.
       split_tracks = isTRUE(rna_mode),
       track_labels = if (isTRUE(rna_mode)) labels else NULL,
-      cov_colors = if (multi_mod || n_samples < 1) NULL else {
-        # Reuse the sample colours when the coverage lines are the plot samples
+      cov_colors = if (n_samples < 1) NULL else {
+        # Reuse the sample colours whenever the coverage samples ARE the
+        # plot samples - multi-mod RNA used to fall through with NULL and
+        # draw every lane in the mako fallback (gxh 26-10-4).
         cov_s <- unique(as.character(coverage_data$sample))
         if (identical(sort(cov_s), sort(labels[seq_len(n_samples)]))) {
           cols <- colors[seq_len(n_samples)]; names(cols) <- labels[seq_len(n_samples)]
@@ -3382,7 +3392,8 @@ plot_locus <- function(
     for (ly in cl) add_layer("coverage", ly)
   }
 
-  if (!multi_mod && n_samples > 0) {
+  if (n_samples > 0 &&
+      (!multi_mod || (isTRUE(rna_mode) && !isTRUE(show_meth_smooth)))) {
     names(colors) <- labels
   }
 
@@ -3628,10 +3639,19 @@ plot_locus <- function(
                    legend.text = ggplot2::element_text(
                      size = 7, color = "#333333"))
 
-  if (!multi_mod && n_samples > 0) {
+  # RNA multi-mod joins the sample-legend path (gxh 26-10-4): its bottom row
+  # carries the sample LINE keys beside the marks' Modification shape guide
+  # (legend.box = "horizontal" packs the two guides side by side; the
+  # freq-colour dot row below the figure is gone - it read as a stray legend
+  # and duplicated the shape key). DNA multi-mod keeps out: its smooth panel
+  # maps colour to MODS, and a sample scale added here would clobber it.
+  needs_sample_leg <- n_samples > 0 &&
+    (!multi_mod || (isTRUE(rna_mode) && !isTRUE(show_meth_smooth)))
+  if (needs_sample_leg) {
     p <- p + ggplot2::scale_color_manual(
       values = colors,
-      guide = ggplot2::guide_legend(direction = "horizontal", title = NULL))
+      guide = ggplot2::guide_legend(
+        direction = "horizontal", title = NULL, order = 1))
     # The legend keys need a layer that MAPS the colour aesthetic. In DNA
     # figures the smooth panel's `color = sample` line feeds the scale; an
     # RNA figure (smooth off, freq on) draws every layer with fixed colours,
@@ -3661,9 +3681,13 @@ plot_locus <- function(
         # The key glyphs inherit the layer's linewidth/alpha (both zero) -
         # the legend would render as invisible colourless keys. Restore
         # visible keys in the GUIDE only; the drawn lines stay zero-size.
+        # LINE keys, never dots (gxh 26-10-4): the DNA figure's sample
+        # legend reads as coloured strokes - a point key reads as a marker
+        # shape and contradicts the backbone strokes it names.
         ggplot2::guides(color = ggplot2::guide_legend(
           direction = "horizontal", title = NULL,
-          override.aes = list(linewidth = 1.2, alpha = 1)))
+          override.aes = list(linewidth = 1.2, alpha = 1,
+                              shape = NA)))
     }
   }
 
@@ -3737,7 +3761,7 @@ plot_locus <- function(
   # ggplot_build needs the raw ggplot) and only on the assembled path - the
   # composer assembles its own figure (gxh 26-9-29).
   if (show_mod_freq && nrow(freq_rows) > 0 && !isTRUE(.return_panels) &&
-      identical(freq_color_by, "mod")) {
+      identical(freq_color_by, "mod") && !multi_mod) {
     freq_mods <- intersect(names(mod_colors), unique(freq_rows$mod_name))
     if (length(freq_mods) > 0) {
       freq_legend <- ggplot2::ggplot(
@@ -3856,16 +3880,20 @@ plot_locus <- function(
         # Same smooth-panel gate as the single-plot path: bands with the
         # smooth panel already feed the scale through its sample lines.
         if (is_last && !isTRUE(gutter_labels) && !isTRUE(show_meth_smooth)) {
+          # LINE keys (gxh 26-10-4): the DNA figure's sample legend is a row
+          # of coloured strokes; a point key here read as a marker glyph.
           key_df <- data.frame(
-            x = (eff_xlim[1] + eff_xlim[2]) / 2,
-            y = y_offsets[1] - (y_offsets[1] - 0) * 0.5,
-            sample = factor(labels, levels = names(colors) %||% labels))
-          p_band <- p_band + ggplot2::geom_point(
-            data = key_df, ggplot2::aes(x = x, y = y, color = sample),
-            size = 0, alpha = 0) +
+            x = rep((eff_xlim[1] + eff_xlim[2]) / 2, each = 2),
+            y = rep(y_offsets[1] - (y_offsets[1] - 0) * 0.5, each = 2),
+            sample = factor(rep(labels, each = 2),
+                            levels = names(colors) %||% labels))
+          p_band <- p_band + ggplot2::geom_line(
+            data = key_df,
+            ggplot2::aes(x = x, y = y, color = sample, group = sample),
+            linewidth = 0, alpha = 0) +
             ggplot2::guides(color = ggplot2::guide_legend(
               direction = "horizontal", title = NULL,
-              override.aes = list(size = 3, alpha = 1)))
+              override.aes = list(linewidth = 1.2, alpha = 1, shape = NA)))
         }
       }
       if (is_last && !multi_mod && n_samples > 0 && !isTRUE(gutter_labels)) {
@@ -4208,6 +4236,14 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
       # overflow the slot whenever the caller's window is taller than tr_h).
       rel <- pmin(1, pmax(0, (kd$yplot - yb) / freq_h))
       kd$yplot <- tb + rel * tr_h
+      # Lane geometry rides as COLUMNS, never bare scalars in aes(): the
+      # loop's tb/tr_h are single frame bindings ggplot captures lazily, so
+      # every track's stems anchored at the LAST track's base and its tiles
+      # drew at the last track's size - the dangling connectors that crossed
+      # the lanes below (gxh 26-10-4).
+      kd$y_base <- tb
+      kd$tile_y <- tb + tr_h / 2
+      kd$tile_h <- tr_h * 0.98
       kd_tb <- tb + tr_h
       for (h in hilites) {
         L[[length(L) + 1]] <- ggplot2::annotate("rect",
@@ -4245,17 +4281,18 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
         # a shared 0-1 gradient (layer_smoothed_heatmap's ramp, range 0-1
         # like the ladder says). Sites absent from a sample stay background
         # (no tile) - the genome browser's missing-data convention for RNA heat strips.
+        kd$tile_w <- kd_w
         L[[length(L) + 1]] <- ggplot2::geom_tile(
           data = kd,
-          ggplot2::aes(x = .data[[x_col]], y = tb + tr_h / 2,
-                       width = kd_w, height = tr_h * 0.98,
+          ggplot2::aes(x = .data[[x_col]], y = .data$tile_y,
+                       width = .data$tile_w, height = .data$tile_h,
                        fill = .data$meth_frac),
           color = NA, alpha = freq_alpha, na.rm = TRUE)
       } else if (freq_style == "spike") {
         L[[length(L) + 1]] <- ggplot2::geom_segment(
           data = kd,
           ggplot2::aes(x = .data[[x_col]], xend = .data[[x_col]],
-                       y = tb, yend = .data$yplot),
+                       y = .data$y_base, yend = .data$yplot),
           color = col, linewidth = freq_linewidth, alpha = freq_alpha,
           lineend = "butt", na.rm = TRUE)
         L[[length(L) + 1]] <- ggplot2::geom_point(
@@ -4308,6 +4345,20 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
             x = lab_x, y = (tb + kd_tb) / 2, label = nm,
             size = 7.5 / ggplot2::.pt, fontface = "bold", hjust = 1,
             vjust = 0.5, color = "#333333")
+          # Multi-mod lanes carry the mod's own marker beside the name (gxh
+          # 26-10-4): the triangle/circle is the same glyph the modified marks
+          # and the Modification legend use. Anchored in the channel between
+          # the ladder numbers and the name - the bold name's ink runs LEFT
+          # from its anchor (hjust = 1), so this channel stays clear.
+          if (identical(freq_color_by, "mod")) {
+            mod_shapes <- c(MOD_SHAPES, RNA_MOD_SHAPES)
+            L[[length(L) + 1]] <- ggplot2::annotate("point",
+              x = locus_gutter_x((gutter[["text"]] + gutter[["name"]]) / 2,
+                                 frame_xlim, r_start, r_end),
+              y = (tb + kd_tb) / 2,
+              shape = mod_shapes[[kd$mod_name[1]]], size = 1.7,
+              color = mod_colors[[kd$mod_name[1]]], vjust = 0.5)
+          }
         }
       }
     }
@@ -5202,6 +5253,15 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
 
   if (split_tracks) {
     cov_samples <- unique(as.character(cov_data$sample))
+    # Track order follows `labels` when the samples are a subset of it (the
+    # reads panel's order, sample 1 packed at the BOTTOM) - the freq band
+    # reorders the same way; unique() once read the lanes top-down in the
+    # reverse of the reads stack and the colours told the opposite story
+    # (gxh 26-10-4). Unknown samples keep first-seen order after the known.
+    if (!is.null(track_labels)) {
+      known <- track_labels[track_labels %in% cov_samples]
+      cov_samples <- c(known, cov_samples[!cov_samples %in% known])
+    }
     n_tr <- length(cov_samples)
     tr_h <- coverage_h / n_tr
     # Unequal stack: a sample with no data in the window leaves no hole.
@@ -5211,7 +5271,11 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
     tr_cum <- cumsum(tr_slot) - 1L
     if (is.null(cov_colors)) cov_colors <- palette_colors("mako", n_tr)
     if (length(cov_colors) < n_tr) cov_colors <- rep(cov_colors, length.out = n_tr)
-    names(cov_colors) <- cov_samples
+    # Named colours win over position: the caller keys them by sample label,
+    # so the reorder above can't scramble which sample gets which colour
+    # (a positional vector once painted the swapped lanes' lines).
+    if (is.null(names(cov_colors))) names(cov_colors) <- cov_samples
+    cov_colors <- cov_colors[cov_samples]
     for (i in seq_len(n_tr)) {
       if (!tr_slot[i]) next
       cs <- cov_samples[i]
@@ -5228,13 +5292,11 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
           xmin = h$start, xmax = h$end, ymin = tb, ymax = tb + tr_h,
           fill = h$color, alpha = highlight_alpha)
       }
-      # bigwig-style signal: filled ribbon anchored AT THE TRACK'S OWN BASE
-      # + line on top (geom_area would fill to the band's coordinate zero,
-      # painting over every track below this one).
-      L[[length(L) + 1]] <- ggplot2::geom_ribbon(
-        data = sd,
-        ggplot2::aes(x = .data[[x_col]], ymin = tb, ymax = .data$yplot),
-        fill = cov_colors[[cs]], alpha = 0.15)
+      # bigwig-style signal LINE only (gxh 26-10-4): the reviewer read the
+      # filled ribbon's baseline-to-peak body as an area chart - RNA coverage
+      # tracks draw the outline stroke, no fill, exactly how a bigwig signal
+      # reads in line mode. (geom_area would fill to the band's coordinate
+      # zero, painting over every track below this one - keep the lane.)
       L[[length(L) + 1]] <- ggplot2::geom_line(
         data = sd,
         ggplot2::aes(x = .data[[x_col]], y = .data$yplot),
@@ -6106,7 +6168,9 @@ panel_reads <- function(all_data, sample_order, labels, colors,
             color = meth_color, fill = meth_fill %||% meth_color)
           L[[length(L) + 1]] <- ggplot2::scale_shape_manual(
             values = shapes, name = "Modification", drop = TRUE,
-            )
+            # After the sample colour keys in the merged bottom row
+            # (gxh 26-10-4).
+            guide = ggplot2::guide_legend(order = 2))
         } else {
           L[[length(L) + 1]] <- ggplot2::geom_point(
             data = meth_mod,
@@ -6571,7 +6635,7 @@ merge_mod_colors <- function(defaults, mod_colors) {
 #' |---|---|---|---|
 #' | `show_meth_smooth` | `TRUE` | `FALSE` | RNA mods are discrete sparse sites; a smoothed curve misleads |
 #' | `show_mod_freq` | `FALSE` | `TRUE` | per-modification frequency panel replaces the smooth track |
-#' | `freq_style` | `"line"` | `"spike"` | sparse sites draw as vertical stems; a connected line tangles them |
+#' | `freq_style` | `"line"` | `"line"` | line reads best (gxh 26-10-4); spike stems and a heat strip stay available |
 #' | `freq_color_by` | `"mod"` (multi-mod) | `"sample"` (single-mod) | one mod would paint every sample the same registry colour |
 #' | `read_splice` | `FALSE` | `TRUE` | reads bridge introns; backbones split into exon blocks + thin connectors |
 #'

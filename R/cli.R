@@ -511,7 +511,7 @@ locus_specs <- function() {
       validate = c(0, 1), category = "Panels"
     ),
     flag_spec("--freq-style", "freq_style", "str", NULL,
-      "Frequency drawing style: spike (stem per site, RNA default), line, or heatmap",
+      "Frequency drawing style: line (default), spike, or heatmap",
       validate = c("spike", "line", "heatmap"), category = "Panels"
     ),
     flag_spec("--freq-ylim", "freq_ylim", "num_list", NULL,
