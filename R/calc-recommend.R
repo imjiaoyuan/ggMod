@@ -291,12 +291,17 @@ build_recommendation_prompt <- function(inventory,
 #' Quote a character vector as R source: c("a", "b") argument text
 #' @keywords internal
 qvec <- function(x) {
-  x <- vapply(as.character(x), function(s)
-    gsub("([\"\\\\])", "\\\\\\1", s), character(1))
-  # paste0 recycles the scalar quotes around a zero-length vector into c("")
   if (!length(x)) return("c()")
-  paste0("c(", paste0('"', x, '"', collapse = ", "), ")")
+  x <- vapply(as.character(x), qstr, character(1))
+  paste0("c(", paste0(x, collapse = ", "), ")")
 }
+
+# Single quoted R literal for embedding one path/name in generated code.
+# Windows paths (C:\Users\...) break naive quote-wrapping: \U opens a
+# unicode escape the parser rejects (badUnicodeHex, CI windows job), so
+# every embedded value goes through encodeString, which escapes
+# backslashes, quotes and control characters (gxh 26-10-10).
+qstr <- function(x) encodeString(as.character(x), quote = '"')
 
 #' Heuristic fallback plan (no AI call): standard per-assay skeleton
 #'
@@ -336,21 +341,21 @@ build_heuristic_plan <- function(inventory, goal, species = NULL,
     add_step("plot_locus", "Per-read locus views at candidate regions",
              "read-level evidence for the strongest signals",
              paste0("bam_files = ", qvec(bam),
-                    if (length(gtf)) paste0(", gtf_file = \"", gtf[1], "\"") else "",
+                    if (length(gtf)) paste0(", gtf_file = ", qstr(gtf[1])) else "",
                     ", region = \"chr1:1-50000\""))
   }
   if (length(bw)) {
     add_step("plot_bigwig", "Multi-track browser view",
              "aggregate signal context around loci of interest",
              paste0("bw_files = ", qvec(bw),
-                    if (length(gtf)) paste0(", gtf_file = \"", gtf[1], "\"") else "",
+                    if (length(gtf)) paste0(", gtf_file = ", qstr(gtf[1])) else "",
                     ", region = \"chr1:1-50000\""))
   }
   if (length(bam) && length(bed)) {
     add_step("run_segmeth", "Aggregate modification over BED intervals",
              "per-interval methylation enables group statistics",
              paste0("bam_paths = ", qvec(bam), ", ",
-                    "intervals_bed = \"", bed[1], "\"",
+                    "intervals_bed = ", qstr(bed[1]),
                     if (length(samples) > 1L && length(samples) >= length(bam))
                       paste0(", labels = ", qvec(samples[seq_along(bam)])) else ""))
     add_step("plot_meth_heatmap", "Sample x interval methylation heatmap",
@@ -358,22 +363,22 @@ build_heuristic_plan <- function(inventory, goal, species = NULL,
              "segmeth_data = segmeth, min_calls = 10")
     add_step("plot_scatter", paste0("Scatter ", samples[1], " vs ", samples[2]),
              "global methylation shift at a glance",
-             paste0("segmeth_data = segmeth, sampleA = \"", samples[1],
-                    "\", sampleB = \"", samples[2], "\""))
+             paste0("segmeth_data = segmeth, sampleA = ", qstr(samples[1]),
+                    ", sampleB = ", qstr(samples[2])))
     if (length(samples) > 1L) {
       add_step("dmr_test", "Two-sample DMR test",
                paste0("compare ", samples[1], " vs ", samples[2]),
-               paste0("segmeth_data = segmeth, sample1 = \"", samples[1],
-                      "\", sample2 = \"", samples[2], "\""))
+               paste0("segmeth_data = segmeth, sample1 = ", qstr(samples[1]),
+                      ", sample2 = ", qstr(samples[2])))
       add_step("plot_dmr_volcano", "DMR volcano", "effect vs significance overview",
                "dmr_data = dmrs, label_top = 10")
     }
     if (length(gtf)) {
       add_step("annotate_regions", "Annotate DMRs", "genomic feature context",
-               paste0("regions = dmrs, gtf_file = \"", gtf[1], "\""))
+               paste0("regions = dmrs, gtf_file = ", qstr(gtf[1])))
       add_step("assign_region_genes", "Map DMRs to target genes",
                "gene-level biological readout",
-               paste0("regions = dmrs, gtf_file = \"", gtf[1], "\""))
+               paste0("regions = dmrs, gtf_file = ", qstr(gtf[1])))
       add_step("enrich_features", "Feature-category enrichment",
                "which genomic features carry the signal",
                "annotated = annot, background = bg_annotated")
@@ -382,7 +387,7 @@ build_heuristic_plan <- function(inventory, goal, species = NULL,
   if (length(pileup) && !length(bam)) {
     add_step("read_bedmethyl", "Read bedMethyl pileups",
              "aggregate per-position tracks without BAMs",
-             paste0("path = \"", pileup[1], "\""))
+             paste0("path = ", qstr(pileup[1])))
   }
   if (!length(steps)) {
     add_step("read_mod_bam", "Parse modification BAM",
@@ -404,11 +409,11 @@ build_heuristic_plan <- function(inventory, goal, species = NULL,
       if (length(samples) >= length(bam)) qvec(samples[seq_along(bam)]) else
         qvec(tools::file_path_sans_ext(basename(bam))), ")\n\n")
     else if (length(bam)) paste0(
-      "mod_data <- read_mod_bam(\"", bam[1],
-      "\", max_reads = 50000)\n\n")
+      "mod_data <- read_mod_bam(", qstr(bam[1]),
+      ", max_reads = 50000)\n\n")
     else "",
     if (length(pileup) && !length(bam)) paste0(
-      "bedmethyl <- read_bedmethyl(\"", pileup[1], "\")\n\n") else "")
+      "bedmethyl <- read_bedmethyl(", qstr(pileup[1]), ")\n\n") else "")
   bodies <- vapply(steps, function(s) {
       body <- switch(s[["function"]],
         read_mod_bam =,
@@ -422,7 +427,7 @@ build_heuristic_plan <- function(inventory, goal, species = NULL,
         plot_locus = paste0(
           "# per-read locus view: pick a region from the QC landscape / DMRs\n",
           "p <- plot_locus(bam_files = ", qvec(bam),
-          if (length(gtf)) paste0(",\n  gtf_file = \"", gtf[1], "\"\n") else "\n",
+          if (length(gtf)) paste0(",\n  gtf_file = ", qstr(gtf[1]), "\n") else "\n",
           "  , region = \"chr1:1000000-1010000\", max_reads = 100)\n",
           "save_plot(p, \"output/locus.pdf\")\n"),
         run_segmeth = paste0(
@@ -431,12 +436,12 @@ build_heuristic_plan <- function(inventory, goal, species = NULL,
             paste0("  , labels = ", qvec(samples[seq_along(bam)]), "\n") else "",
           if (length(samples) > 1L)
             "  , predict_dmr = TRUE, pairwise_test = TRUE\n" else "",
-          ",\n  intervals_bed = \"", if (length(bed)) bed[1] else "regions.bed", "\")\n",
+          ",\n  intervals_bed = ", qstr(if (length(bed)) bed[1] else "regions.bed"), ")\n",
           "write.table(segmeth, \"output/segmeth.tsv\", sep = \"\\t\",\n",
           "  row.names = FALSE, quote = FALSE)\n"),
         dmr_test = paste0(
-          "dmrs <- dmr_test(segmeth, sample1 = \"", samples[1], "\",\n",
-          "  sample2 = \"", samples[2], "\", min_calls = 10)\n",
+          "dmrs <- dmr_test(segmeth, sample1 = ", qstr(samples[1]), ",\n",
+          "  sample2 = ", qstr(samples[2]), ", min_calls = 10)\n",
           "dmrs <- dmrs[order(dmrs$padj), ]\n",
           "write.table(dmrs, \"output/dmrs.tsv\", sep = \"\\t\",\n",
           "  row.names = FALSE, quote = FALSE)\n"),
@@ -447,15 +452,15 @@ build_heuristic_plan <- function(inventory, goal, species = NULL,
           "save_plot(plot_meth_heatmap(segmeth, min_calls = 10),\n",
           "  \"output/segmeth_heatmap.pdf\")\n"),
         plot_scatter = paste0(
-          "save_plot(plot_scatter(segmeth, sampleA = \"", samples[1],
-          "\", sampleB = \"", samples[2], "\"),\n",
+          "save_plot(plot_scatter(segmeth, sampleA = ", qstr(samples[1]),
+          ", sampleB = ", qstr(samples[2]), "),\n",
           "  \"output/segmeth_scatter.pdf\")\n"),
         annotate_regions = paste0(
-          "annot <- annotate_regions(dmrs, gtf_file = \"",
-          if (length(gtf)) gtf[1] else "genes.gtf.gz", "\")\n",
-          "bg_annot <- annotate_regions(read.table(\"",
-          if (length(bed)) bed[1] else "regions.bed", "\", sep = \"\\t\"),\n",
-          "  gtf_file = \"", if (length(gtf)) gtf[1] else "genes.gtf.gz", "\")\n"),
+          "annot <- annotate_regions(dmrs, gtf_file = ",
+          qstr(if (length(gtf)) gtf[1] else "genes.gtf.gz"), ")\n",
+          "bg_annot <- annotate_regions(read.table(",
+          qstr(if (length(bed)) bed[1] else "regions.bed"), ", sep = \"\\t\"),\n",
+          "  gtf_file = ", qstr(if (length(gtf)) gtf[1] else "genes.gtf.gz"), ")\n"),
         assign_region_genes = paste0(
           "ga <- assign_region_genes(dmrs, gtf_file = \"",
           if (length(gtf)) gtf[1] else "genes.gtf.gz", "\",\n",
@@ -467,11 +472,11 @@ build_heuristic_plan <- function(inventory, goal, species = NULL,
         enrich_go =,
         enrich_kegg = paste0(
           "eonr <- ", s[["function"]], "(ga$targets, universe = ga$universe,\n",
-          "  species = \"", if (!is.null(species)) species else "mouse", "\")\n"),
+          "  species = ", qstr(if (!is.null(species)) species else "mouse"), ")\n"),
         read_bedmethyl = NULL,
         plot_bigwig = paste0(
           "save_plot(plot_bigwig(bw_files = ", qvec(bw), "\n",
-          if (length(gtf)) paste0("  , gtf_file = \"", gtf[1], "\"\n") else "",
+          if (length(gtf)) paste0("  , gtf_file = ", qstr(gtf[1]), "\n") else "",
           "  , region = \"chr1:1000000-1100000\"),\n",
           "  \"output/bigwig.pdf\")\n"),
         # default: commented skeleton the user fills in
