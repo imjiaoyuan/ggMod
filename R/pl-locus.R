@@ -1386,11 +1386,10 @@ plot_locus <- function(
   # GT allele / PS). Per-sample VCFs keep their per-block top markers. In
   # phased mode the fill switches from per-TYPE colours to the phase colours
   # (shapes carry the types); unphased keeps the type palette. GT "1|0" →
-  # HP1 (upper row), "0|1" → HP2 (lower); unphased GTs draw on row 1. Note
-  # the strip's HP order is deliberately opposite to the reads panel's
-  # sample pack (sample 1 / HP1 at the bottom): aligning them would mean
-  # flipping the strip rows or reversing the reads pack, and no reference
-  # frame has been standardised on yet.
+  # HP1 (lower row), "0|1" → HP2 (upper); unphased GTs draw on
+  # row 1. Rows count from the band floor so the strip reads in the same
+  # bottom-up order as the reads panel's sample pack (HP1 lowest, HP2 above
+  # it - reviewer point 4).
   # `is.list()` is TRUE for data.frames too - the shared single-VCF table
   # must be told apart from a per-sample list by !is.data.frame().
   has_variant_strip <- !is.null(variants) && is.data.frame(variants) &&
@@ -1401,7 +1400,7 @@ plot_locus <- function(
     if (phased) {
       gt <- toupper(as.character(variants$gt))
       # Hap row from the phased GT: 1|0 = allele on HP1, 0|1 = HP2. Multi-
-      # allele or unphased calls (0/1, ./.) stay on the upper row.
+      # allele or unphased calls (0/1, ./.) share HP1's bottom row.
       hp_row[gt == "0|1"] <- 2L
       variants$hp_row <- hp_row
       variant_strip_phased <- any(hp_row == 2L)
@@ -3284,6 +3283,7 @@ plot_locus <- function(
       hilites = hilites, highlight_alpha = highlight_alpha,
       two_rows = variant_strip_phased,
       variant_size = variant_size,
+      band_mm = band_mm,
       panel_label_size = name_size$variants,
       no_text = is.na(name_size$variants) || !isTRUE(gutter_labels))
     for (ly in vl) add_layer("variants", ly)
@@ -3913,7 +3913,8 @@ plot_locus <- function(
       heights = stats::setNames(
         vapply(panel_defs[present], function(pd) pd$fy1 - pd$fy0, numeric(1)),
         ids),
-      region_label = region_label, frame_xlim = eff_xlim))
+      region_label = region_label, frame_xlim = eff_xlim,
+      band_mm = band_mm))
   }
 
 
@@ -4671,6 +4672,7 @@ panel_variants <- function(variants, r_start, r_end, yb, yt, variants_h,
     hilites = NULL, highlight_alpha = 0.25,
     two_rows = FALSE,
     variant_size = 4,
+    band_mm = NULL,
     gutter = NULL, track_labels = NULL, no_text = FALSE,
     panel_label_size = 3.5) {
   L <- list()
@@ -4692,24 +4694,40 @@ panel_variants <- function(variants, r_start, r_end, yb, yt, variants_h,
     row_h <- (y1 - y0) / 2
     hp <- if (!is.null(variants$hp_row) && !any(is.na(variants$hp_row)))
       variants$hp_row else rep(1L, nrow(variants))
-    # Row centres, not row edges: `y1 - (hp - 0.5) * row_h` already lands on
-    # each row's centre, but the 0.18 padding used to eat half the band, so
-    # row 1's centre sat just above the separator and row 2's just below -
-    # the "hugging the dashed line" look. The tighter pad above keeps the
-    # separator equidistant from BOTH row centres (reviewer point 2).
-    variants$marker_y <- y1 - (hp - 0.5) * row_h
+    # Row centres, not row edges, and HP1 on the BOTTOM row: reads pack
+    # bottom-up (sample 1 / HP1 lowest, HP2 above), so the strip counting
+    # hp_row from the band floor keeps the two panels in one reading order
+    # (the old top-down strip used to put HP1 against the reads' HP2 block,
+    # reviewer point 4). The 0.18 padding used to eat half the band, leaving
+    # row centres hugging the separator; the tighter pad above keeps it
+    # equidistant from BOTH centres (reviewer point 2).
+    variants$marker_y <- y0 + (hp - 0.5) * row_h
     L[[length(L) + 1]] <- ggplot2::annotate("segment",
-      x = fx1, xend = fx2, y = y1 - row_h, yend = y1 - row_h,
+      x = fx1, xend = fx2, y = y0 + row_h, yend = y0 + row_h,
       color = "#CCCCCC", linewidth = 0.2, linetype = "dashed")
     # HP row tags at the frame's right edge, inside the band
     L[[length(L) + 1]] <- ggplot2::annotate("text",
-      x = fx2 - (fx2 - fx1) * 0.006, y = y1 - row_h * 0.5,
+      x = fx2 - (fx2 - fx1) * 0.006, y = y0 + row_h * 0.5,
       label = "HP1", hjust = 1, vjust = 0.5, size = 2.2, color = "#666666")
     L[[length(L) + 1]] <- ggplot2::annotate("text",
-      x = fx2 - (fx2 - fx1) * 0.006, y = y0 + row_h * 0.5,
+      x = fx2 - (fx2 - fx1) * 0.006, y = y1 - row_h * 0.5,
       label = "HP2", hjust = 1, vjust = 0.5, size = 2.2, color = "#666666")
   } else {
     variants$marker_y <- (y0 + y1) / 2
+  }
+
+  # Marker diameter caps at a fixed share of the ROW height (ggplot point
+  # size reads ~1 mm per size unit): a fixed `variant_size` on a thin band
+  # draws glyphs as tall as the row itself, so the triangle ink - widest at
+  # its base - lands 1-2 px from the separator and the frame no matter how
+  # the rows are centred (reviewer point 2). `band_mm` is millimetres per
+  # DATA unit, so the row's millimetre height is band_mm * row extent.
+  # 55 percent leaves ~0.2 of the row clear on each side; a smaller
+  # `variant_size` still wins.
+  sz <- variant_size
+  if (!is.null(band_mm) && band_mm > 0) {
+    row_mm <- band_mm * (y1 - y0) / (if (two_rows) 2 else 1)
+    sz <- min(variant_size, 0.55 * row_mm)
   }
 
   fl <- if (!is.null(variants$fill)) variants$fill else
@@ -4725,7 +4743,7 @@ panel_variants <- function(variants, r_start, r_end, yb, yt, variants_h,
   L[[length(L) + 1]] <- ggplot2::geom_point(
     data = variants,
     ggplot2::aes(x = .data$pos, y = .data$marker_y),
-    fill = fl, shape = sh, size = variant_size,
+    fill = fl, shape = sh, size = sz,
     color = border_col, stroke = 0.3)
 
   # Frame box (every band frames itself; the band's own rule)

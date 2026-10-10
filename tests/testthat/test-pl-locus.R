@@ -594,7 +594,8 @@ test_that("`.return_panels` splits the bands on contiguous frame windows", {
   loc <- plot_locus(NC_BAM, region = "chr8:105535000-105570000", mods = "5mC",
                     .return_panels = TRUE)
   expect_type(loc, "list")
-  expect_named(loc, c("panels", "heights", "region_label", "frame_xlim"))
+  expect_named(loc, c("panels", "heights", "region_label", "frame_xlim",
+                      "band_mm"))
   expect_gte(length(loc$panels), 2L)
   expect_identical(names(loc$panels), names(loc$heights))
   pp <- lapply(loc$panels, function(p)
