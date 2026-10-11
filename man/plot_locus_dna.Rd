@@ -39,7 +39,7 @@ argument explicitly):
 |---|---|---|---|
 | `show_meth_smooth` | `TRUE` | `FALSE` | RNA mods are discrete sparse sites; a smoothed curve misleads |
 | `show_mod_freq` | `FALSE` | `TRUE` | per-modification frequency panel replaces the smooth track |
-| `freq_style` | `"line"` | `"spike"` | sparse sites draw as vertical stems; a connected line tangles them |
+| `freq_style` | `"line"` | `"line"` | line reads best (gxh 26-10-4); spike stems and a heat strip stay available |
 | `freq_color_by` | `"mod"` (multi-mod) | `"sample"` (single-mod) | one mod would paint every sample the same registry colour |
 | `read_splice` | `FALSE` | `TRUE` | reads bridge introns; backbones split into exon blocks + thin connectors |
 

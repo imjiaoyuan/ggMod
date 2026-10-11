@@ -89,6 +89,7 @@ plot_locus(
   freq_ht_range = c(0, 1),
   show_coverage = FALSE,
   coverage_bams = NULL,
+  coverage_style = NULL,
   coverage_smooth = 3,
   coverage_ylim = NULL,
   coverage_ylim_log = FALSE,
@@ -474,8 +475,9 @@ keeps every site.}
 \item{freq_alpha}{Frequency line transparency (default 0.85).}
 
 \item{freq_style}{Spike/line/heatmap shape of the frequency panel.
-RNA-mode default (`"spike"`) - sparse RNA sites draw as vertical stems;
-the DNA default is `"line"`; `"heatmap"` draws a per-track heat strip.}
+Default `"spike"` in RNA mode (sparse sites; a connected line shows
+connector diagonals and box tops wherever sites thin out), `"line"` in
+DNA mode; `"heatmap"` draws a per-track heat strip.}
 
 \item{freq_color_by}{Colour key of the frequency panel. RNA-mode default
 (`"sample"` for single-mod input) - one mod would paint every sample the
@@ -508,11 +510,19 @@ sample BAMs themselves, drawing one coverage line per sample. Pass a
 vector to use separate BAMs (lines are
 then labelled by file basename). Lines reuse the sample colours.}
 
+\item{coverage_style}{Coverage draw style: `"bar"` draws each site as a
+thin vertical stem from the lane baseline up to its depth - no connecting
+line, introns stay empty (the reviewer's panel-5 look); `"line"` keeps
+the bigwig-style continuous envelope. `NULL` (default) picks by assay:
+`"bar"` in RNA mode (exon-sparse coverage), `"line"` otherwise (DNA
+coverage is continuous - stems at every bin fuse into a striped wall).}
+
 \item{coverage_smooth}{Centred moving-average width applied to the coverage
 counts (default 3, a short window). Raw per-bin counts at
 `coverage_nbins = 500` render as a sawtooth; `0`/`FALSE` turns the
 smoothing off, larger values give a smoother envelope. Points
-are never removed, only averaged.}
+are never removed, only averaged. Ignored under `coverage_style = "bar"` -
+per-bin stems ARE the raw counts.}
 
 \item{coverage_ylim}{Coverage track y-axis range `c(min, max)`, like `ylim`
 (replaces the old `coverage_ymin`/`coverage_ymax`). `NULL` spans 0 to the

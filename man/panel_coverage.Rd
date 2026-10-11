@@ -18,13 +18,15 @@ panel_coverage(
   coverage_linetype = "solid",
   coverage_linewidth = 1,
   coverage_smooth = 3,
+  coverage_nbins = 500,
   no_text = FALSE,
   panel_label_size = 3.5,
   cov_colors = NULL,
   gutter = NULL,
   x_col = "pos",
   split_tracks = FALSE,
-  track_labels = NULL
+  track_labels = NULL,
+  coverage_style = c("bar", "line")
 )
 }
 \arguments{

@@ -243,7 +243,9 @@
 #'   heat strip (one tile per called site coloured by the methylation
 #'   fraction - the genome browser's missing-data convention: sites absent from a sample
 #'   stay background). RNA-mode lines never connect across an intron.
-#'   Default: `"line"` in both modes (gxh 26-10-4).
+#'   Default: `"spike"` in RNA mode, `"line"` in DNA mode (gxh 26-10-11) -
+#'   a connected line over sparse RNA sites shows connector diagonals and
+#'   box tops wherever sites thin out.
 #' @param freq_ylim Frequency band y-axis window `c(min, max)`, applied to
 #'   every track of the RNA comparison stack (a band-level knob - there is
 #'   no per-track ylim). `NULL` follows the smooth band's `meth_ylim` window
@@ -288,11 +290,18 @@
 #'   comparison needs a common axis; per-track ylim is not exposed).
 #' @param coverage_linetype Coverage line type (`"solid"`, `"dashed"`, ...).
 #' @param coverage_linewidth Coverage line width.
+#' @param coverage_style Coverage draw style: `"bar"` draws each site as a
+#'   thin vertical stem from the lane baseline up to its depth - no connecting
+#'   line, introns stay empty (the reviewer's panel-5 look); `"line"` keeps
+#'   the bigwig-style continuous envelope. `NULL` (default) picks by assay:
+#'   `"bar"` in RNA mode (exon-sparse coverage), `"line"` otherwise (DNA
+#'   coverage is continuous - stems at every bin fuse into a striped wall).
 #' @param coverage_smooth Centred moving-average width applied to the coverage
 #'   counts (default 3, a short window). Raw per-bin counts at
 #'   `coverage_nbins = 500` render as a sawtooth; `0`/`FALSE` turns the
 #'   smoothing off, larger values give a smoother envelope. Points
-#'   are never removed, only averaged.
+#'   are never removed, only averaged. Ignored under `coverage_style = "bar"` -
+#'   per-bin stems ARE the raw counts.
 #' @param meth_ht_color Colours for the smoothed-panel heatmap ramp
 #'   (`show_meth_heatmap = TRUE`), e.g. `c("blue", "white", "red")`. `NULL` keeps
 #'   the built-in cream-to-navy ramp.
@@ -670,6 +679,7 @@ plot_locus <- function(
   freq_ht_range = c(0, 1),
   show_coverage = FALSE,
   coverage_bams = NULL,
+  coverage_style = NULL,
   coverage_smooth = 3,
   coverage_ylim = NULL,
   coverage_ylim_log = FALSE,
@@ -1017,7 +1027,9 @@ plot_locus <- function(
   show_meth_smooth <- show_meth_smooth %||% !rna_mode
   # Frequency-panel defaults follow the mode: sparse RNA sites draw
   # as vertical spikes (a connected line tangles them into a
-  # dense band), and with a single modification the line colour keys to the
+  # dense band, and where sites thin out the connectors show as斜 lines /
+  # box tops - the reviewer's "Pi" artefact, gxh 26-10-11), and with a single
+  # modification the line colour keys to the
   # SAMPLE (the reads panel's backbones) - with several mods it keys to the
   # mod, matching the marks' registry colours.
   # RNA figures drop the mod-link fan (gxh req 26-10-4): the Links panel is a
@@ -1030,8 +1042,18 @@ plot_locus <- function(
             "in RNA mode (exon-focused figure)")
     show_mod_link <- FALSE
   }
-  freq_style <- (freq_style %||% "line")   # line everywhere (gxh 26-10-4)
+  # RNA defaults to "spike" (gxh 26-10-11): a connected line over sparse
+  # sites shows its connectors wherever the sites thin out. DNA keeps "line"
+  # (continuous CpG coverage; per-site stems would moire there).
+  freq_style <- (freq_style %||% if (isTRUE(rna_mode)) "spike" else "line")
   freq_style <- match.arg(freq_style, c("spike", "line", "heatmap"))
+  # Coverage style default follows the data shape (gxh 26-10-11): RNA coverage
+  # is exon-sparse, so per-bin stems read as clean bars with empty introns;
+  # DNA coverage is continuous, and stems at every bin fuse into a moire
+  # wall - the envelope reads better. Both can be pinned explicitly.
+  coverage_style <- match.arg(
+    coverage_style %||% if (isTRUE(rna_mode)) "bar" else "line",
+    c("bar", "line"))
   # Heatmap ramp: layer_smoothed_heatmap's palette by default (NULL fills it
   # here so the panel receives a concrete vector).
   freq_ht_color <- freq_ht_color %||% c("#FFF7EC", "#E8E8FF", "#1A1A6B")
@@ -2580,19 +2602,28 @@ plot_locus <- function(
         cov_rng <- if (!is.null(exons_ci))
           c(min(IRanges::start(exons_ci)), max(IRanges::end(exons_ci))) else
           c(r_start, r_end)
+        # BAR style samples the COVERAGE GRID (gxh 26-10-11): the comb must
+        # stand on every bin of the exons (no coverage = 0 = no bar), not
+        # only under mod sites - site-sampled depth clustered the bars at
+        # the DRACH positions and left exon stretches unpainted. LINE style
+        # keeps the site positions so the envelope mirrors the smooth curve.
+        grid_pos <- if (coverage_style == "bar") {
+          gbw <- (cov_rng[2] - cov_rng[1]) / max(1L, coverage_nbins)
+          cov_rng[1] + (seq_len(max(1L, coverage_nbins)) - 0.5) * gbw
+        } else site_pos
         cov_list <- list()
         for (ci in seq_along(cover_bams)) {
           # extract input: no BAM to scan - derive coverage from read spans
           if (is.null(coverage_bams) && use_extract) {
             message("Computing coverage from extract reads: ", labels[ci])
             cdat <- extract_coverage(all_data[[ci]]$reads,
-              cov_rng[1], cov_rng[2], n_bins = coverage_nbins, positions = site_pos,
+              cov_rng[1], cov_rng[2], n_bins = coverage_nbins, positions = grid_pos,
               log = coverage_ylim_log)
           } else {
             message("Computing coverage from: ", cover_bams[ci])
             cdat <- calculate_bam_coverage(
               cover_bams[ci], chrom, cov_rng[1], cov_rng[2],
-              n_bins = coverage_nbins, positions = site_pos,
+              n_bins = coverage_nbins, positions = grid_pos,
               log = coverage_ylim_log
             )
           }
@@ -2602,8 +2633,12 @@ plot_locus <- function(
             cdat <- cdat[keep_i, , drop = FALSE]
           }
           if (is.null(cdat)) next
-          if (!is.null(site_pos) && !is.null(sw_size) && sw_size >= 3L &&
-              nrow(cdat) >= sw_size)
+          # Site-level hanning serves the LINE style only (gxh 26-10-11): the
+          # envelope mirrors the smooth curve's window; bar style reports RAW
+          # per-site depth - smoothing would flatten every bar to the same
+          # height and lie about the coverage.
+          if (coverage_style == "line" && !is.null(site_pos) &&
+              !is.null(sw_size) && sw_size >= 3L && nrow(cdat) >= sw_size)
             cdat$count <- smooth_np(cdat$count, sw_size, smooth_func)
           cdat$sample <- if (identical(cover_bams, bam_paths) && ci <= n_samples) {
             labels[ci]
@@ -3156,9 +3191,21 @@ plot_locus <- function(
       combined_meth$x_mod <- mod_x(combined_meth$pos)
     if (nrow(freq_rows) > 0)
       freq_rows$x_mod <- mod_x(freq_rows$genomic_pos)
-    if (!is.null(coverage_data) && nrow(coverage_data) > 0)
-      coverage_data <- coverage_to_mod_space(coverage_data, mod_map, max_rank,
-                                             r_start, r_end)
+    if (!is.null(coverage_data) && nrow(coverage_data) > 0) {
+      if (coverage_style == "bar") {
+        # Raw grid bins keep their own depth (gxh 26-10-11): approx() onto
+        # mod sites would INTERPOLATE counts across introns and paint fake
+        # comb teeth between exons; only the x coordinate gets mapped (the
+        # rank function is smooth, the depth is not).
+        coverage_data$x_mod <- mod_frame_x(
+          stats::approx(mod_map$genomic_pos, mod_map$mod_space_pos,
+                        xout = coverage_data$pos, rule = 2)$y,
+          max_rank, r_start, r_end)
+      } else {
+        coverage_data <- coverage_to_mod_space(coverage_data, mod_map, max_rank,
+                                               r_start, r_end)
+      }
+    }
 
     # Highlight ranges enter the aggregate panels through the same map: in mod
     # space the CGI occupies different coordinates than in the genome. The
@@ -3378,6 +3425,9 @@ plot_locus <- function(
       coverage_linetype = coverage_linetype,
       coverage_linewidth = coverage_linewidth,
       coverage_smooth = coverage_smooth,
+      # Thin per-bin stems by default (gxh 26-10-11 review): coverage reads
+      # as bars from the baseline, introns stay empty.
+      coverage_style = coverage_style,
       panel_label_size = name_size$coverage,
       no_text = is.na(name_size$coverage) || !isTRUE(gutter_labels),
       # RNA comparison figure (gxh req 26-10-4): one bigwig/browser-style ribbon
@@ -4290,11 +4340,8 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
                        y = .data$y_base, yend = .data$yplot),
           color = col, linewidth = freq_linewidth, alpha = freq_alpha,
           lineend = "butt", na.rm = TRUE)
-        L[[length(L) + 1]] <- ggplot2::geom_point(
-          data = kd,
-          ggplot2::aes(x = .data[[x_col]], y = .data$yplot),
-          shape = 16, size = freq_linewidth * 0.9,
-          color = col, alpha = pmin(1, freq_alpha + 0.1), na.rm = TRUE)
+        # No cap dots (gxh 26-10-11, reviewer req): the tip circle read as
+        # a bead on every stem; the stem length alone carries the value.
       } else {
         # Intron-gap kill (see the legacy branch): no line across an N. The
         # run ids ride as a COLUMN - a bare vector named in aes() is captured
@@ -4411,13 +4458,8 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
                      y = y_floor, yend = .data$yplot),
         color = col, linewidth = freq_linewidth, alpha = freq_alpha,
         lineend = "butt", na.rm = TRUE)
-      # A cap dot marks the measured value; stems alone read as bars at
-      # small widths.
-      L[[length(L) + 1]] <- ggplot2::geom_point(
-        data = kd,
-        ggplot2::aes(x = .data[[x_col]], y = .data$yplot),
-        shape = 16, size = freq_linewidth * 0.9,
-        color = col, alpha = pmin(1, freq_alpha + 0.1), na.rm = TRUE)
+      # No cap dots (gxh 26-10-11, reviewer req): stems alone, matching the
+      # coverage comb - the measured value is the stem height.
     } else {
       # Splice-mode connector kill: two sites flanking a splice junction are
       # not adjacent - the measured curve connects INSIDE each exon run,
@@ -5217,9 +5259,11 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
     coverage_ylim = NULL,
     coverage_linetype = "solid", coverage_linewidth = 1,
     coverage_smooth = 3,
+    coverage_nbins = 500,
     no_text = FALSE,
     panel_label_size = 3.5, cov_colors = NULL, gutter = NULL,
-    x_col = "pos", split_tracks = FALSE, track_labels = NULL) {
+    x_col = "pos", split_tracks = FALSE, track_labels = NULL,
+    coverage_style = c("bar", "line")) {
   L <- list()
   gutter <- gutter %||% .LOCUS_GUTTER_DEFAULT
 
@@ -5231,11 +5275,13 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
   }
 
   cov_data <- coverage_data
-  # Coverage bins are noisy at nbins=500 over a short region (a per-bin count
-  # of 1-3 next to a peak renders as a sawtooth). A short centred moving
-  # average gives a smooth envelope; 0/1/FALSE turns it
-  # off. Applied per sample so the lines never borrow each other's counts.
-  if (!is.null(coverage_smooth) && !isFALSE(coverage_smooth) &&
+  # Per-bin smoothing only serves the continuous "line" style (gxh 26-10-11:
+  # the default is now "bar" - one thin stem per bin from the baseline, no
+  # connecting stroke, introns stay empty; smoothing a stem plot would
+  # misreport every depth).
+  coverage_style <- match.arg(coverage_style)
+  if (coverage_style == "line" &&
+      !is.null(coverage_smooth) && !isFALSE(coverage_smooth) &&
       length(coverage_smooth) == 1L && is.finite(coverage_smooth) &&
       coverage_smooth > 1 && "sample" %in% names(cov_data)) {
     w <- max(3L, as.integer(coverage_smooth))
@@ -5266,6 +5312,48 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
   cov_max <- if (!is.null(cov_hi)) cov_hi else max(cov_data$count, 1)
   cov_min <- if (!is.null(cov_lo)) cov_lo else 0
   cov_range <- max(cov_max - cov_min, 1)
+  fx1 <- frame_xlim[1] %||% r_start
+  fx2 <- frame_xlim[2] %||% r_end
+
+  # Per-bin depth BARS (gxh 26-10-11 review, 3rd round): the genome browser panel-4 anatomy
+  # - a narrow vertical bar per covered BIN, white seams between bars, no
+  # connecting stroke, no coverage = empty. Two earlier attempts failed:
+  # hairline geom_segments fuse at 300dpi, and per-SITE bars fuse because
+  # canonical sites sit ~2bp apart in exons (sub-pixel pitch). Binning to
+  # the coverage grid (~coverage_nbins over the window) gives every bar a
+  # constant visible pitch; each bin reports its PEAK site's depth.
+  cov_bar_rects <- function(d, col, y0, bin_w) {
+    d <- d[d$count > 0, , drop = FALSE]
+    if (nrow(d) == 0) return(NULL)
+    # FORCE the loop-carried values now (gxh 26-10-11): aes() quotes y0/col,
+    # and unresolved promises would all read the LAST iteration's tb/colour
+    # at build time - the first track's bars hung from the second lane's base.
+    y0 <- as.numeric(y0)[1]
+    bin_w <- as.numeric(bin_w)[1]
+    span <- max(fx2 - fx1, 1)
+    half <- 0.2 * bin_w            # bar <= 40% of the pitch: seams guaranteed
+    half <- pmin(half, 0.25 * min(bin_w, span) / 2)
+    ggplot2::geom_rect(
+      data = d,
+      ggplot2::aes(xmin = .data[[x_col]] - half,
+                   xmax = .data[[x_col]] + half,
+                   ymin = y0, ymax = .data$yplot),
+      fill = col, color = NA, na.rm = TRUE)
+  }
+  if (coverage_style == "bar" && nrow(cov_data) > 0) {
+    bin_w <- (fx2 - fx1) / max(1L, coverage_nbins)
+    cov_data$.bin <- pmax(0L, pmin(coverage_nbins - 1L,
+      floor((cov_data[[x_col]] - fx1) / bin_w)))
+    # Group by bin (and sample when the column exists - direct panel_coverage
+    # calls from tests/other packages pass a plain frame without one).
+    gvars <- if ("sample" %in% names(cov_data))
+      list(cov_data$.bin, cov_data$sample) else list(cov_data$.bin)
+    cov_data <- do.call(rbind, lapply(
+      split(cov_data, gvars, drop = TRUE),
+      function(g) g[which.max(g$count), , drop = FALSE]))
+    cov_data$.bin <- NULL
+    cov_data <- cov_data[order(cov_data[[x_col]]), , drop = FALSE]
+  }
 
   # Comparison layout (gxh req 26-10-4): split_tracks stacks ONE bigwig-style
   # ribbon+line track per sample inside the band - the genome browser's coverage lanes, the
@@ -5275,8 +5363,6 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
   # translated sub-window of it. Ticks/gridlines ride the FIRST track only.
   split_tracks <- isTRUE(split_tracks) && "sample" %in% names(cov_data) &&
     length(unique(as.character(cov_data$sample))) > 1L
-  fx1 <- frame_xlim[1] %||% r_start
-  fx2 <- frame_xlim[2] %||% r_end
   cov_ticks <- pretty(c(cov_min, cov_min + cov_range), n = 5)
   cov_ticks <- unique(signif(c(cov_min, cov_min + cov_range, cov_ticks), 10))
   cov_ticks <- sort(cov_ticks[cov_ticks >= cov_min - 1e-9 &
@@ -5323,16 +5409,25 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
           xmin = h$start, xmax = h$end, ymin = tb, ymax = tb + tr_h,
           fill = h$color, alpha = highlight_alpha)
       }
-      # bigwig-style signal LINE only (gxh 26-10-4): the reviewer read the
-      # filled ribbon's baseline-to-peak body as an area chart - RNA coverage
-      # tracks draw the outline stroke, no fill, exactly how a bigwig signal
-      # reads in line mode. (geom_area would fill to the band's coordinate
-      # zero, painting over every track below this one - keep the lane.)
-      L[[length(L) + 1]] <- ggplot2::geom_line(
-        data = sd,
-        ggplot2::aes(x = .data[[x_col]], y = .data$yplot),
-        color = cov_colors[[cs]], linewidth = coverage_linewidth,
-        linetype = strand_linetype(cs, coverage_linetype), na.rm = TRUE)
+      # Per-bin depth BARS (gxh 26-10-11 review): see cov_bar_rects() -
+      # one narrow rect per covered bin at the coverage-grid pitch, introns
+      # stay empty. Rect widths replace stroke widths, so coverage_linewidth
+      # has no say in bar style.
+      if (coverage_style == "bar") {
+        g <- cov_bar_rects(sd, cov_colors[[cs]], tb, bin_w)
+        if (!is.null(g)) L[[length(L) + 1]] <- g
+      } else {
+        # bigwig-style signal LINE only (gxh 26-10-4): the reviewer read the
+        # filled ribbon's baseline-to-peak body as an area chart - RNA coverage
+        # tracks draw the outline stroke, no fill, exactly how a bigwig signal
+        # reads in line mode. (geom_area would fill to the band's coordinate
+        # zero, painting over every track below this one - keep the lane.)
+        L[[length(L) + 1]] <- ggplot2::geom_line(
+          data = sd,
+          ggplot2::aes(x = .data[[x_col]], y = .data$yplot),
+          color = cov_colors[[cs]], linewidth = coverage_linewidth,
+          linetype = strand_linetype(cs, coverage_linetype), na.rm = TRUE)
+      }
       L[[length(L) + 1]] <- ggplot2::annotate("rect",
         xmin = fx1, xmax = fx2, ymin = tb, ymax = tb + tr_h,
         fill = NA, color = "#444444", linewidth = 0.3)
@@ -5393,8 +5488,9 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
 
   if ("sample" %in% names(cov_data) &&
       length(unique(cov_data$sample)) > 1) {
-    # Per-sample coverage lines: one
-    # coloured line per sample. Drawn with FIXED colours (one geom per
+    # Per-sample coverage: "bar" = thin per-bin stems from the baseline
+    # (gxh 26-10-11, the reviewer's panel-5 look); "line" = the old
+    # continuous envelope. Drawn with FIXED colours (one geom per
     # sample) rather than a mapped colour aesthetic, because the smoothed
     # panel already owns the plot's single colour scale (per-sample for
     # single-mod, per-mod for multi-mod).
@@ -5405,23 +5501,33 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
     names(cov_colors) <- cov_samples
     for (cs in cov_samples) {
       sd <- cov_data[cov_data$sample == cs, , drop = FALSE]
-      L[[length(L) + 1]] <- ggplot2::geom_line(
-        data = sd,
-        ggplot2::aes(x = .data[[x_col]], y = .data$yplot),
-        color = cov_colors[[cs]], linewidth = coverage_linewidth,
-        linetype = strand_linetype(cs, coverage_linetype), na.rm = TRUE)
+      if (coverage_style == "bar") {
+        g <- cov_bar_rects(sd, cov_colors[[cs]], yb, bin_w)
+        if (!is.null(g)) L[[length(L) + 1]] <- g
+      } else {
+        L[[length(L) + 1]] <- ggplot2::geom_line(
+          data = sd,
+          ggplot2::aes(x = .data[[x_col]], y = .data$yplot),
+          color = cov_colors[[cs]], linewidth = coverage_linewidth,
+          linetype = strand_linetype(cs, coverage_linetype), na.rm = TRUE)
+      }
     }
   } else {
     cov_col <- if (!is.null(cov_colors)) unname(cov_colors[1]) else palette_colors("mako", 1)[1]
-    L[[length(L) + 1]] <- ggplot2::geom_area(
-      data = cov_data,
-      ggplot2::aes(x = .data[[x_col]], y = .data$yplot),
-      fill = cov_col, alpha = 0.15)
-    L[[length(L) + 1]] <- ggplot2::geom_line(
-      data = cov_data,
-      ggplot2::aes(x = .data[[x_col]], y = .data$yplot),
-      color = cov_col, linewidth = coverage_linewidth,
-      linetype = coverage_linetype)
+    if (coverage_style == "bar") {
+      g <- cov_bar_rects(cov_data, cov_col, yb, bin_w)
+      if (!is.null(g)) L[[length(L) + 1]] <- g
+    } else {
+      L[[length(L) + 1]] <- ggplot2::geom_area(
+        data = cov_data,
+        ggplot2::aes(x = .data[[x_col]], y = .data$yplot),
+        fill = cov_col, alpha = 0.15)
+      L[[length(L) + 1]] <- ggplot2::geom_line(
+        data = cov_data,
+        ggplot2::aes(x = .data[[x_col]], y = .data$yplot),
+        color = cov_col, linewidth = coverage_linewidth,
+        linetype = coverage_linetype)
+    }
   }
   L[[length(L) + 1]] <- ggplot2::annotate("rect",
     xmin = frame_xlim[1] %||% r_start, xmax = frame_xlim[2] %||% r_end,

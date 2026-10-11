@@ -294,7 +294,7 @@ save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", gtf_file = H$gtf, t
 save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", gtf_file = H$gtf, gene_show = H_GENE, transcript_style = "expand", transcript_show = "GALP-201", arrow_type = "closed", arrow_color = "red", arrow_size = 1.2, bam_labels = "MCF7"), "output/human/locus_gene_show_isoform.pdf")
 # highlight (character VECTOR of two regions) + x-axis zoom
 save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", highlight_regions = c("chr19:56178000-56180000", "chr19:56181000-56182000"), highlight_alpha = 0.25, highlight_color = "#FFC107", x_axis_limits = c(56175000, 56184000), x_axis_breaks = 6, x_axis_label = "chr19", x_axis_label_size = 9, x_axis_text_size = 7, x_axis_text_angle = 30, x_axis_pos = "bottom", bam_labels = "MCF7"), "output/human/locus_highlight_xlim.pdf")
-# coverage panel (opt-in): one line per sample
+# coverage panel (opt-in): per-bin depth stems (bar style, gxh 26-10-11)
 # variant 1: per-sample coverage from the sample BAMs themselves (no plot_coverage)
 save_plot(plot_locus(c(M$ig_nc, M$ig_t1, M$ig_t2), region = "chr12:3949951-3965642", mods = "5mC",
   bam_labels = c("NC", "Treat1", "Treat2"), bam_colors = c("#4DAF4A", "#E41A1C", "#377EB8"),
