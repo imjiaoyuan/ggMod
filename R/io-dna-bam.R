@@ -12,6 +12,11 @@
 #'   (sample names from the paths' names or file basenames), ready for the
 #'   multi-sample QC plots
 #' @param chroms Chromosomes to include (NULL = all)
+#' @param region One or more genomic regions "chr:start-end" (comma-separated
+#'   in one string or a character vector; thousands separators tolerated).
+#'   Restricts the scan to the indexed region(s) - far lighter on memory than
+#'   whole-chromosome \code{chroms} scans of large BAMs. Takes precedence over
+#'   \code{chroms} on a chromosome listed in both.
 #' @param max_reads Maximum number of reads to process (NULL = all)
 #' @param ct_bam If TRUE, parse as C/T substitution data (no MM/ML tags needed)
 #' @param sample_labels Sample display names, one per path, used when several
@@ -31,7 +36,7 @@
 #'   mod_name, call, probability, mod_code
 #' @seealso [plot_locus()], [run_segmeth()], [write_wgmeth()]
 #' @export
-read_mod_bam <- function(bam_path, chroms = NULL, max_reads = NULL,
+read_mod_bam <- function(bam_path, chroms = NULL, region = NULL, max_reads = NULL,
                          meth_thresh = 0.8, can_thresh = 0.8,
                          ct_bam = FALSE, mods = NULL,
                          keep_ambiguous = FALSE, min_mapq = 0L,
@@ -43,7 +48,7 @@ read_mod_bam <- function(bam_path, chroms = NULL, max_reads = NULL,
   # splits on) — one call now feeds the multi-sample QC plots directly.
   if (length(bam_path) > 1L) {
     return(read_bams_stacked(bam_path, read_mod_bam,
-      chroms = chroms, max_reads = max_reads,
+      chroms = chroms, region = region, max_reads = max_reads,
       meth_thresh = meth_thresh, can_thresh = can_thresh,
       ct_bam = ct_bam, mods = mods,
       keep_ambiguous = keep_ambiguous, min_mapq = min_mapq,
@@ -71,14 +76,12 @@ read_mod_bam <- function(bam_path, chroms = NULL, max_reads = NULL,
     tag  = tag_fields
   )
 
-  # Filter by chromosome if specified (NULL = all chromosomes)
-  if (!is.null(chroms)) {
-    which_gr <- GenomicRanges::GRanges(
-      seqnames = chroms,
-      ranges   = IRanges::IRanges(start = 1, end = 3e8)
-    )
-    Rsamtools::bamWhich(sbp) <- which_gr
-  }
+  # Filter by chromosome/region if specified (NULL = all chromosomes). Regions
+  # override chroms per chromosome and feed bamWhich so the index (not a
+  # whole-chromosome stream) bounds the scan.
+  region_parsed <- parse_region_bounds(region)
+  which_gr <- build_which_granges(chroms, region_parsed)
+  if (!is.null(which_gr)) Rsamtools::bamWhich(sbp) <- which_gr
 
   if (verbose) message("  Modification types expected: ",
                        paste(names(MOD_CONSTANTS$MOD_NAMES), collapse = ", "))

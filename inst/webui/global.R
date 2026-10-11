@@ -815,7 +815,9 @@ create_cache_manager <- function() {
       s$can_thresh %||% "0.8",
       s$show_ambiguous %||% FALSE,
       s$min_mapq %||% 0,          # applied at parse time (read_mod_bam)
-      parsed$chrom
+      parsed$chrom,
+      parsed$start %||% "",       # the window now bounds the indexed BAM scan
+      parsed$end %||% ""
     ), collapse = "\x1f")
   }
 
@@ -928,24 +930,29 @@ run_locus <- function(s, cache) {
 
   if (is.null(entry)) {
     chunk <- capture_msgs({
+      # Region string for the indexed scan: parsed$chrom + the plotted window
+      # bounds (parsed$start/end). A whole-chromosome scan of a 2-3 GB BAM
+      # exhausts memory; the indexed window is what the figure needs anyway.
+      bam_region <- if (!is.null(parsed$chrom) && !is.null(parsed$start))
+        paste0(parsed$chrom, ":", parsed$start, "-", parsed$end) else parsed$chrom
       lapply(bams, function(b) {
         # C/T substitution is a per-file flag, marking one of
         # the BAM inputs rather than opening a separate list.
         is_ct <- basename(b) %in% basename(split_csv(s$ct_files %||% ""))
         if (isTRUE(s$rna_mode)) {
-          ggMod::read_rna_bam(b, chroms = parsed$chrom,
+          ggMod::read_rna_bam(b, region = bam_region,
             meth_thresh = s$meth_thresh, can_thresh = s$can_thresh,
             keep_ambiguous = isTRUE(s$show_ambiguous),
             min_mapq = s$min_mapq %||% 0L,
             verbose = FALSE)
         } else if (is_ct) {
-          ggMod::read_ct_bam(b, chroms = parsed$chrom,
+          ggMod::read_ct_bam(b, region = bam_region,
             meth_thresh = s$meth_thresh, can_thresh = s$can_thresh,
             keep_ambiguous = isTRUE(s$show_ambiguous),
             min_mapq = s$min_mapq %||% 0L,
             verbose = FALSE)
         } else {
-          ggMod::read_mod_bam(b, chroms = parsed$chrom,
+          ggMod::read_mod_bam(b, region = bam_region,
             meth_thresh = s$meth_thresh, can_thresh = s$can_thresh,
             mods = mods, keep_ambiguous = isTRUE(s$show_ambiguous),
             min_mapq = s$min_mapq %||% 0L,

@@ -36,6 +36,8 @@ rna_mod_name <- function(code) {
 #' @param bam_path Path to the BAM file; a character vector of several paths
 #'   stacks them into one data.frame with a \code{sample} factor column, as
 #'   in read_mod_bam().
+#' @param region One or more genomic regions \code{"chr:start-end"}; see
+#'   \code{\link[=read_mod_bam]{read_mod_bam()}}.
 #' @param sample_labels Sample display names, one per path, used when several
 #'   paths are stacked (NULL = path names or file basenames)
 #' @param gtf_file Optional GTF/GFF file for exon filtering.
@@ -45,7 +47,7 @@ rna_mod_name <- function(code) {
 #'   mod_name, call, probability, mod_code
 #' @seealso [read_mod_bam()], [plot_locus()]
 #' @export
-read_rna_bam <- function(bam_path, chroms = NULL, max_reads = NULL,
+read_rna_bam <- function(bam_path, chroms = NULL, region = NULL, max_reads = NULL,
                          meth_thresh = 0.8, can_thresh = 0.8,
                          mods = NULL, keep_ambiguous = FALSE,
                          min_mapq = 0L,
@@ -57,7 +59,7 @@ read_rna_bam <- function(bam_path, chroms = NULL, max_reads = NULL,
   # `sample` column the QC family splits on
   if (length(bam_path) > 1L) {
     return(read_bams_stacked(bam_path, read_rna_bam,
-      chroms = chroms, max_reads = max_reads,
+      chroms = chroms, region = region, max_reads = max_reads,
       meth_thresh = meth_thresh, can_thresh = can_thresh,
       mods = mods, keep_ambiguous = keep_ambiguous,
       min_mapq = min_mapq, duplex = duplex,
@@ -83,13 +85,9 @@ read_rna_bam <- function(bam_path, chroms = NULL, max_reads = NULL,
     tag  = tag_fields
   )
 
-  if (!is.null(chroms)) {
-    which_gr <- GenomicRanges::GRanges(
-      seqnames = chroms,
-      ranges   = IRanges::IRanges(start = 1, end = 3e8)
-    )
-    Rsamtools::bamWhich(sbp) <- which_gr
-  }
+  region_parsed <- parse_region_bounds(region)
+  which_gr <- build_which_granges(chroms, region_parsed)
+  if (!is.null(which_gr)) Rsamtools::bamWhich(sbp) <- which_gr
 
   # Load exon regions if GTF is provided; build the overlap GRanges once
   # (not per scanBam chunk) and scope the scan to the queried chroms

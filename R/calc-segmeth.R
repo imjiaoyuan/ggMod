@@ -259,9 +259,12 @@ run_segmeth <- function(
     # result columns + DMR store as the DNA path, then `next`s past the DNA
     # C-batch block below. ----
     if (rna_mode) {
-      chroms_in_bed <- unique(result$seg_chrom)
+      # Per-chromosome regions from the BED intervals themselves: tighter than
+      # whole-chromosome chroms on multi-chromosome BEDs, same result set.
+      bed_regions <- vapply(split(result, result$seg_chrom), function(d)
+        paste0(d$seg_chrom[1], ":", min(d$seg_start), "-", max(d$seg_end)), character(1))
       md <- read_rna_bam(bam,
-        chroms = chroms_in_bed, meth_thresh = meth_thresh,
+        region = bed_regions, meth_thresh = meth_thresh,
         can_thresh = can_thresh, mods = mod_names,
         gtf_file = gtf_file, exon_filter = !is.null(gtf_file),
         keep_ambiguous = FALSE, verbose = FALSE)

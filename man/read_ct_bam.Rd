@@ -7,6 +7,7 @@
 read_ct_bam(
   bam_path,
   chroms = NULL,
+  region = NULL,
   max_reads = NULL,
   meth_thresh = 0.8,
   can_thresh = 0.8,
@@ -23,6 +24,9 @@ character vector of several paths stacks them into one data.frame with a
 \code{sample} factor column, as in read_mod_bam().}
 
 \item{chroms}{Chromosomes to include (NULL = all).}
+
+\item{region}{One or more genomic regions \code{"chr:start-end"}; see
+\code{\link[=read_mod_bam]{read_mod_bam()}}.}
 
 \item{max_reads}{Maximum number of reads to process (NULL = all).}
 

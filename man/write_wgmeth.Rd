@@ -12,6 +12,7 @@ write_wgmeth(
   window = 1,
   min_coverage = 1,
   chroms = NULL,
+  region = NULL,
   format = c("bedmethyl", "dss"),
   output_path = NULL,
   rna_mode = FALSE,
@@ -32,6 +33,9 @@ write_wgmeth(
 \item{min_coverage}{Minimum total calls (modified + canonical) per site}
 
 \item{chroms}{Character vector of chromosomes to include (NULL = all)}
+
+\item{region}{One or more genomic regions "chr:start-end" restricting the
+indexed scan; see \code{\link[=read_mod_bam]{read_mod_bam()}}.}
 
 \item{format}{Output format: "bedmethyl" or "dss"}
 

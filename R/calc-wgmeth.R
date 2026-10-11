@@ -8,6 +8,8 @@
 #' @param bam_path Path to a BAM file with MM/ML tags
 #' @param mods Character vector of modification types to include (NULL = all)
 #' @param chroms Character vector of chromosomes to include (NULL = all)
+#' @param region One or more genomic regions "chr:start-end" restricting the
+#'   indexed scan; see \code{\link[=read_mod_bam]{read_mod_bam()}}.
 #' @param rna_mode If \code{TRUE}, read as RNA modifications (renames mod codes
 #'   to \code{m6A}/\code{m5C}/..., uses \code{\link{read_rna_bam}}) instead of
 #'   the default DNA reader.
@@ -27,7 +29,8 @@
 #' @export
 write_wgmeth <- function(bam_path, mods = NULL, meth_thresh = 0.8,
                          can_thresh = 0.8, window = 1, min_coverage = 1,
-                         chroms = NULL, format = c("bedmethyl", "dss"),
+                         chroms = NULL, region = NULL,
+                         format = c("bedmethyl", "dss"),
                          output_path = NULL,
                          rna_mode = FALSE, gtf_file = NULL) {
   format <- match.arg(format)
@@ -37,13 +40,14 @@ write_wgmeth <- function(bam_path, mods = NULL, meth_thresh = 0.8,
     # RNA: read via the dedicated reader (renames mod codes to m6A/m5C/... and
     # optionally filters to exons). mods are matched on RNA names post-rename.
     md <- read_rna_bam(bam_path,
-      chroms = chroms, meth_thresh = meth_thresh, can_thresh = can_thresh,
+      chroms = chroms, region = region,
+      meth_thresh = meth_thresh, can_thresh = can_thresh,
       mods = mods, gtf_file = gtf_file,
       exon_filter = !is.null(gtf_file), verbose = TRUE
     )
   } else {
     md <- read_mod_bam(bam_path,
-      chroms = chroms, meth_thresh = meth_thresh,
+      chroms = chroms, region = region, meth_thresh = meth_thresh,
       can_thresh = can_thresh, verbose = TRUE,
       mods = mods
     )

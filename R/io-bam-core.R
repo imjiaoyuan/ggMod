@@ -149,6 +149,88 @@ subset_scanbam_chunk <- function(chunk, keep) {
   chunk
 }
 
+#' Parse region strings into per-chromosome start/end bounds
+#
+#' Accepts one or more "chr:start-end" strings (comma-separated in a single
+#' string or as a character vector; thousands separators like
+#' "chr17:43,042,295-43,127,364" are tolerated). Overlapping regions on the
+#' same chromosome merge into their bounding interval - the scan uses BAM-index
+#' ranges, and deduplicating an overlap by per-position filtering would cost
+#' far more than the redundant calls it saves.
+#'
+#' @param region Character vector of region strings (NULL = no restriction)
+#' @return Named list per chromosome: \code{list(chr = c(start, end))} with the
+#'   chromosome's tightest bounds, or NULL for empty input
+#' @keywords internal
+parse_region_bounds <- function(region) {
+  if (is.null(region) || length(region) == 0L) return(NULL)
+  # Strip thousands separators ("chr17:43,042,295-43,127,364"): a comma
+  # flanked by digits on both sides, followed by exactly 3 digits, is a
+  # separator - a region-split comma is always followed by a chromosome
+  # token (letters or a colon within the next 3 characters).
+  txt <- gsub("(?<=[0-9]),([0-9]{3})(?![0-9])", "\\1", as.character(region), perl = TRUE)
+  tokens <- trimws(unlist(strsplit(txt, ",", fixed = TRUE)))
+  tokens <- tokens[nzchar(tokens)]
+  if (length(tokens) == 0L) return(NULL)
+  chrom <- character(length(tokens))
+  start <- integer(length(tokens))
+  end <- integer(length(tokens))
+  for (i in seq_along(tokens)) {
+    tk <- tokens[i]
+    parts <- strsplit(tk, ":", fixed = TRUE)[[1]]
+    if (length(parts) != 2L) {
+      stop("Invalid region '", tokens[i], "'. Use: chr:start-end", call. = FALSE)
+    }
+    coords <- strsplit(parts[2], "-", fixed = TRUE)[[1]]
+    if (length(coords) != 2L || anyNA(suppressWarnings(as.numeric(coords)))) {
+      stop("Invalid region '", tokens[i], "'. Use: chr:start-end", call. = FALSE)
+    }
+    chrom[i] <- parts[1]
+    start[i] <- as.integer(coords[1])
+    end[i] <- as.integer(coords[2])
+    if (start[i] > end[i]) {
+      stop("Region start > end: '", tokens[i], "'", call. = FALSE)
+    }
+  }
+  out <- list()
+  for (ch in unique(chrom)) {
+    sel <- chrom == ch
+    out[[ch]] <- c(min(start[sel]), max(end[sel]))
+  }
+  lapply(out, as.integer)
+}
+
+#' Build the bamWhich GRanges from chroms + parsed region bounds
+#'
+#' \code{region} overrides \code{chroms} for a chromosome listed in both -
+#' the whole-chromosome \code{chroms} entry would otherwise widen the indexed
+#' scan back out. Bare chromosome names in \code{region} ("chr17", no
+#' coordinates) keep the full-chromosome span.
+#'
+#' @param chroms Character vector of chromosome names (NULL = all)
+#' @param region_parsed Output of \code{parse_region_bounds()} (NULL = none)
+#' @return GRanges, or NULL when neither restricts the scan
+#' @keywords internal
+build_which_granges <- function(chroms, region_parsed) {
+  if (is.null(region_parsed)) {
+    if (is.null(chroms)) return(NULL)
+    return(GenomicRanges::GRanges(
+      seqnames = chroms,
+      ranges   = IRanges::IRanges(start = 1, end = 3e8)
+    ))
+  }
+  full_chroms <- setdiff(chroms %||% character(0), names(region_parsed))
+  seqs <- c(names(region_parsed), full_chroms)
+  starts <- as.integer(c(vapply(region_parsed, function(x) x[1L], numeric(1)),
+                         rep(1, length(full_chroms))))
+  ends <- as.integer(c(vapply(region_parsed, function(x) x[2L], numeric(1)),
+                       rep(3e8, length(full_chroms))))
+  GenomicRanges::GRanges(
+    seqnames = seqs,
+    ranges   = IRanges::IRanges(start = starts, end = ends)
+  )
+}
+
 #' Duplex read-selection mask from the dorado dx tag
 #'
 #' dx == 1 marks duplex reads; dx == -1/0 or a missing tag marks simplex (or
@@ -259,6 +341,14 @@ read_bams_stacked <- function(bam_paths, reader, ...,
 #' semantics) and the \code{max_reads} cap bounds every chunk, so a
 #' region-restricted scan (\code{which} in \code{sbp}) is capped too.
 #'
+#' When \code{sbp} carries a multi-range \code{which}, Rsamtools returns one
+#' list element per range; \code{scanBam(bf)[[1]]} used to read only the FIRST
+#' range (chroms = c("chr19","chr1") silently dropped chr1), so every element
+#' is now processed. A \code{which} param also makes Rsamtools ignore yieldSize
+#' (one call hands back the whole range), so the loop's per-call chunk trimming
+#' is what bounds memory on large regions - the same mechanism the max_reads
+#' cap already uses.
+#'
 #' @param bam_path BAM file path (index already asserted by caller)
 #' @param sbp ScanBamParam to use
 #' @param max_reads Hard cap on reads scanned (NULL = all)
@@ -286,8 +376,17 @@ read_bam_chunked <- function(bam_path, sbp, max_reads, process_chunk,
   if (verbose) message(scan_msg, bam_path)
 
   repeat {
-    chunk <- Rsamtools::scanBam(bf, param = sbp)[[1]]
-    if (length(chunk$qname) == 0) break
+    # A which-param hands back one list element per range in a single call;
+    # without which it returns a yield-sized chunk per call. Both shapes feed
+    # the same per-chunk path below.
+    ranges_res <- Rsamtools::scanBam(bf, param = sbp)
+    chunk <- NULL
+    for (rg in ranges_res) {
+      if (length(rg$qname) == 0) next
+      chunk <- rg
+      break
+    }
+    if (is.null(chunk)) break
     chunk$tag <- coalesce_mod_tags(chunk$tag)
     # A param carrying `which` (region-restricted scan) makes Rsamtools ignore
     # yieldSize and return the whole range as ONE chunk, so max_reads has to

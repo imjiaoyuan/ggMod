@@ -511,7 +511,7 @@ locus_specs <- function() {
       validate = c(0, 1), category = "Panels"
     ),
     flag_spec("--freq-style", "freq_style", "str", NULL,
-      "Frequency drawing style: line (default), spike, or heatmap",
+      "Frequency drawing style: spike (RNA default), line (DNA default), heatmap",
       validate = c("spike", "line", "heatmap"), category = "Panels"
     ),
     flag_spec("--freq-ylim", "freq_ylim", "num_list", NULL,
@@ -553,6 +553,10 @@ locus_specs <- function() {
     flag_spec("--coverage-nbins", "coverage_nbins", "int", 500L,
       "Coverage bin count",
       validate = c(1, 10000), category = "Panels"
+    ),
+    flag_spec("--coverage-style", "coverage_style", "str", NULL,
+      "Coverage draw style: bar (per-bin stems) or line (envelope); default bar in RNA mode, line otherwise",
+      validate = c("bar", "line"), category = "Panels"
     ),
     flag_spec("--coverage-ylim", "coverage_ylim", "num_list", NULL,
       "Coverage y-axis range c(min, max); one value sets the minimum",
@@ -2028,6 +2032,10 @@ wgmeth_specs <- function() {
       "Chromosomes to process",
       category = "Basic"
     ),
+    flag_spec("--region", "region", "str", NULL,
+      "Restrict parsing to genomic region(s) chr:start-end (comma-separated)",
+      category = "Basic"
+    ),
     flag_spec("--dss", "dss", "flag", FALSE,
       "Output DSS format instead of bedMethyl",
       category = "Output"
@@ -2099,6 +2107,7 @@ parse_wgmeth_args <- function(args) {
     window       = opt$window,
     min_coverage = opt$min_coverage,
     chroms       = opt$chroms,
+    region        = opt$region,
     format       = if (isTRUE(opt$dss)) "dss" else "bedmethyl",
     rna_mode     = isTRUE(opt$rna_mode),
     gtf_file     = opt$gtf_file

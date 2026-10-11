@@ -104,6 +104,8 @@ parse_ct_bam_chunk <- function(chunk, meth_thresh = 0.8, can_thresh = 0.8,
 #'   character vector of several paths stacks them into one data.frame with a
 #'   \code{sample} factor column, as in read_mod_bam().
 #' @param chroms Chromosomes to include (NULL = all).
+#' @param region One or more genomic regions \code{"chr:start-end"}; see
+#'   \code{\link[=read_mod_bam]{read_mod_bam()}}.
 #' @param max_reads Maximum number of reads to process (NULL = all).
 #' @param meth_thresh Modified base probability threshold (default: 0.8).
 #' @param can_thresh Canonical base probability threshold (default: 0.8).
@@ -117,7 +119,7 @@ parse_ct_bam_chunk <- function(chunk, meth_thresh = 0.8, can_thresh = 0.8,
 #' @return A data.frame with columns: read_id, chr, pos, strand (the called
 #'   cytosine's strand), mod_code, mod_name, probability, read_pos, call.
 #' @export
-read_ct_bam <- function(bam_path, chroms = NULL, max_reads = NULL,
+read_ct_bam <- function(bam_path, chroms = NULL, region = NULL, max_reads = NULL,
                          meth_thresh = 0.8, can_thresh = 0.8,
                          min_qual = 0, keep_ambiguous = FALSE,
                          min_mapq = 0L,
@@ -127,7 +129,7 @@ read_ct_bam <- function(bam_path, chroms = NULL, max_reads = NULL,
   # `sample` column the QC family splits on
   if (length(bam_path) > 1L) {
     return(read_bams_stacked(bam_path, read_ct_bam,
-      chroms = chroms, max_reads = max_reads,
+      chroms = chroms, region = region, max_reads = max_reads,
       meth_thresh = meth_thresh, can_thresh = can_thresh,
       min_qual = min_qual, keep_ambiguous = keep_ambiguous,
       min_mapq = min_mapq, sample_labels = sample_labels,
@@ -145,13 +147,9 @@ read_ct_bam <- function(bam_path, chroms = NULL, max_reads = NULL,
                     if (min_mapq > 0L) "mapq" else NULL)
   sbp <- Rsamtools::ScanBamParam(what = what_fields, tag = "MD")
 
-  if (!is.null(chroms)) {
-    which_gr <- GenomicRanges::GRanges(
-      seqnames = chroms,
-      ranges   = IRanges::IRanges(start = 1, end = 3e8)
-    )
-    Rsamtools::bamWhich(sbp) <- which_gr
-  }
+  region_parsed <- parse_region_bounds(region)
+  which_gr <- build_which_granges(chroms, region_parsed)
+  if (!is.null(which_gr)) Rsamtools::bamWhich(sbp) <- which_gr
 
   result <- read_bam_chunked(
     bam_path, sbp, max_reads,

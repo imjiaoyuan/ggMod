@@ -7,6 +7,7 @@
 read_mod_bam(
   bam_path,
   chroms = NULL,
+  region = NULL,
   max_reads = NULL,
   meth_thresh = 0.8,
   can_thresh = 0.8,
@@ -26,6 +27,12 @@ stacks them into one data.frame with a \code{sample} factor column
 multi-sample QC plots}
 
 \item{chroms}{Chromosomes to include (NULL = all)}
+
+\item{region}{One or more genomic regions "chr:start-end" (comma-separated
+in one string or a character vector; thousands separators tolerated).
+Restricts the scan to the indexed region(s) - far lighter on memory than
+whole-chromosome \code{chroms} scans of large BAMs. Takes precedence over
+\code{chroms} on a chromosome listed in both.}
 
 \item{max_reads}{Maximum number of reads to process (NULL = all)}
 
