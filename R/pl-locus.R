@@ -2676,7 +2676,10 @@ plot_locus <- function(
       n_lanes <- if (isTRUE(rna_mode) && nrow(freq_rows) > 0)
         length(unique(paste(freq_rows$sample, freq_rows$mod_name))) else
         length(labels)
-      max(4, ceiling(n_lanes * 1.8))
+      # 2.7 units per lane, 6-unit floor (gxh 26-10-11): the reviewer asked
+      # the bottom tracks ~50% taller - the 1.8-unit lanes read as strips
+      # next to the reads band.
+      max(6, ceiling(n_lanes * 2.7))
     }
   } else 0
   # Coverage default = the smooth panel's height (gxh 26-9-25): the 2-unit
@@ -2689,7 +2692,8 @@ plot_locus <- function(
   ratios[7] <- if (!is.null(coverage_data)) {
     mirror <- max(ratios[5], ratios[6])
     if (mirror > 0) mirror else
-      max(4, ceiling(length(labels) * 1.8))
+      # Same 2.7-unit pitch as the freq band (gxh 26-10-11).
+      max(6, ceiling(length(labels) * 2.7))
   } else 0
   # Phasediff panel: the HP1-vs-HP2 difference
   # curve hangs BELOW the smooth panel with a full
@@ -2807,7 +2811,9 @@ plot_locus <- function(
   reads_pad <- reads_h_raw * 0.04
   row_h <- reads_h_raw * 0.92 / max(total_rows, 1)
   reads_h <- reads_h_raw
-  GAP <- 0.06
+  # Wider inter-band gaps (gxh 26-10-11): with the bottom tracks grown, the
+  # old 0.06in channels read as one glued block; 0.1in gives each band air.
+  GAP <- 0.1
 
   # Build y-offsets
   y_offsets <- numeric(9)
@@ -4135,12 +4141,11 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
       fill = h$color, alpha = highlight_alpha)
   }
 
-  # Faint gridlines at the ladder levels behind the lines - the panel IS a
-  # fraction; on the default 0-1 window that is the 0 / 0.5 / 1 ladder, on a
-  # zoomed freq_ylim window pretty() picks readable levels.
-  # Ladder window: freq_ylim wins; NULL keeps the caller's window (fixed 0-1
-  # without freq_ylim). Levels: on a 0-1 window the 0 / 0.5 / 1 ladder - on
-  # other windows pretty() picks readable levels.
+  # In-panel horizontal gridlines are GONE (gxh 26-10-11): the reviewer wants
+  # the y ladder read from the gutter ticks alone - the panel shows only the
+  # curve. Ladder window: freq_ylim wins; NULL keeps the caller's window
+  # (fixed 0-1 without freq_ylim). Levels: on a 0-1 window the 0 / 0.5 / 1
+  # ladder - on other windows pretty() picks readable levels.
   fx1 <- frame_xlim[1] %||% r_start
   fx2 <- frame_xlim[2] %||% r_end
   ladder_lo <- if (!is.null(freq_ylim) && is.finite(freq_ylim[1]))
@@ -4156,13 +4161,6 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
                                ladder_vals <= ladder_hi + 1e-9]
     ladder_labs <- format(signif(ladder_vals, 3), trim = TRUE)
   }
-  for (lv in ladder_vals) {
-    ly <- yb + (lv - ladder_lo) / (ladder_hi - ladder_lo) * freq_h
-    L[[length(L) + 1]] <- ggplot2::annotate("segment",
-      x = fx1, xend = fx2, y = ly, yend = ly,
-      color = "#EEEEEE", linewidth = 0.15)
-  }
-
   # One line (or spike set) per (sample, mod). Colour source: `mod` keys to
   # the reads panel's per-mod registry colours (multi-mod default); `sample`
   # keys to the sample colour the backbones carry (single-mod default - with
@@ -4217,7 +4215,11 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
         colours = freq_cols,
         na.value = "#E8E8E8",
         limits = freq_ht_range,
-        breaks = ladder_vals, labels = ladder_labs,
+        # Breaks follow the WINDOW (gxh 26-10-11): the ladder numbers are the
+        # gutter's 0/0.5/1 axis - inside the colour bar they lied whenever
+        # freq_ht_range zoomed off 0-1.
+        breaks = seq(freq_ht_range[1], freq_ht_range[2], length.out = 5),
+        labels = round(seq(freq_ht_range[1], freq_ht_range[2], length.out = 5), 3),
         name = NULL,
         guide = ggplot2::guide_colorbar(
           barwidth = ggplot2::unit(2.2, "in"),
@@ -4250,14 +4252,6 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
         L[[length(L) + 1]] <- ggplot2::annotate("rect",
           xmin = h$start, xmax = h$end, ymin = tb, ymax = kd_tb,
           fill = h$color, alpha = highlight_alpha)
-      }
-      # Ladder per track on the caller's axis (0 / 0.5 / 1 for the default
-      # window - pretty() levels for a zoomed freq_ylim).
-      for (lv in ladder_vals) {
-        ly <- tb + (lv - ladder_lo) / (ladder_hi - ladder_lo) * tr_h
-        L[[length(L) + 1]] <- ggplot2::annotate("segment",
-          x = fx1, xend = fx2, y = ly, yend = ly,
-          color = "#EEEEEE", linewidth = 0.15)
       }
       col <- switch(freq_color_by,
         mod = {
@@ -4399,7 +4393,10 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
         colours = ramp,
         na.value = "#E8E8E8",
         limits = freq_ht_range,
-        breaks = ladder_vals, labels = ladder_labs,
+        # Breaks follow the WINDOW (gxh 26-10-11): same rule as the split
+        # layout's colour bar above.
+        breaks = seq(freq_ht_range[1], freq_ht_range[2], length.out = 5),
+        labels = round(seq(freq_ht_range[1], freq_ht_range[2], length.out = 5), 3),
         name = NULL,
         guide = ggplot2::guide_colorbar(
           barwidth = ggplot2::unit(2.2, "in"),
@@ -4544,8 +4541,9 @@ panel_phasediff <- function(diff_data, r_start, r_end, yb, yt, phasediff_h,
   # A window floor just under 0 can print two labels one hundredth apart
   # (the 0.00 baseline and an interior 0.02), which no font size survives.
   # Drop ladder labels closer than a text line IN DATA units (the endpoint
-  # ticks are the candidates to go: an interior gridline's number says the
-  # level better than a frame value), but keep every gridline.
+  # ticks are the candidates to go: an interior level's number says the
+  # level better than a frame value); the in-panel lines are gone, the
+  # gutter carries the whole ladder.
   if (length(pd_ticks) > 1L) {
     min_gap <- diff(range(pd_ticks)) * 0.045
     keep <- rep(TRUE, length(pd_ticks))
@@ -4563,15 +4561,16 @@ panel_phasediff <- function(diff_data, r_start, r_end, yb, yt, phasediff_h,
   for (ft in pd_ticks) {
     ly <- yb + (ft - ymin) / pd_range * phasediff_h
     ly <- pmin(yt, pmax(yb, ly))
-    # The zero-difference level keeps its darker draw (the raw-prob band
-    # darkens its 0 line the same way): with a phasediff_ylim window below
-    # zero it is the baseline just off the floor, the one gridline that
-    # means something.
+    # The zero level keeps its darker draw (the raw-prob band darkens its 0
+    # line the same way): with a phasediff_ylim window below zero it is the
+    # baseline just off the floor - the one reference that means something
+    # (gxh 26-10-11 review: interior gridlines out, baselines stay).
     is_zero <- abs(ft) < 1e-9
-    L[[length(L) + 1]] <- ggplot2::annotate("segment",
-      x = fx1, xend = fx2, y = ly, yend = ly,
-      color = if (is_zero) "#BBBBBB" else "#EEEEEE",
-      linewidth = if (is_zero) 0.3 else 0.15)
+    if (is_zero) {
+      L[[length(L) + 1]] <- ggplot2::annotate("segment",
+        x = fx1, xend = fx2, y = ly, yend = ly,
+        color = "#BBBBBB", linewidth = 0.3)
+    }
     # One gutter slot cannot hold both a numeric ladder and the composer's
     # sample names, so the ticks + numbers yield to the names (their
     # in-panel gridlines stay) - same rule as the smooth band.
@@ -4845,26 +4844,20 @@ panel_smooth <- function(smooth_data, sample_order, labels, colors,
       for (hlayer in hl) L[[length(L) + 1]] <- hlayer
     } else {
       # Axis ticks from the FULL window inclusive of both endpoints (inner
-      # gridlines stay strict); the endpoints are always added as explicit
+      # levels stay strict); the endpoints are always added as explicit
       # ticks so a c(0, 0.7) window reads 0.00 ... 0.70 even though pretty()
       # would stop at 0.60 (gxh 26-9-10).
       f_ticks <- pretty(c(ymin, smax), n = 5)
       f_ticks <- unique(signif(c(ymin, smax, f_ticks), 10))
       f_ticks <- sort(f_ticks[f_ticks >= ymin - 1e-9 & f_ticks <= smax + 1e-9])
+      # In-panel horizontal gridlines are GONE (gxh 26-10-11): the gutter
+      # ticks + numbers are the only y reference.
       for (ft in f_ticks) {
         fy_pos <- yb + (ft - ymin) / (smax - ymin) * smoothed_h
         fy_pos <- pmin(yt, pmax(yb, fy_pos))
-        # Bounded to the frame instead of a panel-wide geom_hline: the panel is
-        # wider than the frame (the left gutter is drawn inside it), so a hline
-        # ran out past the frame and struck through the ladder labels
-        # (gxh 26-9-14).
-        L[[length(L) + 1]] <- ggplot2::annotate("segment",
-          x = fx1, xend = fx2, y = fy_pos, yend = fy_pos,
-          color = "#EEEEEE", linewidth = 0.15)
         # The gutter ticks + numbers give way when sample names occupy the
         # name column (a composer's shared label column, gxh 26-9-25): one
-        # slot cannot hold both, and the bigWig tracks above draw no ladder
-        # either - the lines keep their in-panel gridlines.
+        # slot cannot hold both, and the bigWig tracks above draw no ladder.
         if (is.null(track_labels)) {
           L[[length(L) + 1]] <- ggplot2::annotate("segment",
             x = locus_gutter_x(gutter[["tick"]], frame_xlim, r_start, r_end),
@@ -5021,19 +5014,20 @@ panel_raw_prob <- function(meth_data, r_start, r_end, yb, yt,
       fill = h$color, alpha = highlight_alpha)
   }
 
-  # Probability reference lines with axis ticks: y_rawstat maps probability
-  # 0-1 onto the yb-yt band, so the line at p sits at yb + p * (yt - yb).
-  # Ticks + small numeric labels (outside the panel, in the left margin) make
-  # the band readable as an axis rather than bare gridlines.
+  # Probability reference LINES with axis ticks: y_rawstat maps probability
+  # 0-1 onto the yb-yt band. In-panel gridlines are GONE (gxh 26-10-11) -
+  # only the baseline stays, the ticks + small numeric labels (outside the
+  # panel, in the left margin) make the band readable as an axis.
   p_ticks <- c(0, 0.5, 1)
   for (p in p_ticks) {
-    L[[length(L) + 1]] <- ggplot2::annotate("segment",
-      x = frame_xlim[1] %||% r_start, xend = frame_xlim[2] %||% r_end,
-      y = yb + p * (yt - yb), yend = yb + p * (yt - yb),
-      color = if (p == 0) "#BBBBBB" else "#EEEEEE", linewidth = 0.15)
+    if (p == 0) {
+      L[[length(L) + 1]] <- ggplot2::annotate("segment",
+        x = frame_xlim[1] %||% r_start, xend = frame_xlim[2] %||% r_end,
+        y = yb, yend = yb, color = "#BBBBBB", linewidth = 0.15)
+    }
     # One gutter slot cannot hold both a numeric ladder and the composer's
-    # sample names, so the ticks + numbers yield to the names (their in-panel
-    # gridlines stay) - same rule as the smooth band (gxh 26-9-28).
+    # sample names, so the ticks + numbers yield to the names - same rule
+    # as the smooth band (gxh 26-9-28).
     if (is.null(track_labels)) {
       L[[length(L) + 1]] <- ggplot2::annotate("segment",
         x = locus_gutter_x(gutter[["tick"]], frame_xlim, r_start, r_end),
@@ -5357,14 +5351,11 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
     }
     # Depth ladder over the FIRST drawn track only (the scale is shared, so
     # the numbers read for every lane; drawing them per track would repeat).
+    # In-panel horizontal gridlines are GONE (gxh 26-10-11) - the gutter
+    # ticks + numbers carry the depth scale.
     first_tb <- yb + tr_cum[which(tr_slot)[1]] * tr_h
     cov_tick_y <- pmin(first_tb + tr_h, pmax(first_tb,
       first_tb + ((cov_ticks - cov_min) / cov_range) * tr_h))
-    for (ty in cov_tick_y) {
-      L[[length(L) + 1]] <- ggplot2::annotate("segment",
-        x = fx1, xend = fx2, y = ty, yend = ty,
-        color = "#EEEEEE", linewidth = 0.15)
-    }
     if (!no_text && is.null(track_labels)) {
       for (i in seq_along(cov_ticks)) {
         ty <- cov_tick_y[i]
@@ -5398,11 +5389,7 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
   cov_data$yplot <- yb + ((cov_data$count - cov_min) / cov_range) * coverage_h
   cov_top <- cov_min + cov_range
   cov_tick_y <- pmin(yt, pmax(yb, yb + ((cov_ticks - cov_min) / cov_range) * coverage_h))
-  for (ty in cov_tick_y) {
-    L[[length(L) + 1]] <- ggplot2::annotate("segment",
-      x = frame_xlim[1] %||% r_start, xend = frame_xlim[2] %||% r_end,
-      y = ty, yend = ty, color = "#EEEEEE", linewidth = 0.15)
-  }
+  # In-panel horizontal gridlines are GONE (gxh 26-10-11).
 
   if ("sample" %in% names(cov_data) &&
       length(unique(cov_data$sample)) > 1) {
