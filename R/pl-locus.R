@@ -4690,44 +4690,63 @@ panel_variants <- function(variants, r_start, r_end, yb, yt, variants_h,
   pad <- variants_h * (if (two_rows) 0.07 else 0.18)
   y0 <- yb + pad
   y1 <- yt - pad
+  cell_h <- NULL
   if (two_rows) {
-    row_h <- (y1 - y0) / 2
+    # Rows split the FULL band at its midpoint and each glyph centres in its
+    # own true half. Centring inside the padded halves (pad carved off the
+    # outer edges only) left every row anchor a full `pad` closer to the
+    # central dash than to the frames, so both rows read as pinned to the
+    # separator with all the slack at the outer edges. Clearance from the
+    # lines comes from the glyph size cap below, not from moving anchors.
+    # HP1 keeps the BOTTOM row: reads pack bottom-up (sample 1 / HP1 lowest,
+    # HP2 above), so the strip counting hp_row from the band floor shares
+    # the reads panel's reading order.
+    cell_h <- (yt - yb) / 2
+    mid <- yb + cell_h
     hp <- if (!is.null(variants$hp_row) && !any(is.na(variants$hp_row)))
       variants$hp_row else rep(1L, nrow(variants))
-    # Row centres, not row edges, and HP1 on the BOTTOM row: reads pack
-    # bottom-up (sample 1 / HP1 lowest, HP2 above), so the strip counting
-    # hp_row from the band floor keeps the two panels in one reading order
-    # (the old top-down strip used to put HP1 against the reads' HP2 block,
-    # reviewer point 4). The 0.18 padding used to eat half the band, leaving
-    # row centres hugging the separator; the tighter pad above keeps it
-    # equidistant from BOTH centres (reviewer point 2).
-    variants$marker_y <- y0 + (hp - 0.5) * row_h
+    variants$marker_y <- ifelse(hp == 1L, yb + cell_h * 0.5, mid + cell_h * 0.5)
     L[[length(L) + 1]] <- ggplot2::annotate("segment",
-      x = fx1, xend = fx2, y = y0 + row_h, yend = y0 + row_h,
+      x = fx1, xend = fx2, y = mid, yend = mid,
       color = "#CCCCCC", linewidth = 0.2, linetype = "dashed")
     # HP row tags at the frame's right edge, inside the band
     L[[length(L) + 1]] <- ggplot2::annotate("text",
-      x = fx2 - (fx2 - fx1) * 0.006, y = y0 + row_h * 0.5,
+      x = fx2 - (fx2 - fx1) * 0.006, y = yb + cell_h * 0.5,
       label = "HP1", hjust = 1, vjust = 0.5, size = 2.2, color = "#666666")
     L[[length(L) + 1]] <- ggplot2::annotate("text",
-      x = fx2 - (fx2 - fx1) * 0.006, y = y1 - row_h * 0.5,
+      x = fx2 - (fx2 - fx1) * 0.006, y = mid + cell_h * 0.5,
       label = "HP2", hjust = 1, vjust = 0.5, size = 2.2, color = "#666666")
   } else {
     variants$marker_y <- (y0 + y1) / 2
   }
 
-  # Marker diameter caps at a fixed share of the ROW height (ggplot point
+  # Marker diameter caps at a fixed share of the CELL height (ggplot point
   # size reads ~1 mm per size unit): a fixed `variant_size` on a thin band
   # draws glyphs as tall as the row itself, so the triangle ink - widest at
   # its base - lands 1-2 px from the separator and the frame no matter how
-  # the rows are centred (reviewer point 2). `band_mm` is millimetres per
-  # DATA unit, so the row's millimetre height is band_mm * row extent.
-  # 55 percent leaves ~0.2 of the row clear on each side; a smaller
-  # `variant_size` still wins.
+  # the rows are centred. `band_mm` is millimetres per DATA unit, so the
+  # cell's millimetre height is band_mm * its data extent. 55 percent leaves
+  # ~0.2 of the cell clear on each side - symmetric against the dash AND the
+  # frames; a smaller `variant_size` still wins.
   sz <- variant_size
   if (!is.null(band_mm) && band_mm > 0) {
-    row_mm <- band_mm * (y1 - y0) / (if (two_rows) 2 else 1)
+    row_mm <- band_mm * (if (two_rows) cell_h else y1 - y0)
     sz <- min(variant_size, 0.55 * row_mm)
+  }
+
+  # R's triangle glyphs carry their ink box r/4 off the anchor (r = glyph
+  # radius, 0.584*sz mm measured on a device): down-pointing pch (6, 25)
+  # hang r/4 LOW (flat edge +r/2, apex -r), up-pointing (2, 17, 24) sit
+  # r/4 HIGH. Moving the anchor by r/4 (~0.15*sz mm) toward the missing
+  # half re-centres the box - top edge and apex equidistant from the cell
+  # centre. `band_mm` converts the nudge into data units; other shapes
+  # centre exactly and stay untouched.
+  sh <- if (!is.null(variants$shape)) variants$shape else 25L
+  tri <- which(sh %in% c(2L, 6L, 17L, 24L, 25L))
+  if (length(tri) > 0 && !is.null(band_mm) && band_mm > 0) {
+    down <- sh[tri] %in% c(6L, 25L)
+    variants$marker_y[tri] <- variants$marker_y[tri] +
+      ifelse(down, 0.15, -0.15) * sz / band_mm
   }
 
   fl <- if (!is.null(variants$fill)) variants$fill else
