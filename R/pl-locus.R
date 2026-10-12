@@ -3855,16 +3855,52 @@ plot_locus <- function(
             override.aes = list(alpha = 1, size = 3, color = "#555555",
                                 fill = "#555555")))
     } else {
-      p <- p + ggplot2::geom_point(
-        data = var_key,
-        ggplot2::aes(x = x, y = y, colour = vtype),
-        alpha = 0, show.legend = TRUE, inherit.aes = FALSE) +
-        ggplot2::scale_colour_manual(
-          values = stats::setNames(vl_cols, vl_lv), breaks = vl_lv,
-          name = "Variant type",
-          guide = ggplot2::guide_legend(
-            direction = "horizontal", title.position = "top",
-            override.aes = list(alpha = 1, size = 3)))
+      # Unphased: keys ride FILL, not colour - the colour scale belongs to
+      # the samples (reads backbones, smooth lines, coverage lanes). A second
+      # colour scale silently replaced it (ggplot2 keeps only the last), so
+      # the smooth lines resolved their sample keys against the variant
+      # palette, found nothing, and drew grey while the sample legend
+      # vanished. Nothing else in the figure maps fill (the strip markers
+      # pass fixed fills), so the type guide can own it conflict-free.
+      # Aesthetic occupancy decides where the type keys ride. FILL first:
+      # the strip markers pass fixed fills, so fill is free unless a
+      # gradient owns it (show_meth_heatmap / freq_style = "heatmap" - in
+      # ggplot2 the LAST scale wins, and a manual fill would swap the
+      # tiles' ramp for the type palette). Under a gradient, SHAPE carries
+      # the keys instead (the glyphs already encode type in the strip);
+      # that is only taken in multi-mod figures, where shape keys the
+      # modification marks - there the guide is skipped rather than
+      # clobbering a scale (colour is not an escape: it maps samples, or
+      # mods in multi-mod, and losing it is what greyed the smooth lines).
+      use_fill <- !show_meth_heatmap && !identical(freq_style, "heatmap")
+      if (use_fill) {
+        p <- p + ggplot2::geom_point(
+          data = var_key,
+          ggplot2::aes(x = x, y = y, fill = vtype),
+          alpha = 0, show.legend = TRUE, inherit.aes = FALSE) +
+          ggplot2::scale_fill_manual(
+            values = stats::setNames(vl_cols, vl_lv), breaks = vl_lv,
+            name = "Variant type",
+            guide = ggplot2::guide_legend(
+              direction = "horizontal", title.position = "top",
+              override.aes = list(alpha = 1, size = 3, shape = 21,
+                                  colour = NA)))
+      } else if (!multi_mod) {
+        p <- p + ggplot2::geom_point(
+          data = var_key,
+          ggplot2::aes(x = x, y = y, shape = vtype),
+          alpha = 0, show.legend = TRUE, inherit.aes = FALSE) +
+          ggplot2::scale_shape_manual(
+            values = stats::setNames(vl_shp, vl_lv), breaks = vl_lv,
+            name = "Variant type",
+            guide = ggplot2::guide_legend(
+              direction = "horizontal", title.position = "top",
+              override.aes = list(alpha = 1, size = 3, color = "#555555",
+                                  fill = "#555555")))
+      } else {
+        message("variant type legend skipped: all key aesthetics are taken ",
+                "by the methylation heatmap and mod-shape scales")
+      }
     }
   }
 
