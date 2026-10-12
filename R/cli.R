@@ -887,11 +887,7 @@ locus_specs <- function() {
       category = "Variants"
     ),
     flag_spec("--variant-split", "variant_split", "str", NULL,
-      "Variant ID for sample splitting (alias: --splitvar)",
-      category = "Variants"
-    ),
-    flag_spec("--splitvar", "splitvar", "str", NULL,
-      "(deprecated, use --variant-split) Variant ID for sample splitting",
+      "Variant ID for sample splitting",
       category = "Variants"
     ),
     flag_spec("--variant-type", "variant_type", "str_list", NULL,
@@ -1215,16 +1211,6 @@ parse_locus_args <- function(args) {
   params$ctbam_files <- ctbam_files
   params$region <- sprintf("%s:%d-%d", chrom, r_start, r_end)
   params$show_gene <- !opt$no_gene
-  # --splitvar is the deprecated spelling of --variant-split; passing both
-  # would silently drop one (flag_spec dedupe keeps the LAST occurrence).
-  if (!is.null(params$splitvar) && !is.null(params$variant_split)) {
-    stop("--splitvar and --variant-split are the same setting; pass only one",
-         call. = FALSE)
-  }
-  if (is.null(params$variant_split) && !is.null(params$splitvar)) {
-    params$variant_split <- params$splitvar
-  }
-  params$splitvar <- NULL
   # --variant-shape: a bare token is a single pch ("25" / "triangle");
   # TYPE=pch pairs become a named character vector — resolve_variant_shape()
   # in plot_locus() turns names and digit strings into pch integers.

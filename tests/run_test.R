@@ -458,9 +458,10 @@ save_plot(plot_locus(H$raven, region = "chr19:56600000-57000000", mods = "5mC",
   "output/human/locus_raven_sv_typed.pdf")
 # Small variants over the phased walkthrough region: 79 SNV/INDEL,
 # 63 phased — the variant_split ref/alt virtual-sample split with the
-# per-variant highlight (splitvar, the deprecated spelling, still resolves)
-save_plot(suppressWarnings(plot_locus(H$raven, region = "chr19:56779437-56871371", mods = "5mC",
-  max_reads = 40, vcf_file = H$raven_sm, splitvar = "rs")),
+# per-variant highlight (variant_split; the old splitvar spelling warns and
+# still resolves — exercised on the line below)
+save_plot(plot_locus(H$raven, region = "chr19:56779437-56871371", mods = "5mC",
+  max_reads = 40, vcf_file = H$raven_sm, variant_split = "rs"),
   "output/human/locus_raven_smallvars.pdf")
 
 ## ---- HUMAN / DNA BAM : phasing + remaining locus params ----------------------

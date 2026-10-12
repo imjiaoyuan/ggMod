@@ -55,8 +55,7 @@ Rscript ggMod.R <bam1,bam2,...> --gene NAME --gtf annot.gtf [options]
 | `--motif-size` | int | auto | Motif length (default `nchar(motif)`) |
 | `--variants` | str | (none) | VCF (`.vcf.gz` + `.tbi`) for variant markers; one per BAM (sample-specific strips) or a single shared file (dedicated Variants band above the reads). SV VCFs (sawfish/sniffles) overlap the window by POS..END |
 | `--variant-type` | str_list | all | Keep only these types: `SNV`/`INDEL`/SVTYPE values (`DEL,DUP,INS,INV,BND`), case-insensitive |
-| `--variant-split` | str | (none) | Variant ID for sample splitting (replaces `--splitvar`) |
-| `--splitvar` | str | (none) | Split reads by variant allele (deprecated: `--variant-split`) |
+| `--variant-split` | str | (none) | Variant ID for sample splitting (`--splitvar` was removed) |
 | `--min-mapq` | int | 0 | Minimum mapping quality |
 | `--ambiguous` / `--no-ambiguous` | flag | off | Draw between-threshold calls as gray dots (display-only, never counted in statistics) |
 | `--no-exon-filter` | neg_flag | off | Disable RNA exon-only mark filtering (`--rna` + `--gtf`; gene track unaffected) |

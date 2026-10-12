@@ -439,8 +439,8 @@
 #'   VCF per sample). SNVs/indels and structural variants (BND/DEL/DUP/INS/INV,
 #'   sawfish/sniffles VCFs) are both read; SVs overlap the window by their
 #'   POS..END span.
-#' @param variant_split Variant ID to split reads into ref/alt virtual samples.
-#' @param splitvar Deprecated alias of `variant_split`.
+#' @param variant_split Variant ID to split reads into ref/alt virtual samples
+#'   (the old `splitvar` spelling was removed).
 #' @param variant_type Keep only these variant types (case-insensitive):
 #'   `"SNV"`, `"INDEL"`, or SVTYPE values such as `"DEL"`, `"DUP"`, `"INS"`,
 #'   `"INV"`, `"BND"`. `NULL` (default) keeps everything.
@@ -756,7 +756,6 @@ plot_locus <- function(
   variant_type = NULL,
   variant_shape = 25,
   variant_split = NULL,
-  splitvar = NULL,
   variant_palette = "Set1",
   variant_size = 4,
   extract_files = NULL,
@@ -791,17 +790,9 @@ plot_locus <- function(
     show_mod_align <- !isTRUE(dots_locus$skip_align_plot)
     dots_locus$skip_align_plot <- NULL
   }
-  # `splitvar` is deprecated in favour of `variant_split` but STAYS a named
-  # signature argument (removing it would break positional callers), so it
-  # never reaches `...` and the renamed_variant loop below can't see it -
-  # resolve it here by hand.
-  if (!is.null(splitvar)) {
-    if (!("variant_split" %in% names(match.call())[-1])) {
-      warning("`splitvar` is deprecated; use `variant_split`.", call. = FALSE)
-      variant_split <- splitvar
-    }
-    splitvar <- NULL
-  }
+  # `splitvar` was removed with the variant-family rename (no alias, no
+  # redirect): an old call falls through to the unknown-argument warning
+  # below, matching `highlight` and the removed_locus list.
 
   # 26-9-10 revision: renamed arguments still resolve through `...` with a
   # warning, so existing scripts keep plotting, but the signature and the docs
@@ -876,9 +867,8 @@ plot_locus <- function(
     color_by_phase = "phase_colors"
   )
   # Variant-family naming pass (27-11 PDF): `splitvar` reads better as
-  # `variant_split`; the old spelling keeps working through `...`.
-  # `splitvar` → `variant_split` is handled above (named-argument case);
-  # keep this map empty placeholder for future variant-family renames.
+  # `variant_split`; the old spelling was removed outright (no alias),
+  # so old calls land in the unknown-argument warning.
   renamed_variant <- c(
   )
   for (old_name in intersect(names(dots_locus), names(renamed_variant))) {

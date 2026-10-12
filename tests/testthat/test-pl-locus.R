@@ -368,7 +368,7 @@ test_that("plot_locus argument order follows the 27-9-18 final list", {
     "max_mask_frac", "ctbam_files", "show_phased", "phase_labels",
     "phase_colors", "phased_linewidth", "show_phasediff", "phasediff_ylim",
     "show_phaseset", "show_unphased",
-    "vcf_file", "variant_type", "variant_shape", "variant_split", "splitvar",
+    "vcf_file", "variant_type", "variant_shape", "variant_split",
     "variant_palette", "variant_size",
     "extract_files", "bedmethyl_files", "rna_mode", "exon_filter",
     "max_reads", "theme", "width", "height", "...",
