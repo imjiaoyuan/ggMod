@@ -40,16 +40,31 @@ panel_phasediff(
 
 \item{yb, yt}{Panel y bounds (bottom, top).}
 
-\item{hilites, highlight_alpha, frame_xlim, gutter, track_labels, no_text}{panel_label_size Shared panel furniture - see [panel_smooth()].}
+\item{frame_xlim}{Drawn x-range; `NULL` derives it from r_start/r_end.}
+
+\item{hilites}{Highlight rectangles, one list per entry with start/end/color.}
+
+\item{highlight_alpha}{Alpha of the highlight rectangles.}
 
 \item{x_col}{Column holding the drawn x positions (`"x_mod"` when the panel
 sits below the mod-link fan, i.e. in mod space); `"genomic_pos"` default.}
+
+\item{labels}{Named panel labels overriding the sample/mod defaults.}
 
 \item{ymin, ymax}{The value range the curve's y window spans (the caller
 maps meth_diff onto the band with exactly this window, so the tick
 labels read the same scale the curve is drawn on). A negative \code{ymin}
 (e.g. from \code{phasediff_ylim} or its default 0.02 floor gap) is
 window only - the printed ticks and labels start at 0.}
+
+\item{gutter}{Left-gutter offsets (tick marks, ladder labels, panel names) -
+see [panel_smooth()].}
+
+\item{track_labels}{Labels for split tracks; `NULL` keeps the sample labels.}
+
+\item{no_text}{If TRUE, suppress label.}
+
+\item{panel_label_size}{Size of the panel name text in the left gutter.}
 }
 \description{
 Panel: phasediff - HP1 vs HP2 methylation difference curve

@@ -1597,6 +1597,24 @@ run_qc <- function(s) {
                 result = NULL, elapsed_ms = now_ms() - t0))
   }
   qc_region <- .qc_region_tokens(s$qc_region %||% "")
+  # single opacity knob for every QC figure layer; mod_colors overrides the
+  # composition donut palette (named mod = colour pairs, comma-separated)
+  qc_alpha <- s$qc_alpha %||% 1
+  if (!is.numeric(qc_alpha) || length(qc_alpha) != 1L ||
+      is.na(qc_alpha) || qc_alpha < 0 || qc_alpha > 1) {
+    return(list(status = "ERROR",
+                msg = "qc_alpha must be a single number in [0, 1]",
+                result = NULL, elapsed_ms = now_ms() - t0))
+  }
+  qc_mc <- NULL
+  if (nzchar(s$qc_mod_colors %||% "")) {
+    qc_mc <- .qc_named_colors(s$qc_mod_colors)
+    if (is.null(qc_mc)) {
+      return(list(status = "ERROR",
+                  msg = "qc_mod_colors: give 'mod = colour' pairs, comma-separated",
+                  result = NULL, elapsed_ms = now_ms() - t0))
+    }
+  }
   qc_sc <- NULL
   if (length(qc_colors)) {
     qc_sc <- qc_sample_palette(qc_labels)
@@ -1645,16 +1663,21 @@ run_qc <- function(s) {
     }
     plot <- switch(s$qc_plot,
       "composition" = ggMod::plot_summary_composite(md, type = "composition",
-                       sample_colors = qc_sc),
+                       sample_colors = qc_sc, sample_alpha = qc_alpha,
+                       mod_colors = qc_mc),
       "genomic"     = ggMod::plot_summary_composite(md, type = "genomic",
                        chrom = if (nzchar(s$qc_chrom %||% "")) s$qc_chrom else NULL,
-                       bin_width = s$bin_width, sample_colors = qc_sc),
+                       bin_width = s$bin_width, sample_colors = qc_sc,
+                       sample_alpha = qc_alpha),
       "frequency"   = ggMod::plot_mod_frequency(md,
-                       calls_show = .qc_calls_tokens(s$qc_calls_show)),
-      "density"     = ggMod::plot_mod_density(md, sample_colors = qc_sc),
+                       calls_show = .qc_calls_tokens(s$qc_calls_show),
+                       sample_colors = qc_sc, sample_alpha = qc_alpha),
+      "density"     = ggMod::plot_mod_density(md, sample_colors = qc_sc,
+                       sample_alpha = qc_alpha),
       "landscape"   = ggMod::plot_mod_landscape(md, bin_width = s$bin_width,
-                       sample_colors = qc_sc),
-      "metagene"    = ggMod::plot_metagene(md, sample_colors = qc_sc),
+                       sample_colors = qc_sc, sample_alpha = qc_alpha),
+      "metagene"    = ggMod::plot_metagene(md, sample_colors = qc_sc,
+                       sample_alpha = qc_alpha),
       stop("Unknown QC plot type")
     )
     plot
@@ -1703,6 +1726,24 @@ run_qc <- function(s) {
   tok <- .qc_calls_tokens(x)
   if (length(tok) == 1L) paste0("\"", tok, "\"") else
     paste0("c(", paste0("\"", tok, "\"", collapse = ", "), ")")
+}
+
+# Parse a qc_mod_colors text field ('5mC = #ff7f0e, 6mA = red') into a named
+# colour vector; NULL when nothing parses. Values are checked with col2rgb.
+.qc_named_colors <- function(x) {
+  pairs <- trimws(strsplit(x %||% "", ",")[[1]])
+  pairs <- pairs[nzchar(pairs)]
+  if (!length(pairs) || !all(grepl("=", pairs))) return(NULL)
+  kv <- sub("^\\s*(.*?)\\s*=.*$", "\\1", pairs)
+  val <- trimws(sub("^.*=\\s*", "", pairs))
+  ok <- vapply(val, function(v) {
+    r <- tryCatch(col2rgb(v), error = function(e) NULL)
+    !is.null(r)
+  }, logical(1))
+  if (!all(ok)) return(NULL)
+  vals <- val
+  names(vals) <- kv
+  vals
 }
 
 resolve_sample_colors <- function(s) {
@@ -2026,27 +2067,39 @@ build_qc_code <- function(s) {
   sc_expr <- if (length(sc_pairs))
     paste0("sample_colors = ", sc_pairs) else
     if (multi) "sample_colors = qc_sample_palette(names(bams))" else ""
+  alpha <- s$qc_alpha %||% 1
+  al_expr <- if (!identical(as.numeric(alpha), 1))
+    paste0("sample_alpha = ", as.numeric(alpha)) else ""
+  mc <- .qc_named_colors(s$qc_mod_colors %||% "")
+  mc_expr <- if (length(mc)) {
+    paste0("mod_colors = c(",
+           paste(paste0('\"', names(mc), '\" = \"', unname(mc), '\"'), collapse = ", "), ")")
+  } else ""
+  join_args <- function(...) {
+    parts <- c(...)
+    parts <- parts[nzchar(parts)]
+    if (!length(parts)) "" else paste0(", ", paste(parts, collapse = ", "))
+  }
   plot_call <- switch(s$qc_plot,
     "composition" = paste0("ggMod::plot_summary_composite(md, type = \"composition\"",
-                           if (nzchar(sc_expr)) paste0(", ", sc_expr) else ", ", ")"),
+                           join_args(sc_expr, al_expr, mc_expr), ")"),
     "genomic"     = paste0("ggMod::plot_summary_composite(md, type = \"genomic\"",
                            if (nzchar(s$qc_chrom %||% ""))
                              paste0(", chrom = ", qq(s$qc_chrom)) else "",
                            ", bin_width = ", s$bin_width,
-                           if (nzchar(sc_expr)) paste0(", ", sc_expr) else "",
-                           ")"),
+                           join_args(sc_expr, al_expr), ")"),
     "frequency"   = paste0("ggMod::plot_mod_frequency(md, sample = \"facet\"",
                            if (nzchar(s$qc_calls_show %||% "") &&
                              !identical(.qc_calls_tokens(s$qc_calls_show), "modified"))
                              paste0(", calls_show = ",
                                     .qc_calls_r(s$qc_calls_show)) else "",
-                           ")"),
+                           join_args(sc_expr, al_expr), ")"),
     "density"     = paste0("ggMod::plot_mod_density(md",
-                           if (nzchar(sc_expr)) paste0(", ", sc_expr) else "", ")"),
+                           join_args(sc_expr, al_expr), ")"),
     "landscape"   = paste0("ggMod::plot_mod_landscape(md, bin_width = ",
-                           s$bin_width, if (nzchar(sc_expr)) paste0(", ", sc_expr) else "", ")"),
+                           s$bin_width, join_args(sc_expr, al_expr), ")"),
     "metagene"    = paste0("ggMod::plot_metagene(md",
-                           if (nzchar(sc_expr)) paste0(", ", sc_expr) else "", ")"),
+                           join_args(sc_expr, al_expr), ")"),
     stop("Unknown QC plot type")
   )
   combine <- if (multi) "md <- ggMod::combine_mod_data(mods)\n" else
@@ -2255,7 +2308,7 @@ default_state <- function() {
     qc = list(
       qc_bam = "", max_reads = 20000L, qc_plot = "genomic",
       qc_chrom = "", bin_width = 1e5, rna_mode = FALSE,
-      qc_labels = "", qc_colors = "",
+      qc_labels = "", qc_colors = "", qc_alpha = 1, qc_mod_colors = "",
       # indexed region restriction for the BAM scan: empty = whole chromosome
       # (the old genome-wide behaviour), otherwise one or more chr:start-end
       qc_region = "",

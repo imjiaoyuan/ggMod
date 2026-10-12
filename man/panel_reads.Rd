@@ -85,9 +85,45 @@ panel_reads(
 
 \item{reads_h}{Panel height in plot units.}
 
+\item{frame_xlim}{Drawn x limits of the frame; `NULL` = `c(r_start, r_end)`.}
+
+\item{hilites}{List of highlight regions (`start`, `end`, `color`) drawn
+behind the reads.}
+
+\item{highlight_alpha}{Fill transparency for `hilites`.}
+
 \item{read_linewidth, read_line_alpha, read_line_color, read_line_type}{Read backbone styling.}
 
 \item{show_read_lines}{If FALSE, hide read backbones.}
+
+\item{read_newstyle}{Logical; accessible-chromatin colouring mode - modified
+and canonical marks take the `newstyle_*` fills instead of the registry
+colours.}
+
+\item{multi_mod}{If TRUE, marks are coloured by the mod registry
+(`mod_colors`/`mod_shapes`) instead of the sample colour.}
+
+\item{mod_colors, mod_shapes}{Mod-name-to-colour/shape vectors used when
+`multi_mod = TRUE`.}
+
+\item{xlim}{Drawn x limits overriding `frame_xlim` (the caller's zoom);
+`NULL` derives it from `r_start`/`r_end`.}
+
+\item{newstyle_meth_fill}{Fill colour for modified marks in `read_newstyle`
+mode.}
+
+\item{newstyle_unmeth_fill}{Fill colour for canonical marks in
+`read_newstyle` mode.}
+
+\item{newstyle_meth_shape}{Shape for modified marks in `read_newstyle` mode.}
+
+\item{newstyle_unmeth_shape}{Shape for canonical marks in `read_newstyle`
+mode.}
+
+\item{newstyle_mark_size}{Mark size in `read_newstyle` mode; `NULL` scales
+from `read_marker_size`.}
+
+\item{newstyle_mark_alpha}{Mark transparency in `read_newstyle` mode.}
 
 \item{read_marker_size, read_marker_alpha}{Mod marker size and alpha.}
 
@@ -106,11 +142,19 @@ styling (`unmeth_color` overrides the per-sample edge colour).}
 
 \item{show_canonical}{If FALSE, hide canonical marks.}
 
+\item{show_ambiguous}{Show between-threshold ("ambiguous") marks.}
+
+\item{ambig_shape, ambig_color, ambig_size, ambig_alpha}{Ambiguous mark
+styling.}
+
 \item{sample_label_size, sample_label_family, sample_label_face, sample_label_angle}{Label styling.}
 
 \item{sample_label_position}{"left" or "none".}
 
 \item{sample_label_hjust, sample_label_vjust}{Label justification.}
+
+\item{track_labels}{Right-aligned sample names drawn just left of the frame
+in the gutter; `NULL` hides them.}
 
 \item{variants}{Variant data.frame (or NULL); a list of per-sample
 data.frames (aligned with \code{labels}) draws sample-specific markers.}
@@ -132,6 +176,9 @@ size.}
 a bitmap; see [plot_locus()].}
 
 \item{raster_dpi}{Raster resolution in dots per inch.}
+
+\item{read_splice}{Draw spliced reads as thick exon blocks joined by thin
+intron lines.}
 }
 \value{
 A list of ggplot2 layers.

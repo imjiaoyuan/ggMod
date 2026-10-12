@@ -25,6 +25,10 @@ panel_mod_link(
 
 \item{yb, yt}{Panel y bounds.}
 
+\item{hilites}{Highlight rectangles, one list per entry with start/end/color.}
+
+\item{highlight_alpha}{Alpha of the highlight rectangles.}
+
 \item{frame_xlim}{Drawn x range; the frame rect and gutter labels anchor on
 it (falls back to `r_start`/`r_end`).}
 

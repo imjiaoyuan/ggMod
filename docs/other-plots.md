@@ -135,7 +135,7 @@ classes split it — the frequency bars dodge side by side per class (red
 modified / blue canonical, sample comparison moves to per-sample facets), and
 the composition donut segments into class × mod arcs. Requesting a class the
 data lacks (ambiguous in a BAM read without `keep_ambiguous = TRUE`) warns and
-drops it; if nothing remains the function stops:
+drops it; unknown names stop; if nothing remains the function stops:
 
 ```r
 plot_mod_frequency(md, calls_show = "all")                    # dodge modified vs canonical
@@ -144,6 +144,18 @@ plot_mod_composition(md, calls_show = "all")                  # donut segmented 
 
 bam_amb <- read_mod_bam(bam, keep_ambiguous = TRUE)
 plot_mod_frequency(bam_amb, calls_show = "ambiguous")          # needs keep_ambiguous
+```
+
+### Donut palette: `mod_colors`
+
+`plot_mod_composition()` colours its arcs from the mod registry by default;
+`mod_colors` overrides it with a **named** vector (names = mod names, order =
+arc order). Mods without an entry fall back to grey `#999999`, so a partial
+map highlights a few mods and mutes the rest:
+
+```r
+plot_mod_composition(md, mod_colors = c("5mC" = "#E69F00", "6mA" = "#E41A1C"))
+plot_mod_composition(md, mod_colors = c("5mC" = "black"))   # others grey
 ```
 
 The genomic-side checks, genome-wide fraction landscape (`plot_mod_landscape`, `bin_width` bins), fraction along a region with a loess trend (`plot_genome_track`), and calls along a normalized read axis (`plot_metagene`):
@@ -157,12 +169,20 @@ qc_gen <- arrange_plots(list(g1, g2, g3), ncol = 2)
 
 ![qc-panel-genomic](assets/qc-panel-genomic.webp)
 
-`plot_summary_composite()` builds the same two composites in one call and writes them as PDFs (`QC_composition.pdf`, `QC_genomic.pdf` in `output_dir`; pass `chrom`/`bin_width` through for the genomic side):
+`plot_summary_composite()` builds the same two composites in one call and writes them as PDFs (`QC_composition.pdf`, `QC_genomic.pdf` in `output_dir`; pass `chrom`/`bin_width` through for the genomic side; `sample_alpha`/`mod_colors` flow through to the composition panels):
 
 ```r
 plot_summary_composite(md, type = "composition", output_dir = "qc")
 plot_summary_composite(md, type = "genomic",    output_dir = "qc")
 ```
+
+### Opacity: `sample_alpha`
+
+Every QC plot function takes `sample_alpha` (single number in [0, 1], default 1
+= the historical look). Each layer multiplies its design opacity by the knob,
+so relative shading within a figure is preserved while the whole figure
+lightens — useful when several QC figures are stacked in a report or the
+default fill is too heavy:
 
 ![qc-summary-composition](assets/qc-summary-composition.webp)
 
@@ -198,6 +218,15 @@ plot_mod_density(comb)                                   # overlaid densities
 plot_mod_landscape(comb, bin_width = 2e6)                # per-sample lines
 plot_cooccurrence(comb)                                  # dodged per sample
 plot_mod_density(comb, theme = "bw")                    # switch theme
+plot_metagene(comb, sample_alpha = 0.6)                  # lighten every layer
+```
+
+Co-occurrence bars are labelled with the modification **combination** each read
+carries (`5mC+6mA`, `5hmC+5mC`, …) on the x axis — the count is per distinct
+read (a read with 60 5mC calls counts once), each bar reads `n (%)` against
+that per-sample read total, and combinations beyond `max_sets` (default 5,
+kept combinations are the most frequent) collapse into a trailing `Other (N
+sets)` bar.
 ```
 
 ## Gene-body metagene: `plot_metagene_genes()` / `plot_metagene_heatmap()`

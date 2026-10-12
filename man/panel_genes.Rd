@@ -56,13 +56,26 @@ panel_genes(
 
 \item{gene_h}{Panel height in plot units.}
 
+\item{frame_xlim}{Drawn x-range; `NULL` derives it from r_start/r_end. The
+fan's mod-space panels pass their own mapped limits here.}
+
+\item{hilites}{Highlight rectangles, one list per entry with start/end/color.}
+
+\item{highlight_alpha}{Alpha of the highlight rectangles.}
+
 \item{gene_palette}{Palette name for gene colors.}
 
 \item{gene_color}{Named vector of gene-to-color mapping.}
 
 \item{exon_color}{Exon fill colour (NULL = gene palette).}
 
+\item{fill_override}{Named vector overriding exon fills; names may be gene
+ids/names depending on `exon_color_by`.}
+
 \item{exon_height}{Exon rectangle height (as a fraction of the row height).}
+
+\item{utr_height_ratio}{UTR rect height as a fraction of the exon height;
+auto-rises toward 1 when rows fall below ~0.3 mm.}
 
 \item{exon_color_by}{Color exons by "gene_name", "gene_id", "transcript_name".}
 
@@ -73,19 +86,39 @@ panel_genes(
 
 \item{arrow_color, arrow_size, arrow_type}{Strand arrow styling.}
 
+\item{arrow_height_ratio}{Chevron/arrow height as a fraction of the row
+height (`arrow_size` sets the overall scale).}
+
 \item{gene_label}{Label type: "gene_name", "gene_id", "transcript_name", "none".}
+
+\item{hide_gene_labels}{If TRUE, draw no gene/isoform labels (same as
+`gene_label = "none"`).}
 
 \item{gene_label_size}{Label font size (mm); NULL uses 2.2 or the caller's
 auto-fit value for dense panels.}
+
+\item{text_pos}{Label position along the feature: "middle", "start" or
+"end".}
+
+\item{rel_text_dist}{Label distance from the backbone as a fraction of the
+row height.}
 
 \item{transcript_style}{"collapse" or "expand".}
 
 \item{transcript_show}{Transcript names to keep in expand mode
 (NULL = all).}
 
+\item{label_headroom}{Headroom reserved above the top row for labels, as a
+fraction of the panel height; `NULL` auto-sizes.}
+
 \item{bed_label}{If FALSE, suppress BED labels.}
 
 \item{no_text}{If TRUE, suppress panel labels.}
+
+\item{panel_label_size}{Size of the panel name text in the left gutter.}
+
+\item{panel_name}{Panel name drawn in the left gutter; `NULL` keeps the
+default.}
 
 \item{gutter}{Left-gutter offsets (tick marks, ladder labels, panel names) as
 fractions of the drawn span: `c(tick, text, name, name_ladder)`. `NULL`

@@ -9,6 +9,7 @@ plot_mod_density(
   separate = TRUE,
   sample_labels = NULL,
   sample_colors = NULL,
+  sample_alpha = 1,
   prob_binwidth = 0.02,
   theme = "classic"
 )
@@ -28,6 +29,9 @@ renames safe), an unnamed vector must cover every sample in order}
 `palette_colors("Set1", n)`; matched against the RENAMED levels when
 `sample_labels` is given); single-sample data keeps the mod colours}
 
+\item{sample_alpha}{Overall layer opacity in [0, 1] (default 1 = opaque);
+scales the area fill's built-in 0.3 shading, the outline stays opaque}
+
 \item{prob_binwidth}{Probability bin width for the percentage histogram
 (default: 0.02, i.e. 50 bins over [0, 1])}
 
@@ -41,8 +45,8 @@ A ggplot object
 The y axis reads as the PERCENT OF CALLS inside each probability bin
 (`prob_binwidth` wide, default 0.02): every curve sums to 100% over
 [0, 1], so the share of a sample's sites in any probability range is the
-bars it covers — a tall bar at 0 means the sample's calls cluster at
+bars it covers -- a tall bar at 0 means the sample's calls cluster at
 unmethylated probabilities, one at 1 the opposite. (A kernel density's
 height is per unit probability, not a proportion, and reads as absurd
-percentages on concentrated data — peaks in the thousands.)
+percentages on concentrated data -- peaks in the thousands.)
 }

@@ -11,6 +11,8 @@ plot_summary_composite(
   bin_width = 1e+05,
   sample_labels = NULL,
   sample_colors = NULL,
+  sample_alpha = 1,
+  mod_colors = NULL,
   prob_binwidth = 0.02,
   theme = "classic",
   output_dir = NULL
@@ -34,6 +36,12 @@ levels in every panel's legend/strips: a named vector maps by level
 `palette_colors("Set1", n)`; matched against the RENAMED levels when
 `sample_labels` is given).}
 
+\item{sample_alpha}{Overall layer opacity in [0, 1] (default 1 = opaque),
+passed to every panel.}
+
+\item{mod_colors}{Optional named colour vector for the composition donut
+(see [plot_mod_composition()]).}
+
 \item{prob_binwidth}{Probability bin width passed to the density panel
 (default: 0.02, see [plot_mod_density()]).}
 
@@ -49,15 +57,15 @@ A combined grob; also saves PDFs to \code{output_dir} if provided.
 Produces two composite figures:
 }
 \details{
-**Figure 1 — Composition** (2×2 layout):
+**Figure 1 -- Composition** (2x2 layout):
 \enumerate{
   \item Donut chart: modification type proportions
   \item Density plot: modification probability distributions (per-mod facet)
   \item Bar chart: co-occurrence of multiple mod types per read
-  \item Line plot: metagene profile along reads (5′→3′)
+  \item Line plot: metagene profile along reads (5'->3')
 }
 
-**Figure 2 — Genomic** (1×2 + full-width landscape):
+**Figure 2 -- Genomic** (1x2 + full-width landscape):
 \enumerate{
   \item Genome track: modification frequency in a single region
   \item Landscape: per-chromosome modification density (faceted)

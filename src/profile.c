@@ -401,3 +401,118 @@ SEXP C_extract_methfrac(SEXP df_, SEXP samples_, SEXP mod_, SEXP min_calls_) {
   UNPROTECT(3);
   return mat;
 }
+
+
+// ============================================================================
+//  C_read_mod_sets — per-read modification COMBINATION sets
+//
+//  Where C_cooccurrence_counts only bins reads by HOW MANY mod types they
+//  carry, this resolves each read's combination to its actual mod names
+//  ("5mC+6mA") so the plot axis can name the combinations. Returns a
+//  data.frame (mods, n_reads) sorted by n_reads descending.
+// ============================================================================
+typedef struct { const char *mods; int n; } mod_set_row;
+
+static int mod_set_cmp(const void *a, const void *b) {
+  return ((const mod_set_row *)b)->n - ((const mod_set_row *)a)->n;
+}
+
+SEXP C_read_mod_sets(SEXP read_id_, SEXP mod_name_) {
+  int n = LENGTH(read_id_);
+
+  str_int_map read_nmod; sim_init(&read_nmod, 1024);
+  str_set *read_sets = NULL;
+  int read_sets_cap = 0;
+
+  // set_index maps the joined combination string ("5mC+6mA") to its row
+  str_int_map set_index; sim_init(&set_index, 64);
+  string_vec set_keys;  memset(&set_keys, 0, sizeof(set_keys));
+  int_vec set_counts;   iv_init(&set_counts, 64);
+
+  char_vec combo; cv_init(&combo, 64);
+
+  for (int i = 0; i < n; i++) {
+    const char *rid   = CHAR(STRING_ELT(read_id_, i));
+    const char *mname = CHAR(STRING_ELT(mod_name_, i));
+    int *cnt = sim_get(&read_nmod, rid);
+    if (cnt) {
+      int idx = *cnt - 1;
+      if (!ss_contains(&read_sets[idx], mname)) ss_insert(&read_sets[idx], mname);
+    } else {
+      int idx = read_nmod.len;
+      sim_put(&read_nmod, rid, idx + 1);
+      if (idx >= read_sets_cap) {
+        int new_cap = read_sets_cap == 0 ? 1024 : read_sets_cap * 2;
+        str_set *tmp = (str_set *)realloc(read_sets,
+                                          (size_t)new_cap * sizeof(str_set));
+        if (!tmp) {
+          for (int j = 0; j < read_sets_cap; j++) ss_free(&read_sets[j]);
+          free(read_sets);
+          sim_free(&read_nmod); sim_free(&set_index);
+          sv_free(&set_keys); iv_free(&set_counts); cv_free(&combo);
+          Rf_error("OOM in C_read_mod_sets (realloc)");
+        }
+        read_sets = tmp;
+        for (int j = read_sets_cap; j < new_cap; j++) ss_init(&read_sets[j], 8);
+        read_sets_cap = new_cap;
+      }
+      ss_insert(&read_sets[idx], mname);
+    }
+  }
+
+  // fold each read's set into the combination table
+  for (int i = 0; i < read_nmod.len; i++) {
+    if (read_sets[i].len == 0) continue;
+    combo.len = 0;
+    for (int j = 0; j < read_sets[i].cap; j++) {
+      if (read_sets[i].hashes[j] >= HM_TOMB) continue;
+      if (combo.len) cv_push(&combo, '+');
+      const char *k = read_sets[i].keys[j];
+      while (*k) cv_push(&combo, *k++);
+    }
+    cv_push(&combo, '\0');
+    int *row = sim_get(&set_index, combo.data);
+    if (row) {
+      set_counts.data[*row]++;
+    } else {
+      sim_put(&set_index, combo.data, set_keys.len);
+      sv_push(&set_keys, combo.data);
+      iv_push(&set_counts, 1);
+    }
+  }
+
+  int n_sets = set_keys.len;
+  mod_set_row *rows = (mod_set_row *)malloc((size_t)(n_sets ? n_sets : 1) *
+                                            sizeof(mod_set_row));
+  if (!rows) {
+    for (int i = 0; i < read_nmod.len; i++) ss_free(&read_sets[i]);
+    free(read_sets);
+    sim_free(&read_nmod); sim_free(&set_index);
+    sv_free(&set_keys); iv_free(&set_counts); cv_free(&combo);
+    Rf_error("OOM in C_read_mod_sets");
+  }
+  for (int i = 0; i < n_sets; i++) {
+    rows[i].mods = set_keys.data[i];
+    rows[i].n    = set_counts.data[i];
+  }
+  qsort(rows, (size_t)n_sets, sizeof(mod_set_row), mod_set_cmp);
+
+  SEXP mods_out  = PROTECT(allocVector(STRSXP, n_sets));
+  SEXP reads_out = PROTECT(allocVector(INTSXP,  n_sets));
+  for (int i = 0; i < n_sets; i++) {
+    SET_STRING_ELT(mods_out, i, mkChar(rows[i].mods));
+    INTEGER(reads_out)[i] = rows[i].n;
+  }
+
+  free(rows);
+  for (int i = 0; i < read_nmod.len; i++) ss_free(&read_sets[i]);
+  free(read_sets);
+  sim_free(&read_nmod); sim_free(&set_index);
+  sv_free(&set_keys); iv_free(&set_counts); cv_free(&combo);
+
+  const char *names[] = {"mods", "n_reads", NULL};
+  SEXP cols[] = {mods_out, reads_out};
+  SEXP df = PROTECT(make_dataframe(cols, names, 2, n_sets));
+  UNPROTECT(3);
+  return df;
+}

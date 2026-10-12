@@ -39,12 +39,30 @@ columns (a sample column switches the panel to per-sample lines).}
 
 \item{coverage_h}{Panel height.}
 
+\item{frame_xlim}{Drawn x-range; `NULL` derives it from r_start/r_end. The
+fan's mod-space panels pass their own mapped limits here.}
+
+\item{hilites}{Highlight rectangles, one list per entry with start/end/color.}
+
+\item{highlight_alpha}{Alpha of the highlight rectangles.}
+
 \item{coverage_ylim}{Coverage y-axis range `c(min, max)`; `NULL`/`NA` leaves
 an end automatic. Numeric tick labels are drawn in the left gutter.}
 
 \item{coverage_linetype, coverage_linewidth}{Per-sample coverage line styling.}
 
+\item{coverage_smooth}{Smoothing window (in bins) for the per-bin track; 1
+or below draws raw bins.}
+
+\item{coverage_nbins}{Number of bins used to resample the per-bin coverage
+track before drawing.}
+
 \item{no_text}{If TRUE, suppress label.}
+
+\item{panel_label_size}{Size of the panel name text in the left gutter.}
+
+\item{cov_colors}{Named colour vector for per-sample coverage lines; unnamed
+samples fall back to the default palette.}
 
 \item{gutter}{Left-gutter offsets (tick marks, ladder labels, panel names) as
 fractions of the drawn span: `c(tick, text, name, name_ladder)`. `NULL`
@@ -56,6 +74,14 @@ size.}
 \item{x_col}{Column holding the drawn x positions (`"x_mod"` when the panel
 sits below the mod-link fan, where the per-bin track has already been
 resampled onto the called sites); `"pos"` default.}
+
+\item{split_tracks}{If TRUE, strand-split coverage tracks render as two rows
+(`+` above `-`).}
+
+\item{track_labels}{Labels for split coverage tracks; `NULL` keeps the
+sample labels.}
+
+\item{coverage_style}{`"bar"` draws per-bin bars, `"line"` a stepped line.}
 }
 \value{
 A list of ggplot2 layers.

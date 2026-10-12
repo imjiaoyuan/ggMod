@@ -14,6 +14,7 @@ plot_genome_track(
   smooth_span = 0.1,
   sample_labels = NULL,
   sample_colors = NULL,
+  sample_alpha = 1,
   theme = "classic"
 )
 }
@@ -40,6 +41,9 @@ safe), an unnamed vector must cover every sample in order}
 \item{sample_colors}{Named colour vector for the `sample` levels (default:
 `palette_colors("Set1", n)`; matched against the RENAMED levels when
 `sample_labels` is given); single-sample data keeps the mod colours}
+
+\item{sample_alpha}{Overall layer opacity in [0, 1] (default 1 = opaque);
+every layer multiplies its designed default by it.}
 
 \item{theme}{Theme name: classic (default, framed), bw, minimal, gray,
 dark, light, void, nanopre, track, chrom}

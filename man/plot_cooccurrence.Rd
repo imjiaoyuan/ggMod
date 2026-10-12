@@ -2,13 +2,20 @@
 % Please edit documentation in R/pl-qc.R
 \name{plot_cooccurrence}
 \alias{plot_cooccurrence}
-\title{Plot modification co-occurrence per read}
+\title{Plot modification co-occurrence per read
+One bar per distinct modification COMBINATION carried by a read (the bar
+label prints the mod names, e.g. "5mC+6mA", with the read count and its
+share of all reads); combinations beyond `max_sets` by read count fold
+into a trailing "Other" bar whose label reports how many combination
+sets were folded.}
 \usage{
 plot_cooccurrence(
   mod_data,
   sample_labels = NULL,
   sample_colors = NULL,
-  theme = "classic"
+  sample_alpha = 1,
+  theme = "classic",
+  max_sets = 12
 )
 }
 \arguments{
@@ -22,12 +29,23 @@ safe), an unnamed vector must cover every sample in order}
 (combine_mod_data() input; matched against the RENAMED levels when
 `sample_labels` is given); single-sample data ignores it}
 
+\item{sample_alpha}{Bar opacity in [0, 1] (default 1 = opaque; the bar
+design value is 0.85)}
+
 \item{theme}{Theme name: classic (default, framed), bw, minimal, gray,
 dark, light, void, nanopre, track, chrom}
+
+\item{max_sets}{Number of combination bars kept before the rest fold into
+"Other" (default 12)}
 }
 \value{
 A ggplot object
 }
 \description{
 Plot modification co-occurrence per read
+One bar per distinct modification COMBINATION carried by a read (the bar
+label prints the mod names, e.g. "5mC+6mA", with the read count and its
+share of all reads); combinations beyond `max_sets` by read count fold
+into a trailing "Other" bar whose label reports how many combination
+sets were folded.
 }

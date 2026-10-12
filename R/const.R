@@ -2,7 +2,8 @@
 utils::globalVariables(c(
   "chr", "count", "fraction", "freq", "label_pos",
   "n_reads", "n_types", "pos_mb", "probability",
-  "rel_bin", "scaled_y", "se", "ymax", "ymin", "yplot"
+  "rel_bin", "scaled_y", "se", "ymax", "ymin", "yplot",
+  "combo", "seg_key"
 ))
 
 MOD_CONSTANTS <- new.env(parent = emptyenv())

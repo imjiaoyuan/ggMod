@@ -4222,8 +4222,27 @@ custom_mod_plot <- function(mod_data, chrom, start, end, ...) {
 #' @param freq_h Panel height in plot units.
 #' @param mod_colors Mod-name-to-colour vector (the reads panel's own scale).
 #' @param freq_linewidth,freq_alpha Line styling.
-#' @param hilites,highlight_alpha,frame_xlim,gutter,track_labels,no_text,
-#'   panel_label_size Shared panel furniture - see [panel_smooth()].
+#' @param freq_style `"line"` per-mod lines, `"spike"` vertical stems,
+#'   `"heatmap"` a tile matrix over mod x site.
+#' @param freq_color_by Colour lines by `"mod"` or `"sample"`.
+#' @param sample_colors Named per-sample colours for `freq_color_by =
+#'   "sample"`; `NULL` falls back to the default palette.
+#' @param labels Named panel labels overriding the sample/mod defaults.
+#' @param freq_ylim Frequency y-axis range `c(min, max)`; `NULL` is automatic.
+#' @param freq_ht_color,freq_ht_range Heatmap-mode colour gradient and its
+#'   value range.
+#' @param line_breaks Optional x positions (genomic or mod space, matching
+#'   `x_col`) where a divider is drawn between sample blocks.
+#' @param hilites Highlight rectangles, one list per entry with start/end/color.
+#' @param highlight_alpha Alpha of the highlight rectangles.
+#' @param frame_xlim Drawn x-range; `NULL` derives it from r_start/r_end.
+#' @param gutter Left-gutter offsets (tick marks, ladder labels, panel names) -
+#'   see [panel_smooth()].
+#' @param split_tracks If TRUE, strand-split tracks render as two rows
+#'   (`+` above `-`).
+#' @param track_labels Labels for split tracks; `NULL` keeps the sample labels.
+#' @param no_text If TRUE, suppress label.
+#' @param panel_label_size Size of the panel name text in the left gutter.
 #' @return A list of ggplot2 layers.
 #' @export
 panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
@@ -4894,7 +4913,15 @@ panel_variants <- function(variants, r_start, r_end, yb, yt, variants_h,
 #' @param yb,yt Panel y bounds (bottom, top).
 #' @param ymin,smax Methylation fraction axis range.
 #' @param smoothed_h Panel height in plot units.
+#' @param frame_xlim Drawn x limits of the frame; `NULL` = `c(r_start, r_end)`.
+#' @param hilites List of highlight regions (`start`, `end`, `color`) drawn
+#'   behind the curves.
+#' @param highlight_alpha Fill transparency for `hilites`.
 #' @param show_meth_heatmap If TRUE, render as geom_tile instead of geom_line.
+#' @param ht_color,ht_range Heatmap-mode colour gradient and its value range.
+#' @param multi_mod If TRUE, curves are coloured by the mod registry
+#'   (`mod_colors`) instead of the sample colour.
+#' @param mod_colors Mod-name-to-colour vector used when `multi_mod = TRUE`.
 #' @param smooth_linewidth,smooth_line_alpha Line styling.
 #' @param track_labels Right-aligned sample names drawn just left of the frame
 #'   (one per sample, centred on the sample line's own y window): the label
@@ -5089,6 +5116,10 @@ panel_smooth <- function(smooth_data, sample_order, labels, colors,
 #' @param alpha Dot transparency; `NULL` maps the probability onto alpha.
 #' @param raw_color Legacy colour argument, used only when `color` is `NULL`
 #'   (`"gradient"` = the diverging blue (0) to red (1) ramp).
+#' @param x_col Column holding the drawn x positions (`"x_mod"` when the panel
+#'   sits below the mod-link fan); `"pos"` default.
+#' @param track_labels Named label vector drawn in the gutter beside the
+#'   panel; `NULL` hides them.
 #' @param gutter Left-gutter offsets (tick marks, ladder labels, panel names) as
 #'   fractions of the drawn span: `c(tick, text, name, name_ladder)`. `NULL`
 #'   falls back to `.LOCUS_GUTTER_DEFAULT` - the constants a 10-inch-wide
@@ -5207,6 +5238,8 @@ panel_raw_prob <- function(meth_data, r_start, r_end, yb, yt,
 #' @param link_data data.frame with x_top, x_bot, yb, yt columns.
 #' @param r_start,r_end Region bounds.
 #' @param yb,yt Panel y bounds.
+#' @param hilites Highlight rectangles, one list per entry with start/end/color.
+#' @param highlight_alpha Alpha of the highlight rectangles.
 #' @param frame_xlim Drawn x range; the frame rect and gutter labels anchor on
 #'   it (falls back to `r_start`/`r_end`).
 #' @param gutter Left-gutter offsets (tick/text/name fractions of the span);
@@ -5300,13 +5333,32 @@ strand_linetype <- function(label, base = "solid") {
 #' @param coverage_ylim Coverage y-axis range `c(min, max)`; `NULL`/`NA` leaves
 #'   an end automatic. Numeric tick labels are drawn in the left gutter.
 #' @param coverage_linetype,coverage_linewidth Per-sample coverage line styling.
+#' @param coverage_smooth Smoothing window (in bins) for the per-bin track; 1
+#'   or below draws raw bins.
+#' @param coverage_nbins Number of bins used to resample the per-bin coverage
+#'   track before drawing.
+#' @param frame_xlim Drawn x-range; `NULL` derives it from r_start/r_end. The
+#'   fan's mod-space panels pass their own mapped limits here.
+#' @param hilites Highlight rectangles, one list per entry with start/end/color.
+#' @param highlight_alpha Alpha of the highlight rectangles.
 #' @param no_text If TRUE, suppress label.
+#' @param panel_label_size Size of the panel name text in the left gutter.
+#' @param cov_colors Named colour vector for per-sample coverage lines; unnamed
+#'   samples fall back to the default palette.
 #' @param gutter Left-gutter offsets (tick marks, ladder labels, panel names) as
 #'   fractions of the drawn span: `c(tick, text, name, name_ladder)`. `NULL`
 #'   falls back to `.LOCUS_GUTTER_DEFAULT` - the constants a 10-inch-wide
 #'   figure used to get. [plot_locus()] derives them from the plot width and
 #'   the text it measures, so the gutter hugs the frame whatever the region
 #'   size.
+#' @param x_col Column holding the drawn x positions (`"x_mod"` when the panel
+#'   sits below the mod-link fan, where the per-bin track has already been
+#'   resampled onto the called sites); `"pos"` default.
+#' @param split_tracks If TRUE, strand-split coverage tracks render as two rows
+#'   (`+` above `-`).
+#' @param track_labels Labels for split coverage tracks; `NULL` keeps the
+#'   sample labels.
+#' @param coverage_style `"bar"` draws per-bin bars, `"line"` a stepped line.
 #' @return A list of ggplot2 layers.
 #' @export
 panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
@@ -5678,16 +5730,37 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
 #' @param r_start,r_end Region bounds.
 #' @param yb,yt Panel y bounds.
 #' @param gene_h Panel height in plot units.
+#' @param frame_xlim Drawn x-range; `NULL` derives it from r_start/r_end. The
+#'   fan's mod-space panels pass their own mapped limits here.
+#' @param hilites Highlight rectangles, one list per entry with start/end/color.
+#' @param highlight_alpha Alpha of the highlight rectangles.
 #' @param gene_palette Palette name for gene colors.
 #' @param exon_color_palette Palette for `exon_color_by`; `NULL` follows
 #'   `gene_palette` (the locus default).
 #' @param gene_color Named vector of gene-to-color mapping.
-#' @param exon_color Exon fill colour (NULL = gene palette).
 #' @param exon_height Exon rectangle height (as a fraction of the row height).
 #' @param exon_color_by Color exons by "gene_name", "gene_id", "transcript_name".
+#' @param fill_override Named vector overriding exon fills; names may be gene
+#'   ids/names depending on `exon_color_by`.
+#' @param exon_color Exon fill colour (NULL = gene palette).
+#' @param utr_height_ratio UTR rect height as a fraction of the exon height;
+#'   auto-rises toward 1 when rows fall below ~0.3 mm.
 #' @param intron_color,intron_width,intron_linetype Intron styling.
 #' @param arrow_color,arrow_size,arrow_type Strand arrow styling.
+#' @param arrow_height_ratio Chevron/arrow height as a fraction of the row
+#'   height (`arrow_size` sets the overall scale).
 #' @param gene_label Label type: "gene_name", "gene_id", "transcript_name", "none".
+#' @param hide_gene_labels If TRUE, draw no gene/isoform labels (same as
+#'   `gene_label = "none"`).
+#' @param text_pos Label position along the feature: "middle", "start" or
+#'   "end".
+#' @param rel_text_dist Label distance from the backbone as a fraction of the
+#'   row height.
+#' @param label_headroom Headroom reserved above the top row for labels, as a
+#'   fraction of the panel height; `NULL` auto-sizes.
+#' @param panel_label_size Size of the panel name text in the left gutter.
+#' @param panel_name Panel name drawn in the left gutter; `NULL` keeps the
+#'   default.
 #' @param gene_label_size Label font size (mm); NULL uses 2.2 or the caller's
 #'   auto-fit value for dense panels.
 #' @param transcript_style "collapse" or "expand".
@@ -5908,8 +5981,33 @@ panel_genes <- function(gene_model, bed_data = NULL,
 #' @param r_start,r_end Region bounds.
 #' @param yb,yt Panel y bounds.
 #' @param reads_h Panel height in plot units.
+#' @param frame_xlim Drawn x limits of the frame; `NULL` = `c(r_start, r_end)`.
+#' @param hilites List of highlight regions (`start`, `end`, `color`) drawn
+#'   behind the reads.
+#' @param highlight_alpha Fill transparency for `hilites`.
 #' @param read_linewidth,read_line_alpha,read_line_color,read_line_type Read backbone styling.
 #' @param show_read_lines If FALSE, hide read backbones.
+#' @param read_splice Draw spliced reads as thick exon blocks joined by thin
+#'   intron lines.
+#' @param read_newstyle Logical; accessible-chromatin colouring mode - modified
+#'   and canonical marks take the `newstyle_*` fills instead of the registry
+#'   colours.
+#' @param multi_mod If TRUE, marks are coloured by the mod registry
+#'   (`mod_colors`/`mod_shapes`) instead of the sample colour.
+#' @param mod_colors,mod_shapes Mod-name-to-colour/shape vectors used when
+#'   `multi_mod = TRUE`.
+#' @param xlim Drawn x limits overriding `frame_xlim` (the caller's zoom);
+#'   `NULL` derives it from `r_start`/`r_end`.
+#' @param newstyle_meth_fill Fill colour for modified marks in `read_newstyle`
+#'   mode.
+#' @param newstyle_unmeth_fill Fill colour for canonical marks in
+#'   `read_newstyle` mode.
+#' @param newstyle_meth_shape Shape for modified marks in `read_newstyle` mode.
+#' @param newstyle_unmeth_shape Shape for canonical marks in `read_newstyle`
+#'   mode.
+#' @param newstyle_mark_size Mark size in `read_newstyle` mode; `NULL` scales
+#'   from `read_marker_size`.
+#' @param newstyle_mark_alpha Mark transparency in `read_newstyle` mode.
 #' @param read_marker_size,read_marker_alpha Mod marker size and alpha.
 #' @param shape_family Global marker shape family (see `plot_locus(read_marker_shape)`).
 #' @param meth_shape,unmeth_shape Exact pch override for modified / canonical
@@ -5920,9 +6018,14 @@ panel_genes <- function(gene_model, bed_data = NULL,
 #' @param unmeth_fill,unmeth_color,unmeth_alpha,unmeth_size Canonical mark
 #'   styling (`unmeth_color` overrides the per-sample edge colour).
 #' @param show_canonical If FALSE, hide canonical marks.
+#' @param show_ambiguous Show between-threshold ("ambiguous") marks.
+#' @param ambig_shape,ambig_color,ambig_size,ambig_alpha Ambiguous mark
+#'   styling.
 #' @param sample_label_size,sample_label_family,sample_label_face,sample_label_angle Label styling.
 #' @param sample_label_position "left" or "none".
 #' @param sample_label_hjust,sample_label_vjust Label justification.
+#' @param track_labels Right-aligned sample names drawn just left of the frame
+#'   in the gutter; `NULL` hides them.
 #' @param variants Variant data.frame (or NULL); a list of per-sample
 #'   data.frames (aligned with \code{labels}) draws sample-specific markers.
 #' @param variant_size Variant marker size.

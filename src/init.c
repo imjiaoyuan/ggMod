@@ -49,6 +49,7 @@ extern SEXP C_scan_extract_file(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 extern SEXP C_mod_space_assign(SEXP, SEXP);
 extern SEXP C_bin_frequency(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 extern SEXP C_cooccurrence_counts(SEXP, SEXP);
+extern SEXP C_read_mod_sets(SEXP, SEXP);
 extern SEXP C_extract_methfrac(SEXP, SEXP, SEXP, SEXP);
 extern SEXP C_prepare_per_read_data(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 extern SEXP C_fisher_test_batch(SEXP, SEXP, SEXP, SEXP);
@@ -104,6 +105,7 @@ static const R_CallMethodDef CallEntries[] = {
   {"C_mod_space_assign",       (DL_FUNC) &C_mod_space_assign,       2},
   {"C_bin_frequency",          (DL_FUNC) &C_bin_frequency,          6},
   {"C_cooccurrence_counts",    (DL_FUNC) &C_cooccurrence_counts,    2},
+  {"C_read_mod_sets",          (DL_FUNC) &C_read_mod_sets,          2},
   {"C_extract_methfrac",         (DL_FUNC) &C_extract_methfrac,         4},
   {"C_prepare_per_read_data",   (DL_FUNC) &C_prepare_per_read_data,   7},
   {"C_fisher_test_batch",       (DL_FUNC) &C_fisher_test_batch,       4},

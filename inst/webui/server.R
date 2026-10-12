@@ -707,7 +707,12 @@ build_inspector <- function(mode, s) {
           inp_label("Sample labels (comma-separated, optional — default: compacted file names)"),
           shiny::textInput("qc_labels", NULL, value = s$qc_labels %||% "", width = "100%"),
           inp_label("Sample colors (comma-separated, optional — name = value pairs pin a sample)"),
-          shiny::textInput("qc_colors", NULL, value = s$qc_colors %||% "", width = "100%")
+          shiny::textInput("qc_colors", NULL, value = s$qc_colors %||% "", width = "100%"),
+          inp_label("Opacity / sample_alpha (0–1, default 1)"),
+          shiny::numericInput("qc_alpha", NULL, value = s$qc_alpha %||% 1,
+                              min = 0, max = 1, step = 0.05, width = "150px"),
+          inp_label("Mod colors (composition donut; name = value pairs, e.g. 5mC = #ff7f0e)"),
+          shiny::textInput("qc_mod_colors", NULL, value = s$qc_mod_colors %||% "", width = "100%")
         ),
         pane_hint("Pick the QC figure from the left panel.")
       ),
@@ -1724,7 +1729,9 @@ server <- function(input, output, session) {
         bin_width = num("qc_binwidth", s$bin_width %||% d$bin_width),
         rna_mode = isTRUE(pick("qc_rna", isTRUE(s$rna_mode))),
         qc_labels = pick("qc_labels", s$qc_labels %||% ""),
-        qc_colors = pick("qc_colors", s$qc_colors %||% ""))
+        qc_colors = pick("qc_colors", s$qc_colors %||% ""),
+        qc_alpha = num("qc_alpha", s$qc_alpha %||% d$qc_alpha),
+        qc_mod_colors = pick("qc_mod_colors", s$qc_mod_colors %||% ""))
     } else if (mode == "enrich") {
       list(region = reg,
         enr_regions = pick("enr_regions", s$enr_regions %||% ""),
@@ -2021,6 +2028,8 @@ server <- function(input, output, session) {
       shiny::updateCheckboxInput(session, "qc_rna", value = FALSE)
       shiny::updateTextInput(session, "qc_labels", value = "")
       shiny::updateTextInput(session, "qc_colors", value = "")
+      shiny::updateNumericInput(session, "qc_alpha", value = d$qc_alpha)
+      shiny::updateTextInput(session, "qc_mod_colors", value = "")
     } else if (prev_mode == "circos") {
       shiny::updateTextInput(session, "cir_bw_files", value = "")
       shiny::updateTextInput(session, "cir_labels", value = "")

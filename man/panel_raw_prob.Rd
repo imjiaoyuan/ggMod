@@ -62,6 +62,9 @@ size.}
 
 \item{x_col}{Column holding the drawn x positions (`"x_mod"` when the panel
 sits below the mod-link fan); `"pos"` default.}
+
+\item{track_labels}{Named label vector drawn in the gutter beside the
+panel; `NULL` hides them.}
 }
 \value{
 A list of ggplot2 layers.

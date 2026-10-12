@@ -43,7 +43,11 @@ yplot columns (built by [plot_locus()]).}
 
 \item{freq_h}{Panel height in plot units.}
 
-\item{hilites, highlight_alpha, frame_xlim, gutter, track_labels, no_text, }{panel_label_size Shared panel furniture - see [panel_smooth()].}
+\item{frame_xlim}{Drawn x-range; `NULL` derives it from r_start/r_end.}
+
+\item{hilites}{Highlight rectangles, one list per entry with start/end/color.}
+
+\item{highlight_alpha}{Alpha of the highlight rectangles.}
 
 \item{x_col}{Column holding the drawn x positions (`"x_mod"` when the panel
 sits below the mod-link fan, i.e. in mod space); `"genomic_pos"` default.}
@@ -51,6 +55,36 @@ sits below the mod-link fan, i.e. in mod space); `"genomic_pos"` default.}
 \item{mod_colors}{Mod-name-to-colour vector (the reads panel's own scale).}
 
 \item{freq_linewidth, freq_alpha}{Line styling.}
+
+\item{freq_style}{`"line"` per-mod lines, `"spike"` vertical stems,
+`"heatmap"` a tile matrix over mod x site.}
+
+\item{freq_color_by}{Colour lines by `"mod"` or `"sample"`.}
+
+\item{sample_colors}{Named per-sample colours for `freq_color_by =
+"sample"`; `NULL` falls back to the default palette.}
+
+\item{labels}{Named panel labels overriding the sample/mod defaults.}
+
+\item{freq_ylim}{Frequency y-axis range `c(min, max)`; `NULL` is automatic.}
+
+\item{freq_ht_color, freq_ht_range}{Heatmap-mode colour gradient and its
+value range.}
+
+\item{line_breaks}{Optional x positions (genomic or mod space, matching
+`x_col`) where a divider is drawn between sample blocks.}
+
+\item{gutter}{Left-gutter offsets (tick marks, ladder labels, panel names) -
+see [panel_smooth()].}
+
+\item{split_tracks}{If TRUE, strand-split tracks render as two rows
+(`+` above `-`).}
+
+\item{track_labels}{Labels for split tracks; `NULL` keeps the sample labels.}
+
+\item{no_text}{If TRUE, suppress label.}
+
+\item{panel_label_size}{Size of the panel name text in the left gutter.}
 }
 \value{
 A list of ggplot2 layers.

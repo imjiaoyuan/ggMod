@@ -6,10 +6,12 @@
 \usage{
 plot_mod_frequency(
   mod_data,
+  calls_show = "modified",
   top_n = NULL,
   sample = c("dodge", "stack", "facet", NULL),
   sample_labels = NULL,
   sample_colors = NULL,
+  sample_alpha = 1,
   theme = "classic"
 )
 }
@@ -17,6 +19,14 @@ plot_mod_frequency(
 \item{mod_data}{data.frame from read_mod_bam(); with several samples
 (combine_mod_data()) bars are dodged per sample, or stacked per sample
 when `sample_position = "fill"`-style comparison is preferred}
+
+\item{calls_show}{Which `call` classes to count: "modified" (default -- the
+historical per-mod figure), "all" (every class present, ambiguous
+included only when the reader kept it), or an explicit subset such as
+c("modified", "canonical") / "ambiguous". Requesting a class the reader
+dropped warns (ambiguous needs `read_mod_bam(keep_ambiguous = TRUE)`);
+selecting exactly one keeps the per-mod figure, two or more switch to
+per-class dodged bars}
 
 \item{top_n}{Number of top chromosomes to show}
 
@@ -32,6 +42,9 @@ renames safe), an unnamed vector must cover every sample in order}
 `palette_colors("Set1", n)`; matched against the RENAMED levels when
 `sample_labels` is given); single-sample data ignores it}
 
+\item{sample_alpha}{Overall layer opacity in [0, 1] (default 1 = opaque);
+shared by every QC plot}
+
 \item{theme}{Theme name: classic (default, framed), bw, minimal, gray,
 dark, light, void, nanopre, track, chrom}
 }
@@ -39,5 +52,9 @@ dark, light, void, nanopre, track, chrom}
 A ggplot object
 }
 \description{
-Plot modification frequency per chromosome
+By default the bars count modified calls only (the historical per-mod
+figure). With several call classes selected via `calls_show`, each
+chromosome gets one side-by-side bar per class (red = modified, blue =
+canonical, grey = ambiguous) and per-sample data facets one panel per
+sample.
 }

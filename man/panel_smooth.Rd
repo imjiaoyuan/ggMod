@@ -49,11 +49,25 @@ panel_smooth(
 
 \item{smoothed_h}{Panel height in plot units.}
 
+\item{frame_xlim}{Drawn x limits of the frame; `NULL` = `c(r_start, r_end)`.}
+
+\item{hilites}{List of highlight regions (`start`, `end`, `color`) drawn
+behind the curves.}
+
+\item{highlight_alpha}{Fill transparency for `hilites`.}
+
 \item{show_meth_heatmap}{If TRUE, render as geom_tile instead of geom_line.}
 
 \item{smooth_linewidth, smooth_line_alpha}{Line styling.}
 
+\item{ht_color, ht_range}{Heatmap-mode colour gradient and its value range.}
+
+\item{multi_mod}{If TRUE, curves are coloured by the mod registry
+(`mod_colors`) instead of the sample colour.}
+
 \item{no_text}{If TRUE, suppress panel labels.}
+
+\item{mod_colors}{Mod-name-to-colour vector used when `multi_mod = TRUE`.}
 
 \item{x_col}{Column holding the drawn x positions (`"x_mod"` when the panel
 sits below the mod-link fan, i.e. in mod space); `"genomic_pos"` default.}

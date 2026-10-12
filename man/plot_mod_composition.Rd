@@ -4,19 +4,40 @@
 \alias{plot_mod_composition}
 \title{Plot modification type composition}
 \usage{
-plot_mod_composition(mod_data, sample_labels = NULL)
+plot_mod_composition(
+  mod_data,
+  calls_show = "modified",
+  sample_labels = NULL,
+  mod_colors = NULL,
+  sample_alpha = 1
+)
 }
 \arguments{
 \item{mod_data}{data.frame from read_mod_bam(); with several samples
 (combine_mod_data() or a multi-path read) one donut per sample is faceted}
 
+\item{calls_show}{Which `call` classes to include: "modified" (default --
+the historical per-mod donut), "all" (every class present, ambiguous
+only when the reader kept it) or an explicit subset such as
+c("modified", "canonical"). Requesting a class the reader dropped
+warns (ambiguous needs `read_mod_bam(keep_ambiguous = TRUE)`)}
+
 \item{sample_labels}{Sample display names, replacing the `sample` factor
 levels in the facet strips: a named vector maps by level (partial renames
 safe), an unnamed vector must cover every sample in order}
+
+\item{mod_colors}{Optional named colour vector overriding the mod palette
+(names = mod names, e.g. `c("5mC" = "#ff7f0e")`); also fixes the segment
+stacking order to the named order; mods without an entry fall back to
+grey #999999}
+
+\item{sample_alpha}{Ring opacity in [0, 1] (default 1 = opaque)}
 }
 \value{
 A ggplot object
 }
 \description{
-Plot modification type composition
+The donut segments one ring per row of the class x type table selected by
+`calls_show` (default "modified": the plain per-mod donut), labelled
+`mod (class, %)` when several classes are selected.
 }

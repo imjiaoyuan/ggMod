@@ -413,13 +413,13 @@ test_that("sample_labels renames levels across QC plots", {
   expect_error(plot_mod_density(comb, sample_labels = "only-one"), "sample_labels")
   expect_error(plot_mod_density(comb, sample_labels = c(A = "same", B = "same")),
                "duplicate")
-  # composites forward both args (they return grobs, not ggplots)
+  # composites forward both args (wrapped_patch draws like a grob)
   expect_s3_class(suppressWarnings(
     plot_summary_composite(comb, type = "composition",
-                           sample_labels = c(A = "wt", B = "treat"))), "grob")
+                           sample_labels = c(A = "wt", B = "treat"))), "ggplot")
   expect_s3_class(suppressWarnings(
     plot_summary_composite(comb, type = "genomic",
-                           sample_labels = c(A = "wt", B = "treat"))), "grob")
+                           sample_labels = c(A = "wt", B = "treat"))), "ggplot")
   # S3 methods forward the new args
   class(comb) <- c("combine_mod_data", "data.frame")
   expect_s3_class(plot_mod_frequency(comb, sample_labels = c(A = "wt")), "ggplot")

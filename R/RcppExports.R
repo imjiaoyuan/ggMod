@@ -370,6 +370,15 @@ cooccurrence_counts_cpp <- function(read_id, mod_name) {
 }
 
 
+# Per-read modification combination sets: one row per distinct mod-name
+# combination ("5mC+6mA") with the number of reads carrying exactly it,
+# sorted by n_reads descending
+read_mod_sets_cpp <- function(read_id, mod_name) {
+  .Call("C_read_mod_sets", as.character(read_id),
+        as.character(mod_name), PACKAGE = "ggMod")
+}
+
+
 # Extract per-sample methylation fraction matrix from segmeth data
 extract_methfrac_cpp <- function(df, samples, mod, min_calls) {
   .Call("C_extract_methfrac", df, as.character(samples),

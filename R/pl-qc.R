@@ -60,7 +60,7 @@ combine_mod_data <- function(..., samples = NULL) {
     d$sample <- nm[i]
     d
   })
-  # different readers may carry different column sets — union them so rbind()
+  # different readers may carry different column sets -- union them so rbind()
   # cannot silently drop or reorder anything
   cols <- unique(unlist(lapply(out, names)))
   out <- lapply(out, function(d) {
@@ -102,7 +102,7 @@ qc_apply_sample_labels <- function(df, sample_labels = NULL) {
 }
 
 # Named sample-colour vector shared by the multi-sample QC plots, or NULL
-# when there is nothing to map (no `sample` column / a single sample — the
+# when there is nothing to map (no `sample` column / a single sample -- the
 # plot keeps its mod colours). Several samples map onto palette_colors() BY
 # NAME: positional matching scrambles user-supplied vectors (same trap as
 # the bigwig track colours).
@@ -149,7 +149,7 @@ qc_theme <- function(theme = "classic", base_size = 11) {
          "dark, light, void, nanopre, track, chrom")
   )
   if (identical(theme, "classic")) {
-    # theme_classic adds axis.line.y — with a border drawn too the frame
+    # theme_classic adds axis.line.y -- with a border drawn too the frame
     # doubles up along the left edge; border replaces the axis line entirely.
     base <- base + ggplot2::theme(
       panel.border = ggplot2::element_rect(
@@ -169,15 +169,20 @@ sample_scale_color <- function(sample_cols) {
 # Resolve the `calls_show` argument shared by the frequency/composition QC
 # plots: which `call` classes the figure counts. A length-2 vector selects an
 # explicit pair, c("all") keeps every class present. The ambiguous class only
-# exists when the reader kept it (keep_ambiguous = TRUE) — otherwise the
+# exists when the reader kept it (keep_ambiguous = TRUE) -- otherwise the
 # figure still draws modified/canonical and the warning says why it is missing.
 qc_resolve_calls <- function(calls_show, have) {
   if (is.null(calls_show) || !length(calls_show)) calls_show <- "modified"
-  calls_show <- match.arg(calls_show,
-    c("all", "modified", "canonical", "ambiguous"),
-    several.ok = TRUE
-  )
-  # "all" means everything the data carries — no warning; an EXPLICIT class
+  valid <- c("all", "modified", "canonical", "ambiguous")
+  # match.arg(several.ok) silently drops unknown entries -- an explicit class
+  # the data cannot have must warn instead
+  unknown <- setdiff(calls_show, valid)
+  if (length(unknown)) {
+    stop("Unknown call class(es): ", paste(unknown, collapse = ", "),
+         " -- valid: ", paste(valid[-1], collapse = ", "))
+  }
+  calls_show <- match.arg(calls_show, valid, several.ok = TRUE)
+  # "all" means everything the data carries -- no warning; an EXPLICIT class
   # the reader dropped (ambiguous without keep_ambiguous = TRUE) warns
   if (length(calls_show) == 1L && calls_show == "all") {
     keep <- intersect(c("modified", "canonical", "ambiguous"), have)
@@ -186,7 +191,7 @@ qc_resolve_calls <- function(calls_show, have) {
     if (length(missing)) {
       warning("call class(es) not in the data: ",
               paste(missing, collapse = ", "),
-              " — read with keep_ambiguous = TRUE to retain ambiguous calls")
+              " -- read with keep_ambiguous = TRUE to retain ambiguous calls")
     }
     keep <- intersect(calls_show, have)
   }
@@ -206,6 +211,53 @@ qc_call_colors <- function(calls) {
   palette[calls]
 }
 
+# Shared QC opacity knob: one number in [0, 1], 1 = opaque (the historical
+# look). Each layer multiplies its designed default by it, so the intended
+# relative transparency (density area vs line vs points) survives shading.
+qc_check_alpha <- function(sample_alpha) {
+  if (!is.numeric(sample_alpha) || length(sample_alpha) != 1L ||
+      is.na(sample_alpha) || sample_alpha < 0 || sample_alpha > 1) {
+    stop("sample_alpha must be a single number in [0, 1]")
+  }
+  sample_alpha
+}
+
+# Validate a named mod -> colour vector for the composition donut: names are
+# mod names, values must parse as R colours. NULL/empty keeps the registry
+# palette (MOD_COLORS).
+qc_check_mod_colors <- function(mod_colors) {
+  if (is.null(mod_colors) || !length(mod_colors)) return(NULL)
+  if (is.null(names(mod_colors)) || !all(nzchar(names(mod_colors)))) {
+    stop("mod_colors must be a named colour vector (names = mod names)")
+  }
+  bad <- vapply(mod_colors, function(cl) {
+    tryCatch({ grDevices::col2rgb(cl); FALSE }, error = function(e) TRUE)
+  }, logical(1))
+  if (any(bad)) {
+    stop("mod_colors: not a valid colour: ",
+         paste(unique(mod_colors[bad]), collapse = ", "))
+  }
+  mod_colors
+}
+
+# Per-mod colours for the composition donut: mod_colors overrides the
+# registry palette, unmapped mods fall back to grey.
+qc_mod_colors <- function(mods, mod_colors = NULL) {
+  cols <- (qc_check_mod_colors(mod_colors) %||% MOD_COLORS)[mods]
+  cols[is.na(cols)] <- "#999999"
+  unname(cols)
+}
+
+# Mod display order for the composition donuts: an explicit mod_colors names
+# the order, otherwise the overall abundance ranking.
+qc_mod_order <- function(mods, mod_colors = NULL) {
+  if (!is.null(qc_check_mod_colors(mod_colors))) {
+    ord <- intersect(names(mod_colors), as.character(mods))
+    if (length(ord)) return(ord)
+  }
+  names(sort(table(mods), decreasing = TRUE))
+}
+
 #' Plot modification frequency per chromosome
 #'
 #' By default the bars count modified calls only (the historical per-mod
@@ -217,13 +269,15 @@ qc_call_colors <- function(calls) {
 #' @param mod_data data.frame from read_mod_bam(); with several samples
 #'   (combine_mod_data()) bars are dodged per sample, or stacked per sample
 #'   when `sample_position = "fill"`-style comparison is preferred
-#' @param calls_show Which `call` classes to count: "modified" (default — the
+#' @param calls_show Which `call` classes to count: "modified" (default -- the
 #'   historical per-mod figure), "all" (every class present, ambiguous
 #'   included only when the reader kept it), or an explicit subset such as
 #'   c("modified", "canonical") / "ambiguous". Requesting a class the reader
 #'   dropped warns (ambiguous needs `read_mod_bam(keep_ambiguous = TRUE)`);
 #'   selecting exactly one keeps the per-mod figure, two or more switch to
 #'   per-class dodged bars
+#' @param sample_alpha Overall layer opacity in [0, 1] (default 1 = opaque);
+#'   shared by every QC plot
 #' @param sample_labels Sample display names, replacing the `sample` factor
 #'   levels in the legend/strips: a named vector maps by level (partial
 #'   renames safe), an unnamed vector must cover every sample in order
@@ -242,8 +296,9 @@ plot_mod_frequency <- function(mod_data, calls_show = "modified",
                                top_n = NULL,
                                sample = c("dodge", "stack", "facet", NULL),
                                sample_labels = NULL, sample_colors = NULL,
-                               theme = "classic") {
+                               sample_alpha = 1, theme = "classic") {
   sample <- match.arg(sample)
+  alpha <- qc_check_alpha(sample_alpha)
   df <- as.data.frame(mod_data)
   df <- qc_apply_sample_labels(df, sample_labels)
 
@@ -269,32 +324,32 @@ plot_mod_frequency <- function(mod_data, calls_show = "modified",
 
   if (by_call) {
     # class split: one DODGED bar per call class (modified/canonical/...),
-    # the mod dimension moves to the x axis — several mods x several classes
+    # the mod dimension moves to the x axis -- several mods x several classes
     # dodge side by side per chromosome, sample comparison stays in `sample`
     df$call <- factor(as.character(df$call), levels = keep)
     p <- ggplot(df, aes(x = chr, fill = call)) +
       geom_bar(position = ggplot2::position_dodge2(preserve = "single"),
-               width = 0.7, color = NA)
-    # sample-aware facets only when the data carries the column — single-sample
+               width = 0.7, color = NA, alpha = alpha)
+    # sample-aware facets only when the data carries the column -- single-sample
     # frames have no `sample` and a ~sample facet aborts in ggplot_build
     if (!is.null(sample)) p <- p + facet_wrap(~sample)
     p <- p + scale_fill_manual(values = qc_call_colors(keep), name = "Call")
   } else if (identical(sample, "facet")) {
     p <- ggplot(df, aes(x = chr, fill = mod_name)) +
-      geom_bar(position = "stack", width = 0.7, color = NA) +
+      geom_bar(position = "stack", width = 0.7, color = NA, alpha = alpha) +
       facet_wrap(~sample) +
       scale_fill_manual(values = mod_colors)
   } else if (!is.null(sample)) {
-    # per-sample COLOUR (Set1), not alpha shading — three opacities of one hue
+    # per-sample COLOUR (Set1), not alpha shading -- three opacities of one hue
     # are indistinguishable and a grey legend key matches nothing on the bars;
     # the mod dimension moves to facet panels so both stay readable
     p <- ggplot(df, aes(x = chr, fill = sample)) +
-      geom_bar(position = sample, width = 0.7, color = NA) +
+      geom_bar(position = sample, width = 0.7, color = NA, alpha = alpha) +
       facet_wrap(~mod_name) +
       scale_fill_manual(values = sample_cols, name = "Sample")
   } else {
     p <- ggplot(df, aes(x = chr, fill = mod_name)) +
-      geom_bar(position = "stack", width = 0.7, color = NA) +
+      geom_bar(position = "stack", width = 0.7, color = NA, alpha = alpha) +
       scale_fill_manual(values = mod_colors)
   }
 
@@ -311,10 +366,10 @@ plot_mod_frequency <- function(mod_data, calls_show = "modified",
 #' The y axis reads as the PERCENT OF CALLS inside each probability bin
 #' (`prob_binwidth` wide, default 0.02): every curve sums to 100% over
 #' [0, 1], so the share of a sample's sites in any probability range is the
-#' bars it covers — a tall bar at 0 means the sample's calls cluster at
+#' bars it covers -- a tall bar at 0 means the sample's calls cluster at
 #' unmethylated probabilities, one at 1 the opposite. (A kernel density's
 #' height is per unit probability, not a proportion, and reads as absurd
-#' percentages on concentrated data — peaks in the thousands.)
+#' percentages on concentrated data -- peaks in the thousands.)
 #'
 #' @param mod_data data.frame from read_mod_bam(); with several samples
 #'   (combine_mod_data()) each sample draws its own curve, coloured by
@@ -326,6 +381,8 @@ plot_mod_frequency <- function(mod_data, calls_show = "modified",
 #' @param sample_colors Named colour vector for the `sample` levels (default:
 #'   `palette_colors("Set1", n)`; matched against the RENAMED levels when
 #'   `sample_labels` is given); single-sample data keeps the mod colours
+#' @param sample_alpha Overall layer opacity in [0, 1] (default 1 = opaque);
+#'   scales the area fill's built-in 0.3 shading, the outline stays opaque
 #' @param prob_binwidth Probability bin width for the percentage histogram
 #'   (default: 0.02, i.e. 50 bins over [0, 1])
 #' @param theme Theme name: classic (default, framed), bw, minimal, gray,
@@ -334,7 +391,9 @@ plot_mod_frequency <- function(mod_data, calls_show = "modified",
 #' @export
 plot_mod_density <- function(mod_data, separate = TRUE,
                              sample_labels = NULL, sample_colors = NULL,
-                             prob_binwidth = 0.02, theme = "classic") {
+                             sample_alpha = 1, prob_binwidth = 0.02,
+                             theme = "classic") {
+  alpha <- qc_check_alpha(sample_alpha)
   df <- as.data.frame(mod_data)
   df <- qc_apply_sample_labels(df, sample_labels)
   df$mod_name <- factor(df$mod_name,
@@ -372,7 +431,8 @@ plot_mod_density <- function(mod_data, separate = TRUE,
     p <- ggplot(agg, aes(x = prob_bin, y = pct,
                          fill = mod_name, colour = mod_name))
   }
-  p <- p + geom_area(position = "identity", alpha = 0.3, linewidth = 0.7)
+  p <- p + geom_area(position = "identity", alpha = 0.3 * alpha,
+                     linewidth = 0.7)
   if (separate) p <- p + facet_wrap(~mod_name, scales = "free_y", ncol = 2)
   if (by_sample) {
     p <- p + ggplot2::scale_fill_manual(values = sample_cols,
@@ -404,13 +464,13 @@ plot_mod_density <- function(mod_data, separate = TRUE,
 
 #' Plot modification type composition
 #'
-#' The donut segments one ring per row of the class × type table selected by
+#' The donut segments one ring per row of the class x type table selected by
 #' `calls_show` (default "modified": the plain per-mod donut), labelled
 #' `mod (class, %)` when several classes are selected.
 #'
 #' @param mod_data data.frame from read_mod_bam(); with several samples
 #'   (combine_mod_data() or a multi-path read) one donut per sample is faceted
-#' @param calls_show Which `call` classes to include: "modified" (default —
+#' @param calls_show Which `call` classes to include: "modified" (default --
 #'   the historical per-mod donut), "all" (every class present, ambiguous
 #'   only when the reader kept it) or an explicit subset such as
 #'   c("modified", "canonical"). Requesting a class the reader dropped
@@ -418,10 +478,17 @@ plot_mod_density <- function(mod_data, separate = TRUE,
 #' @param sample_labels Sample display names, replacing the `sample` factor
 #'   levels in the facet strips: a named vector maps by level (partial renames
 #'   safe), an unnamed vector must cover every sample in order
+#' @param mod_colors Optional named colour vector overriding the mod palette
+#'   (names = mod names, e.g. `c("5mC" = "#ff7f0e")`); also fixes the segment
+#'   stacking order to the named order; mods without an entry fall back to
+#'   grey #999999
+#' @param sample_alpha Ring opacity in [0, 1] (default 1 = opaque)
 #' @return A ggplot object
 #' @export
 plot_mod_composition <- function(mod_data, calls_show = "modified",
-                                 sample_labels = NULL) {
+                                 sample_labels = NULL, mod_colors = NULL,
+                                 sample_alpha = 1) {
+  alpha <- qc_check_alpha(sample_alpha)
   df <- as.data.frame(mod_data)
   df <- qc_apply_sample_labels(df, sample_labels)
 
@@ -430,6 +497,7 @@ plot_mod_composition <- function(mod_data, calls_show = "modified",
 
   by_sample <- "sample" %in% names(df) && length(unique(df$sample)) > 1
   by_call <- length(keep) > 1L
+  mod_order <- qc_mod_order(df$mod_name, mod_colors)
   if (by_sample) {
     # one donut per sample: fractions stay within-sample, the shared scale
     # keeps the panels comparable. Single class -> mod colour per segment;
@@ -440,15 +508,16 @@ plot_mod_composition <- function(mod_data, calls_show = "modified",
     counts <- as.data.frame(table(key, df$sample), responseName = "count")
     names(counts)[1:2] <- c("seg_key", "sample")
     counts$count <- as.integer(counts$count)
-    counts <- counts[counts$count > 0, ]
+    counts <- counts[counts$count > 0, , drop = FALSE]
     counts$fraction <- counts$count / ave(counts$count, counts$sample,
                                           FUN = sum)
-    # mod order by overall abundance (shared across panels), sample order as
-    # in the factor
-    mod_order <- names(sort(table(df$mod_name), decreasing = TRUE))
+    # table() already factors the sample column with the observed levels in
+    # data order; re-levelling from df$sample (still a character when the
+    # caller passed raw frames, so levels() is NULL and every row NA-facets
+    # into one panel) is exactly the bug this droplevels() replaces
+    counts$sample <- droplevels(counts$sample)
     counts$mod_name <- sub(" [a-z]+$", "", as.character(counts$seg_key))
     counts$mod_name <- factor(counts$mod_name, levels = mod_order)
-    counts$sample <- factor(counts$sample, levels = levels(df$sample))
     seg_order <- if (by_call) {
       # group segments by mod, classes in the resolved keep order inside
       seg_cols <- as.character(counts$seg_key)
@@ -465,44 +534,48 @@ plot_mod_composition <- function(mod_data, calls_show = "modified",
     counts$ymin <- ave(counts$fraction, counts$sample,
                        FUN = function(f) c(0, head(f, -1)))
     counts$label_pos <- (counts$ymin + counts$ymax) / 2
+    # legend keys in stacking order: mods by display order, classes grouped
+    seg_levels <- unique(as.character(counts$seg_key))
+    counts$seg_key <- factor(counts$seg_key, levels = seg_levels)
     seg_colors <- if (by_call) {
       cls <- sub(".* ", "", as.character(counts$seg_key))
       qc_call_colors(cls)
     } else {
-      mod_cols <- MOD_COLORS[as.character(counts$mod_name)]
-      mod_cols[is.na(mod_cols)] <- "#999999"
-      unname(mod_cols)
+      qc_mod_colors(as.character(counts$mod_name), mod_colors)
     }
+    # percentages sit ON their segment (white, only where they fit); the mod
+    # names move to the bottom legend -- hole labels from every segment used
+    # to pile up at the ring centre
+    labelled <- counts[counts$fraction >= 0.025, , drop = FALSE]
     p <- ggplot(counts, aes(
       ymin = ymin, ymax = ymax, xmin = 3, xmax = 4,
       fill = seg_key
     )) +
-      scale_fill_manual(values = setNames(seg_colors,
-                                          as.character(counts$seg_key)),
-                        guide = "none") +
-      geom_rect(color = "white", linewidth = 1) +
+      scale_fill_manual(values = setNames(seg_colors, seg_levels),
+                        name = if (by_call) "Modification (call)" else "Modification") +
+      geom_rect(color = "white", linewidth = 1, alpha = alpha) +
       geom_text(
-        aes(
-          x = 2.4, y = label_pos,
-          label = paste0(if (by_call) seg_key else mod_name, "\n",
-                         paste0(round(fraction * 100, 1), "%"))
-        ),
-        size = 3.5, color = "#374151"
+        data = labelled,
+        aes(x = 3.5, y = label_pos, label = paste0(round(fraction * 100), "%")),
+        size = 3.2, color = "white", fontface = "bold"
       ) +
       coord_polar(theta = "y") +
-      xlim(1.5, 4.8) +
+      xlim(2.9, 4.1) +
       facet_wrap(~sample) +
       theme_void() +
       theme(
         plot.margin = margin(10, 10, 10, 10),
-        strip.text = element_text(color = "#374151", face = "bold")
+        strip.text = element_text(color = "#374151", face = "bold"),
+        legend.text = element_text(color = "#374151"),
+        legend.title = element_text(color = "#374151", face = "bold"),
+        legend.position = "bottom"
       )
     return(p)
   }
 
   counts <- sort(table(df$mod_name), decreasing = TRUE)
   comp <- data.frame(
-    mod_name = factor(names(counts), levels = names(counts)),
+    mod_name = factor(names(counts), levels = mod_order),
     count = as.integer(counts),
     fraction = as.numeric(counts / sum(counts)),
     stringsAsFactors = FALSE
@@ -512,13 +585,11 @@ plot_mod_composition <- function(mod_data, calls_show = "modified",
   comp$ymin <- c(0, comp$ymax[-length(comp$ymax)])
   comp$label_pos <- (comp$ymin + comp$ymax) / 2
 
-  mod_colors <- MOD_COLORS[as.character(comp$mod_name)]
-  mod_colors[is.na(mod_colors)] <- "#999999"
   p <- ggplot(comp, aes(
     ymin = ymin, ymax = ymax, xmin = 3, xmax = 4,
     fill = mod_name
   )) +
-    geom_rect(color = "white", linewidth = 1) +
+    geom_rect(color = "white", linewidth = 1, alpha = alpha) +
     geom_text(
       aes(
         x = 2.4, y = label_pos,
@@ -528,7 +599,10 @@ plot_mod_composition <- function(mod_data, calls_show = "modified",
     ) +
     coord_polar(theta = "y") +
     xlim(1.5, 4.8) +
-    scale_fill_manual(values = mod_colors, guide = "none") +
+    scale_fill_manual(values = setNames(
+      qc_mod_colors(as.character(comp$mod_name), mod_colors),
+      as.character(comp$mod_name)
+    ), guide = "none") +
     theme_void() +
     theme(
       plot.margin = margin(10, 10, 10, 10)
@@ -550,13 +624,16 @@ plot_mod_composition <- function(mod_data, calls_show = "modified",
 #' @param sample_colors Named colour vector for the `sample` levels (default:
 #'   `palette_colors("Set1", n)`; matched against the RENAMED levels when
 #'   `sample_labels` is given); single-sample data keeps the mod colours
+#' @param sample_alpha Overall layer opacity in [0, 1] (default 1 = opaque);
+#'   scales the line/point transparency
 #' @param theme Theme name: classic (default, framed), bw, minimal, gray,
 #'   dark, light, void, nanopre, track, chrom
 #' @return A ggplot object
 #' @export
 plot_mod_landscape <- function(mod_data, bin_width = 1e5, chroms = NULL,
                                sample_labels = NULL, sample_colors = NULL,
-                               theme = "classic") {
+                               sample_alpha = 1, theme = "classic") {
+  alpha <- qc_check_alpha(sample_alpha)
   df <- as.data.frame(mod_data)
   df <- qc_apply_sample_labels(df, sample_labels)
 
@@ -609,8 +686,8 @@ plot_mod_landscape <- function(mod_data, bin_width = 1e5, chroms = NULL,
   }
 
   p <- p +
-    geom_line(linewidth = 0.3, alpha = 0.6) +
-    geom_point(size = 0.3, alpha = 0.3) +
+    geom_line(linewidth = 0.3, alpha = 0.6 * alpha) +
+    geom_point(size = 0.3, alpha = 0.3 * alpha) +
     facet_grid(mod_name ~ chr, scales = "free") +
     scale_y_continuous(expand = c(0, 0)) +
     labs(
@@ -645,6 +722,8 @@ plot_mod_landscape <- function(mod_data, bin_width = 1e5, chroms = NULL,
 #' @param sample_colors Named colour vector for the `sample` levels (default:
 #'   `palette_colors("Set1", n)`; matched against the RENAMED levels when
 #'   `sample_labels` is given); single-sample data keeps the mod colours
+#' @param sample_alpha Overall layer opacity in [0, 1] (default 1 = opaque);
+#'   every layer multiplies its designed default by it.
 #' @param theme Theme name: classic (default, framed), bw, minimal, gray,
 #'   dark, light, void, nanopre, track, chrom
 #' @return A ggplot object
@@ -652,8 +731,10 @@ plot_mod_landscape <- function(mod_data, bin_width = 1e5, chroms = NULL,
 plot_genome_track <- function(mod_data, chrom, start = NULL, end = NULL,
                               bin_width = 200, smooth_method = c("loess", "none"),
                               smooth_span = 0.1, sample_labels = NULL,
-                              sample_colors = NULL, theme = "classic") {
+                              sample_colors = NULL, sample_alpha = 1,
+                              theme = "classic") {
   smooth_method <- match.arg(smooth_method)
+  alpha <- qc_check_alpha(sample_alpha)
 
   df <- as.data.frame(mod_data)
   df <- qc_apply_sample_labels(df, sample_labels)
@@ -720,14 +801,14 @@ plot_genome_track <- function(mod_data, chrom, start = NULL, end = NULL,
   if (smooth_method == "loess" && nrow(counts) > 20) {
     p <- p + geom_smooth(
       method = "loess", span = smooth_span,
-      se = FALSE, linewidth = 0.8, alpha = 0.6
+      se = FALSE, linewidth = 0.8, alpha = 0.6 * alpha
     )
   } else {
-    p <- p + geom_line(linewidth = 0.4, alpha = 0.7)
+    p <- p + geom_line(linewidth = 0.4, alpha = 0.7 * alpha)
   }
 
   p <- p +
-    geom_point(size = 0.3, alpha = 0.3) +
+    geom_point(size = 0.3, alpha = 0.3 * alpha) +
     scale_y_continuous(
       limits = c(0, 1), expand = c(0, 0.02),
       labels = function(x) paste0(round(x * 100), "%")
@@ -754,12 +835,16 @@ plot_genome_track <- function(mod_data, chrom, start = NULL, end = NULL,
 #' @param sample_colors Named colour vector for the `sample` levels
 #'   (combine_mod_data() input; matched against the RENAMED levels when
 #'   `sample_labels` is given); single-sample data ignores it
+#' @param sample_alpha Overall layer opacity in [0, 1] (default 1 = opaque);
+#'   scales the line/point/ribbon transparency
 #' @param theme Theme name: classic (default, framed), bw, minimal, gray,
 #'   dark, light, void, nanopre, track, chrom
 #' @return A ggplot object
 #' @export
 plot_metagene <- function(mod_data, n_bins = 50, sample_labels = NULL,
-                          sample_colors = NULL, theme = "classic") {
+                          sample_colors = NULL, sample_alpha = 1,
+                          theme = "classic") {
+  alpha <- qc_check_alpha(sample_alpha)
   df <- as.data.frame(mod_data)
   df <- qc_apply_sample_labels(df, sample_labels)
   df$mod_name <- factor(df$mod_name,
@@ -815,9 +900,9 @@ plot_metagene <- function(mod_data, n_bins = 50, sample_labels = NULL,
         ymin = pmax(0, probability - se),
         ymax = pmin(1, probability + se)
       ),
-      alpha = 0.15, color = NA
+      alpha = 0.15 * alpha, color = NA
     ) +
-    geom_line(linewidth = 0.8) +
+    geom_line(linewidth = 0.8, alpha = alpha) +
     scale_x_continuous(labels = function(x) paste0(round(x * 100), "%")) +
     scale_y_continuous(limits = c(0, NA), labels = function(x) paste0(round(x * 100), "%")) +
     labs(
@@ -832,6 +917,12 @@ plot_metagene <- function(mod_data, n_bins = 50, sample_labels = NULL,
 
 
 #' Plot modification co-occurrence per read
+#
+#' One bar per distinct modification COMBINATION carried by a read (the bar
+#' label prints the mod names, e.g. "5mC+6mA", with the read count and its
+#' share of all reads); combinations beyond `max_sets` by read count fold
+#' into a trailing "Other" bar whose label reports how many combination
+#' sets were folded.
 #'
 #' @param mod_data data.frame from read_mod_bam()
 #' @param sample_labels Sample display names, replacing the `sample` factor
@@ -840,19 +931,25 @@ plot_metagene <- function(mod_data, n_bins = 50, sample_labels = NULL,
 #' @param sample_colors Named colour vector for the `sample` levels
 #'   (combine_mod_data() input; matched against the RENAMED levels when
 #'   `sample_labels` is given); single-sample data ignores it
+#' @param sample_alpha Bar opacity in [0, 1] (default 1 = opaque; the bar
+#'   design value is 0.85)
 #' @param theme Theme name: classic (default, framed), bw, minimal, gray,
 #'   dark, light, void, nanopre, track, chrom
+#' @param max_sets Number of combination bars kept before the rest fold into
+#'   "Other" (default 12)
 #' @return A ggplot object
 #' @export
 plot_cooccurrence <- function(mod_data, sample_labels = NULL,
-                              sample_colors = NULL, theme = "classic") {
+                              sample_colors = NULL, sample_alpha = 1,
+                              theme = "classic", max_sets = 12) {
+  alpha <- qc_check_alpha(sample_alpha)
   df <- as.data.frame(mod_data)
   df <- qc_apply_sample_labels(df, sample_labels)
 
   by_sample <- "sample" %in% names(df) && length(unique(df$sample)) > 1
   if (by_sample) {
     cooccur_parts <- lapply(split(df, df$sample), function(d) {
-      c <- cooccurrence_counts_cpp(
+      c <- read_mod_sets_cpp(
         as.character(d$read_id), as.character(d$mod_name)
       )
       c$sample <- d$sample[1]
@@ -861,44 +958,101 @@ plot_cooccurrence <- function(mod_data, sample_labels = NULL,
     cooccur <- do.call(rbind, cooccur_parts)
     cooccur$sample <- factor(cooccur$sample, levels = unique(df$sample))
   } else {
-    cooccur <- cooccurrence_counts_cpp(
+    cooccur <- read_mod_sets_cpp(
       as.character(df$read_id), as.character(df$mod_name)
     )
+    # sample-free path shares the folding/aggregation code below
+    cooccur$sample <- NA_character_
   }
+
+  # reads with zero calls never enter the sets table -- the denominator is
+  # the number of DISTINCT call-carrying reads per sample (rows are calls,
+  # a read contributes one row per mod it carries)
   if (by_sample) {
-    # per-sample fractions use that sample's own read count
-    frac_map <- setNames(
-      stats::aggregate(
-        n_reads ~ sample, data = cooccur, FUN = sum
-      )$n_reads,
-      unique(cooccur$sample)
-    )
-    cooccur$fraction <- cooccur$n_reads /
-      frac_map[as.character(cooccur$sample)]
+    reads_per_sample <- tapply(df$read_id, df$sample, function(r) {
+      length(unique(as.character(r)))
+    })[levels(cooccur$sample)]
+  } else {
+    reads_per_sample <- length(unique(as.character(df$read_id)))
+    names(reads_per_sample) <- NULL
   }
+
+  # "2 types" is unreadable -- resolve each combination set to its mod names
+  # so the axis reads "5mC+6mA"; combinations beyond max_sets fold into an
+  # "Other" bar whose label reports how many combinations were folded
+  cooccur$n_reads <- as.integer(cooccur$n_reads)
+  cooccur <- cooccur[order(-cooccur$n_reads), , drop = FALSE]
+  top <- head(cooccur$mods, max_sets)
+  cooccur$combo <- ifelse(cooccur$mods %in% top, cooccur$mods, "Other")
+  if (any(cooccur$combo == "Other")) {
+    n_other <- sum(cooccur$combo == "Other")
+    # sum Other reads per sample directly (aggregate drops NA group rows,
+    # and a single NA sample yields an empty tapply -- split keeps one group)
+    grp <- if (by_sample) cooccur$sample else rep(1L, nrow(cooccur))
+    other_reads <- vapply(split(seq_len(nrow(cooccur)), grp), function(idx) {
+      sum(cooccur$n_reads[idx][cooccur$combo[idx] == "Other"]) }, numeric(1))
+    if (!by_sample) names(other_reads) <- NULL
+    other_rows <- data.frame(
+      combo = "Other",
+      sample = if (by_sample) names(other_reads) else rep(NA_character_, length(other_reads)),
+      n_reads = as.integer(other_reads),
+      stringsAsFactors = FALSE
+    )
+    cooccur <- rbind(
+      cooccur[cooccur$combo != "Other", c("combo", "sample", "n_reads")],
+      other_rows
+    )
+    cooccur$n_other <- ifelse(cooccur$combo == "Other", n_other, 0L)
+  } else {
+    cooccur$n_other <- 0L
+  }
+  # display order: combinations by total reads (largest leftmost), Other last
+  combo_totals <- tapply(cooccur$n_reads, cooccur$combo, sum)
+  combo_order <- names(sort(combo_totals[combo_totals > 0], decreasing = TRUE))
+  combo_order <- c(setdiff(combo_order, "Other"), intersect("Other", combo_order))
+  cooccur$combo <- factor(cooccur$combo, levels = combo_order)
+
+  if (by_sample) {
+    # per-sample fractions use that sample's read count
+    cooccur$fraction <- cooccur$n_reads /
+      as.integer(reads_per_sample[as.character(cooccur$sample)])
+  } else {
+    cooccur$fraction <- cooccur$n_reads / reads_per_sample
+  }
+
+  # the x tick already names the combination (the Other tick appends how
+  # many sets were folded) -- bars carry just n (%), one line, rotated when
+  # samples sit side by side
+  lab <- paste0(format(cooccur$n_reads, big.mark = ","), " (",
+                round(cooccur$fraction * 100, 1), "%)")
+  n_other_sets <- if (any(cooccur$combo == "Other")) {
+    cooccur$n_other[cooccur$combo == "Other"][1]
+  } else 0L
 
   if (by_sample) {
     sample_cols <- qc_sample_colors(df, sample_colors)
     p <- ggplot(cooccur,
-      aes(x = factor(n_types), y = n_reads, fill = sample)
+      aes(x = combo, y = n_reads, fill = sample)
     ) +
       geom_col(
         position = ggplot2::position_dodge2(preserve = "single"),
-        alpha = 0.85, width = 0.6, color = NA
+        alpha = 0.85 * alpha, width = 0.6, color = NA
       ) +
       ggplot2::scale_fill_manual(values = sample_cols, name = "Sample")
   } else {
-    p <- ggplot(cooccur, aes(x = factor(n_types), y = n_reads)) +
-      geom_col(fill = "#56B4E9", alpha = 0.85, width = 0.6)
+    p <- ggplot(cooccur, aes(x = combo, y = n_reads)) +
+      geom_col(fill = "#56B4E9", alpha = 0.85 * alpha, width = 0.6)
   }
 
   p <- p +
     geom_text(
-      aes(label = paste0(
-        format(n_reads, big.mark = ","), " (",
-        round(fraction * 100, 1), "%)"
-      )),
-      vjust = -0.5, size = 3, color = "#374151",
+      aes(label = lab),
+      size = 3, color = "#374151",
+      # several samples side by side: rotate along the bar so the labels of
+      # neighbouring combos do not collide (they used to overlap horizontally)
+      angle = if (by_sample) 90 else 0,
+      hjust = if (by_sample) 0 else 0.5,
+      vjust = if (by_sample) 0.5 else -0.5,
       position = if (by_sample) {
         ggplot2::position_dodge2(width = 0.6, preserve = "single")
       } else "identity"
@@ -908,11 +1062,16 @@ plot_cooccurrence <- function(mod_data, sample_labels = NULL,
       limits = c(0, max(cooccur$n_reads) * 1.15)
     ) +
     labs(
-      x = "Number of modification types per read",
+      x = "Modification combination per read",
       y = "Number of reads"
     ) +
     qc_theme(theme) +
-    ggplot2::theme(legend.position = "bottom")
+    ggplot2::theme(legend.position = "bottom", axis.text.x = element_text(
+      angle = 30, hjust = 1
+    )) +
+    { if (n_other_sets > 0) ggplot2::scale_x_discrete(
+      labels = function(lv) ifelse(lv == "Other", paste0("Other (", n_other_sets, " sets)"), lv)
+    ) else NULL }
 
   p
 }
@@ -1040,39 +1199,33 @@ arrange_plots <- function(plots, ncol = 2, nrow = NULL, design = NULL,
   if (is.null(heights)) heights <- rep(1, nrow)
 
   if (!is.null(design)) {
-    nrow <- length(design)
-    ncol <- max(nchar(design))
-    mat <- do.call(rbind, lapply(design, function(row_str) {
-      chars <- strsplit(row_str, "")[[1]]
-      match(chars, LETTERS[seq_len(n)])
-    }))
+    design <- paste(design, collapse = "\n")
   } else {
-    mat <- matrix(seq_len(n), nrow = nrow, ncol = ncol, byrow = TRUE)
+    nrow <- ceiling(n / ncol)
+    # pad with NAs so matrix() accepts an odd count; NAs render as empty cells
+    mat <- matrix(c(seq_len(n), rep(NA_integer_, nrow * ncol - n)),
+      nrow = nrow, ncol = ncol, byrow = TRUE
+    )
+    design <- apply(mat, 1, function(row) {
+      paste(ifelse(is.na(row), "#", LETTERS[row]), collapse = "")
+    })
+    design <- paste(design, collapse = "\n")
   }
 
-  grobs <- lapply(plots, ggplot2::ggplotGrob)
-
-  vp_top <- grid::viewport(
-    layout = grid::grid.layout(nrow, ncol,
-      widths  = widths,
-      heights = heights
-    )
+  # Assemble through patchwork: hand-rolled viewport layouts misplace panels
+  # once panel/legend heights differ between plots (donut dark-hole artefact).
+  # The design string grammar (A/B rows, # = empty) matches the old matrix form.
+  layout <- patchwork::plot_layout(
+    ncol = ncol, nrow = nrow, widths = widths, heights = heights,
+    design = design
   )
-
-  children <- grid::gList()
-  for (i in seq_len(n)) {
-    pos <- which(mat == i, arr.ind = TRUE)
-    if (nrow(pos) == 0) next
-    children[[length(children) + 1]] <- grid::grobTree(
-      grobs[[i]],
-      vp = grid::viewport(
-        layout.pos.row = range(pos[, "row"]),   # range() spans repeated letters
-        layout.pos.col = range(pos[, "col"])
-      )
-    )
+  patch <- plots[[1]] + layout
+  if (n > 1) {
+    for (i in seq_len(n)[-1]) patch <- patch + plots[[i]] + layout
   }
 
-  grid::grobTree(children = children, vp = vp_top)
+  # Contract: callers grid.draw() the result; it is a grob
+  patchwork::wrap_elements(full = patch)
 }
 
 
@@ -1080,15 +1233,15 @@ arrange_plots <- function(plots, ncol = 2, nrow = NULL, design = NULL,
 #'
 #' Produces two composite figures:
 #'
-#' **Figure 1 — Composition** (2×2 layout):
+#' **Figure 1 -- Composition** (2x2 layout):
 #' \enumerate{
 #'   \item Donut chart: modification type proportions
 #'   \item Density plot: modification probability distributions (per-mod facet)
 #'   \item Bar chart: co-occurrence of multiple mod types per read
-#'   \item Line plot: metagene profile along reads (5′→3′)
+#'   \item Line plot: metagene profile along reads (5'->3')
 #' }
 #'
-#' **Figure 2 — Genomic** (1×2 + full-width landscape):
+#' **Figure 2 -- Genomic** (1x2 + full-width landscape):
 #' \enumerate{
 #'   \item Genome track: modification frequency in a single region
 #'   \item Landscape: per-chromosome modification density (faceted)
@@ -1108,6 +1261,10 @@ arrange_plots <- function(plots, ncol = 2, nrow = NULL, design = NULL,
 #' @param sample_colors Named colour vector for the `sample` levels (default:
 #'   `palette_colors("Set1", n)`; matched against the RENAMED levels when
 #'   `sample_labels` is given).
+#' @param sample_alpha Overall layer opacity in [0, 1] (default 1 = opaque),
+#'   passed to every panel.
+#' @param mod_colors Optional named colour vector for the composition donut
+#'   (see [plot_mod_composition()]).
 #' @param theme Theme name passed to every panel: classic (default, framed),
 #'   bw, minimal, gray, dark, light, void, nanopre, track, chrom
 #' @param output_dir Output directory for PDFs. If NULL, returns grob without saving.
@@ -1117,25 +1274,30 @@ plot_summary_composite <- function(
   mod_data,
   type = c("composition", "genomic"),
   chrom = NULL, bin_width = 1e5,
-  sample_labels = NULL, sample_colors = NULL, prob_binwidth = 0.02,
+  sample_labels = NULL, sample_colors = NULL, sample_alpha = 1,
+  mod_colors = NULL, prob_binwidth = 0.02,
   theme = "classic",
   output_dir = NULL
 ) {
   type <- match.arg(type)
+  alpha <- qc_check_alpha(sample_alpha)
 
   if (!is.null(output_dir)) {
     dir.create(output_dir, showWarnings = FALSE, recursive = TRUE)
   }
 
   if (type == "composition") {
-    p1 <- plot_mod_composition(mod_data, sample_labels = sample_labels)
+    p1 <- plot_mod_composition(mod_data, sample_labels = sample_labels,
+                               mod_colors = mod_colors, sample_alpha = alpha)
     p2 <- plot_mod_density(mod_data, sample_labels = sample_labels,
-                           sample_colors = sample_colors,
+                           sample_colors = sample_colors, sample_alpha = alpha,
                            prob_binwidth = prob_binwidth, theme = theme)
     p3 <- plot_cooccurrence(mod_data, sample_labels = sample_labels,
-                            sample_colors = sample_colors, theme = theme)
+                            sample_colors = sample_colors, sample_alpha = alpha,
+                            theme = theme)
     p4 <- plot_metagene(mod_data, sample_labels = sample_labels,
-                        sample_colors = sample_colors, theme = theme)
+                        sample_colors = sample_colors, sample_alpha = alpha,
+                        theme = theme)
     grob <- arrange_plots(list(p1, p2, p3, p4),
       design = c("AB", "CD")
     )
@@ -1165,13 +1327,15 @@ plot_summary_composite <- function(
       chrom = chrom,
       start = reg_start, end = reg_end,
       sample_labels = sample_labels, sample_colors = sample_colors,
-      theme = theme
+      sample_alpha = alpha, theme = theme
     )
     p2 <- plot_mod_landscape(mod_data, bin_width = bin_width,
                              sample_labels = sample_labels,
-                             sample_colors = sample_colors, theme = theme)
+                             sample_colors = sample_colors,
+                             sample_alpha = alpha, theme = theme)
     p3 <- plot_mod_frequency(mod_data, sample_labels = sample_labels,
-                             sample_colors = sample_colors, theme = theme)
+                             sample_colors = sample_colors,
+                             sample_alpha = alpha, theme = theme)
 
     grob <- arrange_plots(list(p1, p2, p3),
       design = c("AC", "BB")

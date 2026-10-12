@@ -9,6 +9,7 @@ plot_metagene(
   n_bins = 50,
   sample_labels = NULL,
   sample_colors = NULL,
+  sample_alpha = 1,
   theme = "classic"
 )
 }
@@ -24,6 +25,9 @@ safe), an unnamed vector must cover every sample in order}
 \item{sample_colors}{Named colour vector for the `sample` levels
 (combine_mod_data() input; matched against the RENAMED levels when
 `sample_labels` is given); single-sample data ignores it}
+
+\item{sample_alpha}{Overall layer opacity in [0, 1] (default 1 = opaque);
+scales the line/point/ribbon transparency}
 
 \item{theme}{Theme name: classic (default, framed), bw, minimal, gray,
 dark, light, void, nanopre, track, chrom}
