@@ -549,8 +549,11 @@ time_step("write_wgmeth(H$bam)",
 
 ## ---- HUMAN / DNA BAM : QC composite + individual QC --------------------------
 tgroup("human: QC")
-qc <- time_step("read_mod_bam(qc, chr19, 200 reads)",
-  read_mod_bam(H$bam, chroms = "chr19", max_reads = 200, verbose = FALSE))
+# region-restricted scan: one gene-sized window instead of the whole
+# chromosome (the memory-light path for large BAMs), keeping ambiguous calls
+qc <- time_step("read_mod_bam(qc, chr19 region, 200 reads)",
+  read_mod_bam(H$bam, region = "chr19:56172382-56187168",
+    keep_ambiguous = TRUE, max_reads = 200, verbose = FALSE))
 plot_summary_composite(qc, type = "composition", output_dir = "output/human")
 plot_summary_composite(qc, type = "genomic", output_dir = "output/human")
 # per-read modification summary (fraction of reads with >= 1 mod)
@@ -559,8 +562,16 @@ cat(sprintf("read summary: %.1f%% of %d reads carry >= 1 modified call\n",
             100 * rs$summary$frac_reads_with_mod, rs$summary$n_reads))
 save_plot(plot_mod_frequency(qc, top_n = 8), "output/human/qc_frequency.pdf")
 save_plot(plot_mod_frequency(qc, top_n = 8, theme = "bw"), "output/human/qc_frequency_theme_bw.pdf")
+# calls_show splits the bars/segments by call class (ambiguous needs the
+# keep_ambiguous = TRUE read above)
+save_plot(plot_mod_frequency(qc, calls_show = "all"), "output/human/qc_frequency_calls_all.pdf")
+save_plot(plot_mod_composition(qc, calls_show = "all"), "output/human/qc_composition_calls_all.pdf")
 save_plot(plot_mod_density(qc, separate = TRUE), "output/human/qc_density.pdf")
+save_plot(plot_mod_density(qc, separate = TRUE, sample_alpha = 0.6), "output/human/qc_density_alpha.pdf")
 save_plot(plot_mod_composition(qc), "output/human/qc_composition.pdf")
+save_plot(plot_mod_composition(qc,
+  mod_colors = c("5mC" = "#E69F00", "5hmC" = "#56B4E9", "6mA" = "#0072B2")),
+  "output/human/qc_composition_mod_colors.pdf")
 save_plot(plot_mod_landscape(qc, bin_width = 100000, chroms = "chr19"), "output/human/qc_landscape.pdf")
 save_plot(plot_genome_track(qc, chrom = "chr19", start = min(qc$pos), end = max(qc$pos), bin_width = 500, smooth_method = "none", smooth_span = 0.3), "output/human/qc_genome_track.pdf")
 save_plot(plot_metagene(qc, n_bins = 50), "output/human/qc_metagene.pdf")
@@ -813,6 +824,20 @@ ego_df <- time_step("plot_enrichment(go, plot = FALSE)",
     method = "go", species = "mouse", ont = "BP", pvalue_cutoff = 0.1,
     plot = FALSE))
 print(head(as.data.frame(ego_df)[, c("ID", "Description", "pvalue", "Count")]))
+# native ggplot2 visualisations (no enrichplot): dotplot / barplot / lollipop
+# share one input family (clusterProfiler result, GREAT table, features table)
+# and select terms by ID or description via terms =, not just top-N
+save_plot(patchwork::wrap_plots(
+  plot_enrich_dotplot(ego_res, n_terms = 6) + ggplot2::ggtitle("native dotplot"),
+  plot_enrich_barplot(ego_res, n_terms = 6) + ggplot2::ggtitle("native barplot"), ncol = 2),
+  "output/mouse/enrich_native_dot_bar.pdf")
+save_plot(plot_enrich_lollipop(ego_res, n_terms = 6, x_metric = "log10p"),
+  "output/mouse/enrich_native_lollipop.pdf")
+seed_hits <- head(as.data.frame(ego_res)$ID, 2)
+save_plot(plot_enrich_dotplot(ego_res, terms = seed_hits),
+  "output/mouse/enrich_native_terms_selected.pdf")
+save_plot(plot_enrich_genes(ego_res, n_terms = 4, max_genes = 15),
+  "output/mouse/enrich_native_gene_membership.pdf")
 # every enrichplot visualisation stays reachable from the returned object
 suppressPackageStartupMessages(library(clusterProfiler))
 save_plot(patchwork::wrap_plots(
@@ -861,6 +886,10 @@ qc_comb <- time_step("read_mod_bam(interest x3 vector, 3000 reads each)",
 stopifnot(identical(levels(qc_comb$sample), c("NC", "Treat1", "Treat2")))
 qc_comb2 <- time_step("combine_mod_data(split x3)",
   combine_mod_data(split(qc_comb, qc_comb$sample)))
+# sample_labels renames the levels in place (legend/strips follow)
+save_plot(plot_mod_frequency(qc_comb, sample = "dodge",
+  sample_labels = c(NC = "Control", Treat1 = "Hypo-A", Treat2 = "Hypo-B")),
+  "output/mouse/qc_ms_frequency_labels.pdf")
 cat(sprintf("multi-sample QC: %d calls across %d samples\n",
             nrow(qc_comb), length(levels(qc_comb$sample))))
 save_plot(plot_mod_frequency(qc_comb, sample = "dodge"), "output/mouse/qc_ms_frequency_dodge.pdf")
@@ -878,6 +907,9 @@ save_plot(plot_cooccurrence(qc_comb), "output/mouse/qc_ms_cooccurrence.pdf")
 save_plot(plot_mod_density(qc_comb,
   sample_colors = c(Treat2 = "#377EB8", Treat1 = "#E41A1C", NC = "#4DAF4A")),
   "output/mouse/qc_ms_density_named_colors.pdf")
+# sample_alpha lightens every layer while keeping the internal shading order
+save_plot(plot_mod_density(qc_comb, sample_alpha = 0.5),
+  "output/mouse/qc_ms_density_alpha.pdf")
 # theme switch on a second function + single-sample default check
 save_plot(plot_genome_track(qc_comb, chrom = "chr12", start = 3949951,
   end = 3965642, bin_width = 200, smooth_method = "loess", theme = "bw"),

@@ -188,6 +188,35 @@ p <- plot_enrichment(dmr_res, background = all_regions, gtf_file = gtf,
 save_plot(p, "enrichment.pdf")                    # raw object: attr(p, "enrichment")
 ```
 
+### Native enrichment visualisations
+
+The `plot_enrich_*()` family redraws the clusterProfiler figures with ggplot2
+alone, so the enrichment figure needs no enrichplot. Every function accepts
+ANY of: a clusterProfiler/ReactomePA result object, an `enrich_great()`
+stacked table, or an `enrich_features()` table (the gene-membership figure
+needs the clusterProfiler `geneID` column). Terms are selected by ID **or**
+description (both accepted, case-insensitive, regex allowed); `NULL` keeps
+the top `n_terms` rows by pvalue:
+
+```r
+plot_enrich_dotplot(ego, n_terms = 10)                # bubbles, x = fold enrichment
+plot_enrich_dotplot(ego, terms = c("GO:0006354", "translation"))
+plot_enrich_barplot(ego, x_metric = "log10p")         # bars over -log10(p)
+plot_enrich_lollipop(ego, n_terms = 10)               # stem + tip variant
+plot_enrich_genes(ego, n_terms = 8, max_genes = 30)   # term x gene membership grid
+
+# the same functions draw the GREAT / features tables
+plot_enrich_dotplot(gr,  x_metric = "log10p", color_by = "padj")
+plot_enrich_barplot(enr)
+```
+
+`x_metric` picks the x axis (`"fold"` fold enrichment or `"log10p"`),
+`color_by` the fill gradient (`"pvalue"`/`"padj"`), and every figure returns
+a plain ggplot with `width`/`height` attributes (save via `save_plot()`).
+When clusterProfiler IS installed, its own `enrichplot::dotplot()` /
+`cnetplot()` etc. stay usable directly on the object returned by
+`plot_enrichment(..., plot = FALSE)`.
+
 `interpret_enrichment()` bundles the tables above into one capped prompt and returns a markdown interpretation from a single non-streaming LLM call. It speaks the Anthropic Messages API or any OpenAI-compatible endpoint, and uses whichever HTTP client is already on the system (httr2, httr, or curl + jsonlite). Only summary statistics leave the machine, and a privacy notice prints before every call.
 
 ### Configuring the AI endpoint
