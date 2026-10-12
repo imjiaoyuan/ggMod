@@ -25,6 +25,78 @@ pack_reads <- function(read_df) {
 }
 
 
+#' Resolve the read_flags keep-list into a lookup over SAM FLAG values
+#
+#' `primary` means none of the duplicate/secondary/supplementary bits is set
+#' (a QC-fail flag alone stays primary); the other three classes match their
+#' bit independently, so a duplicate+secondary record is kept when either
+#' class is listed.
+#
+#' @param read_flags Character subset of "primary", "duplicate",
+#'   "secondary", "supplementary"
+#' @return Logical vector indexed by SAM FLAG + 1 (0x0..0xFFF); TRUE keeps
+#'   the record
+#' @keywords internal
+read_flag_keep <- function(read_flags = "primary") {
+  f <- 0:4095
+  is_dup <- bitwAnd(f, 0x400L) != 0L
+  is_sec <- bitwAnd(f, 0x100L) != 0L
+  is_sup <- bitwAnd(f, 0x800L) != 0L
+  keep <- rep(FALSE, length(f))
+  if ("primary" %in% read_flags) keep <- keep | !(is_dup | is_sec | is_sup)
+  if ("duplicate" %in% read_flags) keep <- keep | is_dup
+  if ("secondary" %in% read_flags) keep <- keep | is_sec
+  if ("supplementary" %in% read_flags) keep <- keep | is_sup
+  keep
+}
+
+
+#' Pack read backbones into rows, merging mate alignments into fragments
+#
+#' With `merge = TRUE`, alignment records sharing a query name first collapse
+#' into one fragment spanning min(start)..max(end); packing assigns rows to
+#' fragments and every record of a fragment inherits its fragment's row, so
+#' a pair draws all its backbone lines on one row instead of two. With
+#' `merge = FALSE` every alignment record packs on its own span.
+#
+#' @param reads Read records with columns id, start, end
+#' @param merge Merge same-name records into one fragment row
+#' @return The reads frame with a 0-based ypos column, plus attributes
+#'   `n_reads` (fragment count) and `n_rows` (row count)
+#' @keywords internal
+pack_fragments <- function(reads, merge = TRUE) {
+  if (nrow(reads) == 0L) {
+    reads$ypos <- integer(0)
+    attr(reads, "n_reads") <- 0L
+    attr(reads, "n_rows") <- 0L
+    return(reads)
+  }
+  if (merge && anyDuplicated(reads$id)) {
+    fstart <- tapply(reads$start, reads$id, min)
+    fend <- tapply(reads$end, reads$id, max)
+    frag <- data.frame(
+      id = names(fstart), start = as.integer(fstart),
+      end = as.integer(fend), stringsAsFactors = FALSE
+    )
+  } else {
+    frag <- reads[, c("id", "start", "end"), drop = FALSE]
+  }
+  # pack_reads reorders by start, so map back through an index column (an id
+  # match would collapse the unmerged records of one molecule onto one row)
+  frag$.idx <- seq_len(nrow(frag))
+  packed <- pack_reads(frag)
+  if (merge && anyDuplicated(reads$id)) {
+    reads$ypos <- packed$ypos[match(reads$id, packed$id)]
+  } else {
+    reads$ypos <- integer(nrow(reads))
+    reads$ypos[packed$.idx] <- packed$ypos
+  }
+  attr(reads, "n_reads") <- nrow(packed)
+  attr(reads, "n_rows") <- max(packed$ypos) + 1L
+  reads
+}
+
+
 #' Add modification marks layer
 #'
 #' @param data Modification data (from read_mod_bam)

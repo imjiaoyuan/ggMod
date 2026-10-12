@@ -273,6 +273,26 @@ build_inspector <- function(mode, s) {
               shiny::numericInput("min_mapq", NULL,
                 value = s$min_mapq %||% d$min_mapq, min = 0, max = 255, step = 1,
                 width = "90px")),
+            shiny::tags$span("min mod calls/read",
+              shiny::numericInput("min_mods_calls", NULL,
+                value = s$min_mods_calls %||% d$min_mods_calls, min = 0, step = 1,
+                width = "90px"))),
+          shiny::div(class = "dual",
+            shiny::tags$span("read rows",
+              shiny::selectInput("read_flags", NULL,
+                choices = list(
+                  "primary only (methylartist)" = "primary",
+                  "+ duplicates" = "primary,duplicate",
+                  "+ secondary/supplementary" = "primary,secondary,supplementary",
+                  "all alignment records" = "primary,duplicate,secondary,supplementary"
+                ),
+                selected = s$read_flags %||% d$read_flags, width = "170px")),
+            shiny::tags$span("mates",
+              shiny::selectInput("merge_mates", NULL,
+                choices = c("merge to one row" = TRUE, "one row per record" = FALSE),
+                selected = as.character(s$merge_mates %||% d$merge_mates),
+                width = "160px"))),
+          shiny::div(class = "dual",
             shiny::tags$span("smooth span (blank = auto)",
               shiny::numericInput("smooth_window_size", NULL,
                 value = s$smooth_window_size %||% d$smooth_window_size,
@@ -436,6 +456,11 @@ build_inspector <- function(mode, s) {
             shiny::tags$span("min MAPQ",
               shiny::numericInput("mx_min_mapq", NULL,
                 value = s$min_mapq %||% 0, min = 0, step = 1, width = "90px")),
+            shiny::tags$span("min mod calls/read",
+              shiny::numericInput("min_mods_calls", NULL,
+                value = s$min_mods_calls %||% 1L, min = 0, step = 1,
+                width = "90px"))),
+          shiny::div(class = "dual",
             shiny::tags$span("C/T BAMs",
               shiny::textInput("mx_ct_files", NULL,
                 value = s$ct_files %||% "", width = "140px"))),
@@ -1526,6 +1551,9 @@ server <- function(input, output, session) {
         meth_thresh = num("meth_thresh", s$meth_thresh %||% d$meth_thresh),
         can_thresh  = num("can_thresh", s$can_thresh %||% d$can_thresh),
         min_mapq    = num("min_mapq", s$min_mapq %||% d$min_mapq),
+        read_flags  = pick("read_flags", s$read_flags %||% d$read_flags),
+        merge_mates = pick("merge_mates", as.character(s$merge_mates %||% d$merge_mates)),
+        min_mods_calls = num("min_mods_calls", s$min_mods_calls %||% d$min_mods_calls),
         ref_fasta   = pick("ref_fasta", s$ref_fasta %||% ""),
         motif       = pick("motif", s$motif %||% ""),
         motif_size  = pick("motif_size", s$motif_size %||% NA),
@@ -1577,6 +1605,7 @@ server <- function(input, output, session) {
         meth_thresh = num("mx_meth_thresh", s$meth_thresh %||% d$meth_thresh),
         can_thresh = num("mx_can_thresh", s$can_thresh %||% d$can_thresh),
         min_mapq = num("mx_min_mapq", s$min_mapq %||% d$min_mapq),
+        min_mods_calls = num("min_mods_calls", s$min_mods_calls %||% d$min_mods_calls),
         ct_files = pick("mx_ct_files", s$ct_files %||% ""),
         color_preset = s$color_preset %||% d$color_preset)
     } else if (mode == "bigwig") {
@@ -1899,6 +1928,9 @@ server <- function(input, output, session) {
       shiny::updateNumericInput(session, "meth_thresh", value = d$meth_thresh)
       shiny::updateNumericInput(session, "can_thresh", value = d$can_thresh)
       shiny::updateNumericInput(session, "min_mapq", value = d$min_mapq)
+      shiny::updateSelectInput(session, "read_flags", selected = d$read_flags)
+      shiny::updateSelectInput(session, "merge_mates", selected = as.character(d$merge_mates))
+      shiny::updateNumericInput(session, "min_mods_calls", value = d$min_mods_calls)
       shiny::updateTextInput(session, "ref_fasta", value = "")
       shiny::updateTextInput(session, "ct_files", value = "")
       shiny::updateTextInput(session, "motif", value = "")
@@ -1924,6 +1956,7 @@ server <- function(input, output, session) {
       shiny::updateNumericInput(session, "mx_meth_thresh", value = d$meth_thresh)
       shiny::updateNumericInput(session, "mx_can_thresh", value = d$can_thresh)
       shiny::updateNumericInput(session, "mx_min_mapq", value = d$min_mapq)
+      shiny::updateNumericInput(session, "min_mods_calls", value = d$min_mods_calls)
       shiny::updateCheckboxInput(session, "mx_raster", value = FALSE)
       shiny::updateSelectInput(session, "mx_xaxis", selected = d$x_axis)
       shiny::updateNumericInput(session, "mx_h_ratio", value = d$bw_height_ratio)

@@ -69,4 +69,3 @@ A list of ggplot2 layers.
 \description{
 Raw probability / LLR panel
 }
-\keyword{internal}

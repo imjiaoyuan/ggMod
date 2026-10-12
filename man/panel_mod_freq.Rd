@@ -61,4 +61,3 @@ site the fraction of calls classified modified, drawn 0-1. Colours follow
 the reads panel's mod registry (RNA mode uses RNA_MOD_COLORS); the bottom
 legend maps "Modification".
 }
-\keyword{internal}

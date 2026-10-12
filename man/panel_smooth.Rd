@@ -77,4 +77,3 @@ A list of ggplot2 layers.
 \description{
 Smoothed methylation fraction panel
 }
-\keyword{internal}

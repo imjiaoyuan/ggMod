@@ -340,7 +340,7 @@ test_that("plot_locus argument order follows the 27-9-18 final list", {
     "show_read_lines", "read_splice", "read_line_type", "read_linewidth",
     "read_line_color",
     "read_line_alpha", "raster_reads", "raster_dpi",
-    "min_mapq", "min_mods_calls", "min_mods_coverage",
+    "min_mapq", "read_flags", "merge_mates", "min_mods_calls", "min_mods_coverage",
     "min_mods_frac", "max_mods_frac", "split_strand", "strand_show",
     "strand_colors", "highlight_regions", "highlight_color", "highlight_alpha",
     "show_mod_link", "show_mod_prob", "mod_prob_size", "mod_prob_color",

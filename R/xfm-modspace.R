@@ -80,7 +80,6 @@ build_mod_space_link_data <- function(mod_map, genomic_start, genomic_end) {
 #' @param r_start,r_end Drawn x range (the region bounds the ranks describe).
 #' @return Numeric vector of x positions on the genome frame.
 #' @export
-#' @keywords internal
 mod_frame_x <- function(mod_space_pos, max_rank, r_start, r_end) {
   if (length(mod_space_pos) == 0L || !is.finite(max_rank) || max_rank < 1)
     return(numeric(0))

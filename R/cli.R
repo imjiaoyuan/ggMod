@@ -979,9 +979,18 @@ locus_specs <- function() {
       "Disable RNA exon-only mark filtering (gene track unaffected)",
       category = "Advanced"
     ),
-    flag_spec("--min-calls-per-read", "min_mods_calls", "int", NULL,
-      "Min mod calls per read",
-      validate = c(1, 1e6), category = "Advanced"
+    flag_spec("--min-calls-per-read", "min_mods_calls", "int", 1L,
+      "Min mod calls per read (0 keeps zero-call reads)",
+      validate = c(0, 1e6), category = "Advanced"
+    ),
+    flag_spec("--keep-read-flags", "read_flags", "str_list", "primary",
+      paste("Alignment classes kept in the reads panel, from primary",
+            "duplicate secondary supplementary"),
+      category = "Advanced"
+    ),
+    flag_spec("--no-merge-mates", "merge_mates", "neg_flag", TRUE,
+      "Draw each alignment record on its own row (skip mate merging)",
+      category = "Advanced"
     ),
     flag_spec("--min-mod-frac", "min_mods_frac", "num", NULL,
       "Min modified fraction per read",

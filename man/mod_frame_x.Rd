@@ -23,4 +23,3 @@ at `r_end`, linear in between. The fan draws its bottom edge with the same
 map, so a connector ends exactly on the curve point it describes instead of
 at the rank-proportional position (gxh 26-9-20).
 }
-\keyword{internal}

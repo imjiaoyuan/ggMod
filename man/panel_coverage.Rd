@@ -63,4 +63,3 @@ A list of ggplot2 layers.
 \description{
 Coverage track panel
 }
-\keyword{internal}

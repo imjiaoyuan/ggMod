@@ -4,7 +4,9 @@
 
 ## Per-read locus plots: `plot_locus()`
 
-The locus plot is a stack of up to six panels over one genomic region: gene model, per-read marks, mod-space link, raw probabilities, smoothed methylation fraction and coverage. Reads are packed by an interval-packing algorithm in C (`pack.c`) so overlapping reads stack without gaps.
+The locus plot is a stack of up to six panels over one genomic region: gene model, per-read marks, mod-space link, raw probabilities, smoothed methylation fraction and coverage. Reads are packed by an interval-packing algorithm in C (`pack.c`): they are sorted by alignment start, then placed on the first row whose previous read ends before the new one starts (first-fit), so overlapping reads stack without gaps. Row 1 is the bottom row and samples stack bottom-up (sample 1 lowest).
+
+Before packing the reads panel mirrors methylartist's defaults (all opt-out-able): duplicate/secondary/supplementary records are dropped (`read_flags = "primary"`), a read pair's records merge into one fragment row spanning min(start)..max(end) (`merge_mates = FALSE` draws every record on its own row), reads with no modification call in the window are hidden (`min_mods_calls`, default 1; the old show-everything behaviour is `min_mods_calls = 0`), and `min_mapq` (default 0; methylartist uses 10) filters by alignment quality. With uniform short-read data (EM-seq/WGBS ~100 bp reads at even coverage) the pre-filter changes the texture: fragments are on average longer (pairs span the insert), low-information records do not burn rows, and the panel reads as irregularly stacked molecules instead of uniform horizontal stripes. Reads are NOT ordered by methylation, strand or any biological state.
 
 ```r
 p <- plot_locus("MCF7_ATCC.modification_tags.caps_MM_ML.bam",
@@ -89,7 +91,7 @@ p <- plot_locus(bam, region = region, mods = "5mC", bam_labels = "MCF7",
 
 ![locus-phased](assets/locus-phased.webp)
 
-C/T substitution BAMs go through `ctbam_files` (EM-seq/WGBS, no MM/ML). The cytosines come from the reference (MD tag), and each read is scored on the cytosine its own strand carries, reference `C` for top-strand molecules (`C`/`T`), the complementary cytosine paired with the reference `G` for bottom-strand ones (`G`/`A`), so both strands contribute calls and an unmethylated CpG island is not read as half methylated.
+C/T substitution BAMs go through `ctbam_files` (EM-seq/WGBS, no MM/ML). The cytosines come from the reference (MD tag), and each read is scored on the cytosine its own strand carries, reference `C` for top-strand molecules (`C`/`T`), the complementary cytosine paired with the reference `G` for bottom-strand ones (`G`/`A`), so both strands contribute calls and an unmethylated CpG island is not read as half methylated. This is deliberately stricter than methylartist's `bs_parse_mm`, which only looks at the top-strand reference C and skips any CpG whose reference G is mismatched — on the NA12878 EM-seq GAPDH window that difference is real: methylartist keeps 5,750 of 6,603 drawn molecules (it reads every bottom-strand molecule as permanently methylated because a reverse read stores G/A at the reference C position, and it never sees a converted bottom-strand CpG), while ggMod keeps all 6,603. The extra ~13% rows in ggMod are converted bottom-strand molecules that genuinely carry calls.
 
 It is a flag on the sample list rather than a second list: a path that is already in `bam_files` keeps its position, label and colour, and simply gets the reference-based mapping. A path that is not in `bam_files` is appended, so the older separate-list call still works:
 
@@ -151,7 +153,9 @@ Read-level inputs are mutually exclusive: **one** of `bam_files` / `ctbam_files`
 | `meth_thresh`, `can_thresh` | `0.8` | Dual-threshold classification; calls between them are ambiguous, drawn as gray reads-panel dots when `show_ambiguous = TRUE` and never counted in statistics. A single value applies to every mod; a case-insensitive **named** vector (`c("5mC" = 0.8, "6mA" = 0.3)`) gives each modification its own bar, the C classifier then runs at the loosest value and each call is re-labelled from its probability in R |
 | `exon_filter` | `TRUE` | With `rna_mode` + `gtf_file`, keep only calls inside annotated exons; `FALSE` keeps intronic calls too (gene track unaffected) |
 | `min_mapq` | `0` | Drop reads with MAPQ below this |
-| `min_mods_calls` | `NULL` | Per-read call-count filter (`filter_by_read`) |
+| `read_flags` | `"primary"` | Alignment classes kept in the reads panel: any of `"primary"`, `"duplicate"`, `"secondary"`, `"supplementary"`. The default mirrors methylartist: duplicates and secondary/supplementary records repeat the same molecule and stack near-identical rows |
+| `merge_mates` | `TRUE` | Merge a read pair's records into one fragment row spanning min(start)..max(end); `FALSE` draws every alignment record on its own row |
+| `min_mods_calls` | `1` | Reads with fewer modification calls in the window are hidden from the reads panel entirely (0 = the old keep-everything behaviour) |
 | `min_mods_frac`, `max_mods_frac` | `NULL` | Per-read modified-fraction bounds |
 | `duplex` | `"all"` | Dorado `dx` tag selection: `"duplex"`/`"simplex"` |
 | `x_axis_limits` | `NULL` | X-window `c(min, max)`; all layers pre-filter to it **before packing** (never rely on `coord_cartesian` clipping) |
@@ -170,7 +174,7 @@ Read-level inputs are mutually exclusive: **one** of `bam_files` / `ctbam_files`
 | `read_marker_shape` | `"circle"` | Global mark shape family (`"triangle"`, `"square"`, `"diamond"`): modified marks take the filled variant, canonical the hollow one (19/1, 17/2, 15/0, 18/5) |
 | `meth_shape`, `unmeth_shape` | `NULL` | Exact pch override (integer 0-25 or name); `NULL` = follow the `read_marker_shape` family |
 | `read_marker_size` | `NULL` | Mark size anchor in mm (auto-scales with rows when `NULL`); the filled modified dot is 0.55× it, the hollow canonical mark 0.65× |
-| `max_reads` | `NULL` | Cap reads drawn per sample, leftmost first; the smoothed/coverage panels always use the full read set |
+| `max_reads` | `NULL` | Cap reads drawn per sample, drawn uniformly at random over the sample's reads; the smoothed/coverage panels always use the full read set |
 | `read_marker_alpha` | `1` | Mark transparency |
 | `meth_fill`, `meth_color` | `NULL`, `"#000000"` | Modified mark fill/colour; fill `NULL` follows `meth_color` |
 | `meth_size`, `meth_alpha` | `NULL` | Modified mark size/transparency; `NULL` follows `read_marker_size` × 0.55 / `read_marker_alpha` |

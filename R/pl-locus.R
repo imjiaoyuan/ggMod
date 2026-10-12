@@ -70,7 +70,19 @@
 #' @param bam_labels Sample display labels. Defaults to BAM filenames. (Was
 #'   `labels`; still accepted via `...` with a warning.)
 #' @param min_mapq Minimum mapping quality. Reads below this are filtered out.
-#' @param min_mods_calls Minimum modification calls per read.
+#' @param min_mods_calls Minimum modification calls per read. Reads carrying
+#'   fewer non-ambiguous calls than this are dropped from the reads panel
+#'   entirely (no backbone row); the default of 1 hides zero-call backbones
+#'   the way methylartist does. 0 keeps every read in the region.
+#' @param read_flags Which alignment classes the reads panel keeps, as a
+#'   subset of "primary", "duplicate", "secondary", "supplementary"
+#'   (default "primary"). Duplicates and secondary/supplementary records
+#'   repeat the same molecule, so drawing them stacks near-identical rows;
+#'   pass e.g. c("primary", "duplicate") to put duplicates back.
+#' @param merge_mates Merge a read pair's alignments into one fragment row
+#'   spanning min(start)..max(end), sharing one y position - the mate pair
+#'   no longer occupies two rows (default TRUE, matching methylartist;
+#'   FALSE draws every alignment record on its own row).
 #' @param min_mods_frac Minimum fraction of modified calls per read.
 #' @param max_mods_frac Maximum fraction of modified calls per read.
 #'
@@ -497,9 +509,6 @@
 #' @param show_mod_freq Draw the methylation-frequency panel (per
 #'   sample/mod). Defaults `TRUE` in RNA mode (when the smoothed panel is
 #'   off) and `FALSE` in DNA.
-#' @param freq_style Spike/line/heatmap shape of the frequency panel.
-#'   Default `"line"` in both modes; `"heatmap"` draws a per-track heat
-#'   strip.
 #' @param freq_color_by Colour key of the frequency panel. RNA-mode default
 #'   (`"sample"` for single-mod input) - one mod would paint every sample the
 #'   same registry colour; the DNA default is `"mod"`.
@@ -641,7 +650,9 @@ plot_locus <- function(
   raster_reads = FALSE,
   raster_dpi = 300,
   min_mapq = 0L,
-  min_mods_calls = NULL,
+  read_flags = "primary",
+  merge_mates = TRUE,
+  min_mods_calls = 1L,
   min_mods_coverage = 0,
   min_mods_frac = NULL,
   max_mods_frac = NULL,
@@ -1075,6 +1086,24 @@ plot_locus <- function(
   show_mod_freq <- if (is.null(show_mod_freq)) isTRUE(rna_mode) && !show_meth_smooth else isTRUE(show_mod_freq)
   # mods accept canonical names, raw SAM codes and synonyms, any case
   mods <- canonical_mod_names(mods, rna_mode = rna_mode)
+
+  # Reads-panel semantics: unknown alignment classes are a typo (silently
+  # drawing everything would look like the filter not working); a merge
+  # request on inputs whose reads frame has no alignment records to merge
+  # (per-position aggregates) is not actionable. mate merging is a no-op for
+  # single-end data (no duplicated query names) and costs nothing there.
+  unknown_flags <- setdiff(read_flags,
+                           c("primary", "duplicate", "secondary", "supplementary"))
+  if (length(unknown_flags) > 0L)
+    stop("read_flags: unknown class(es) ", paste0('"', unknown_flags, '"', collapse = ", "),
+         "; valid classes are \"primary\", \"duplicate\", \"secondary\", \"supplementary\".",
+         call. = FALSE)
+  read_flags <- unique(read_flags)
+  if (!is.numeric(min_mods_calls) || length(min_mods_calls) != 1L ||
+      is.na(min_mods_calls) || min_mods_calls < 0L)
+    stop("min_mods_calls must be a single non-negative number", call. = FALSE)
+  min_mods_calls <- as.integer(min_mods_calls)
+  merge_mates <- isTRUE(merge_mates)
 
   # RNA-only parameters used in DNA mode are meaningless (DNA mods sit on
   # contiguous genomic DNA - no exons, no splicing), so say so instead of
@@ -1805,7 +1834,15 @@ plot_locus <- function(
       reads <- reads[reads$mapq >= min_mapq, , drop = FALSE]
     }
     reads$end <- reads$start + cigar_ref_span_batch(reads$cigar) - 1L
+    # Unmapped / no-CIGAR records come back as all-NA rows; they have no span
+    # to draw and NA positions would poison pack_reads' ordering (NA ypos
+    # propagates through the row budget as NA panel heights).
+    reads <- reads[!is.na(reads$end) & !is.na(reads$start), , drop = FALSE]
     reads <- reads[reads$end >= r_start & reads$start <= r_end, ]
+
+    # Alignment-class filter (duplicates/secondary/supplementary repeat the
+    # same molecule; drawing them stacks near-identical backbone rows)
+    reads <- reads[read_flag_keep(read_flags)[reads$flag + 1L], , drop = FALSE]
 
     if (phased && !is.null(hp_filter) && "id" %in% names(reads)) {
       reads <- reads[keep_reads[match(reads$id, as.character(chunk$qname))] == TRUE, , drop = FALSE]
@@ -1956,6 +1993,25 @@ plot_locus <- function(
     # through the identical pipeline and collected below, so subsampling
     # changes only what the reads panel draws.
     full_meth <- meth_df
+
+    # Zero-call reads: methylartist skips records whose call_count is 0 (a
+    # backbone with no marks carries no per-read methylation information and
+    # still costs a packing row). min_mods_calls default 1 reproduces that;
+    # set 0 to keep every read in the region. Applied before max_reads
+    # sampling so rows are not burned on empty backbones. Measured on read
+    # IDs so any coordinate system stays consistent.
+    reads_call_n <- table(meth_df$id[meth_df$id %in% reads$id])
+    calls_by_id <- as.integer(reads_call_n[reads$id])
+    calls_by_id[is.na(calls_by_id)] <- 0L
+    keep_by_calls <- calls_by_id >= min_mods_calls
+    dropped_empty <- sum(!keep_by_calls)
+    if (dropped_empty > 0) {
+      reads <- reads[keep_by_calls, , drop = FALSE]
+      meth_df <- meth_df[meth_df$id %in% reads$id, , drop = FALSE]
+      message(sprintf("  %d reads without modification calls hidden (min_mods_calls = %d)",
+                      dropped_empty, min_mods_calls))
+    }
+
     if (!is.null(max_reads) && nrow(reads) > max_reads) {
       n_reads_all <- nrow(reads)
       keep_ids <- reads$id[sample.int(n_reads_all, max_reads)]
@@ -1965,8 +2021,11 @@ plot_locus <- function(
                       max_reads, n_reads_all))
     }
 
-    # Read packing: shared by BAM and .modcalls_dir paths
-    packed <- pack_reads(reads)
+    # Mate merge + packing: records sharing a query name collapse to one
+    # fragment spanning min(start)..max(end), packed on that span; every
+    # record of a fragment inherits the fragment's row (all backbone lines
+    # of a pair share one y position, as in methylartist).
+    packed <- pack_fragments(reads, merge = merge_mates)
     packed$ypos <- packed$ypos + pack_base
     n_rows <- if (nrow(packed) > 0) max(packed$ypos) - pack_base + 1L else 0L
     # Two blank rows (~2 read heights) between samples so the blocks read as
@@ -1987,10 +2046,12 @@ plot_locus <- function(
         code_map <- c("modified" = 1L, "canonical" = -1L, "ambiguous" = 0L)
         md$call_code <- code_map[as.character(md$call)]
         md$call_code[is.na(md$call_code)] <- 0L
-        if (!is.null(min_mods_calls) || !is.null(min_mods_frac) ||
-            !is.null(max_mods_frac)) {
+        # min_mods_calls is not re-applied here: the reads panel already
+        # dropped below-threshold reads entirely (zero-call block above), and
+        # meth_df was subset to the surviving ids with them.
+        if (!is.null(min_mods_frac) || !is.null(max_mods_frac)) {
           md <- filter_by_read(md,
-            min_calls = min_mods_calls,
+            min_calls = NULL,
             min_frac  = min_mods_frac,
             max_frac  = max_mods_frac
           )
@@ -4165,7 +4226,6 @@ custom_mod_plot <- function(mod_data, chrom, start, end, ...) {
 #'   panel_label_size Shared panel furniture - see [panel_smooth()].
 #' @return A list of ggplot2 layers.
 #' @export
-#' @keywords internal
 panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
     frame_xlim = NULL,
     hilites = NULL, highlight_alpha = 0.25,
@@ -4850,7 +4910,6 @@ panel_variants <- function(variants, r_start, r_end, yb, yt, variants_h,
 #'   size.
 #' @return A list of ggplot2 layers.
 #' @export
-#' @keywords internal
 panel_smooth <- function(smooth_data, sample_order, labels, colors,
     r_start, r_end, yb, yt, ymin, smax, smoothed_h,
     frame_xlim = NULL,
@@ -5038,7 +5097,6 @@ panel_smooth <- function(smooth_data, sample_order, labels, colors,
 #'   size.
 #' @return A list of ggplot2 layers.
 #' @export
-#' @keywords internal
 panel_raw_prob <- function(meth_data, r_start, r_end, yb, yt,
     frame_xlim = NULL,
     hilites = NULL, highlight_alpha = 0.25,
@@ -5157,7 +5215,6 @@ panel_raw_prob <- function(meth_data, r_start, r_end, yb, yt,
 #' @param no_text If TRUE, suppress the panel name.
 #' @return A list of ggplot2 layers.
 #' @export
-#' @keywords internal
 panel_mod_link <- function(link_data, r_start, r_end, yb, yt,
     hilites = NULL, highlight_alpha = 0.25,
     frame_xlim = NULL, gutter = NULL,
@@ -5252,7 +5309,6 @@ strand_linetype <- function(label, base = "solid") {
 #'   size.
 #' @return A list of ggplot2 layers.
 #' @export
-#' @keywords internal
 panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
     frame_xlim = NULL,
     hilites = NULL, highlight_alpha = 0.25,
@@ -5647,7 +5703,6 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
 #'   size.
 #' @return A list of ggplot2 layers.
 #' @export
-#' @keywords internal
 panel_genes <- function(gene_model, bed_data = NULL,
     r_start, r_end, yb, yt, gene_h,
     frame_xlim = NULL,
@@ -5884,7 +5939,6 @@ panel_genes <- function(gene_model, bed_data = NULL,
 #'   size.
 #' @return A list of ggplot2 layers.
 #' @export
-#' @keywords internal
 panel_reads <- function(all_data, sample_order, labels, colors,
     r_start, r_end, yb, yt, reads_h,
     frame_xlim = NULL,

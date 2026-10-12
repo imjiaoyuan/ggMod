@@ -52,4 +52,3 @@ The bottom edge is `mod_frame_x()` - the same map the panels below the fan
 are drawn with - so a connector terminates on the point of the curve it
 refers to.
 }
-\keyword{internal}

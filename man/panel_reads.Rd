@@ -139,4 +139,3 @@ A list of ggplot2 layers.
 \description{
 Read alignment + modification marks panel
 }
-\keyword{internal}

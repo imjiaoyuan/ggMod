@@ -161,7 +161,9 @@ browser-style gene track: `arrow_size` scales the strand chevrons overall (heigh
 | `--show-phaseset` | flag | off | Group by PS (phase set) as well as HP; `--ignore-ps` is a deprecated inverted alias |
 | `--show-unphased` | flag | off | Include unphased (HP=0) reads; `--include-unphased` is a deprecated alias |
 | `--max-mod-frac` | num | (none) | Max modified fraction per read |
-| `--min-calls-per-read` | int | (none) | Min mod calls per read |
+| `--min-calls-per-read` | int | 1 | Min mod calls per read (0 keeps zero-call reads) |
+| `--keep-read-flags` | str_list | primary | Alignment classes kept in the reads panel, from primary duplicate secondary supplementary |
+| `--no-merge-mates` | flag | off | Draw each alignment record on its own row (skip mate merging) |
 | `--min-mod-frac` | num | (none) | Min modified fraction per read |
 | `--phase-labels` | str_list | (none) | HP label mapping (HP1=Name1,HP2=Name2) |
 | `--phasediff` | flag | off | Show phase difference curve |

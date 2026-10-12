@@ -100,4 +100,3 @@ A list of ggplot2 layers.
 \description{
 Gene model + BED annotation panel
 }
-\keyword{internal}

@@ -89,3 +89,48 @@ test_that("layer_read_segments returns ggplot layer", {
   # Layer objects are ggproto, which inherits from environment
   expect_true(inherits(result, "Layer") || inherits(result, "environment"))
 })
+
+test_that("read_flag_keep resolves SAM FLAG classes", {
+  keep <- read_flag_keep("primary")
+  expect_true(keep[0 + 1])        # 0x0 plain primary
+  expect_true(keep[0x10 + 1])     # reverse is still primary
+  expect_false(keep[0x100 + 1])   # secondary
+  expect_false(keep[0x400 + 1])   # duplicate
+  expect_false(keep[0x800 + 1])   # supplementary
+  expect_true(keep[0x200 + 1])    # QC-fail alone stays primary
+  expect_false(read_flag_keep("primary")[0x500 + 1])  # dup+secondary
+
+  all_classes <- read_flag_keep(c("primary", "duplicate", "secondary", "supplementary"))
+  expect_true(all(all_classes))
+  expect_true(read_flag_keep(c("primary", "duplicate"))[0x400 + 1])
+  expect_false(read_flag_keep(c("primary", "duplicate"))[0x100 + 1])
+})
+
+test_that("pack_fragments merges mate records onto one row", {
+  reads <- data.frame(
+    id = c("pair1", "pair1", "single1"),
+    start = c(100, 200, 400),
+    end = c(300, 450, 500)
+  )
+
+  merged <- pack_fragments(reads, merge = TRUE)
+  # The pair is one fragment spanning 100..450, overlapping single1 (400..500),
+  # so the fragment occupies two rows and both pair1 records share one of them
+  expect_identical(merged$ypos[1], merged$ypos[2])
+  expect_false(merged$ypos[1] == merged$ypos[3])
+  expect_identical(attr(merged, "n_reads"), 2L)
+  expect_identical(attr(merged, "n_rows"), 2L)
+
+  unmerged <- pack_fragments(reads, merge = FALSE)
+  # Without merging the overlapping pair records pack onto distinct rows
+  expect_false(unmerged$ypos[1] == unmerged$ypos[2])
+  expect_identical(attr(unmerged, "n_reads"), 3L)
+})
+
+test_that("pack_fragments handles empty input", {
+  empty <- pack_fragments(data.frame(
+    id = character(0), start = integer(0), end = integer(0)
+  ))
+  expect_equal(nrow(empty), 0)
+  expect_identical(attr(empty, "n_rows"), 0L)
+})

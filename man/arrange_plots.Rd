@@ -34,4 +34,3 @@ Uses base grid to build a composite grob - no extra package dependencies.
 Returns a gTree that \code{grid.draw()} can render, compatible with
 \code{ggplot2::ggsave()}.
 }
-\keyword{internal}

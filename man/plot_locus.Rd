@@ -51,7 +51,9 @@ plot_locus(
   raster_reads = FALSE,
   raster_dpi = 300,
   min_mapq = 0L,
-  min_mods_calls = NULL,
+  read_flags = "primary",
+  merge_mates = TRUE,
+  min_mods_calls = 1L,
   min_mods_coverage = 0,
   min_mods_frac = NULL,
   max_mods_frac = NULL,
@@ -340,7 +342,21 @@ default 300). Only used when `raster_reads = TRUE`.}
 
 \item{min_mapq}{Minimum mapping quality. Reads below this are filtered out.}
 
-\item{min_mods_calls}{Minimum modification calls per read.}
+\item{read_flags}{Which alignment classes the reads panel keeps, as a
+subset of "primary", "duplicate", "secondary", "supplementary"
+(default "primary"). Duplicates and secondary/supplementary records
+repeat the same molecule, so drawing them stacks near-identical rows;
+pass e.g. c("primary", "duplicate") to put duplicates back.}
+
+\item{merge_mates}{Merge a read pair's alignments into one fragment row
+spanning min(start)..max(end), sharing one y position - the mate pair
+no longer occupies two rows (default TRUE, matching methylartist;
+FALSE draws every alignment record on its own row).}
+
+\item{min_mods_calls}{Minimum modification calls per read. Reads carrying
+fewer non-ambiguous calls than this are dropped from the reads panel
+entirely (no backbone row); the default of 1 hides zero-call backbones
+the way methylartist does. 0 keeps every read in the region.}
 
 \item{min_mods_coverage}{Minimum modification calls per mod-space position.}
 
@@ -474,10 +490,15 @@ keeps every site.}
 
 \item{freq_alpha}{Frequency line transparency (default 0.85).}
 
-\item{freq_style}{Spike/line/heatmap shape of the frequency panel.
-Default `"spike"` in RNA mode (sparse sites; a connected line shows
-connector diagonals and box tops wherever sites thin out), `"line"` in
-DNA mode; `"heatmap"` draws a per-track heat strip.}
+\item{freq_style}{Frequency line drawing style: `"spike"` draws each
+site as a vertical stem from the baseline, `"line"`
+keeps a connected line between sites, `"heatmap"` draws a per-track
+heat strip (one tile per called site coloured by the methylation
+fraction - the genome browser's missing-data convention: sites absent from a sample
+stay background). RNA-mode lines never connect across an intron.
+Default: `"spike"` in RNA mode, `"line"` in DNA mode (gxh 26-10-11) -
+a connected line over sparse RNA sites shows connector diagonals and
+box tops wherever sites thin out.}
 
 \item{freq_color_by}{Colour key of the frequency panel. RNA-mode default
 (`"sample"` for single-mod input) - one mod would paint every sample the
