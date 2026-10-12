@@ -812,35 +812,6 @@ plot_cooccurrence <- function(mod_data, sample_labels = NULL,
 }
 
 
-#' @rdname plot_mod_frequency
-#' @export
-#' @keywords internal
-plot_mod_frequency.combine_mod_data <- function(mod_data, top_n = NULL,
-                                                sample = c("dodge", "stack",
-                                                           "facet", NULL),
-                                                sample_labels = NULL,
-                                                sample_colors = NULL,
-                                                theme = "classic") {
-  plot_mod_frequency.data.frame(mod_data, top_n = top_n, sample = sample,
-                                sample_labels = sample_labels,
-                                sample_colors = sample_colors, theme = theme)
-}
-
-#' @rdname plot_mod_frequency
-#' @export
-#' @keywords internal
-plot_mod_density.combine_mod_data <- function(mod_data, separate = TRUE,
-                                              sample_labels = NULL,
-                                              sample_colors = NULL,
-                                              prob_binwidth = 0.02,
-                                              theme = "classic") {
-  plot_mod_density.data.frame(mod_data, separate = separate,
-                              sample_labels = sample_labels,
-                              sample_colors = sample_colors,
-                              prob_binwidth = prob_binwidth, theme = theme)
-}
-
-
 #' Sample correlation heatmap from segmeth data
 #'
 #' Computes pairwise Pearson or Spearman correlations between samples using
@@ -954,7 +925,7 @@ plot_correlation <- function(
 #' @param widths Relative column widths (auto if NULL).
 #' @param heights Relative row heights (auto if NULL).
 #' @return A grid grob.
-#' @keywords internal
+#' @export
 arrange_plots <- function(plots, ncol = 2, nrow = NULL, design = NULL,
                           widths = NULL, heights = NULL) {
   n <- length(plots)

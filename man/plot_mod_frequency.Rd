@@ -2,8 +2,6 @@
 % Please edit documentation in R/pl-qc.R
 \name{plot_mod_frequency}
 \alias{plot_mod_frequency}
-\alias{plot_mod_frequency.combine_mod_data}
-\alias{plot_mod_density.combine_mod_data}
 \title{Plot modification frequency per chromosome}
 \usage{
 plot_mod_frequency(
@@ -12,24 +10,6 @@ plot_mod_frequency(
   sample = c("dodge", "stack", "facet", NULL),
   sample_labels = NULL,
   sample_colors = NULL,
-  theme = "classic"
-)
-
-plot_mod_frequency.combine_mod_data(
-  mod_data,
-  top_n = NULL,
-  sample = c("dodge", "stack", "facet", NULL),
-  sample_labels = NULL,
-  sample_colors = NULL,
-  theme = "classic"
-)
-
-plot_mod_density.combine_mod_data(
-  mod_data,
-  separate = TRUE,
-  sample_labels = NULL,
-  sample_colors = NULL,
-  prob_binwidth = 0.02,
   theme = "classic"
 )
 }
@@ -61,4 +41,3 @@ A ggplot object
 \description{
 Plot modification frequency per chromosome
 }
-\keyword{internal}

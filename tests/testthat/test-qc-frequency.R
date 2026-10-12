@@ -239,13 +239,14 @@ test_that("combine_mod_data stacks with sample factor", {
   expect_error(combine_mod_data(A = a, A = b), "duplicate")
 })
 
-test_that("combine_mod_data unions columns and S3-dispatches", {
+test_that("combine_mod_data unions columns and plots accept classed frames", {
   a <- make_mod_data2(); b <- make_mod_data2()
   b$extra <- 42
   comb <- combine_mod_data(A = a, B = b)
   expect_true("extra" %in% names(comb))
   expect_true(all(is.na(comb$extra[comb$sample == "A"])))
-  # classed input dispatches to the combine_mod_data methods
+  # a foreign class attribute must not break the QC plots (they coerce
+  # through as.data.frame(), dropping it)
   class(comb) <- c("combine_mod_data", "data.frame")
   expect_s3_class(plot_mod_frequency(comb), "ggplot")
   expect_s3_class(plot_mod_density(comb), "ggplot")
