@@ -57,7 +57,10 @@ Requirements: `shiny`, `DT` (both already installed alongside the package).
   own file picker, so a file is added where its track appears and the inspector
   stays a settings surface. The QC mode's Scale tab carries a Scan Region field
   (comma-separated `chr:start-end` windows bounding the BAM scan; empty = whole
-  file) for gene-sized QC on large BAMs.
+  file) for gene-sized QC on large BAMs. The left panel's "Frequency call
+  classes" field feeds `calls_show` of `plot_mod_frequency()` (free text:
+  `all`, or comma-separated `modified`/`canonical`/`ambiguous`; empty = the
+  default `modified`), and is omitted from the generated R code while unset.
 - **Figure Settings** apply to the exported file (width/height/DPI/background);
   format sits next to the Export button (png/pdf/svg).
 - **Console**: lives inside the center column, under the canvas (canvas

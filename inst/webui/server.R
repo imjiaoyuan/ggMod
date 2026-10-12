@@ -1251,7 +1251,12 @@ server <- function(input, output, session) {
                         "probability density" = "density",
                         "genome landscape" = "landscape",
                         "metagene profile" = "metagene"),
-            selected = s$qc_plot %||% "genomic", width = "100%")))
+            selected = s$qc_plot %||% "genomic", width = "100%")),
+        trk_group("Frequency call classes", 1,
+          shiny::textInput("qc_calls_show", NULL,
+            value = s$qc_calls_show %||% "", width = "100%",
+            placeholder = "modified (default) | all | modified, canonical | ambiguous"),
+          pane_hint("Which call classes the frequency figure counts — default modified; 'all' (or several, comma-separated) splits each chromosome into side-by-side bars per class. Ambiguous appears only if the BAM was read with keep_ambiguous = TRUE.")))
     } else if (state$mode == "enrich") {
       shiny::tagList(
         trk_group("Regions", length(files_or_empty(s$enr_regions)),
@@ -1715,6 +1720,7 @@ server <- function(input, output, session) {
         qc_plot = pick("qc_plot", s$qc_plot %||% d$qc_plot),
         qc_chrom = pick("qc_chrom", s$qc_chrom %||% ""),
         qc_region = pick("qc_region", s$qc_region %||% ""),
+        qc_calls_show = pick("qc_calls_show", s$qc_calls_show %||% ""),
         bin_width = num("qc_binwidth", s$bin_width %||% d$bin_width),
         rna_mode = isTRUE(pick("qc_rna", isTRUE(s$rna_mode))),
         qc_labels = pick("qc_labels", s$qc_labels %||% ""),
@@ -2010,6 +2016,7 @@ server <- function(input, output, session) {
       shiny::updateRadioButtons(session, "qc_plot", selected = d$qc_plot)
       shiny::updateTextInput(session, "qc_chrom", value = "")
       shiny::updateTextInput(session, "qc_region", value = "")
+      shiny::updateTextInput(session, "qc_calls_show", value = "")
       shiny::updateNumericInput(session, "qc_binwidth", value = d$bin_width)
       shiny::updateCheckboxInput(session, "qc_rna", value = FALSE)
       shiny::updateTextInput(session, "qc_labels", value = "")

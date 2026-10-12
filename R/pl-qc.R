@@ -166,11 +166,64 @@ sample_scale_color <- function(sample_cols) {
   ggplot2::scale_color_manual(values = sample_cols, name = "Sample")
 }
 
+# Resolve the `calls_show` argument shared by the frequency/composition QC
+# plots: which `call` classes the figure counts. A length-2 vector selects an
+# explicit pair, c("all") keeps every class present. The ambiguous class only
+# exists when the reader kept it (keep_ambiguous = TRUE) — otherwise the
+# figure still draws modified/canonical and the warning says why it is missing.
+qc_resolve_calls <- function(calls_show, have) {
+  if (is.null(calls_show) || !length(calls_show)) calls_show <- "modified"
+  calls_show <- match.arg(calls_show,
+    c("all", "modified", "canonical", "ambiguous"),
+    several.ok = TRUE
+  )
+  # "all" means everything the data carries — no warning; an EXPLICIT class
+  # the reader dropped (ambiguous without keep_ambiguous = TRUE) warns
+  if (length(calls_show) == 1L && calls_show == "all") {
+    keep <- intersect(c("modified", "canonical", "ambiguous"), have)
+  } else {
+    missing <- setdiff(calls_show, have)
+    if (length(missing)) {
+      warning("call class(es) not in the data: ",
+              paste(missing, collapse = ", "),
+              " — read with keep_ambiguous = TRUE to retain ambiguous calls")
+    }
+    keep <- intersect(calls_show, have)
+  }
+  if (!length(keep)) {
+    stop("No calls left after filtering: the data has none of ",
+         paste(calls_show, collapse = ", "))
+  }
+  keep
+}
+
+# Fill/colour scale for the call-class dimension: one grey family (modified
+# darkest), shared by the frequency bars and the composition donut ring so
+# both figures read the same classes the same way.
+qc_call_colors <- function(calls) {
+  palette <- c(modified = "#E41A1C", canonical = "#377EB8",
+               ambiguous = "#999999")
+  palette[calls]
+}
+
 #' Plot modification frequency per chromosome
+#'
+#' By default the bars count modified calls only (the historical per-mod
+#' figure). With several call classes selected via `calls_show`, each
+#' chromosome gets one side-by-side bar per class (red = modified, blue =
+#' canonical, grey = ambiguous) and per-sample data facets one panel per
+#' sample.
 #'
 #' @param mod_data data.frame from read_mod_bam(); with several samples
 #'   (combine_mod_data()) bars are dodged per sample, or stacked per sample
 #'   when `sample_position = "fill"`-style comparison is preferred
+#' @param calls_show Which `call` classes to count: "modified" (default — the
+#'   historical per-mod figure), "all" (every class present, ambiguous
+#'   included only when the reader kept it), or an explicit subset such as
+#'   c("modified", "canonical") / "ambiguous". Requesting a class the reader
+#'   dropped warns (ambiguous needs `read_mod_bam(keep_ambiguous = TRUE)`);
+#'   selecting exactly one keeps the per-mod figure, two or more switch to
+#'   per-class dodged bars
 #' @param sample_labels Sample display names, replacing the `sample` factor
 #'   levels in the legend/strips: a named vector maps by level (partial
 #'   renames safe), an unnamed vector must cover every sample in order
@@ -185,13 +238,17 @@ sample_scale_color <- function(sample_cols) {
 #'   dark, light, void, nanopre, track, chrom
 #' @return A ggplot object
 #' @export
-plot_mod_frequency <- function(mod_data, top_n = NULL,
+plot_mod_frequency <- function(mod_data, calls_show = "modified",
+                               top_n = NULL,
                                sample = c("dodge", "stack", "facet", NULL),
                                sample_labels = NULL, sample_colors = NULL,
                                theme = "classic") {
   sample <- match.arg(sample)
   df <- as.data.frame(mod_data)
   df <- qc_apply_sample_labels(df, sample_labels)
+
+  keep <- qc_resolve_calls(calls_show, unique(as.character(df$call)))
+  df <- df[df$call %in% keep, , drop = FALSE]
 
   if (!is.null(top_n)) {
     chr_counts <- sort(table(df$chr), decreasing = TRUE)
@@ -204,13 +261,25 @@ plot_mod_frequency <- function(mod_data, top_n = NULL,
     levels = intersect(names(MOD_COLORS), unique(df$mod_name))
   )
 
+  by_call <- length(keep) > 1L
   mod_colors <- MOD_COLORS[levels(df$mod_name)]
   has_sample <- "sample" %in% names(df) && length(unique(df$sample)) > 1
   if (!has_sample) sample <- NULL
-  sample_levels <- sort(unique(as.character(df$sample)))
   sample_cols <- qc_sample_colors(df, sample_colors)
 
-  if (identical(sample, "facet")) {
+  if (by_call) {
+    # class split: one DODGED bar per call class (modified/canonical/...),
+    # the mod dimension moves to the x axis — several mods x several classes
+    # dodge side by side per chromosome, sample comparison stays in `sample`
+    df$call <- factor(as.character(df$call), levels = keep)
+    p <- ggplot(df, aes(x = chr, fill = call)) +
+      geom_bar(position = ggplot2::position_dodge2(preserve = "single"),
+               width = 0.7, color = NA)
+    # sample-aware facets only when the data carries the column — single-sample
+    # frames have no `sample` and a ~sample facet aborts in ggplot_build
+    if (!is.null(sample)) p <- p + facet_wrap(~sample)
+    p <- p + scale_fill_manual(values = qc_call_colors(keep), name = "Call")
+  } else if (identical(sample, "facet")) {
     p <- ggplot(df, aes(x = chr, fill = mod_name)) +
       geom_bar(position = "stack", width = 0.7, color = NA) +
       facet_wrap(~sample) +
@@ -335,56 +404,94 @@ plot_mod_density <- function(mod_data, separate = TRUE,
 
 #' Plot modification type composition
 #'
+#' The donut segments one ring per row of the class × type table selected by
+#' `calls_show` (default "modified": the plain per-mod donut), labelled
+#' `mod (class, %)` when several classes are selected.
+#'
 #' @param mod_data data.frame from read_mod_bam(); with several samples
 #'   (combine_mod_data() or a multi-path read) one donut per sample is faceted
+#' @param calls_show Which `call` classes to include: "modified" (default —
+#'   the historical per-mod donut), "all" (every class present, ambiguous
+#'   only when the reader kept it) or an explicit subset such as
+#'   c("modified", "canonical"). Requesting a class the reader dropped
+#'   warns (ambiguous needs `read_mod_bam(keep_ambiguous = TRUE)`)
 #' @param sample_labels Sample display names, replacing the `sample` factor
 #'   levels in the facet strips: a named vector maps by level (partial renames
 #'   safe), an unnamed vector must cover every sample in order
 #' @return A ggplot object
 #' @export
-plot_mod_composition <- function(mod_data, sample_labels = NULL) {
+plot_mod_composition <- function(mod_data, calls_show = "modified",
+                                 sample_labels = NULL) {
   df <- as.data.frame(mod_data)
   df <- qc_apply_sample_labels(df, sample_labels)
 
+  keep <- qc_resolve_calls(calls_show, unique(as.character(df$call)))
+  df <- df[df$call %in% keep, , drop = FALSE]
+
   by_sample <- "sample" %in% names(df) && length(unique(df$sample)) > 1
+  by_call <- length(keep) > 1L
   if (by_sample) {
-    # one donut per sample: fractions stay within-sample, the shared mod
-    # colour scale keeps the panels comparable
-    counts <- as.data.frame(table(df$mod_name, df$sample),
-                            responseName = "count")
-    names(counts)[1:2] <- c("mod_name", "sample")
+    # one donut per sample: fractions stay within-sample, the shared scale
+    # keeps the panels comparable. Single class -> mod colour per segment;
+    # several classes -> one segment per (mod, class) pair, shaded by class
+    # so modified vs canonical is readable at a glance
+    key <- if (by_call) interaction(df$mod_name, df$call, sep = " ") else
+      factor(as.character(df$mod_name))
+    counts <- as.data.frame(table(key, df$sample), responseName = "count")
+    names(counts)[1:2] <- c("seg_key", "sample")
     counts$count <- as.integer(counts$count)
+    counts <- counts[counts$count > 0, ]
     counts$fraction <- counts$count / ave(counts$count, counts$sample,
                                           FUN = sum)
-    counts <- counts[counts$count > 0, ]
     # mod order by overall abundance (shared across panels), sample order as
     # in the factor
     mod_order <- names(sort(table(df$mod_name), decreasing = TRUE))
+    counts$mod_name <- sub(" [a-z]+$", "", as.character(counts$seg_key))
     counts$mod_name <- factor(counts$mod_name, levels = mod_order)
     counts$sample <- factor(counts$sample, levels = levels(df$sample))
-    counts <- counts[order(counts$sample, -counts$count), ]
+    seg_order <- if (by_call) {
+      # group segments by mod, classes in the resolved keep order inside
+      seg_cols <- as.character(counts$seg_key)
+      seg_rank <- ave(seq_len(nrow(counts)), counts$mod_name,
+                      FUN = function(i) {
+        match(sub(".* ", "", seg_cols[i]), keep)
+      })
+      order(counts$sample, match(counts$mod_name, mod_order), seg_rank)
+    } else {
+      order(counts$sample, -counts$count)
+    }
+    counts <- counts[seg_order, ]
     counts$ymax <- ave(counts$fraction, counts$sample, FUN = cumsum)
     counts$ymin <- ave(counts$fraction, counts$sample,
                        FUN = function(f) c(0, head(f, -1)))
     counts$label_pos <- (counts$ymin + counts$ymax) / 2
-    mod_colors <- MOD_COLORS[as.character(counts$mod_name)]
-    mod_colors[is.na(mod_colors)] <- "#999999"
+    seg_colors <- if (by_call) {
+      cls <- sub(".* ", "", as.character(counts$seg_key))
+      qc_call_colors(cls)
+    } else {
+      mod_cols <- MOD_COLORS[as.character(counts$mod_name)]
+      mod_cols[is.na(mod_cols)] <- "#999999"
+      unname(mod_cols)
+    }
     p <- ggplot(counts, aes(
       ymin = ymin, ymax = ymax, xmin = 3, xmax = 4,
-      fill = mod_name
+      fill = seg_key
     )) +
+      scale_fill_manual(values = setNames(seg_colors,
+                                          as.character(counts$seg_key)),
+                        guide = "none") +
       geom_rect(color = "white", linewidth = 1) +
       geom_text(
         aes(
           x = 2.4, y = label_pos,
-          label = paste0(mod_name, "\n", paste0(round(fraction * 100, 1), "%"))
+          label = paste0(if (by_call) seg_key else mod_name, "\n",
+                         paste0(round(fraction * 100, 1), "%"))
         ),
         size = 3.5, color = "#374151"
       ) +
       coord_polar(theta = "y") +
       xlim(1.5, 4.8) +
       facet_wrap(~sample) +
-      scale_fill_manual(values = mod_colors, guide = "none") +
       theme_void() +
       theme(
         plot.margin = margin(10, 10, 10, 10),
@@ -407,7 +514,6 @@ plot_mod_composition <- function(mod_data, sample_labels = NULL) {
 
   mod_colors <- MOD_COLORS[as.character(comp$mod_name)]
   mod_colors[is.na(mod_colors)] <- "#999999"
-
   p <- ggplot(comp, aes(
     ymin = ymin, ymax = ymax, xmin = 3, xmax = 4,
     fill = mod_name

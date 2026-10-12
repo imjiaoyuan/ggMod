@@ -88,6 +88,55 @@ test_that("plot_mod_composition returns ggplot", {
   expect_s3_class(result, "ggplot")
 })
 
+test_that("calls_show splits frequency bars by call class", {
+  mod_data <- make_mod_data(40)
+  mod_data$call <- rep(c("modified", "canonical", "ambiguous"),
+                       length.out = 40)
+  result <- plot_mod_frequency(mod_data,
+    calls_show = c("modified", "canonical"))
+  expect_s3_class(result, "ggplot")
+  expect_equal(rlang::as_label(result$mapping$fill), "call")
+  # "all" expands to every class present -> split figure; a single class
+  # keeps the per-mod fill (the default)
+  result_all <- plot_mod_frequency(mod_data, calls_show = "all")
+  expect_equal(rlang::as_label(result_all$mapping$fill), "call")
+  result_one <- plot_mod_frequency(mod_data)
+  expect_equal(rlang::as_label(result_one$mapping$fill), "mod_name")
+})
+
+test_that("calls_show warns about classes the data lacks", {
+  mod_data <- make_mod_data(40)
+  mod_data$call <- "modified"
+  expect_warning(
+    plot_mod_frequency(mod_data,
+      calls_show = c("modified", "canonical")),
+    "keep_ambiguous"
+  )
+  expect_error(
+    plot_mod_frequency(mod_data, calls_show = "canonical"),
+    "No calls left"
+  )
+})
+
+test_that("calls_show segments the composition donut by class", {
+  mod_data <- make_mod_data(40)
+  mod_data$call <- rep(c("modified", "canonical"), length.out = 40)
+  result <- plot_mod_composition(mod_data,
+    calls_show = c("modified", "canonical"))
+  expect_s3_class(result, "ggplot")
+  expect_true(all(grepl(" ", as.character(result$data$seg_key))))
+  result_one <- plot_mod_composition(mod_data)
+  expect_s3_class(result_one, "ggplot")
+  expect_false(any(grepl(" ", as.character(result_one$data$mod_name))))
+  # ambiguous requested but absent: warning, and since nothing remains the
+  # call then errors
+  expect_error(
+    suppressWarnings(
+      plot_mod_composition(mod_data, calls_show = "ambiguous")),
+    "No calls left"
+  )
+})
+
 # ── plot_mod_landscape ──
 
 test_that("plot_mod_landscape returns ggplot", {

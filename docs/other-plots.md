@@ -126,6 +126,26 @@ qc_comp <- arrange_plots(list(p1, p2, p3, p4), ncol = 2)
 
 ![qc-panel-composition](assets/qc-panel-composition.webp)
 
+Every reader tags each call `modified`/`canonical` (`ambiguous` when read with
+`keep_ambiguous = TRUE`). `plot_mod_frequency()` and `plot_mod_composition()`
+count only `modified` calls by default (`calls_show = "modified"`); pass
+`"all"` or an explicit vector to switch or split the counted classes. A single
+class keeps the legacy figure and just changes what is counted; several
+classes split it — the frequency bars dodge side by side per class (red
+modified / blue canonical, sample comparison moves to per-sample facets), and
+the composition donut segments into class × mod arcs. Requesting a class the
+data lacks (ambiguous in a BAM read without `keep_ambiguous = TRUE`) warns and
+drops it; if nothing remains the function stops:
+
+```r
+plot_mod_frequency(md, calls_show = "all")                    # dodge modified vs canonical
+plot_mod_frequency(md, calls_show = c("modified", "canonical"))
+plot_mod_composition(md, calls_show = "all")                  # donut segmented by class
+
+bam_amb <- read_mod_bam(bam, keep_ambiguous = TRUE)
+plot_mod_frequency(bam_amb, calls_show = "ambiguous")          # needs keep_ambiguous
+```
+
 The genomic-side checks, genome-wide fraction landscape (`plot_mod_landscape`, `bin_width` bins), fraction along a region with a loess trend (`plot_genome_track`), and calls along a normalized read axis (`plot_metagene`):
 
 ```r

@@ -1649,7 +1649,8 @@ run_qc <- function(s) {
       "genomic"     = ggMod::plot_summary_composite(md, type = "genomic",
                        chrom = if (nzchar(s$qc_chrom %||% "")) s$qc_chrom else NULL,
                        bin_width = s$bin_width, sample_colors = qc_sc),
-      "frequency"   = ggMod::plot_mod_frequency(md),
+      "frequency"   = ggMod::plot_mod_frequency(md,
+                       calls_show = .qc_calls_tokens(s$qc_calls_show)),
       "density"     = ggMod::plot_mod_density(md, sample_colors = qc_sc),
       "landscape"   = ggMod::plot_mod_landscape(md, bin_width = s$bin_width,
                        sample_colors = qc_sc),
@@ -1678,6 +1679,31 @@ run_qc <- function(s) {
 # ---------------------------------------------------------------------------
 # 5. Sample colors / small resolvers
 # ---------------------------------------------------------------------------
+
+# Parse the qc_calls_show text field into a valid calls_show vector: comma
+# or space separated, "all" allowed; empty -> NULL (the function default).
+# Unknown tokens are dropped with a warning instead of erroring the run.
+.qc_calls_tokens <- function(x) {
+  tok <- trimws(strsplit(x %||% "", ",\\s*|\\s+")[[1]])
+  tok <- tolower(tok[nzchar(tok)])
+  if (!length(tok)) return(NULL)
+  bad <- setdiff(tok, c("all", "modified", "canonical", "ambiguous"))
+  if (length(bad)) {
+    warning("ignoring unknown call class(es): ", paste(bad, collapse = ", "),
+            " — valid: all, modified, canonical, ambiguous")
+    tok <- setdiff(tok, bad)
+  }
+  if (!length(tok)) return(NULL)
+  if (length(tok) > 1L) tok <- tok[tok != "all"]
+  unique(tok)
+}
+
+# Render calls_show as R source (quoted tokens)
+.qc_calls_r <- function(x) {
+  tok <- .qc_calls_tokens(x)
+  if (length(tok) == 1L) paste0("\"", tok, "\"") else
+    paste0("c(", paste0("\"", tok, "\"", collapse = ", "), ")")
+}
 
 resolve_sample_colors <- function(s) {
   if (identical(s$color_preset, "default") || is.null(s$color_preset)) return(NULL)
@@ -2009,7 +2035,12 @@ build_qc_code <- function(s) {
                            ", bin_width = ", s$bin_width,
                            if (nzchar(sc_expr)) paste0(", ", sc_expr) else "",
                            ")"),
-    "frequency"   = paste0("ggMod::plot_mod_frequency(md, sample = \"facet\")"),
+    "frequency"   = paste0("ggMod::plot_mod_frequency(md, sample = \"facet\"",
+                           if (nzchar(s$qc_calls_show %||% "") &&
+                             !identical(.qc_calls_tokens(s$qc_calls_show), "modified"))
+                             paste0(", calls_show = ",
+                                    .qc_calls_r(s$qc_calls_show)) else "",
+                           ")"),
     "density"     = paste0("ggMod::plot_mod_density(md",
                            if (nzchar(sc_expr)) paste0(", ", sc_expr) else "", ")"),
     "landscape"   = paste0("ggMod::plot_mod_landscape(md, bin_width = ",
@@ -2227,7 +2258,10 @@ default_state <- function() {
       qc_labels = "", qc_colors = "",
       # indexed region restriction for the BAM scan: empty = whole chromosome
       # (the old genome-wide behaviour), otherwise one or more chr:start-end
-      qc_region = ""
+      qc_region = "",
+      # which call classes the frequency figure counts: empty = modified (the
+      # function default); all / modified / canonical / ambiguous
+      qc_calls_show = ""
     ),
     circos = list(
       cir_bw_files = "", cir_labels = "", cir_colors = "",
