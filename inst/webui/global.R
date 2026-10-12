@@ -661,9 +661,18 @@ parse_region <- function(s) {
 #' status is one of: OK / FILE_NOT_FOUND / MISSING_BAI / MISSING_TBI /
 #' INVALID_REGION / NO_INPUT / CONFLICT
 validate_mode_inputs <- function(mode, s) {
-  # QC is genome-wide and enrich takes files, not a region;
-  # region is only required for the genomic-window modes
-  if (identical(mode, "qc") || identical(mode, "enrich")) {
+  # enrich takes files, not a region; region is only required for the
+  # genomic-window modes. QC's optional qc_region is checked here when set so
+  # a malformed window fails fast instead of surfacing as an Rsamtools error.
+  if (identical(mode, "qc")) {
+    parsed <- list(ok = TRUE, chrom = NA_character_, start = NA_integer_, end = NA_integer_)
+    for (tk in .qc_region_tokens(s$qc_region %||% "")) {
+      chk <- parse_region(tk)
+      if (!chk$ok) {
+        return(list(status = "INVALID_REGION", msg = chk$reason, parsed = NULL))
+      }
+    }
+  } else if (identical(mode, "enrich")) {
     parsed <- list(ok = TRUE, chrom = NA_character_, start = NA_integer_, end = NA_integer_)
   } else {
     parsed <- parse_region(s$region)
@@ -1587,6 +1596,7 @@ run_qc <- function(s) {
                              "or named 'sample = colour' pairs"),
                 result = NULL, elapsed_ms = now_ms() - t0))
   }
+  qc_region <- .qc_region_tokens(s$qc_region %||% "")
   qc_sc <- NULL
   if (length(qc_colors)) {
     qc_sc <- qc_sample_palette(qc_labels)
@@ -1612,20 +1622,22 @@ run_qc <- function(s) {
     if (length(qc_bams) > 1L) {
       mods <- lapply(qc_bams, function(b) {
         if (isTRUE(s$rna_mode)) {
-          ggMod::read_rna_bam(b, max_reads = s$max_reads, verbose = FALSE)
+          ggMod::read_rna_bam(b, region = qc_region,
+            max_reads = s$max_reads, verbose = FALSE)
         } else {
-          ggMod::read_mod_bam(b, max_reads = s$max_reads, verbose = FALSE)
+          ggMod::read_mod_bam(b, region = qc_region,
+            max_reads = s$max_reads, verbose = FALSE)
         }
       })
       names(mods) <- qc_labels
       md <- ggMod::combine_mod_data(mods)
     } else {
       md <- if (isTRUE(s$rna_mode)) {
-        ggMod::read_rna_bam(qc_bams[1], max_reads = s$max_reads,
-                            verbose = FALSE)
+        ggMod::read_rna_bam(qc_bams[1], region = qc_region,
+                            max_reads = s$max_reads, verbose = FALSE)
       } else {
-        ggMod::read_mod_bam(qc_bams[1], max_reads = s$max_reads,
-                            verbose = FALSE)
+        ggMod::read_mod_bam(qc_bams[1], region = qc_region,
+                            max_reads = s$max_reads, verbose = FALSE)
       }
     }
     if (is.null(md) || nrow(md) == 0) {
@@ -1657,8 +1669,9 @@ run_qc <- function(s) {
   return(list(status = "OK",
     result = list(kind = kind, object = p, attrs = attrs),
     msgs = chunk$msgs, warns = chunk$warns,
-    msg = sprintf("[OK] QC '%s' - %d sample(s), max_reads=%d", s$qc_plot,
-                  length(qc_bams), s$max_reads),
+    msg = sprintf("[OK] QC '%s' - %d sample(s), max_reads=%d%s", s$qc_plot,
+                  length(qc_bams), s$max_reads,
+                  if (length(qc_region)) paste0(", region=", paste(qc_region, collapse = ", ")) else ""),
     elapsed_ms = now_ms() - t0))
 }
 
@@ -1918,6 +1931,13 @@ qc_sample_palette <- function(labels) {
   cols
 }
 
+# Split the QC region field into trimmed, non-empty tokens (the reader's
+# parse_region_bounds() accepts comma-separated chr:start-end strings).
+.qc_region_tokens <- function(x) {
+  toks <- if (nzchar(x %||% "")) trimws(strsplit(x, ",")[[1]]) else character(0)
+  toks[nzchar(toks)]
+}
+
 # Compact sample names from QC BAM paths (mirrors ggMod:::.compact_sample_labels:
 # Mouse_NC_dorado_..._sort.bam -> Mouse_NC). Falls back to the full basenames
 # when the trim would merge distinct samples. A user-supplied comma-separated
@@ -1951,6 +1971,9 @@ build_qc_code <- function(s) {
   colors <- split_csv(s$qc_colors %||% "")
   rna <- isTRUE(s$rna_mode)
   reader <- if (rna) "read_rna_bam" else "read_mod_bam"
+  region <- .qc_region_tokens(s$qc_region %||% "")
+  region_arg <- if (length(region))
+    paste0("region = ", qq(paste0(gsub(" ", "", region), collapse = ","))) else ""
   head <- c(
     paste0("bams <- c(",
            paste(paste0(qq(bams)), collapse = ", "), ")"),
@@ -1959,7 +1982,8 @@ build_qc_code <- function(s) {
              paste(paste0("\"", labels, "\""), collapse = ", "), ")")
     else character(0),
     paste0("mods <- lapply(bams, function(b) ggMod::", reader,
-           "(b, max_reads = ", s$max_reads, "))")
+           "(b, ", region_arg,
+           if (nzchar(region_arg)) ", ", "max_reads = ", s$max_reads, "))")
   )
   multi <- length(bams) > 1L
   # named colours only: an unnamed palette would match positionally and
@@ -2200,7 +2224,10 @@ default_state <- function() {
     qc = list(
       qc_bam = "", max_reads = 20000L, qc_plot = "genomic",
       qc_chrom = "", bin_width = 1e5, rna_mode = FALSE,
-      qc_labels = "", qc_colors = ""
+      qc_labels = "", qc_colors = "",
+      # indexed region restriction for the BAM scan: empty = whole chromosome
+      # (the old genome-wide behaviour), otherwise one or more chr:start-end
+      qc_region = ""
     ),
     circos = list(
       cir_bw_files = "", cir_labels = "", cir_colors = "",

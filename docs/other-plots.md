@@ -148,6 +148,20 @@ plot_summary_composite(md, type = "genomic",    output_dir = "qc")
 
 ![qc-summary-genomic](assets/qc-summary-genomic.webp)
 
+### Restrict QC to gene regions
+
+QC statistics over whole-chromosome scans can be heavy on large BAMs; the readers
+restrict the indexed scan to one or more gene-sized windows via `region`
+(thousands separators tolerated), which caps memory where the QC figures draw
+from. Empty `region` keeps the genome-wide behaviour:
+
+```r
+md <- read_mod_bam(c(NC = bam_nc, Treat1 = bam_t1, Treat2 = bam_t2),
+                   region = "chr17:43,042,295-43,127,364",  # BRCA1
+                   max_reads = 20000, verbose = FALSE)
+plot_summary_composite(md, type = "genomic", bin_width = 1e3)
+```
+
 ### Multi-sample QC and themes
 
 `combine_mod_data()` stacks several per-call data.frames into one with a `sample` factor column (named arguments name the samples; positional frames become Sample1..SampleN). The BAM readers accept the vector directly too: `read_mod_bam(c(NC = "nc.bam", Treat1 = "t1.bam", Treat2 = "t2.bam"))` returns the same stacked frame (named paths name the samples; bare paths use the file basename), so `combine_mod_data()` is only needed to merge frames from different readers. Every QC plot function switches to per-sample comparison when that column carries more than one level: frequency bars dodge/stack/facet per sample, density overlays one density per sample, landscape/genome-track/metagene draw one coloured line per sample, and co-occurrence bars sit side by side with per-sample fractions. Sample colours map BY NAME via `sample_colors` (default `palette_colors("Set1", n)`), and every QC function takes `theme = "classic"` (framed panels) with `bw`, `minimal`, `dark`, `void`, … accepted as well:

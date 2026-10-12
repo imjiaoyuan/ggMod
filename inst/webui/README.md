@@ -55,7 +55,9 @@ Requirements: `shiny`, `DT` (both already installed alongside the package).
 - **Track Inspector**: all per-mode settings in tabs (Data / Layout / Reads
   block / …). Uploads live in the LEFT panel only — every data group carries its
   own file picker, so a file is added where its track appears and the inspector
-  stays a settings surface.
+  stays a settings surface. The QC mode's Scale tab carries a Scan Region field
+  (comma-separated `chr:start-end` windows bounding the BAM scan; empty = whole
+  file) for gene-sized QC on large BAMs.
 - **Figure Settings** apply to the exported file (width/height/DPI/background);
   format sits next to the Export button (png/pdf/svg).
 - **Console**: lives inside the center column, under the canvas (canvas

@@ -712,6 +712,13 @@ build_inspector <- function(mode, s) {
         pane_hint("Pick the QC figure from the left panel.")
       ),
       ipane("scale",
+        fieldset("SCAN REGION",
+          inp_label("Regions to parse (chr:start-end, comma-separated; empty = whole BAM)"),
+          shiny::textInput("qc_region", NULL,
+            value = s$qc_region %||% "", width = "100%",
+            placeholder = "chr17:43042295-43127364, chr2:..."),
+          pane_hint("Indexed BAM scan — restricts parsing to gene-sized windows so large BAMs stay light on memory; empty scans the whole file.")
+        ),
         fieldset("BINNING",
           inp_label("Bin width (bp, landscape/genomic)"),
           shiny::numericInput("qc_binwidth", NULL, value = s$bin_width %||% 1e5,
@@ -1707,6 +1714,7 @@ server <- function(input, output, session) {
         max_reads = num("qc_maxreads", s$max_reads %||% d$max_reads),
         qc_plot = pick("qc_plot", s$qc_plot %||% d$qc_plot),
         qc_chrom = pick("qc_chrom", s$qc_chrom %||% ""),
+        qc_region = pick("qc_region", s$qc_region %||% ""),
         bin_width = num("qc_binwidth", s$bin_width %||% d$bin_width),
         rna_mode = isTRUE(pick("qc_rna", isTRUE(s$rna_mode))),
         qc_labels = pick("qc_labels", s$qc_labels %||% ""),
@@ -2001,6 +2009,7 @@ server <- function(input, output, session) {
       shiny::updateNumericInput(session, "qc_maxreads", value = d$max_reads)
       shiny::updateRadioButtons(session, "qc_plot", selected = d$qc_plot)
       shiny::updateTextInput(session, "qc_chrom", value = "")
+      shiny::updateTextInput(session, "qc_region", value = "")
       shiny::updateNumericInput(session, "qc_binwidth", value = d$bin_width)
       shiny::updateCheckboxInput(session, "qc_rna", value = FALSE)
       shiny::updateTextInput(session, "qc_labels", value = "")
