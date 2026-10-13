@@ -1466,12 +1466,6 @@ plot_locus <- function(
             if (!is.null(phase_colors) && length(phase_colors) >= 2L)
               unname(as.character(phase_colors)[2]) else "#E41A1C"
         variants$fill <- ifelse(hp_row == 2L, hp2_col, hp1_col)
-        # Hollow pch (0-14; 1 = circle) ignore `fill` - the phase colour
-        # would vanish on every such marker (all pch-1 INDELs rendered
-        # grey). Carry it on `col`; panel_variants maps that column onto
-        # the colour aesthetic so hollow glyphs draw the phase colour as
-        # their border.
-        variants$col <- variants$fill
       }
     }
   }
@@ -3868,13 +3862,12 @@ plot_locus <- function(
         # circle: a hardcoded shape = 21 drew a round key against the strip's
         # inverted triangle (reviewer: "the strip shows an inverted triangle,
         # why is the legend a circle" - only wrong without show_phased, where
-        # the phased branch already maps vl_shp). The fill aesthetic needs a
-        # fillable base glyph (19 ignores fill), so the override carries the
-        # real per-type shape and, for hollow pch (0-14, which ignore fill),
-        # the type colour as border - the same fill/border split
-        # panel_variants() draws.
-        vl_hollow <- !is.na(vl_shp) & vl_shp >= 0 & vl_shp <= 14
-        vl_border <- ifelse(vl_hollow, vl_cols, "#333333")
+        # the phased branch already maps vl_shp). Shapes 0-20 ignore `fill`
+        # and are drawn by `colour`, so they take the type colour; the
+        # fillable 21-25 split fill (scale) from a neutral stroke - the same
+        # split panel_variants() draws.
+        vl_fillable <- !is.na(vl_shp) & vl_shp >= 21 & vl_shp <= 25
+        vl_border <- ifelse(vl_fillable, "#333333", vl_cols)
         p <- p + ggplot2::geom_point(
           data = var_key,
           ggplot2::aes(x = x, y = y, fill = vtype),
@@ -4909,13 +4902,12 @@ panel_variants <- function(variants, r_start, r_end, yb, yt, variants_h,
   fl <- if (!is.null(variants$fill)) variants$fill else
     (if (!is.null(variants$color)) variants$color else "#E41A1C")
   sh <- if (!is.null(variants$shape)) variants$shape else 25L
-  # Hollow pch (0-14) ignore `fill`; when the style table carries a `col`
-  # (the phased strip's phase colour) use it as the border colour so hollow
-  # glyphs still show the haplotype colour. Filled pch (15-25 minus 21-25's
-  # stroke) keep the neutral #333 border/stroke so filled markers stay crisp.
-  hollow <- !is.na(sh) & sh >= 0 & sh <= 14
-  mk_col <- if (!is.null(variants$col)) as.character(variants$col) else "#333333"
-  border_col <- ifelse(hollow, mk_col, "#333333")
+  # Only the fillable pch (21-25) split fill (type/phase colour) from stroke;
+  # pch 0-20 ignore `fill` and are drawn entirely by `colour`, so they take
+  # the type colour directly - a solid `triangle` (17) used to come out black
+  # against its own palette entry. Neutral stroke on 21-25 keeps filled keys
+  # crisp against the band.
+  border_col <- ifelse(!is.na(sh) & sh >= 21 & sh <= 25, "#333333", fl)
   L[[length(L) + 1]] <- ggplot2::geom_point(
     data = variants,
     ggplot2::aes(x = .data$pos, y = .data$marker_y),
@@ -6595,11 +6587,10 @@ panel_reads <- function(all_data, sample_order, labels, colors,
     sh <- if (!is.null(vr$shape)) vr$shape else 25L
     fl <- if (!is.null(vr$fill)) vr$fill else
       (if (!is.null(vr$color)) vr$color else "#E41A1C")
-    # Same hollow-pch rule as panel_variants: a phase colour riding on `col`
-    # must reach the border colour or hollow glyphs lose it entirely.
-    hollow <- !is.na(sh) & sh >= 0 & sh <= 14
-    border_col <- ifelse(hollow,
-      if (!is.null(vr$col)) as.character(vr$col) else "#333333", "#333333")
+    # Same fill/colour split as panel_variants: pch 0-20 ignore `fill` and
+    # are drawn by `colour`, so they take the type/phase colour; only the
+    # fillable 21-25 keep a neutral stroke.
+    border_col <- ifelse(!is.na(sh) & sh >= 21 & sh <= 25, "#333333", fl)
     L[[length(L) + 1]] <- ggplot2::geom_point(
       data = vr,
       ggplot2::aes(x = .data$pos, y = .data$marker_y),
