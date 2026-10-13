@@ -3864,6 +3864,17 @@ plot_locus <- function(
       # mods in multi-mod, and losing it is what greyed the smooth lines).
       use_fill <- !show_meth_heatmap && !identical(freq_style, "heatmap")
       if (use_fill) {
+        # The key glyph must be the type's ACTUAL pch, not a generic
+        # circle: a hardcoded shape = 21 drew a round key against the strip's
+        # inverted triangle (reviewer: "the strip shows an inverted triangle,
+        # why is the legend a circle" - only wrong without show_phased, where
+        # the phased branch already maps vl_shp). The fill aesthetic needs a
+        # fillable base glyph (19 ignores fill), so the override carries the
+        # real per-type shape and, for hollow pch (0-14, which ignore fill),
+        # the type colour as border - the same fill/border split
+        # panel_variants() draws.
+        vl_hollow <- !is.na(vl_shp) & vl_shp >= 0 & vl_shp <= 14
+        vl_border <- ifelse(vl_hollow, vl_cols, "#333333")
         p <- p + ggplot2::geom_point(
           data = var_key,
           ggplot2::aes(x = x, y = y, fill = vtype),
@@ -3873,8 +3884,8 @@ plot_locus <- function(
             name = "Variant type",
             guide = ggplot2::guide_legend(
               direction = "horizontal", title.position = "top",
-              override.aes = list(alpha = 1, size = 3, shape = 21,
-                                  colour = NA)))
+              override.aes = list(alpha = 1, size = 3, shape = vl_shp,
+                                  colour = vl_border, stroke = 0.3)))
       } else if (!multi_mod) {
         p <- p + ggplot2::geom_point(
           data = var_key,
