@@ -15,7 +15,7 @@ Rscript ggMod.R sample.bam chr8:105535000-105650000
 | ○ | AG BAM | `.bam` + `.bai` | Short-read A/G conversion (6mA), `--agbams` |
 | ○ | GTF | `.gtf` / `.gtf.gz` | Gene structure (`--gtf`; auto-detected in cwd) |
 | ○ | Reference FASTA | `.fa` + `.fai` | Motif filtering (`--ref --motif CG`) |
-| ○ | VCF | `.vcf.gz` + `.tbi` | Variant markers / allele split (`--variants`, `--splitvar`) |
+| ○ | VCF | `.vcf.gz` + `.tbi` | Variant markers / allele split (`--variants`, `--variant-split`) |
 | ○ | BED | BED3+ | Annotation track (`--bed`) or highlight regions (`--highlight-region`, a `chr:start-end` list or a BED path) |
 
 ## Segmeth
