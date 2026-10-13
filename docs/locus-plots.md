@@ -280,7 +280,7 @@ Sample labels are not drawn: the `sample_box`/`sample_label_*` arguments are gon
 | Argument | Default | Meaning / implementation |
 |---|---|---|
 | `vcf_file` | `NULL` | VCF(s): one per sample or a single shared file (recycled); SNVs render as coloured triangles (`check_variant` on read sequence) |
-| `variant_split` | `NULL` | Variant ID splitting reads into ref/alt virtual samples (the old `splitvar` spelling was removed) |
+| `variant_split` | `NULL` | Variant ID splitting reads into ref/alt virtual samples |
 | `variant_palette`, `variant_size` | `"Set1"`, `4` | Variant marker style |
 | `show_phased` | `FALSE` | Split reads by `HP` tag. Renamed from `phased`; the old spelling cannot resolve (R partial-matching: it prefixes `phased_linewidth`/`phasediff_ylim`) and errors before the deprecation handler |
 | `phase_labels` | `NULL` | `"HP1=Name1,HP2=Name2"` mapping |

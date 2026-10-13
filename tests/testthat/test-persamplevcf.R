@@ -57,15 +57,3 @@ test_that("plot_locus single VCF still applies to all samples", {
   expect_s3_class(p, "ggplot")
   unlink(v1)
 })
-
-test_that("splitvar spelling was removed outright", {
-  skip_if_not(has_test_data, "Test BAM files not available")
-  v1 <- .mk_vcf(c(105540000L))
-  expect_warning(
-    p <- plot_locus(NC_BAM, region = "chr8:105535000-105650000",
-      mods = "5mC", show_gene_panel = FALSE, vcf_file = v1,
-      splitvar = "v1"),
-    "splitvar")
-  expect_s3_class(p, "ggplot")
-  unlink(v1)
-})

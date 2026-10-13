@@ -445,8 +445,7 @@
 #'   VCF per sample). SNVs/indels and structural variants (BND/DEL/DUP/INS/INV,
 #'   sawfish/sniffles VCFs) are both read; SVs overlap the window by their
 #'   POS..END span.
-#' @param variant_split Variant ID to split reads into ref/alt virtual samples
-#'   (the old `splitvar` spelling was removed).
+#' @param variant_split Variant ID to split reads into ref/alt virtual samples.
 #' @param variant_type Keep only these variant types (case-insensitive):
 #'   `"SNV"`, `"INDEL"`, or SVTYPE values such as `"DEL"`, `"DUP"`, `"INS"`,
 #'   `"INV"`, `"BND"`. `NULL` (default) keeps everything.
@@ -797,10 +796,6 @@ plot_locus <- function(
     show_mod_align <- !isTRUE(dots_locus$skip_align_plot)
     dots_locus$skip_align_plot <- NULL
   }
-  # `splitvar` was removed with the variant-family rename (no alias, no
-  # redirect): an old call falls through to the unknown-argument warning
-  # below, matching `highlight` and the removed_locus list.
-
   # 26-9-10 revision: renamed arguments still resolve through `...` with a
   # warning, so existing scripts keep plotting, but the signature and the docs
   # carry only the new names.
@@ -873,19 +868,6 @@ plot_locus <- function(
     color_by_hp    = "phase_colors",
     color_by_phase = "phase_colors"
   )
-  # Variant-family naming pass (27-11 PDF): `splitvar` reads better as
-  # `variant_split`; the old spelling was removed outright (no alias),
-  # so old calls land in the unknown-argument warning.
-  renamed_variant <- c(
-  )
-  for (old_name in intersect(names(dots_locus), names(renamed_variant))) {
-    new_name <- renamed_variant[[old_name]]
-    warning("`", old_name, "` is deprecated; use `", new_name, "`.",
-            call. = FALSE)
-    if (alias_wins(new_name))
-      assign(new_name, dots_locus[[old_name]])
-    dots_locus[[old_name]] <- NULL
-  }
   for (old_name in intersect(names(dots_locus), names(renamed_phase))) {
     new_name <- renamed_phase[[old_name]]
     warning("`", old_name, "` is deprecated; use `", new_name, "`.",
@@ -1309,12 +1291,12 @@ plot_locus <- function(
 
   variants <- NULL
   allele_groups <- list()
-  use_splitvar <- !is.null(vcf_file) && !is.null(variant_split)
+  use_variant_split <- !is.null(vcf_file) && !is.null(variant_split)
   if (!is.null(vcf_file)) {
     vcf_paths <- recycle_vcf_paths(vcf_file, n_samples)
     # Every user-supplied VCF path must exist: whole-file absence (or one bad
     # path in a per-sample vector) would otherwise silently drop the variant
-    # annotations and the splitvar grouping while the plot still renders.
+    # annotations and the allele grouping while the plot still renders.
     missing_vcf <- vcf_paths[!file.exists(unique(vcf_paths))]
     if (length(missing_vcf) > 0)
       stop("VCF file not found: ", paste(unique(missing_vcf), collapse = ", "))
@@ -1327,7 +1309,7 @@ plot_locus <- function(
       }
     } else {
       # One VCF per sample: read each into a per-sample list
-      if (use_splitvar)
+      if (use_variant_split)
         stop("variant_split requires a single VCF, got ", length(unique(vcf_paths)))
       variants <- lapply(seq_along(vcf_paths), function(s) {
         v <- read_vcf_region(vcf_paths[s], chrom, r_start, r_end,
@@ -1339,12 +1321,12 @@ plot_locus <- function(
         v
       })
     }
-    # If splitvar: find and use variant for sample splitting
-    if (use_splitvar && !is.null(variants)) {
+    # If variant_split: find and use variant for sample splitting
+    if (use_variant_split && !is.null(variants)) {
       split_idx <- which(variants$vid == variant_split)
       if (length(split_idx) == 0) {
         warning("variant_split ID not found in VCF: ", variant_split)
-        use_splitvar <- FALSE
+        use_variant_split <- FALSE
       } else {
         message(sprintf(
           "  variant_split: %s (pos=%d, ref=%s/%s)",
@@ -1571,7 +1553,7 @@ plot_locus <- function(
   }
 
   # Strand split: expand every sample into +/- virtual samples (same shape as
-  # the splitvar/haplotype expansions above); the read filter runs per chunk.
+  # the allele-split/haplotype expansions above); the read filter runs per chunk.
   # `strand_show` narrows the expansion to a single strand track.
   strand_of_sample <- NULL
   if (split_strand) {
@@ -1840,7 +1822,7 @@ plot_locus <- function(
       keep_reads <- rep(TRUE, N)
     }
 
-    if (use_splitvar && !is.null(allele_groups[[bam]])) {
+    if (use_variant_split && !is.null(allele_groups[[bam]])) {
       split_allele <- strsplit(labels[s], "_")[[1]]
       split_allele <- split_allele[length(split_allele)]
       ag <- allele_groups[[bam]]

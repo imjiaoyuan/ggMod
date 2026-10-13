@@ -786,8 +786,7 @@ POS..END span.}
 circle/triangle/square/diamond/inverted-triangle. Phased figures key
 colour on the haplotype, so shape is how types stay distinguishable.}
 
-\item{variant_split}{Variant ID to split reads into ref/alt virtual samples
-(the old `splitvar` spelling was removed).}
+\item{variant_split}{Variant ID to split reads into ref/alt virtual samples.}
 
 \item{variant_palette}{Variant marker colours, by type: a palette name
 (`"Set1"` default), a named vector `c(DEL = "red", DUP = "blue")`, or a
