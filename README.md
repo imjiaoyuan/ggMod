@@ -8,6 +8,7 @@ ggMod renders **base-modification landscapes from nanopore long-read data**: per
 read_mod_bam()         <- MM/ML BAM         dorado/guppy DNA mod calls
 read_rna_bam()         <- RNA BAM           m6A / m5C / pseU ...
 read_ct_bam()          <- WGBS/EM-seq BAM   C/T substitution calls
+read_ag_bam()          <- A/G conv. BAM    6mA substitution calls
 read_bedmethyl()       <- modkit pileup     per-position aggregates
 read_modkit_extract()  <- modkit extract    per-read text calls
         |

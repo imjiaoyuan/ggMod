@@ -1,5 +1,15 @@
 #include "utils.h"
 
+// Bisulfite-style substitution parsing for two conversion chemistries:
+//   CT - C-to-T conversion (WGBS/EM-seq): 5mC read at reference CpG cytosines
+//   AG - A-to-G conversion (6mA):         6mA read at reference A/T adenines
+//
+// Both are the same problem: a conversion reaction rewrites one base on the
+// read, so the molecule carries either the unconverted (modified) base or the
+// converted (canonical) one, and the state is read straight off the query base
+// at a reference position. The CIGAR + MD pair is what locates the reference
+// base, since the conversion itself shows up as an MD mismatch.
+
 // Reference base for one read position, advancing the MD cursor. MD is
 // `<n>matches [refbase] ...` with runs of matching bases as counts, each
 // mismatch as the reference base itself, and deletions as "^" + their bases.
@@ -36,12 +46,13 @@ static char md_ref_base(const char* md, int* md_i, long* matches_left,
 
 // Inline CIGAR (+MD) to reference mapping for a single read: for every read
 // position, its reference position and the reference base sitting there (upper
-// case). Positions not aligned to the
-// reference (insertions, clips) get NA_INTEGER / 0.
+// case). Positions not aligned to the reference (insertions, clips) get
+// NA_INTEGER / 0.
 //
-// Bisulfite conversion appears as an MD mismatch (the read carries T where the
-// reference has C), which is exactly the signal being read, so mismatched
-// positions must take their base from MD rather than from the query.
+// The conversion appears as an MD mismatch (the read carries the converted
+// base where the reference has the original one), which is exactly the signal
+// being read, so mismatched positions must take their base from MD rather than
+// from the query.
 static void cigar_md_to_ref(const char* cigar, const char* md, const char* seq,
                             int seq_len, int ref_start,
                             int* ref_pos, char* ref_base) {
@@ -112,15 +123,28 @@ static void cigar_md_to_ref(const char* cigar, const char* md, const char* seq,
 }
 
 
-SEXP C_parse_ct_read_chunk(
-    SEXP qnames_, SEXP seqs_, SEXP quals_, SEXP cigars_,
-    SEXP ref_starts_, SEXP flags_, SEXP mds_,
-    SEXP meth_thresh_, SEXP can_thresh_, SEXP min_qual_
-) {
+// Shared engine behind C_parse_ct_read_chunk and C_parse_ag_read_chunk.
+//
+// A substitution library is not strand-specific, so the BAM flag says nothing
+// about which molecule class a read came from. Each class is read differently:
+//   CT top-strand  molecule: its own cytosine sits at the reference C of the
+//                  CpG  -> 'C' modified, 'T' converted
+//   CT bottom-strand        at the complementary G -> 'G' modified, 'A' converted
+//   AG forward     molecule: its own adenine sits at the reference A
+//                           -> 'A' modified, 'G' converted
+//   AG reverse              at the reference T -> 'T' modified, 'C' converted
+// The class is decided once per read from the direction its conversions run
+// (top signal vs bottom signal); a read with no conversion at all stays in the
+// default (top/forward) class, which only affects its coordinates' state when
+// it actually covers a call site.
+static SEXP parse_subst_read_chunk(const SEXP qnames_, const SEXP seqs_,
+    const SEXP quals_, const SEXP cigars_, const SEXP ref_starts_,
+    const SEXP flags_, const SEXP mds_, const SEXP meth_thresh_,
+    const SEXP can_thresh_, const SEXP min_qual_, int ag_mode) {
   int N = LENGTH(seqs_);
   (void)flags_;  // strand comes from the read's own conversions, not the flag
   int has_mds = (mds_ != R_NilValue);
-  // The reference side is required: every call must sit on a reference CpG
+  // The reference side is required: every call must sit on a callable site
   if (TYPEOF(mds_) != STRSXP) has_mds = 0;
   double meth_thresh = REAL(meth_thresh_)[0];
   double can_thresh = REAL(can_thresh_)[0];
@@ -131,7 +155,7 @@ SEXP C_parse_ct_read_chunk(
   string_vec out_id, out_call, out_strand;
   int_vec    out_pos, out_read_pos;
   double_vec out_prob;
-  str_intern intern;  // read_id/call/strand repeat per CpG: strdup them once
+  str_intern intern;  // read_id/call/strand repeat per site: strdup them once
 
   sv_init(&out_id, 1024);
   iv_init(&out_pos, 1024);
@@ -161,70 +185,75 @@ SEXP C_parse_ct_read_chunk(
       if (md_el != NA_STRING) md_str = CHAR(md_el);
     }
 
-    // Build CIGAR + MD → reference position/base arrays
+    // Build CIGAR + MD -> reference position/base arrays
     int* ref_map = (int*)malloc((size_t)seq_len * sizeof(int));
     char* ref_base = (char*)malloc((size_t)seq_len * sizeof(char));
     if (!ref_map || !ref_base) { free(ref_map); free(ref_base); continue; }
     cigar_md_to_ref(cigar_str, md_str, read_seq, seq_len, ref_start,
                     ref_map, ref_base);
 
-    // Bisulfite/EM-seq conversion hits the cytosines on the read's OWN strand,
-    // so the conversions a read carries say which base of a reference CpG its
-    // own cytosine is. SEQ is stored in the reference orientation, so a
-    // top-strand molecule shows reference C -> query T while a bottom-strand
-    // molecule shows reference G -> query A (its own C is the one paired with
-    // the reference G of the CpG). Counting both directions over the whole
-    // read and taking the majority tells the two molecule classes apart even
-    // though the BAM flag says nothing about them in a non-directional
-    // library. Reads carrying no converted cytosine at all are read as
-    // top-strand: every CpG they cover is unconverted on both strands, so only
-    // the coordinate — never the state — is affected.
-    int n_ct = 0, n_ga = 0;
+    // Count the two directions over the whole read; the majority class names
+    // the molecule.
+    int n_top = 0, n_bot = 0;
+    char top_ref = ag_mode ? 'A' : 'C';
+    char bot_ref = ag_mode ? 'T' : 'G';
+    char top_conv = ag_mode ? 'G' : 'T';
+    char bot_conv = ag_mode ? 'C' : 'A';
     for (int qp = 0; qp < seq_len; qp++) {
       if (ref_map[qp] == NA_INTEGER || ref_base[qp] == 0) continue;
       char qb = (char)toupper((unsigned char)read_seq[qp]);
-      if (ref_base[qp] == 'C') {
-        if (qb == 'T') n_ct++;
-      } else if (ref_base[qp] == 'G') {
-        if (qb == 'A') n_ga++;
+      if (ref_base[qp] == top_ref) {
+        if (qb == top_conv) n_top++;
+      } else if (ref_base[qp] == bot_ref) {
+        if (qb == bot_conv) n_bot++;
       }
     }
-    int bottom = (n_ga > n_ct);
+    int bottom = (n_bot > n_top);
     const char* strand = bottom ? "-" : "+";
 
-    // Scan for reference CpG dinucleotides (reference 'C' with an adjacent
-    // reference 'G', both aligned — an MD tag is required to know the
-    // reference side). The state is read off the query base of the cytosine
-    // this molecule actually carries: reference C position for a top-strand
-    // molecule ('C' = methylated, 'T' = converted), reference G position for a
-    // bottom-strand one ('G' = methylated, 'A' = converted); anything else
-    // (SNP/error) is skipped. Each call therefore lands on the cytosine it
-    // describes — the CpG's two cytosines are adjacent reference positions —
-    // so both strands contribute calls instead of one strand's being read as
-    // permanently methylated.
-    for (int qp = 0; qp < seq_len - 1; qp++) {
-      if (ref_base[qp] != 'C' || ref_base[qp + 1] != 'G') continue;
-
+    // Scan for call sites. CT needs the reference CpG dinucleotide; AG needs
+    // only the single reference A (forward) or T (reverse) adenine. The state
+    // is read off the query base of the base this molecule actually carries:
+    // the unconverted reference base is the modification, the converted base
+    // is canonical; anything else (SNP/error) is skipped.
+    for (int qp = 0; qp < seq_len; qp++) {
+      if (ref_map[qp] == NA_INTEGER || ref_base[qp] == 0) continue;
+      char ref_here = ref_base[qp];
       int rp = ref_map[qp];
-      if (rp == NA_INTEGER) continue;
-      if (ref_map[qp + 1] != rp + 1) continue;  // indel between the two bases
 
-      int cp = bottom ? qp + 1 : qp;
-      char base_qp = (char)toupper((unsigned char)read_seq[cp]);
-      char mod_base = bottom ? 'G' : 'C';
-      if (!bottom) {
-        if (base_qp != 'C' && base_qp != 'T') continue;
+      int cp, call_pos;
+      char mod_base, alt_base;
+      if (!ag_mode) {
+        // The loop walks the reference C of a CpG; the bottom-strand molecule
+        // reads its own (paired) cytosine at the G one base 3' of it.
+        if (ref_here != 'C') continue;
+        if (qp + 1 >= seq_len) continue;
+        if (ref_base[qp + 1] != 'G') continue;
+        if (ref_map[qp + 1] != rp + 1) continue;
+        if (!bottom) {
+          cp = qp; call_pos = rp;
+          mod_base = 'C'; alt_base = 'T';
+        } else {
+          cp = qp + 1; call_pos = rp + 1;
+          mod_base = 'G'; alt_base = 'A';
+        }
       } else {
-        if (base_qp != 'G' && base_qp != 'A') continue;
+        if (ref_here != (bottom ? 'T' : 'A')) continue;
+        cp = qp; call_pos = rp;
+        mod_base = bottom ? 'T' : 'A';
+        alt_base = bottom ? 'C' : 'G';
       }
+
+      char base_qp = (char)toupper((unsigned char)read_seq[cp]);
+      if (base_qp != (char)toupper(mod_base) &&
+          base_qp != (char)toupper(alt_base)) continue;
 
       int qual_score = (cp < n_qual) ? qual[cp] : 0;
       if (qual_score < min_qual) continue;
 
       double error_prob = pow(10.0, qual_score / -10.0) * 0.5;
-
       double mod_prob;
-      if (base_qp == mod_base) {
+      if (base_qp == (char)toupper(mod_base)) {
         mod_prob = 1.0 - error_prob;
       } else {
         mod_prob = error_prob;
@@ -243,7 +272,7 @@ SEXP C_parse_ct_read_chunk(
 
       // Accumulate result row
       sv_push_ptr(&out_id, si_intern(&intern, rid));
-      iv_push(&out_pos, bottom ? rp + 1 : rp);
+      iv_push(&out_pos, call_pos);
       dv_push(&out_prob, mod_prob);
       sv_push_ptr(&out_call, si_intern(&intern, call));
       sv_push_ptr(&out_strand, si_intern(&intern, strand));
@@ -298,4 +327,26 @@ SEXP C_parse_ct_read_chunk(
   si_free(&intern);
   UNPROTECT(6);
   return df;
+}
+
+
+SEXP C_parse_ct_read_chunk(
+    SEXP qnames_, SEXP seqs_, SEXP quals_, SEXP cigars_,
+    SEXP ref_starts_, SEXP flags_, SEXP mds_,
+    SEXP meth_thresh_, SEXP can_thresh_, SEXP min_qual_
+) {
+  return parse_subst_read_chunk(qnames_, seqs_, quals_, cigars_, ref_starts_,
+                                flags_, mds_, meth_thresh_, can_thresh_,
+                                min_qual_, 0);
+}
+
+
+SEXP C_parse_ag_read_chunk(
+    SEXP qnames_, SEXP seqs_, SEXP quals_, SEXP cigars_,
+    SEXP ref_starts_, SEXP flags_, SEXP mds_,
+    SEXP meth_thresh_, SEXP can_thresh_, SEXP min_qual_
+) {
+  return parse_subst_read_chunk(qnames_, seqs_, quals_, cigars_, ref_starts_,
+                                flags_, mds_, meth_thresh_, can_thresh_,
+                                min_qual_, 1);
 }

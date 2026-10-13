@@ -34,6 +34,7 @@ Collate:
     const.R
     io-bam-core.R
     io-ctbam.R
+    io-agbam.R
     io-dna-bam.R
     io-rna-bam.R
     io-bed.R

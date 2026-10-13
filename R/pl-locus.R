@@ -39,6 +39,12 @@
 #'   that is also in \code{bam_files} is simply flagged as bisulfite/EM-seq
 #'   data there (keeping its position, label and colour); a path that is not is
 #'   appended as an extra C/T sample.
+#' @param agbam_files Character vector of A/G substitution BAM paths (DNA 6mA
+#'   conversion libraries). Same handling as \code{ctbam_files}: a path already
+#'   in \code{bam_files} is flagged in place, an unknown path is appended. Each
+#'   file is read at reference `A`/`T` by MD, with the forward (`A`->`G`) vs
+#'   reverse (`T`->`C`) molecule class auto-detected per read, so a one-strand
+#'   file (`..._forward`, `..._reverse`) contributes only its own strand.
 #' @param mods Modification types to display, e.g. `mods = "5mC"` or
 #'   `c("5mC", "5hmC")`; `NULL` shows all. Names are matched
 #'   case-insensitively against the registry, so `"6mA"`, `"6ma"`, `"m6A"`
@@ -744,6 +750,7 @@ plot_locus <- function(
   mask_cutoff = 1,
   max_mask_frac = NULL,
   ctbam_files = NULL,
+  agbam_files = NULL,
   show_phased = FALSE,
   phase_labels = NULL,
   phase_colors = NULL,
@@ -1141,6 +1148,33 @@ plot_locus <- function(
       is_ct <- c(is_ct, rep(TRUE, length(extra)))
     }
   }
+  is_ag <- rep(FALSE, length(bam_paths))
+  if (!is.null(agbam_files) && length(agbam_files) > 0) {
+    # A/G substitution BAMs use the same flag-on-the-sample-list pattern: a
+    # path already in `bam_files` keeps its slot and is only marked as an A/G
+    # library; unknown paths are appended as extra samples. Refuse a path sent
+    # as both C/T and A/G - one BAM cannot be two chemistries at once.
+    if (any(basename(bam_paths) %in% basename(agbam_files) &
+            is_ct)) {
+      stop("a path cannot be both ctbam_files and agbam_files: ",
+           paste(basename(agbam_files)[basename(agbam_files) %in%
+                   basename(bam_paths)[is_ct]], collapse = ", "))
+    }
+    known <- basename(bam_paths) %in% basename(agbam_files)
+    is_ag[known] <- TRUE
+    extra <- agbam_files[!basename(agbam_files) %in% basename(bam_paths)]
+    if (length(extra) > 0) {
+      bam_paths <- c(bam_paths, extra)
+      is_ag <- c(is_ag, rep(TRUE, length(extra)))
+    }
+  }
+  # Appending an extra C/T or A/G sample lengthens only its own flag vector;
+  # the per-sample lookup `is_ct[s]` / `is_ag[s]` would then read NA. Pad both
+  # to the sample-list length before any consumer indexes them.
+  if (length(is_ct) < length(bam_paths))
+    is_ct <- c(is_ct, rep(FALSE, length(bam_paths) - length(is_ct)))
+  if (length(is_ag) < length(bam_paths))
+    is_ag <- c(is_ag, rep(FALSE, length(bam_paths) - length(is_ag)))
   n_samples <- length(bam_paths)
 
   # .modcalls mode: one virtual sample when no BAM files given
@@ -1497,6 +1531,7 @@ plot_locus <- function(
     # at length 1, so group 2 read NA and `if (ct_bam)` errored.
     if (length(groups$orig_index) > 0L) {
       is_ct <- is_ct[groups$orig_index]
+      is_ag <- is_ag[groups$orig_index]
       if (use_extract) extract_files <- extract_files[groups$orig_index]
     }
     n_samples <- length(bam_paths)
@@ -1588,6 +1623,7 @@ plot_locus <- function(
     labels <- new_labels
     colors <- new_colors
     is_ct <- rep(is_ct, each = n_strand)  # per-sample vector must follow the expansion
+    is_ag <- rep(is_ag, each = n_strand)
     if (use_extract) extract_files <- rep(extract_files, each = n_strand)
     n_samples <- length(bam_paths)
     message(sprintf("strand split: %d virtual samples (%s)", n_samples,
@@ -1749,16 +1785,19 @@ plot_locus <- function(
       sub("\\|.*$", "", hp_filter)
     } else NULL
     ct_bam <- is_ct[s]
+    ag_bam <- is_ag[s]
     if (ct_bam) message("  C/T substitution mode: reference CpGs, per-strand query base gives the state")
+    if (ag_bam) message("  A/G substitution mode: reference adenines (A/T), per-strand query base gives the state")
 
     # scanBam
     if (phased && !is.null(phased_chunks[[bam]])) {
       chunk <- phased_chunks[[bam]]
     } else {
       what_fields <- c("qname", "flag", "pos", "cigar", "seq")
-      tag_fields <- if (ct_bam) "MD" else c(mod_tag_fields(), "HP")
+      subst_bam <- ct_bam || ag_bam
+      tag_fields <- if (subst_bam) "MD" else c(mod_tag_fields(), "HP")
       if (duplex != "all") tag_fields <- c(tag_fields, "dx")
-      if (ct_bam) what_fields <- c(what_fields, "qual")
+      if (subst_bam) what_fields <- c(what_fields, "qual")
       if (min_mapq > 0L) what_fields <- c(what_fields, "mapq")
       sbp <- Rsamtools::ScanBamParam(
         what = what_fields,
@@ -1847,9 +1886,14 @@ plot_locus <- function(
     }
 
     # Extract modifications
-    if (ct_bam) {
-      ct_result <- parse_ct_bam_chunk(chunk,
-        meth_thresh = meth_thresh_c, can_thresh = can_thresh_c)
+    if (ct_bam || ag_bam) {
+      ct_result <- if (ag_bam) {
+        parse_ag_bam_chunk(chunk,
+          meth_thresh = meth_thresh_c, can_thresh = can_thresh_c)
+      } else {
+        parse_ct_bam_chunk(chunk,
+          meth_thresh = meth_thresh_c, can_thresh = can_thresh_c)
+      }
       if (!is.null(ct_result) && nrow(ct_result) > 0) {
         if (!show_ambiguous_c)
           ct_result <- ct_result[ct_result$call != "ambiguous", , drop = FALSE]
@@ -3568,10 +3612,14 @@ plot_locus <- function(
     format(r_start, big.mark = ",", scientific = FALSE),
     format(r_end, big.mark = ",", scientific = FALSE))
 
-  # Adaptive x-axis label formatting: use integer kb for regions <500kb,
+  # Adaptive x-axis label formatting: bp for small regions (<10 kb, where a
+  # kb label rounds every tick to the same integer), integer kb under 500 kb,
   # 1-decimal Mb otherwise, with browser-style thousands separators
   region_span <- r_end - r_start
-  if (region_span < 5e5) {
+  if (region_span < 1e4) {
+    x_label_fmt <- function(x)
+      paste0(formatC(round(x), format = "d", big.mark = ","), " bp")
+  } else if (region_span < 5e5) {
     x_label_fmt <- function(x)
       paste0(formatC(round(x / 1e3), format = "d", big.mark = ","), " kb")
   } else {
@@ -3580,6 +3628,8 @@ plot_locus <- function(
   }
   x_axis_title <- if (!is.null(x_axis_label)) {
     x_axis_label
+  } else if (region_span < 1e4) {
+    paste(chrom, "(bp)")
   } else if (region_span < 5e5) {
     paste(chrom, "(kb)")
   } else {
@@ -4218,13 +4268,15 @@ custom_mod_plot <- function(mod_data, chrom, start, end, ...) {
     scale_x_continuous(
       limits = c(start, end),
       labels = function(x) {
-        if ((end - start) < 5e5)
+        if ((end - start) < 1e4)
+          paste0(formatC(round(x), format = "d", big.mark = ","), " bp")
+        else if ((end - start) < 5e5)
           paste0(formatC(round(x / 1e3), format = "d", big.mark = ","), " kb")
         else
           paste0(formatC(x / 1e6, format = "f", digits = 1, big.mark = ","), " Mb")
       }
     ) +
-    labs(x = if ((end - start) < 5e5) paste(chrom, "(kb)") else paste(chrom, "(Mb)"), y = NULL) +
+    labs(x = if ((end - start) < 1e4) paste(chrom, "(bp)") else if ((end - start) < 5e5) paste(chrom, "(kb)") else paste(chrom, "(Mb)"), y = NULL) +
     theme_minimal() +
     theme(
       axis.text.y = element_blank(),
@@ -6994,5 +7046,52 @@ plot_locus_rna <- function(...) {
             "use plot_locus_dna() for DNA input.")
   }
   dots$rna_mode <- TRUE
+  do.call(plot_locus, dots)
+}
+
+
+#' 6mA A/G-substitution locus viewer
+#'
+#' Convenience entry point for the A-to-G conversion chemistry (DNA 6mA),
+#' a thin wrapper over [plot_locus()] that already knows the input is an
+#' `agbam_files` source. It differs from the plain call in three defaults,
+#' each overridable:
+#'
+#' \itemize{
+#'   \item `mods = "6mA"` - an A/G library only ever reports this one mark.
+#'   \item `show_meth_smooth = FALSE` - 6mA is a discrete, sparse mark; a
+#'     smoothed frequency curve over neighbouring adenines misleads (pass
+#'     `TRUE` to force it back on).
+#'   \item `show_mod_prob = TRUE` - the per-call probability dot panel is
+#'     the natural companion to the conversion state, showing the
+#'     confidence behind each `modified` / `canonical` call.
+#' }
+#'
+#' All other arguments, return value and attribute conventions are those of
+#' [plot_locus()]. The BAM must carry MD tags (reads without MD yield no
+#' calls); forward molecules call on the reference `A` and reverse molecules
+#' on the reference `T`, decided per read, so a one-strand `..._forward` /
+#' `..._reverse` file contributes only its own strand.
+#'
+#' @param agbam_files A/G substitution BAM path (or paths) - see
+#'   [plot_locus()].
+#' @param region Region string `"chr:start-end"` (1-based inclusive).
+#' @param ... Any other [plot_locus()] arguments.
+#' @return A ggplot object with attributes `width` and `height`.
+#' @seealso [plot_locus()], [read_ag_bam()]
+#' @examples
+#' \dontrun{
+#' plot_locus_6ma("hg38_chrM_6mA_AtoG_forward.bam", "chrM:2500-3500")
+#' plot_locus_6ma(c(fwd, rev), "chrM:2500-3500",
+#'   bam_labels = c("6mA fwd (A>G)", "6mA rev (T>C)"))
+#' }
+#' @export
+plot_locus_6ma <- function(agbam_files, region, ...) {
+  dots <- list(...)
+  dots$agbam_files <- agbam_files
+  dots$region <- region
+  if (is.null(dots$mods)) dots$mods <- "6mA"
+  if (is.null(dots$show_meth_smooth)) dots$show_meth_smooth <- FALSE
+  if (is.null(dots$show_mod_prob)) dots$show_mod_prob <- TRUE
   do.call(plot_locus, dots)
 }

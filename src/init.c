@@ -21,6 +21,7 @@ extern SEXP C_bigwig_chroms(SEXP);
 extern SEXP C_mixmodel_gmm(SEXP, SEXP, SEXP, SEXP);
 extern SEXP C_batch_predict_dmr(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 extern SEXP C_parse_ct_read_chunk(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
+extern SEXP C_parse_ag_read_chunk(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 extern SEXP C_slide_window(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 extern SEXP C_cigar_ref_span_batch(SEXP);
 extern SEXP C_mod_space_lookup(SEXP, SEXP, SEXP);
@@ -79,6 +80,7 @@ static const R_CallMethodDef CallEntries[] = {
   {"C_mixmodel_gmm",          (DL_FUNC) &C_mixmodel_gmm,          4},
   {"C_batch_predict_dmr",     (DL_FUNC) &C_batch_predict_dmr,     6},
   {"C_parse_ct_read_chunk",  (DL_FUNC) &C_parse_ct_read_chunk, 10},
+  {"C_parse_ag_read_chunk",  (DL_FUNC) &C_parse_ag_read_chunk, 10},
   {"C_slide_window",          (DL_FUNC) &C_slide_window,          6},
   {"C_cigar_ref_span_batch",  (DL_FUNC) &C_cigar_ref_span_batch,  1},
   {"C_mod_space_lookup",      (DL_FUNC) &C_mod_space_lookup,      3},

@@ -12,6 +12,7 @@ Rscript ggMod.R sample.bam chr8:105535000-105650000
 |-----|------|--------|-------|
 | ✓ | BAM | `.bam` + `.bai` | Long-read nanopore/PacBio with MM/ML tags (dorado/guppy) |
 | ○ | CT BAM | `.bam` + `.bai` | Short-read WGBS/EM-seq, C/T substitution (`--ctbams`) |
+| ○ | AG BAM | `.bam` + `.bai` | Short-read A/G conversion (6mA), `--agbams` |
 | ○ | GTF | `.gtf` / `.gtf.gz` | Gene structure (`--gtf`; auto-detected in cwd) |
 | ○ | Reference FASTA | `.fa` + `.fai` | Motif filtering (`--ref --motif CG`) |
 | ○ | VCF | `.vcf.gz` + `.tbi` | Variant markers / allele split (`--variants`, `--splitvar`) |

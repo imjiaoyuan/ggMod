@@ -123,6 +123,16 @@ parse_ct_read_chunk_cpp <- function(qnames, seqs, quals, cigars, ref_starts,
         as.integer(min_qual), PACKAGE = "ggMod")
 }
 
+parse_ag_read_chunk_cpp <- function(qnames, seqs, quals, cigars, ref_starts,
+                                     flags, mds, meth_thresh, can_thresh, min_qual) {
+  .Call("C_parse_ag_read_chunk",
+        as.character(qnames), as.character(seqs), quals,
+        as.character(cigars), as.integer(ref_starts), as.integer(flags),
+        as.character(mds),
+        as.numeric(meth_thresh), as.numeric(can_thresh),
+        as.integer(min_qual), PACKAGE = "ggMod")
+}
+
 
 # Mod-space position lookup: map integer keys to numeric genomic positions.
 # Returns numeric vector of positions, NA_REAL for keys not in the map.

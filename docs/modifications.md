@@ -4,7 +4,7 @@ This is the complete reference for how ggMod names, selects, classifies and colo
 
 ## The registry
 
-Every reader (`read_mod_bam()`, `read_rna_bam()`, `read_ct_bam()`, `read_modkit_extract()`, `read_bedmethyl()`) and every plot filters modifications through one registry defined in `R/const.R`, keyed by the SAM `MM` mod-code token (the part after the base in `C+m`, `A+a`, `C+21839`). At package load the mapping is pushed to the C parsing layer (`C_set_mod_mapping`), so registration is global: readers, plots, the `.modcalls`/`.modpos` intermediates and the CLI all see the same set.
+Every reader (`read_mod_bam()`, `read_rna_bam()`, `read_ct_bam()`, `read_ag_bam()`, `read_modkit_extract()`, `read_bedmethyl()`) and every plot filters modifications through one registry defined in `R/const.R`, keyed by the SAM `MM` mod-code token (the part after the base in `C+m`, `A+a`, `C+21839`). At package load the mapping is pushed to the C parsing layer (`C_set_mod_mapping`), so registration is global: readers, plots, the `.modcalls`/`.modpos` intermediates and the CLI all see the same set.
 
 | MM token | Code | ChEBI | Base | DNA name | RNA name |
 |----------|------|-------|------|----------|----------|
@@ -72,6 +72,7 @@ The palette is Okabe-Ito (colour-blind safe) for the DNA tables; the RNA tables 
 
 - **`bam_files`** (`read_mod_bam()`): only reads carrying the selected MM   codes contribute calls; the filter runs in the C batch parser, so   unselected types never cross the R/C boundary.
 - **`ctbam_files`** (`read_ct_bam()`, C/T-substitution mode): bisulfite- or   EM-seq-style data has no MM tags; methylation status is inferred at   reference CpG dinucleotides (located via the MD tag) from the query base of   the cytosine each molecule carries, the reference `C` for top-strand   molecules (`C`/`T`), the complementary cytosine paired with the reference   `G` for bottom-strand ones (`G`/`A`), the class being decided per read from   the direction its conversions run. Calls land on the cytosine they describe   and are always reported as `5mC`, so there is no other type for `mods` to   select.
+- **`agbam_files`** (`read_ag_bam()`, A/G-substitution mode): the 6mA mirror   of C/T, for A-to-G conversion libraries. Adenines are located via the MD tag   and the state is read off the adenine the molecule carries, forward molecules   at the reference `A` (`A` = 6mA, `G` = canonical), reverse molecules at the   reference `T` (`T` = 6mA, `C` = canonical), the class decided per read. No   dinucleotide requirement. Calls are always reported as `6mA` with the called   adenine's strand. `plot_locus_6ma()` wraps `plot_locus()` for this chemistry   (`mods = "6mA"`, no smoothed curve, raw-probability panel on).
 - **`extract_files`** (`read_modkit_extract()`, modkit extract text): the   per-read text is streamed in C and rows are filtered by canonical   `mod_name` before assembly.
 - **`modcalls`** (replayed `.modcalls` directory): the filter runs on the   stored per-call rows at replay time, so one cache directory can serve   different `mods` subsets.
 - **`bedmethyl_files`** (modkit pileup): pileup rows whose mod code resolves   to an unselected name are dropped before aggregation.

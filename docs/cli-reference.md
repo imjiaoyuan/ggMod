@@ -33,6 +33,7 @@ Rscript ggMod.R <bam1,bam2,...> --gene NAME --gtf annot.gtf [options]
 | `<bams>` | str_list | (none) | BAM file(s), comma-separated (positional) |
 | `<region>` | str | (none) | `chr:start-end` (positional) |
 | `--ctbams` | str_list | (none) | C/T substitution BAM(s) (WGBS/EM-seq); a path also given to `--bams` keeps its position and is only flagged one not listed there is appended. CpG cytosines are located from the MD tag, so reads without MD are skipped. Each molecule is scored on its own cytosine (reference `C` for top-strand, the one paired with the reference `G` for bottom-strand, decided per read), so calls carry `strand = "+"`/`"-"` for the CpG's two cytosines |
+| `--agbams` | str_list | (none) | A/G substitution BAM(s) (6mA); same flag-on-the-sample-list handling as `--ctbams`. Adenines are located from the MD tag (reads without MD skipped). Each molecule is scored on the adenine it carries, forward (`A`/`G`) at reference `A` / reverse (`T`/`C`) at reference `T`, class decided per read, so each one-strand `..._forward`/`..._reverse` file contributes only its own strand and calls are reported as `6mA` |
 | `--modcalls` | str | (none) | Pre-extracted `.modcalls` directory (tabix access, skips BAM read) |
 | `--bedMethyl` | str_list | (none) | modkit pileup `bedMethyl.gz` (per-position aggregate; smooth/coverage tracks, no reads panel) |
 | `--extractCalls` | str_list | (none) | modkit `extract calls` `.txt.gz` (per-read; alone = full read-level plot, with `--bedMethyl` = adds reads panel over aggregate tracks) |

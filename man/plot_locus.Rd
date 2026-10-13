@@ -145,6 +145,7 @@ plot_locus(
   mask_cutoff = 1,
   max_mask_frac = NULL,
   ctbam_files = NULL,
+  agbam_files = NULL,
   show_phased = FALSE,
   phase_labels = NULL,
   phase_colors = NULL,
@@ -157,7 +158,6 @@ plot_locus(
   variant_type = NULL,
   variant_shape = 25,
   variant_split = NULL,
-  splitvar = NULL,
   variant_palette = "Set1",
   variant_size = 4,
   extract_files = NULL,
@@ -715,6 +715,13 @@ that is also in \code{bam_files} is simply flagged as bisulfite/EM-seq
 data there (keeping its position, label and colour); a path that is not is
 appended as an extra C/T sample.}
 
+\item{agbam_files}{Character vector of A/G substitution BAM paths (DNA 6mA
+conversion libraries). Same handling as \code{ctbam_files}: a path already
+in \code{bam_files} is flagged in place, an unknown path is appended. Each
+file is read at reference `A`/`T` by MD, with the forward (`A`->`G`) vs
+reverse (`T`->`C`) molecule class auto-detected per read, so a one-strand
+file (`..._forward`, `..._reverse`) contributes only its own strand.}
+
 \item{show_phased}{Split reads by haplotype using the HP tag. Renamed
 from `phased`: the old spelling cannot resolve through `...` because it
 is a prefix of both `phased_linewidth` and `phasediff_ylim` (R stops
@@ -779,9 +786,8 @@ POS..END span.}
 circle/triangle/square/diamond/inverted-triangle. Phased figures key
 colour on the haplotype, so shape is how types stay distinguishable.}
 
-\item{variant_split}{Variant ID to split reads into ref/alt virtual samples.}
-
-\item{splitvar}{Deprecated alias of `variant_split`.}
+\item{variant_split}{Variant ID to split reads into ref/alt virtual samples
+(the old `splitvar` spelling was removed).}
 
 \item{variant_palette}{Variant marker colours, by type: a palette name
 (`"Set1"` default), a named vector `c(DEL = "red", DUP = "blue")`, or a

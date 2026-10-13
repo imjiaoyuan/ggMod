@@ -185,8 +185,8 @@ plot_multiomics <- function(
   # A reads block exists only when a reads source is actually named: locus_args
   # carrying styling alone (a signal-only MultiOmics figure) must not force an
   # empty reads panel, nor trip the "needs data" check below.
-  reads_src <- c("bam_files", "ctbam_files", "modcalls_dir", "extract_files",
-                 "bedmethyl_files")
+  reads_src <- c("bam_files", "ctbam_files", "agbam_files", "modcalls_dir",
+                 "extract_files", "bedmethyl_files")
   has_bw <- length(bw_files) > 0 && any(nzchar(bw_files))
   has_reads <- length(bam_files[nzchar(bam_files)]) > 0 ||
     any(reads_src %in% c(names(locus_args), names(list(...))))

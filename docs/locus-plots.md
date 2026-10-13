@@ -110,6 +110,24 @@ p <- plot_locus(ctbam_files = "NA12878.EMSEQ.GAPDH.bam",
 
 ![locus-ct](assets/locus-ct.webp)
 
+A/G substitution BAMs go through `agbam_files` (6mA, no MM/ML). Adenines come from the reference (MD tag); the state is read off the adenine the molecule carries, forward molecules at the reference `A` (`A` = 6mA, `G` = canonical) and reverse molecules at the reference `T` (`T` = 6mA, `C` = canonical), the class decided per read. There is no dinucleotide requirement -- every reference `A`/`T` is a candidate -- and calls are always reported as `6mA`, so a one-strand `..._forward` / `..._reverse` file contributes only its own strand. Same flag-on-the-sample-list handling as `ctbam_files`:
+
+```r
+p <- plot_locus(agbam_files = c("6mA_fwd.bam", "6mA_rev.bam"),
+                region = "chrM:2500-3500", mods = "6mA",
+                bam_labels = c("6mA fwd (A>G)", "6mA rev (T>C)"))
+```
+
+`plot_locus_6ma()` (added 26-10-13) is the one-line entry point for this
+chemistry: it fills in `mods = "6mA"`, `show_meth_smooth = FALSE` (6mA is a
+discrete, sparse mark) and `show_mod_prob = TRUE` (the per-call probability
+panel shows the confidence behind each call), all overridable:
+
+```r
+p <- plot_locus_6ma(c("6mA_fwd.bam", "6mA_rev.bam"), "chrM:2500-3500",
+                    bam_labels = c("6mA fwd (A>G)", "6mA rev (T>C)"))
+```
+
 RNA mode (`rna_mode = TRUE`) reads via `read_rna_bam()`, m6A/m5C naming, exon-only filtering with a GTF:
 
 ```r
@@ -142,7 +160,7 @@ p <- plot_locus(extract_files = c(ext_nc, ext_t1, ext_t2),
 
 ### `plot_locus()` parameter reference
 
-Read-level inputs are mutually exclusive: **one** of `bam_files` / `ctbam_files` / `modcalls` / `extract_files`, plus optional `bedmethyl_files` (pairs with `extract_files`, or alone for aggregate-only plots). `region = "chr:start-end"` (1-based, inclusive).
+Read-level inputs are mutually exclusive: **one** of `bam_files` / `ctbam_files` / `agbam_files` / `modcalls` / `extract_files`, plus optional `bedmethyl_files` (pairs with `extract_files`, or alone for aggregate-only plots). `region = "chr:start-end"` (1-based, inclusive).
 
 **Input and filtering**
 

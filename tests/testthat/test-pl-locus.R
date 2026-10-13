@@ -365,7 +365,7 @@ test_that("plot_locus argument order follows the 27-9-18 final list", {
     "intron_linetype", "arrow_size", "arrow_color", "arrow_type",
     "arrow_height_ratio", "utr_height_ratio", "duplex", "motif",
     "ref_fasta", "motif_size", "nomask", "reads_mask", "mask_cutoff",
-    "max_mask_frac", "ctbam_files", "show_phased", "phase_labels",
+    "max_mask_frac", "ctbam_files", "agbam_files", "show_phased", "phase_labels",
     "phase_colors", "phased_linewidth", "show_phasediff", "phasediff_ylim",
     "show_phaseset", "show_unphased",
     "vcf_file", "variant_type", "variant_shape", "variant_split",
@@ -580,6 +580,42 @@ test_that("ctbam_files works without bam_files", {
   expect_s3_class(
     plot_locus(ctbam_files = ct, region = "chr12:6517169-6555718", mods = "5mC"),
     "ggplot"
+  )
+})
+
+test_that("agbam_files works without bam_files", {
+  ag <- "../../test/human/agbam/hg38_chrM_6mA_AtoG_forward.bam"
+  skip_if_not(file.exists(ag), "6mA A/G BAM fixture not available")
+  expect_s3_class(
+    plot_locus(agbam_files = ag, region = "chrM:2500-3500", mods = "6mA",
+               max_reads = 20),
+    "ggplot"
+  )
+})
+
+test_that("plot_locus_6ma() sets the 6mA-viewer defaults", {
+  ag <- "../../test/human/agbam/hg38_chrM_6mA_AtoG_forward.bam"
+  skip_if_not(file.exists(ag), "6mA A/G BAM fixture not available")
+  calls <- character(0)
+  withCallingHandlers({
+    p <- plot_locus_6ma(ag, "chrM:2500-3500", max_reads = 20)
+  }, message = function(m) {
+    calls <<- c(calls, conditionMessage(m))
+    invokeRestart("muffleMessage")
+  })
+  expect_s3_class(p, "ggplot")
+  # The wrapper asks for 6mA only and the raw-probability panel; the C layer
+  # confirms the A/G substitution path was taken.
+  expect_true(any(grepl("A/G substitution mode", calls)))
+  expect_true(any(grepl("6mA", calls)))
+})
+
+test_that("a path cannot be both ctbam_files and agbam_files", {
+  skip_if_not(has_test_data, "Test BAM files not available")
+  expect_error(
+    plot_locus(ctbam_files = NC_BAM, agbam_files = NC_BAM,
+               region = "chr8:105535000-105570000", mods = "5mC"),
+    "cannot be both"
   )
 })
 

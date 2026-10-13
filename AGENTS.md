@@ -20,7 +20,7 @@ for the live API.
 | Prefix | Role | Files | Key contents |
 |--------|------|-------|--------------|
 | `const` | Constants, S3 constructors | 1 | unified mod registry (`MOD_NAMES`/`MOD_BASE`/`MOD_CHEBI`/`MOD_COLORS`/`MOD_SHAPES`), `mod_name()`, `new_modcalls()` |
-| `io-*` | I/O | 13 | `read_mod_bam()` (dna), `read_rna_bam()`, `read_ct_bam()`, `read_bedmethyl()`, `read_modkit_extract()` (per-read text), `load_gtf_genes()`, `read_bigwig()`, VCF/BED readers |
+| `io-*` | I/O | 14 | `read_mod_bam()` (dna), `read_rna_bam()`, `read_ct_bam()` (C/T bisulfite), `read_ag_bam()` (A/G 6mA substitution), `read_bedmethyl()`, `read_modkit_extract()` (per-read text), `load_gtf_genes()`, `read_bigwig()`, VCF/BED readers |
 | `mod-*` | Detection | 3 | `classify_calls()`, `check_motif()`, `auto_threshold()` |
 | `proc-*` | Pipelines | 2 | phasing (`scan_phased_bam`); `run_pipeline()` is deprecated — call `read_mod_bam()` → `write_modcalls()` → `summarize_mod_positions()` explicitly |
 | `calc-*` | Computation | 7 | `run_segmeth()`, `write_wgmeth()`, stats (`calc-stats.R`: `ks_test_meth()`/`ks_test_segmeth()`, `summarize_read_mods()`, `methylation_entropy()`; `calc-annotate.R`/`calc-enrich.R`/`calc-interpret.R`/`calc-recommend.R`: region-annotation region annotation, native hypergeometric/GREAT-style enrichment + runtime-detected clusterProfiler/rGREAT wrappers, the dual-protocol AI interpretation (`interpret_enrichment()`), and the AI orchestration layer (`plan_analysis()` — inventory + goal → recommended steps + runnable script; HTTP clients are optional Suggests) |
@@ -54,9 +54,10 @@ circos) remain library functions — some library functions have no CLI mode. CL
 `--` + kebab-case and map 1:1 to function parameter names (`--bams` ↔ `bam_files`); a new
 flag's `flag_spec()` dest must match the signature parameter exactly — the only camelCase
 flags are `--bedMethyl` and `--extractCalls`. Unknown flags and invalid values `stop()` (not
-warning). Default locus-mode inputs are mutually exclusive read-level sources: one of `--bams`,
-`--ctbams`, `--modcalls`, `--extractCalls` (combining `--extractCalls` with any of the first
-three `stop()`s), plus optional `--bedMethyl` aggregate tracks (`--extractCalls` + `--bedMethyl`
+warning). Default locus-mode inputs are mutually exclusive read-level sources: one of `--bams`
+(`--ctbams`/`--agbams` are per-file flags on that list, so a path may not be both), `--modcalls`,
+`--extractCalls` (which `stop()`s when combined with `--bams`/`--ctbams`/`--agbams`/`--modcalls`),
+plus optional `--bedMethyl` aggregate tracks (`--extractCalls` + `--bedMethyl`
 pairs reads with pileup-derived smooth/coverage; `--bedMethyl` alone drops the reads panel).
 `--ref` + `--motif` (+ `--motif-size`) filter locus calls by reference context: strand comes from
 the read flag (BAM) or the `.modcalls` `strand` column (extract reads too), so the filter applies

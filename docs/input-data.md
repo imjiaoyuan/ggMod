@@ -27,6 +27,10 @@ Same MM/ML format, different naming: `A+a` becomes `m6A` (not `6mA`), `C+m` beco
 
 Bisulfite/EM-seq alignments without MM/ML: cytosines are located on the **reference**, the read position must align to a reference C with a reference G immediately 3' of it (the MD tag is decoded against the CIGAR), and the query base then gives the state: T = canonical, C = modified. Reads without an MD tag are skipped. `read_ct_bam()` applies `min_qual` base-quality filtering.
 
+### A/G substitution BAMs (6mA)
+
+A-to-G conversion libraries (e.g. `hisat2 --base-change A,G`) read 6mA the way bisulfite reads 5mC: a modified adenine is not converted (`A` = modified), an unmodified one is (`G` = canonical). Adenines are located on the **reference** from the MD tag decoded against the CIGAR, and the query base of the adenine the molecule carries gives the state. There is no CpG-style dinucleotide requirement -- every reference `A` is a candidate site. Because a non-directional library puts both molecule classes in one BAM, the class is decided per read from the direction its conversions run: a forward molecule carries its adenine at the reference `A` (`A`/`G`), a reverse molecule at the reference `T` (`T`/`C`). Calls are always reported as `6mA` with the called adenine's strand (`+` at reference `A`, `-` at reference `T`), so a one-strand `..._forward` / `..._reverse` file contributes only its own strand. Reads without an MD tag are skipped and `read_ag_bam()` applies `min_qual` base-quality filtering.
+
 ### modkit bedMethyl (pileup)
 
 `ont-modkit pileup` output, `.bedMethyl.gz`: per-position aggregate counts. Reads/mod-link/raw-probability panels are impossible (no per-read data), smooth, coverage and gene panels render normally. `read_bedmethyl()` streams the file in C and caches region queries.
@@ -108,17 +112,24 @@ ct <- read_ct_bam("NA12878.EMSEQ.GAPDH.bam", chroms = "chr12",
                   max_reads = 1000, verbose = FALSE)
 ```
 
+`read_ag_bam()` reads A/G substitution BAMs the same way (returns `6mA` calls):
+
+```r
+ag <- read_ag_bam("hg38_chrM_6mA_AtoG_forward.bam", chroms = "chrM",
+                  max_reads = 1000, verbose = FALSE)
+```
+
 ```text
 cols: read_id, chr, pos, strand, mod_code, mod_name, probability, read_pos, call
 
-                read_id   chr     pos strand mod_code mod_name probability
-1 SRR10532144.205508158 chr12 6517076      -        m      5mC       5e-08
-2 SRR10532144.205508158 chr12 6517093      -        m      5mC       5e-08
-3 SRR10532144.205508158 chr12 6517096      -        m      5mC       5e-08
-  read_pos      call
-1        6 canonical
-2       23 canonical
-3       26 canonical
+                                   read_id  chr pos strand mod_code mod_name
+1 LH00543:223:22KHV3LT4:8:1102:50913:12346 chrM   2      +        a      6mA
+2 LH00543:223:22KHV3LT4:8:1102:50913:12346 chrM   5      +        a      6mA
+3 LH00543:223:22KHV3LT4:8:1102:50913:12346 chrM   7      +        a      6mA
+   probability read_pos      call
+1 2.505936e-08        3 canonical
+2 2.505936e-08        6 canonical
+3 2.505936e-08        8 canonical
 ```
 
 ### modkit text inputs

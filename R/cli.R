@@ -300,6 +300,10 @@ locus_specs <- function() {
       "C/T substitution BAM(s)",
       category = "Input"
     ),
+    flag_spec("--agbams", "agbam_files", "str_list", NULL,
+      "A/G substitution BAM(s) (DNA 6mA)",
+      category = "Input"
+    ),
     flag_spec("--modcalls", "modcalls_dir", "str", NULL,
       "Path to .modcalls directory (pre-extracted mod data)",
       category = "Input"
@@ -1136,25 +1140,29 @@ parse_locus_args <- function(args) {
 
   bam_files <- if (!is.null(opt$bam_files)) opt$bam_files else pos_bams
   ctbam_files <- opt$ctbam_files
+  agbam_files <- opt$agbam_files
   opt$bam_files <- NULL
   opt$ctbam_files <- NULL # pass separately
+  opt$agbam_files <- NULL
   bedmethyl_files <- opt$bedmethyl_files
   extract_files <- opt$extract_files
   modcalls <- opt$modcalls_dir
   if ((is.null(bam_files) || length(bam_files) == 0) &&
       (is.null(ctbam_files) || length(ctbam_files) == 0) &&
+      (is.null(agbam_files) || length(agbam_files) == 0) &&
       (is.null(modcalls) || nchar(modcalls) == 0) &&
       (is.null(bedmethyl_files) || length(bedmethyl_files) == 0) &&
       (is.null(extract_files) || length(extract_files) == 0)) {
-    stop("No input provided. Use --bams, --ctbams, --modcalls, --bedMethyl, --extractCalls, or a positional BAM arg.")
+    stop("No input provided. Use --bams, --ctbams, --agbams, --modcalls, --bedMethyl, --extractCalls, or a positional BAM arg.")
   }
   # extract is a read-level source like a BAM; catch conflicts here for a
   # friendlier message than plot_locus()'s generic one
   if (!is.null(extract_files) && length(extract_files) > 0 &&
       ((!is.null(bam_files) && length(bam_files) > 0) ||
        (!is.null(ctbam_files) && length(ctbam_files) > 0) ||
+       (!is.null(agbam_files) && length(agbam_files) > 0) ||
        (!is.null(modcalls) && nchar(modcalls) > 0))) {
-    stop("--extractCalls cannot be combined with --bams, --ctbams or --modcalls")
+    stop("--extractCalls cannot be combined with --bams, --ctbams, --agbams or --modcalls")
   }
 
   if (is.null(chrom) && !is.null(opt$gene_name)) {
@@ -1209,6 +1217,7 @@ parse_locus_args <- function(args) {
   # Override the few special mappings
   params$bam_files <- bam_files
   params$ctbam_files <- ctbam_files
+  params$agbam_files <- agbam_files
   params$region <- sprintf("%s:%d-%d", chrom, r_start, r_end)
   params$show_gene <- !opt$no_gene
   # --variant-shape: a bare token is a single pch ("25" / "triangle");

@@ -543,6 +543,14 @@ ctbam_subset <- function(s, bams) {
   bams[basename(bams) %in% ct]
 }
 
+# The A/G-flagged subset of the current BAM list (6mA substitution mode); same
+# flag-on-the-sample-list handling as ctbam_subset().
+agbam_subset <- function(s, bams) {
+  ag <- basename(split_csv(s$ag_files %||% ""))
+  if (!length(ag) || !length(bams)) return(character(0))
+  bams[basename(bams) %in% ag]
+}
+
 DEFAULT_REGION <- "chr19:56172382-56187168"
 MAX_CACHE_ENTRIES <- 4L   # LRU cap on in-memory parse cache (per session)
 
@@ -722,18 +730,21 @@ validate_mode_inputs <- function(mode, s) {
                    "\nFull path(s): ", paste(missing, collapse = "\n  "))))
   }
 
-  # C/T substitution BAMs are a FLAG on the BAM list, so an entry that is not in
-  # that list would be silently ignored (and then fail later as "no MM/ML").
-  # Say which path is unlisted.
+  # C/T and A/G substitution BAMs are a FLAG on the BAM list, so an entry that
+  # is not in that list would be silently ignored (and then fail later as
+  # "no MM/ML"). Say which path is unlisted.
   if (mode %in% c("locus", "multiomics")) {
-    ct <- split_csv(s$ct_files %||% "")
-    unlisted <- ct[!basename(ct) %in% basename(s$bam_files %||% character(0))]
-    if (length(unlisted) > 0) {
-      return(list(status = "CONFLICT", parsed = parsed,
-        msg = paste0("[STATUS: CONFLICT] C/T substitution BAM(s) must also be ",
-          "listed as a BAM input: ", paste(basename(unlisted), collapse = ", "),
-          "\nAdd them to the BAM list above (each keeps its own position, label ",
-          "and colour), or clear them from the C/T substitution field.")))
+    for (spec in list(list(field = "ct_files", short = "C/T substitution"),
+                      list(field = "ag_files", short = "A/G substitution"))) {
+      flagged <- split_csv(s[[spec$field]] %||% "")
+      unlisted <- flagged[!basename(flagged) %in% basename(s$bam_files %||% character(0))]
+      if (length(unlisted) > 0) {
+        return(list(status = "CONFLICT", parsed = parsed,
+          msg = paste0("[STATUS: CONFLICT] ", spec$short, " BAM(s) must also be ",
+            "listed as a BAM input: ", paste(basename(unlisted), collapse = ", "),
+            "\nAdd them to the BAM list above (each keeps its own position, label ",
+            "and colour), or clear them from the ", spec$short, " field.")))
+      }
     }
   }
 
@@ -819,6 +830,7 @@ create_cache_manager <- function() {
       paste(s$bam_files, collapse = "|"),
       s$rna_mode %||% FALSE,
       paste(basename(ctbam_subset(s, s$bam_files)), collapse = "|"),
+      paste(basename(agbam_subset(s, s$bam_files)), collapse = "|"),
       s$mods %||% "any",
       s$meth_thresh %||% "0.8",
       s$can_thresh %||% "0.8",
@@ -952,6 +964,7 @@ run_locus <- function(s, cache) {
         # C/T substitution is a per-file flag, marking one of
         # the BAM inputs rather than opening a separate list.
         is_ct <- basename(b) %in% basename(split_csv(s$ct_files %||% ""))
+        is_ag <- basename(b) %in% basename(split_csv(s$ag_files %||% ""))
         if (isTRUE(s$rna_mode)) {
           ggMod::read_rna_bam(b, region = bam_region,
             meth_thresh = s$meth_thresh, can_thresh = s$can_thresh,
@@ -960,6 +973,12 @@ run_locus <- function(s, cache) {
             verbose = FALSE)
         } else if (is_ct) {
           ggMod::read_ct_bam(b, region = bam_region,
+            meth_thresh = s$meth_thresh, can_thresh = s$can_thresh,
+            keep_ambiguous = isTRUE(s$show_ambiguous),
+            min_mapq = s$min_mapq %||% 0L,
+            verbose = FALSE)
+        } else if (is_ag) {
+          ggMod::read_ag_bam(b, region = bam_region,
             meth_thresh = s$meth_thresh, can_thresh = s$can_thresh,
             keep_ambiguous = isTRUE(s$show_ambiguous),
             min_mapq = s$min_mapq %||% 0L,
@@ -1077,6 +1096,7 @@ run_locus <- function(s, cache) {
       ggMod::plot_locus(
         bam_files = bams,
         ctbam_files = ctbam_subset(s, bams),
+        agbam_files = agbam_subset(s, bams),
         region = paste0(parsed$chrom, ":", parsed$start, "-", parsed$end),
         mods = mods, bam_labels = labels,
         gtf_file = gtf_or_null(s),
@@ -1185,6 +1205,9 @@ run_multiomics <- function(s) {
   )
   if (length(split_csv(s$ct_files %||% ""))) {
     locus_args$ctbam_files <- ctbam_subset(s, bams)
+  }
+  if (length(split_csv(s$ag_files %||% ""))) {
+    locus_args$agbam_files <- agbam_subset(s, bams)
   }
   # one theme per block: signal reads best on "bw", reads on "classic" —
   # each rides inside its block's passthrough list (the unified theme= is
@@ -1778,6 +1801,9 @@ build_locus_code <- function(s) {
     if (length(split_csv(s$ct_files %||% "")))
       paste0("ctbam_files = c(",
              paste(qq(split_csv(s$ct_files)), collapse = ", "), ")"),
+    if (length(split_csv(s$ag_files %||% "")))
+      paste0("agbam_files = c(",
+             paste(qq(split_csv(s$ag_files)), collapse = ", "), ")"),
     paste0("region = ", qq(s$region)),
     gtf_code(s),
     if (length(split_csv(s$gene_biotype)) == 1)
@@ -2188,6 +2214,9 @@ build_multiomics_code <- function(s) {
     if (length(split_csv(s$ct_files %||% "")))
       paste0("ctbam_files = c(",
              paste(qq(split_csv(s$ct_files)), collapse = ", "), ")"),
+    if (length(split_csv(s$ag_files %||% "")))
+      paste0("agbam_files = c(",
+             paste(qq(split_csv(s$ag_files)), collapse = ", "), ")"),
     if (!identical(s$color_preset, "default"))
       paste0("bam_colors = ggMod::palette_colors(", qqq(s$color_preset), ", ",
              length(s$bam_files), ")")
@@ -2248,6 +2277,7 @@ default_state <- function() {
       cytoband_file = "", chr_axis = "default",
       ref_fasta = "", motif = "", motif_size = "",
       ct_files = "",
+      ag_files = "",
       mods = "5mC", rna_mode = FALSE,
       meth_thresh = 0.8, can_thresh = 0.8, min_mapq = 0L,
       smooth_func = "hanning", smooth_window_size = NA_real_,
@@ -2271,6 +2301,7 @@ default_state <- function() {
       x_axis = "bottom", bw_height_ratio = 1, raster_reads = FALSE,
       mods = "5mC", rna_mode = FALSE,
       meth_thresh = 0.8, can_thresh = 0.8, min_mapq = 0L, ct_files = "",
+      ag_files = "",
       read_flags = "primary", merge_mates = TRUE, min_mods_calls = 1L,
       color_preset = "default",
       # one theme per block (gxh 26-9-26): signal "bw", reads "classic"

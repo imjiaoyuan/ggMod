@@ -243,6 +243,12 @@ build_inspector <- function(mode, s) {
             width = "100%", placeholder = "must also appear above"),
           pane_hint(paste("Calls are read from the reference base (MD tag) instead of MM/ML tags: the files stay in the BAM list above and keep their order, label and colour — list which of them need the reference-based mapping here."))
         ),
+        fieldset("A/G SUBSTITUTION BAMs",
+          inp_label("BAM path(s) that are A-to-G conversion libraries (6mA)"),
+          shiny::textInput("ag_files", NULL, value = s$ag_files %||% "",
+            width = "100%", placeholder = "must also appear above"),
+          pane_hint(paste("The 6mA mirror of C/T: no MM/ML tags — adenines come from the reference (MD tag) and the state is read off the query base (A/G forward, T/C reverse). Flag the files here; they stay in the BAM list above with their own order, label and colour."))
+        ),
         pane_hint("Left-panel checkboxes include/exclude tracks; Go re-renders.")
       ),
       ipane("scale",
@@ -463,7 +469,10 @@ build_inspector <- function(mode, s) {
           shiny::div(class = "dual",
             shiny::tags$span("C/T BAMs",
               shiny::textInput("mx_ct_files", NULL,
-                value = s$ct_files %||% "", width = "140px"))),
+                value = s$ct_files %||% "", width = "140px")),
+            shiny::tags$span("A/G BAMs",
+              shiny::textInput("mx_ag_files", NULL,
+                value = s$ag_files %||% "", width = "140px"))),
           shiny::checkboxInput("mx_rna", "RNA mode", isTRUE(s$rna_mode))),
         fieldset("RENDERING",
           shiny::checkboxInput("mx_raster", "Rasterise the reads panel",
@@ -1172,9 +1181,12 @@ server <- function(input, output, session) {
       bams <- files_or_empty(s$bam_files)
       off <- s$bam_off %||% character(0)
       cts <- basename(ctbam_subset(s, bams))
+      ags <- basename(agbam_subset(s, bams))
       rows <- lapply(seq_along(bams), function(i) trk_row(paste0("trk_bam_", i),
         if (basename(bams[i]) %in% cts)
           shiny::tagList(basename(bams[i]), shiny::tags$span(class = "trk-flag", "C/T"))
+        else if (basename(bams[i]) %in% ags)
+          shiny::tagList(basename(bams[i]), shiny::tags$span(class = "trk-flag", "A/G"))
         else basename(bams[i]),
         !basename(bams[i]) %in% off, DEFAULT_TRACK_COLORS[i]))
       shiny::tagList(
@@ -1575,6 +1587,7 @@ server <- function(input, output, session) {
         motif       = pick("motif", s$motif %||% ""),
         motif_size  = pick("motif_size", s$motif_size %||% NA),
         ct_files    = pick("ct_files", s$ct_files %||% ""),
+        ag_files    = pick("ag_files", s$ag_files %||% ""),
         smooth_func = pick("smooth_func", s$smooth_func %||% d$smooth_func),
         smooth_window_size = num("smooth_window_size", s$smooth_window_size %||% d$smooth_window_size),
         utr_height_ratio = num("utr_ratio", s$utr_height_ratio %||% d$utr_height_ratio),
@@ -1624,6 +1637,7 @@ server <- function(input, output, session) {
         min_mapq = num("mx_min_mapq", s$min_mapq %||% d$min_mapq),
         min_mods_calls = num("min_mods_calls", s$min_mods_calls %||% d$min_mods_calls),
         ct_files = pick("mx_ct_files", s$ct_files %||% ""),
+        ag_files = pick("mx_ag_files", s$ag_files %||% ""),
         color_preset = s$color_preset %||% d$color_preset)
     } else if (mode == "bigwig") {
       bw_raw <- split_csv(pick("bw_files", paste(s$bw_files, collapse = ", ")))
@@ -1954,6 +1968,7 @@ server <- function(input, output, session) {
       shiny::updateNumericInput(session, "min_mods_calls", value = d$min_mods_calls)
       shiny::updateTextInput(session, "ref_fasta", value = "")
       shiny::updateTextInput(session, "ct_files", value = "")
+      shiny::updateTextInput(session, "ag_files", value = "")
       shiny::updateTextInput(session, "motif", value = "")
       shiny::updateNumericInput(session, "motif_size", value = NA)
       shiny::updateSelectInput(session, "smooth_func", selected = d$smooth_func)
