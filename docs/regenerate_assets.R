@@ -27,6 +27,7 @@ render <- function(name, expr, w = 10, h = 6) {
                            device = ragg::agg_png),
     error = function(e) cat("GGSAVE FAIL", name, ":", conditionMessage(e), "\n"))
   if (file.exists(path)) { png_done[[name]] <<- path; cat("rendered:", name, "\n") }
+  rm(p); gc()
 }
 
 # Capture console output of an expression for the README text blocks.
@@ -115,7 +116,7 @@ render("locus-coverage",
              show_coverage = TRUE, coverage_ylim_log = TRUE))
 render("locus-phased",
   plot_locus(human_bam, region = human_region, mods = "5mC", bam_labels = "MCF7",
-             gtf_file = human_gtf, phased = TRUE))
+             gtf_file = human_gtf, show_phased = TRUE))
 render("locus-motif",
   plot_locus(human_bam, region = human_region, mods = "5mC", bam_labels = "MCF7",
              gtf_file = human_gtf, ref_fasta = human_ref, motif = "CG"))

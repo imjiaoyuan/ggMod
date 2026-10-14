@@ -6411,20 +6411,35 @@ panel_reads <- function(all_data, sample_order, labels, colors,
     if (!is.null(splice_splits) && !is.null(splice_splits$exons) &&
         nrow(combined_marks) > 0) {
       exs <- splice_splits$exons[, c("id", "start", "end", "yplot")]
-      hits <- IRanges::findOverlaps(
-        IRanges::IRanges(combined_marks$pos, combined_marks$pos),
-        IRanges::IRanges(exs$start, exs$end))
-      qh <- S4Vectors::queryHits(hits)
-      sh <- S4Vectors::subjectHits(hits)
-      ok <- exs$id[sh] == combined_marks$id[qh]   # the mark's OWN read block
-      qh <- qh[ok]; sh <- sh[ok]
+      # A mark can only sit on its OWN read's blocks - a global findOverlaps
+      # over all marks x all read blocks explodes on deep RNA windows (every
+      # mark also hits the identical-interval blocks of thousands of other
+      # reads; 25k reads x 1.8M marks OOM'd the process). Expand marks by
+      # their read's block slice instead: ~blocks-per-read rows per mark.
+      bord <- order(exs$id)
+      brle <- rle(exs$id[bord])
+      bstart <- exs$start[bord]
+      bend <- exs$end[bord]
+      byplot <- exs$yplot[bord]
+      ord <- order(combined_marks$id)
+      mid <- combined_marks$id[ord]
+      mrun <- match(mid, brle$values)
+      has_blk <- !is.na(mrun)   # unspliced reads have no block rows: every
+      # mark sits on their single exon span, so they keep their y as-is
+      # (the old global-overlap form dropped them along with intron calls)
+      blk_of_read <- brle$lengths[mrun[has_blk]]
+      first_blk <- cumsum(c(0L, brle$lengths[-length(brle$lengths)]))[mrun[has_blk]] + 1L
+      mi <- rep(seq_len(sum(has_blk)), blk_of_read)
+      kk <- rep(first_blk, blk_of_read) + sequence(blk_of_read) - 1L
+      mpos <- combined_marks$pos[ord][has_blk][mi]
+      sel <- which(bstart[kk] <= mpos & mpos <= bend[kk])
       # Blocks are disjoint per read, so a surviving mark hits exactly one
       # block; its yplot moves onto that block's row (identical to its own,
       # but this also repairs any drift) and intron calls drop entirely.
-      keep <- unique(qh)
-      combined_marks$yplot[keep] <- exs$yplot[sh][match(keep, qh)]
-      combined_marks <- combined_marks[
-        seq_len(nrow(combined_marks)) %in% keep, , drop = FALSE]
+      hit_rows <- ord[has_blk][mi[sel]]
+      combined_marks$yplot[hit_rows] <- byplot[kk[sel]]
+      keep <- sort(c(ord[!has_blk], hit_rows))
+      combined_marks <- combined_marks[keep, , drop = FALSE]
     }
     # Clip mark positions to panel bounds so dots don't exceed frame
     xlim1 <- if (!is.null(xlim)) xlim[1] else r_start

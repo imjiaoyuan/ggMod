@@ -531,8 +531,7 @@ plot_mod_composition <- function(mod_data, calls_show = "modified",
     }
     counts <- counts[seg_order, ]
     counts$ymax <- ave(counts$fraction, counts$sample, FUN = cumsum)
-    counts$ymin <- ave(counts$fraction, counts$sample,
-                       FUN = function(f) c(0, head(f, -1)))
+    counts$ymin <- counts$ymax - counts$fraction
     counts$label_pos <- (counts$ymin + counts$ymax) / 2
     # legend keys in stacking order: mods by display order, classes grouped
     seg_levels <- unique(as.character(counts$seg_key))
