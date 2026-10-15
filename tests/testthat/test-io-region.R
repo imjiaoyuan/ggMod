@@ -76,6 +76,26 @@ test_that("multi-chroms reads every chromosome (range-iteration fix)", {
   expect_true(setequal(two$pos, one$pos))
 })
 
+test_that("multi-region scans keep every non-empty range", {
+  skip_if_no_bam()
+  # one-region baselines: the capped multi-region read must draw its budget
+  # from BOTH windows (regions on the same chromosome merge to their bounding
+  # interval, so two windows there never exercise the multi-range path -
+  # only disjoint-chromosome regions do)
+  win_a <- "chr19:56172382-56187168"
+  win_b <- "chr19:55750000-55800000"
+  a <- read_mod_bam(bam, region = win_a, max_reads = 10, verbose = FALSE)
+  b <- read_mod_bam(bam, region = win_b, max_reads = 10, verbose = FALSE)
+  m <- read_mod_bam(bam, region = c(win_b, win_a), max_reads = 20,
+                    verbose = FALSE)
+  # no call duplicated (a range replayed by scanBam used to duplicate
+  # reads) and both windows contribute - the budget splits 10 + 10
+  expect_equal(sum(duplicated(m[c("read_id", "pos")])), 0L)
+  expect_true(b$read_id[1] %in% m$read_id)
+  expect_equal(length(unique(m$read_id)),
+               length(unique(a$read_id)) + length(unique(b$read_id)))
+})
+
 test_that("wgmeth accepts region", {
   skip_if_no_bam()
   out <- write_wgmeth(bam, chroms = "chr19",

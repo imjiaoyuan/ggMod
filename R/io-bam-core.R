@@ -376,35 +376,40 @@ read_bam_chunked <- function(bam_path, sbp, max_reads, process_chunk,
   if (verbose) message(scan_msg, bam_path)
 
   repeat {
-    # A which-param hands back one list element per range in a single call;
-    # without which it returns a yield-sized chunk per call. Both shapes feed
-    # the same per-chunk path below.
+    # A which-param hands back one list element per range in a single call,
+    # so EVERY non-empty element must feed the per-chunk path - keeping only
+    # the first non-empty range silently dropped every later region and
+    # multi-region scans came back with a single region's reads. Without
+    # which, scanBam yields one yield-sized chunk per call and the same loop
+    # handles it.
     ranges_res <- Rsamtools::scanBam(bf, param = sbp)
-    chunk <- NULL
+    n_taken <- 0L
     for (rg in ranges_res) {
       if (length(rg$qname) == 0) next
-      chunk <- rg
-      break
-    }
-    if (is.null(chunk)) break
-    chunk$tag <- coalesce_mod_tags(chunk$tag)
-    # A param carrying `which` (region-restricted scan) makes Rsamtools ignore
-    # yieldSize and return the whole range as ONE chunk, so max_reads has to
-    # trim the chunk itself instead of only bounding the loop - the cap used to
-    # be silently ignored (max_reads = 5 scanned all of chr19).
-    if (!is.null(max_reads) && total_reads + length(chunk$qname) > max_reads) {
-      chunk <- subset_scanbam_chunk(
-        chunk, seq_along(chunk$qname) <= max_reads - total_reads)
-    }
-    if (verbose) message("  Processing ", length(chunk$qname), " reads...")
+      rg$tag <- coalesce_mod_tags(rg$tag)
+      # A param carrying `which` (region-restricted scan) makes Rsamtools
+      # ignore yieldSize and return the whole range as ONE chunk, so
+      # max_reads has to trim each chunk itself instead of only bounding the
+      # loop - the cap used to be silently ignored (max_reads = 5 scanned
+      # all of chr19).
+      if (!is.null(max_reads) && total_reads + length(rg$qname) > max_reads) {
+        rg <- subset_scanbam_chunk(
+          rg, seq_along(rg$qname) <= max_reads - total_reads)
+      }
+      if (length(rg$qname) == 0L) next
+      if (verbose) message("  Processing ", length(rg$qname), " reads...")
 
-    dat <- process_chunk(chunk)
-    total_reads <- total_reads + length(chunk$qname)
-    if (!is.null(dat) && nrow(dat) > 0) {
-      chunk_idx <- chunk_idx + 1L
-      all_data[[chunk_idx]] <- dat
+      dat <- process_chunk(rg)
+      total_reads <- total_reads + length(rg$qname)
+      n_taken <- n_taken + length(rg$qname)
+      if (!is.null(dat) && nrow(dat) > 0) {
+        chunk_idx <- chunk_idx + 1L
+        all_data[[chunk_idx]] <- dat
+      }
+      if (!is.null(max_reads) && total_reads >= max_reads) break
     }
-    if (!is.null(max_reads) && total_reads >= max_reads) break
+    # budget spent, or the scan returned nothing left to read
+    if (n_taken == 0L || (!is.null(max_reads) && total_reads >= max_reads)) break
   }
 
   if (chunk_idx == 0L) {

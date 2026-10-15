@@ -137,6 +137,48 @@ test_that("calls_show segments the composition donut by class", {
   )
 })
 
+test_that("composition labels carry two decimals and a legend title", {
+  mod_data <- make_mod_data(40)
+  result <- plot_mod_composition(mod_data)
+  # every label is a percentage with exactly two decimals
+  pct <- result$data$pct
+  expect_true(all(grepl("^[0-9]+\\.[0-9]{2}%$", pct)))
+  # single-class donut: legend title names the class; legend stays visible
+  pb <- ggplot2::ggplot_build(result)
+  expect_false(grepl("none", pb$plot$labels$fill))
+  gt <- ggplot2::ggplotGrob(result)
+  expect_true("guide-box-bottom" %in% gt$layout$name)
+  expect_true(length(gt$grobs[[which(gt$layout$name == "guide-box-bottom")]]$height) > 0)
+  result_all <- plot_mod_composition(mod_data, calls_show = "all")
+  expect_equal(
+    sort(unique(as.character(result_all$data$seg_key))),
+    sort(unique(paste(mod_data$mod_name, mod_data$call)))
+  )
+})
+
+test_that("chart_type picks donut ring vs solid pie", {
+  mod_data <- make_mod_data(40)
+  p_donut <- plot_mod_composition(mod_data, chart_type = "donut")
+  p_pie <- plot_mod_composition(mod_data, chart_type = "pie")
+  expect_equal(min(ggplot2::ggplot_build(p_donut)$data[[1]]$xmin), 3)
+  expect_equal(min(ggplot2::ggplot_build(p_pie)$data[[1]]$xmin), 0)
+  expect_error(plot_mod_composition(mod_data, chart_type = "cone"),
+               "should be one of")
+  expect_error(plot_mod_composition(mod_data, label_min = "small"),
+               "label_min")
+})
+
+test_that("composition splits a mod spanning several call classes", {
+  mod_data <- make_mod_data(40)
+  # 5mC carries both classes: two segments, one per class, not one merged
+  result <- plot_mod_composition(mod_data, calls_show = "all")
+  expect_setequal(
+    as.character(result$data$seg_key[result$data$mod_name == "5mC"]),
+    c("5mC modified", "5mC canonical")
+  )
+  expect_equal(sum(result$data$fraction), 1)
+})
+
 # ── plot_mod_landscape ──
 
 test_that("plot_mod_landscape returns ggplot", {

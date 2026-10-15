@@ -249,13 +249,81 @@ qc_mod_colors <- function(mods, mod_colors = NULL) {
 }
 
 # Mod display order for the composition donuts: an explicit mod_colors names
-# the order, otherwise the overall abundance ranking.
+# the order, otherwise the overall abundance ranking. Character in, so the
+# (mod, class) segment keys can look up their mod prefix's order too.
 qc_mod_order <- function(mods, mod_colors = NULL) {
   if (!is.null(qc_check_mod_colors(mod_colors))) {
     ord <- intersect(names(mod_colors), as.character(mods))
     if (length(ord)) return(ord)
   }
   names(sort(table(mods), decreasing = TRUE))
+}
+
+# Push labels that would collide along the circumference apart. Each pass
+# clamps the highest label to `hi`, pushes earlier ones `gap` below their
+# upper neighbour, then re-lifts any crushed `gap` above their lower one.
+# Only the ceiling matters: labels just clockwise of 12 o'clock (y near 0)
+# extend AWAY from the seam, while labels just counterclockwise of it (y
+# near 1) must stay under `hi` -- coord_polar has no theta expansion, so
+# anything past 1 falls off the circle and clips at 12 o'clock. A `lo`
+# clamp would swap label order across the two seam sides.
+qc_declutter <- function(y, gap = 0.035, hi = 0.94) {
+  n <- length(y)
+  if (!n) return(y)
+  o <- order(y)
+  v <- y[o]
+  if (n > 1L) {
+    for (iter in 1:20) {
+      changed <- FALSE
+      if (v[n] > hi) { v[n] <- hi; changed <- TRUE }
+      for (i in (n - 1L):1) {
+        if (v[i] > v[i + 1] - gap) { v[i] <- v[i + 1] - gap; changed <- TRUE }
+      }
+      for (i in 2:n) {
+        if (v[i] < v[i - 1] + gap) { v[i] <- v[i - 1] + gap; changed <- TRUE }
+      }
+      if (!changed) break
+    }
+  } else v[1] <- min(v[1], hi)
+  y[o] <- v
+  y
+}
+
+# Thin-segment labels: a leader from the segment's rim midpoint angling out
+# to the decluttered label row, then the percentage at two decimals. The
+# label moves along the circumference (never radially -- labels crowding at
+# 12 o'clock sit 2 degrees apart and only angular separation gives their
+# text room). hjust follows the anchor's half of the circle: left-half
+# anchors right-align their text so it grows AWAY from the disc -- growing
+# toward the disc runs into the leader's own bow
+qc_outside_layers <- function(outside, color = "#111111", size = 3.1) {
+  outside$hjust <- ifelse(outside$label_y > 0.5, 1, 0)
+  list(
+    geom_segment(
+      data = outside,
+      aes(x = 4.02, y = label_pos, xend = 4.12, yend = label_pos),
+      color = color, linewidth = 0.4
+    ),
+    geom_segment(
+      data = outside,
+      aes(x = 4.12, y = label_pos, xend = 4.12, yend = label_y),
+      color = color, linewidth = 0.4
+    ),
+    geom_text(
+      data = outside,
+      aes(x = 4.2, y = label_y, label = pct, hjust = hjust),
+      size = size, color = color
+    )
+  )
+}
+
+# Radial window of the composition chart: a donut hole spans 45% of the
+# disc radius (r0 = 3 -> window at (3 - 0.45*4)/(1 - 0.45)), a pie starts at
+# the centre point so the disc is solid (an inner-padded window would render
+# as a fake hole). Rim margin to 5.0 leaves headroom for the outside labels
+# so they never clip at the panel edge.
+qc_comp_xlim <- function(chart_type) {
+  if (chart_type == "donut") c((3 - 0.45 * 4) / 0.55, 5) else c(0, 5)
 }
 
 #' Plot modification frequency per chromosome
@@ -333,12 +401,16 @@ plot_mod_frequency <- function(mod_data, calls_show = "modified",
     # sample-aware facets only when the data carries the column -- single-sample
     # frames have no `sample` and a ~sample facet aborts in ggplot_build
     if (!is.null(sample)) p <- p + facet_wrap(~sample)
-    p <- p + scale_fill_manual(values = qc_call_colors(keep), name = "Call")
+    # a single explicit class fills the whole plot -- say which one, "Call"
+    # alone describes a split the bars don't make
+    p <- p + scale_fill_manual(values = qc_call_colors(keep),
+                               name = if (by_call) "Call" else
+                                 sprintf("Call (%s)", keep[1]))
   } else if (identical(sample, "facet")) {
     p <- ggplot(df, aes(x = chr, fill = mod_name)) +
       geom_bar(position = "stack", width = 0.7, color = NA, alpha = alpha) +
       facet_wrap(~sample) +
-      scale_fill_manual(values = mod_colors)
+      scale_fill_manual(values = mod_colors, name = "Modification")
   } else if (!is.null(sample)) {
     # per-sample COLOUR (Set1), not alpha shading -- three opacities of one hue
     # are indistinguishable and a grey legend key matches nothing on the bars;
@@ -350,7 +422,7 @@ plot_mod_frequency <- function(mod_data, calls_show = "modified",
   } else {
     p <- ggplot(df, aes(x = chr, fill = mod_name)) +
       geom_bar(position = "stack", width = 0.7, color = NA, alpha = alpha) +
-      scale_fill_manual(values = mod_colors)
+      scale_fill_manual(values = mod_colors, name = "Modification")
   }
 
   p <- p + labs(x = "Chromosome", y = "Modification sites") +
@@ -444,8 +516,8 @@ plot_mod_density <- function(mod_data, separate = TRUE,
       scale_color_manual(values = mod_colors, guide = "none")
   } else {
     p <- p +
-      scale_fill_manual(values = mod_colors) +
-      scale_color_manual(values = mod_colors)
+      scale_fill_manual(values = mod_colors, name = "Modification") +
+      scale_color_manual(values = mod_colors, name = "Modification")
   }
 
   p <- p +
@@ -462,19 +534,26 @@ plot_mod_density <- function(mod_data, separate = TRUE,
 }
 
 
-#' Plot modification type composition
+#' Plot modification composition (donut or pie)
 #'
-#' The donut segments one ring per row of the class x type table selected by
-#' `calls_show` (default "modified": the plain per-mod donut), labelled
-#' `mod (class, %)` when several classes are selected.
+#' One ring/solid disc per sample over the `calls_show` call classes.
+#' Segments carry their percentage at two decimals (1.86%, not 2%): thin
+#' segments keep an exact share instead of vanishing into a rounded 0%.
+#' Labels sit inside the segment where they fit (fraction >= `label_min`)
+#' and outside the rim with a leader line otherwise -- never dropped.
 #'
 #' @param mod_data data.frame from read_mod_bam(); with several samples
-#'   (combine_mod_data() or a multi-path read) one donut per sample is faceted
+#'   (combine_mod_data() or a multi-path read) one ring/solid disc per
+#'   sample is faceted
+#' @param chart_type "donut" (default, ring with a hollow centre) or "pie"
+#'   (solid disc)
 #' @param calls_show Which `call` classes to include: "modified" (default --
 #'   the historical per-mod donut), "all" (every class present, ambiguous
 #'   only when the reader kept it) or an explicit subset such as
 #'   c("modified", "canonical"). Requesting a class the reader dropped
-#'   warns (ambiguous needs `read_mod_bam(keep_ambiguous = TRUE)`)
+#'   warns (ambiguous needs `read_mod_bam(keep_ambiguous = TRUE)`); when
+#'   a single class fills the whole disc the legend title names it,
+#'   "Modification (modified)"
 #' @param sample_labels Sample display names, replacing the `sample` factor
 #'   levels in the facet strips: a named vector maps by level (partial renames
 #'   safe), an unnamed vector must cover every sample in order
@@ -482,13 +561,21 @@ plot_mod_density <- function(mod_data, separate = TRUE,
 #'   (names = mod names, e.g. `c("5mC" = "#ff7f0e")`); also fixes the segment
 #'   stacking order to the named order; mods without an entry fall back to
 #'   grey #999999
-#' @param sample_alpha Ring opacity in [0, 1] (default 1 = opaque)
+#' @param sample_alpha Segment opacity in [0, 1] (default 1 = opaque)
+#' @param label_min Inside-label floor as a segment fraction (default 0.05);
+#'   thinner segments move their percentage label outside the rim
 #' @return A ggplot object
 #' @export
 plot_mod_composition <- function(mod_data, calls_show = "modified",
+                                 chart_type = c("donut", "pie"),
                                  sample_labels = NULL, mod_colors = NULL,
-                                 sample_alpha = 1) {
+                                 sample_alpha = 1, label_min = 0.05) {
+  chart_type <- match.arg(chart_type)
   alpha <- qc_check_alpha(sample_alpha)
+  if (!is.numeric(label_min) || length(label_min) != 1L ||
+      is.na(label_min) || label_min < 0 || label_min > 1) {
+    stop("label_min must be a single number in [0, 1]")
+  }
   df <- as.data.frame(mod_data)
   df <- qc_apply_sample_labels(df, sample_labels)
 
@@ -536,30 +623,47 @@ plot_mod_composition <- function(mod_data, calls_show = "modified",
     # legend keys in stacking order: mods by display order, classes grouped
     seg_levels <- unique(as.character(counts$seg_key))
     counts$seg_key <- factor(counts$seg_key, levels = seg_levels)
+    # one colour per LEVEL -- indexing by the row column would repeat a mod
+    # once it appears in several samples and misalign the setNames() recycling
     seg_colors <- if (by_call) {
-      cls <- sub(".* ", "", as.character(counts$seg_key))
-      qc_call_colors(cls)
+      qc_call_colors(sub(".* ", "", seg_levels))
     } else {
-      qc_mod_colors(as.character(counts$mod_name), mod_colors)
+      qc_mod_colors(sub(" [a-z]+$", "", seg_levels), mod_colors)
     }
-    # percentages sit ON their segment (white, only where they fit); the mod
-    # names move to the bottom legend -- hole labels from every segment used
-    # to pile up at the ring centre
-    labelled <- counts[counts$fraction >= 0.025, , drop = FALSE]
+    # percentages sit ON their segment (white, only where they fit) at two
+    # decimals; thinner segments carry their percentage outside the rim with
+    # a leader line instead of vanishing -- the mod names stay in the bottom
+    # legend
+    counts$pct <- paste0(sprintf("%.2f", counts$fraction * 100), "%")
+    inside <- counts[counts$fraction >= label_min, , drop = FALSE]
+    outside <- counts[counts$fraction < label_min, , drop = FALSE]
+    # the leader keeps the segment anchor (label_pos); only the label row
+    # spreads out (label_y), so each line still points at its own segment
+    outside$label_y <- qc_declutter(outside$label_pos)
+    r0 <- if (chart_type == "donut") 3 else 0
+    r_mid <- (r0 + 4) / 2
+    legend_title <- if (by_call) "Modification (call)" else
+      if (length(keep) == 1) sprintf("Modification (%s)", keep) else
+        "Modification"
     p <- ggplot(counts, aes(
-      ymin = ymin, ymax = ymax, xmin = 3, xmax = 4,
+      ymin = ymin, ymax = ymax, xmin = r0, xmax = 4,
       fill = seg_key
     )) +
       scale_fill_manual(values = setNames(seg_colors, seg_levels),
-                        name = if (by_call) "Modification (call)" else "Modification") +
+                        name = legend_title) +
       geom_rect(color = "white", linewidth = 1, alpha = alpha) +
       geom_text(
-        data = labelled,
-        aes(x = 3.5, y = label_pos, label = paste0(round(fraction * 100), "%")),
+        data = inside,
+        aes(x = r_mid, y = label_pos, label = pct),
         size = 3.2, color = "white", fontface = "bold"
-      ) +
+      )
+    p <- p + qc_outside_layers(outside)
+    p <- p +
       coord_polar(theta = "y") +
-      xlim(2.9, 4.1) +
+      # expand = 0 so the disc boundary sits exactly at the window edges: a
+      # pie reaches the centre point, a donut hole spans 45% of the radius
+      scale_x_continuous(limits = qc_comp_xlim(chart_type),
+                         expand = c(0, 0)) +
       facet_wrap(~sample) +
       theme_void() +
       theme(
@@ -572,39 +676,69 @@ plot_mod_composition <- function(mod_data, calls_show = "modified",
     return(p)
   }
 
-  counts <- sort(table(df$mod_name), decreasing = TRUE)
+  # segment keys: mods alone, or (mod, class) pairs when the class split is
+  # on -- a mod spanning several classes must decompose, not piggyback the
+  # colour of whichever class its first row happened to carry
+  seg_key <- if (length(keep) > 1L) paste(df$mod_name, df$call) else
+    as.character(df$mod_name)
+  tab <- table(seg_key)
+  # order by total calls per mod so the ring stays big-segment first
+  mod_tot <- table(df$mod_name)
+  ord <- order(-mod_tot[sub(" .*", "", names(tab))])
+  tab <- tab[ord]
+  seg_levels <- names(tab)
   comp <- data.frame(
-    mod_name = factor(names(counts), levels = mod_order),
-    count = as.integer(counts),
-    fraction = as.numeric(counts / sum(counts)),
+    mod_name = factor(sub(" .*", "", seg_levels), levels = mod_order),
+    seg_key = factor(seg_levels, levels = seg_levels),
+    count = as.integer(tab),
+    fraction = as.numeric(tab / sum(tab)),
     stringsAsFactors = FALSE
   )
 
   comp$ymax <- cumsum(comp$fraction)
   comp$ymin <- c(0, comp$ymax[-length(comp$ymax)])
   comp$label_pos <- (comp$ymin + comp$ymax) / 2
+  comp$pct <- paste0(sprintf("%.2f", comp$fraction * 100), "%")
 
+  # single sample: mod names previously sat beside the ring with the
+  # percentages (1 decimal); they move to the bottom legend with the class
+  # in the title, percentages label their segments (white inside where they
+  # fit, outside with a leader on the rim otherwise) at two decimals
+  r0 <- if (chart_type == "donut") 3 else 0
+  r_mid <- (r0 + 4) / 2
+  inside <- comp[comp$fraction >= label_min, , drop = FALSE]
+  outside <- comp[comp$fraction < label_min, , drop = FALSE]
+  outside$label_y <- qc_declutter(outside$label_pos)
+  seg_colors <- if (length(keep) > 1L) {
+    qc_call_colors(sub(".* ", "", seg_levels))
+  } else {
+    qc_mod_colors(seg_levels, mod_colors)
+  }
   p <- ggplot(comp, aes(
-    ymin = ymin, ymax = ymax, xmin = 3, xmax = 4,
-    fill = mod_name
+    ymin = ymin, ymax = ymax, xmin = r0, xmax = 4,
+    fill = seg_key
   )) +
+    scale_fill_manual(values = setNames(seg_colors, seg_levels),
+      name = if (length(keep) > 1L) "Modification (call)" else
+        if (length(keep) == 1) sprintf("Modification (%s)", keep) else
+          "Modification") +
     geom_rect(color = "white", linewidth = 1, alpha = alpha) +
     geom_text(
-      aes(
-        x = 2.4, y = label_pos,
-        label = paste0(mod_name, "\n", paste0(round(fraction * 100, 1), "%"))
-      ),
-      size = 3.5, color = "#374151"
-    ) +
+      data = inside,
+      aes(x = r_mid, y = label_pos, label = pct),
+      size = 3.2, color = "white", fontface = "bold"
+    )
+  p <- p + qc_outside_layers(outside)
+  p <- p +
     coord_polar(theta = "y") +
-    xlim(1.5, 4.8) +
-    scale_fill_manual(values = setNames(
-      qc_mod_colors(as.character(comp$mod_name), mod_colors),
-      as.character(comp$mod_name)
-    ), guide = "none") +
+    scale_x_continuous(limits = qc_comp_xlim(chart_type),
+                       expand = c(0, 0)) +
     theme_void() +
     theme(
-      plot.margin = margin(10, 10, 10, 10)
+      plot.margin = margin(10, 10, 10, 10),
+      legend.text = element_text(color = "#374151"),
+      legend.title = element_text(color = "#374151", face = "bold"),
+      legend.position = "bottom"
     )
 
   p
@@ -1264,6 +1398,8 @@ arrange_plots <- function(plots, ncol = 2, nrow = NULL, design = NULL,
 #'   passed to every panel.
 #' @param mod_colors Optional named colour vector for the composition donut
 #'   (see [plot_mod_composition()]).
+#' @param chart_type "donut" (default) or "pie" for the composition panel
+#'   (see [plot_mod_composition()]).
 #' @param theme Theme name passed to every panel: classic (default, framed),
 #'   bw, minimal, gray, dark, light, void, nanopre, track, chrom
 #' @param output_dir Output directory for PDFs. If NULL, returns grob without saving.
@@ -1274,7 +1410,7 @@ plot_summary_composite <- function(
   type = c("composition", "genomic"),
   chrom = NULL, bin_width = 1e5,
   sample_labels = NULL, sample_colors = NULL, sample_alpha = 1,
-  mod_colors = NULL, prob_binwidth = 0.02,
+  mod_colors = NULL, chart_type = "donut", prob_binwidth = 0.02,
   theme = "classic",
   output_dir = NULL
 ) {
@@ -1286,7 +1422,8 @@ plot_summary_composite <- function(
   }
 
   if (type == "composition") {
-    p1 <- plot_mod_composition(mod_data, sample_labels = sample_labels,
+    p1 <- plot_mod_composition(mod_data, chart_type = chart_type,
+                               sample_labels = sample_labels,
                                mod_colors = mod_colors, sample_alpha = alpha)
     p2 <- plot_mod_density(mod_data, sample_labels = sample_labels,
                            sample_colors = sample_colors, sample_alpha = alpha,
