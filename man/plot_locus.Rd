@@ -53,7 +53,7 @@ plot_locus(
   min_mapq = 0L,
   read_flags = "primary",
   merge_mates = TRUE,
-  min_mods_calls = 1L,
+  min_mods_calls = 0L,
   min_mods_coverage = 0,
   min_mods_frac = NULL,
   max_mods_frac = NULL,
@@ -350,13 +350,13 @@ pass e.g. c("primary", "duplicate") to put duplicates back.}
 
 \item{merge_mates}{Merge a read pair's alignments into one fragment row
 spanning min(start)..max(end), sharing one y position - the mate pair
-no longer occupies two rows (default TRUE, matching methylartist;
-FALSE draws every alignment record on its own row).}
+no longer occupies two rows (default TRUE; FALSE draws every alignment
+record on its own row).}
 
 \item{min_mods_calls}{Minimum modification calls per read. Reads carrying
-fewer non-ambiguous calls than this are dropped from the reads panel
-entirely (no backbone row); the default of 1 hides zero-call backbones
-the way methylartist does. 0 keeps every read in the region.}
+fewer calls than this are dropped from the reads panel entirely (no
+backbone row). Default 0 keeps every read in the region; set 1 to hide
+zero-call backbones.}
 
 \item{min_mods_coverage}{Minimum modification calls per mod-space position.}
 

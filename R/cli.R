@@ -979,7 +979,7 @@ locus_specs <- function() {
       "Disable RNA exon-only mark filtering (gene track unaffected)",
       category = "Advanced"
     ),
-    flag_spec("--min-calls-per-read", "min_mods_calls", "int", 1L,
+    flag_spec("--min-calls-per-read", "min_mods_calls", "int", 0L,
       "Min mod calls per read (0 keeps zero-call reads)",
       validate = c(0, 1e6), category = "Advanced"
     ),

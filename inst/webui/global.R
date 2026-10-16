@@ -1084,7 +1084,7 @@ run_locus <- function(s, cache) {
         read_splice = if (is.na(s$read_splice %||% NA)) NULL else isTRUE(s$read_splice),
         read_flags = split_csv(s$read_flags %||% "primary"),
         merge_mates = !identical(s$merge_mates %||% TRUE, FALSE),
-        min_mods_calls = as.integer(s$min_mods_calls %||% 1L),
+        min_mods_calls = as.integer(s$min_mods_calls %||% 0L),
         coverage_bams = if (isTRUE(s$show_coverage)) bams else NULL,
         ref_fasta = ref_fa, motif = motif_s, motif_size = motif_n,
         bam_colors = resolve_sample_colors(s)
@@ -1135,7 +1135,7 @@ run_locus <- function(s, cache) {
         read_splice = if (is.na(s$read_splice %||% NA)) NULL else isTRUE(s$read_splice),
         read_flags = split_csv(s$read_flags %||% "primary"),
         merge_mates = !identical(s$merge_mates %||% TRUE, FALSE),
-        min_mods_calls = as.integer(s$min_mods_calls %||% 1L),
+        min_mods_calls = as.integer(s$min_mods_calls %||% 0L),
         coverage_bams = if (isTRUE(s$show_coverage)) bams else NULL,
         ref_fasta = ref_fa, motif = motif_s, motif_size = motif_n,
         min_mapq = s$min_mapq,
@@ -1820,7 +1820,7 @@ build_locus_code <- function(s) {
     if (!identical(split_csv(s$read_flags %||% ""), "primary"))
       paste0("read_flags = c(", paste(qq(split_csv(s$read_flags)), collapse = ", "), ")"),
     if (identical(s$merge_mates %||% TRUE, FALSE)) "merge_mates = FALSE",
-    if (!identical(as.integer(s$min_mods_calls %||% 1L), 1L))
+    if (!identical(as.integer(s$min_mods_calls %||% 0L), 0L))
       paste0("min_mods_calls = ", as.integer(s$min_mods_calls)),
     if (nzchar(s$ref_fasta %||% "")) paste0("ref_fasta = ", qq(s$ref_fasta)),
     if (nzchar(s$motif %||% "")) paste0("motif = ", qq(s$motif)),
@@ -2209,7 +2209,7 @@ build_multiomics_code <- function(s) {
     if (!identical(split_csv(s$read_flags %||% ""), "primary"))
       paste0("read_flags = c(", paste(qq(split_csv(s$read_flags)), collapse = ", "), ")"),
     if (identical(s$merge_mates %||% TRUE, FALSE)) "merge_mates = FALSE",
-    if (!identical(as.integer(s$min_mods_calls %||% 1L), 1L))
+    if (!identical(as.integer(s$min_mods_calls %||% 0L), 0L))
       paste0("min_mods_calls = ", as.integer(s$min_mods_calls)),
     if (length(split_csv(s$ct_files %||% "")))
       paste0("ctbam_files = c(",
@@ -2289,7 +2289,7 @@ default_state <- function() {
       show_mod_freq = NA, freq_mincalls = 5L, freq_linewidth = 0.4,
       freq_alpha = 0.85, freq_style = "", freq_color_by = "",
       read_splice = NA, read_flags = "primary", merge_mates = TRUE,
-      min_mods_calls = 1L,
+      min_mods_calls = 0L,
       show_mod_prob = FALSE, mod_prob_size = NA_real_, mod_prob_color = "",
       mod_prob_alpha = NA_real_, mod_prob_label = "",
       show_meth_heatmap = FALSE, meth_ht_color = "", meth_ht_range = ""
@@ -2302,7 +2302,7 @@ default_state <- function() {
       mods = "5mC", rna_mode = FALSE,
       meth_thresh = 0.8, can_thresh = 0.8, min_mapq = 0L, ct_files = "",
       ag_files = "",
-      read_flags = "primary", merge_mates = TRUE, min_mods_calls = 1L,
+      read_flags = "primary", merge_mates = TRUE, min_mods_calls = 0L,
       color_preset = "default",
       # one theme per block (gxh 26-9-26): signal "bw", reads "classic"
       bw_theme = "bw", locus_theme = "classic"

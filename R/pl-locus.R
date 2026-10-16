@@ -77,9 +77,9 @@
 #'   `labels`; still accepted via `...` with a warning.)
 #' @param min_mapq Minimum mapping quality. Reads below this are filtered out.
 #' @param min_mods_calls Minimum modification calls per read. Reads carrying
-#'   fewer non-ambiguous calls than this are dropped from the reads panel
-#'   entirely (no backbone row); the default of 1 hides zero-call backbones
-#'   the way methylartist does. 0 keeps every read in the region.
+#'   fewer calls than this are dropped from the reads panel entirely (no
+#'   backbone row). Default 0 keeps every read in the region; set 1 to hide
+#'   zero-call backbones.
 #' @param read_flags Which alignment classes the reads panel keeps, as a
 #'   subset of "primary", "duplicate", "secondary", "supplementary"
 #'   (default "primary"). Duplicates and secondary/supplementary records
@@ -87,8 +87,8 @@
 #'   pass e.g. c("primary", "duplicate") to put duplicates back.
 #' @param merge_mates Merge a read pair's alignments into one fragment row
 #'   spanning min(start)..max(end), sharing one y position - the mate pair
-#'   no longer occupies two rows (default TRUE, matching methylartist;
-#'   FALSE draws every alignment record on its own row).
+#'   no longer occupies two rows (default TRUE; FALSE draws every alignment
+#'   record on its own row).
 #' @param min_mods_frac Minimum fraction of modified calls per read.
 #' @param max_mods_frac Maximum fraction of modified calls per read.
 #'
@@ -657,7 +657,7 @@ plot_locus <- function(
   min_mapq = 0L,
   read_flags = "primary",
   merge_mates = TRUE,
-  min_mods_calls = 1L,
+  min_mods_calls = 0L,
   min_mods_coverage = 0,
   min_mods_frac = NULL,
   max_mods_frac = NULL,
@@ -2004,12 +2004,12 @@ plot_locus <- function(
     # changes only what the reads panel draws.
     full_meth <- meth_df
 
-    # Zero-call reads: methylartist skips records whose call_count is 0 (a
-    # backbone with no marks carries no per-read methylation information and
-    # still costs a packing row). min_mods_calls default 1 reproduces that;
-    # set 0 to keep every read in the region. Applied before max_reads
-    # sampling so rows are not burned on empty backbones. Measured on read
-    # IDs so any coordinate system stays consistent.
+    # Zero-call reads: a backbone with no marks carries no per-read
+    # methylation information and still costs a packing row. min_mods_calls
+    # defaults to 0 (keep every read); set 1 to hide zero-call backbones.
+    # Applied before max_reads sampling so rows are not burned on empty
+    # backbones. Measured on read IDs so any coordinate system stays
+    # consistent.
     reads_call_n <- table(meth_df$id[meth_df$id %in% reads$id])
     calls_by_id <- as.integer(reads_call_n[reads$id])
     calls_by_id[is.na(calls_by_id)] <- 0L
@@ -2034,7 +2034,7 @@ plot_locus <- function(
     # Mate merge + packing: records sharing a query name collapse to one
     # fragment spanning min(start)..max(end), packed on that span; every
     # record of a fragment inherits the fragment's row (all backbone lines
-    # of a pair share one y position, as in methylartist).
+    # of a pair share one y position).
     packed <- pack_fragments(reads, merge = merge_mates)
     packed$ypos <- packed$ypos + pack_base
     n_rows <- if (nrow(packed) > 0) max(packed$ypos) - pack_base + 1L else 0L

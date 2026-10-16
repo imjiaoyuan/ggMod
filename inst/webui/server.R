@@ -287,7 +287,7 @@ build_inspector <- function(mode, s) {
             shiny::tags$span("read rows",
               shiny::selectInput("read_flags", NULL,
                 choices = list(
-                  "primary only (methylartist)" = "primary",
+                  "primary only" = "primary",
                   "+ duplicates" = "primary,duplicate",
                   "+ secondary/supplementary" = "primary,secondary,supplementary",
                   "all alignment records" = "primary,duplicate,secondary,supplementary"
@@ -464,7 +464,7 @@ build_inspector <- function(mode, s) {
                 value = s$min_mapq %||% 0, min = 0, step = 1, width = "90px")),
             shiny::tags$span("min mod calls/read",
               shiny::numericInput("min_mods_calls", NULL,
-                value = s$min_mods_calls %||% 1L, min = 0, step = 1,
+                value = s$min_mods_calls %||% 0L, min = 0, step = 1,
                 width = "90px"))),
           shiny::div(class = "dual",
             shiny::tags$span("C/T BAMs",
