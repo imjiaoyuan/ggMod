@@ -4524,17 +4524,13 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
       if (!no_text && !is.null(track_labels) && length(track_labels) > 0) {
         lab_x <- locus_gutter_x(gutter[["name"]], frame_xlim, r_start, r_end)
         idx <- match(kd$sample[1], track_labels)
-        nm <- track_labels[if (is.na(idx)) 1 else idx]
-        if (!is.na(nm) && nzchar(nm)) {
+        sample_label <- track_labels[if (is.na(idx)) 1 else idx]
+        nm <- paste(sample_label, kd$mod_name[1], sep = " · ")
+        if (!is.na(sample_label) && nzchar(sample_label)) {
           L[[length(L) + 1]] <- ggplot2::annotate("text",
             x = lab_x, y = (tb + kd_tb) / 2, label = nm,
             size = 7.5 / ggplot2::.pt, fontface = "bold", hjust = 1,
             vjust = 0.5, color = "#333333")
-          # Multi-mod lanes carry the mod's own marker beside the name (gxh
-          # 26-10-4): the triangle/circle is the same glyph the modified marks
-          # and the Modification legend use. Anchored in the channel between
-          # the ladder numbers and the name - the bold name's ink runs LEFT
-          # from its anchor (hjust = 1), so this channel stays clear.
           if (identical(freq_color_by, "mod")) {
             mod_shapes <- c(MOD_SHAPES, RNA_MOD_SHAPES)
             L[[length(L) + 1]] <- ggplot2::annotate("point",
