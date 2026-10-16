@@ -202,6 +202,18 @@ qc_resolve_calls <- function(calls_show, have) {
   keep
 }
 
+# y-axis title of the frequency bars follows the counted classes: canonical
+# and ambiguous calls are not modifications, so one selected class names
+# itself and several classes count every call alike.
+qc_calls_ylabel <- function(keep) {
+  if (length(keep) > 1L) return("Call sites")
+  switch(keep[[1]],
+         modified  = "Modification sites",
+         canonical = "Canonical sites",
+         ambiguous = "Ambiguous sites",
+         "Call sites")
+}
+
 # Fill/colour scale for the call-class dimension: one grey family (modified
 # darkest), shared by the frequency bars and the composition donut ring so
 # both figures read the same classes the same way.
@@ -425,7 +437,7 @@ plot_mod_frequency <- function(mod_data, calls_show = "modified",
       scale_fill_manual(values = mod_colors, name = "Modification")
   }
 
-  p <- p + labs(x = "Chromosome", y = "Modification sites") +
+  p <- p + labs(x = "Chromosome", y = qc_calls_ylabel(keep)) +
     scale_y_continuous(labels = function(x) format(x, big.mark = ",",
                                                    scientific = FALSE)) +
     qc_theme(theme) + ggplot2::theme(legend.position = "bottom")
