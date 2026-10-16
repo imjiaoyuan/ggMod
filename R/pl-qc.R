@@ -447,13 +447,12 @@ plot_mod_frequency <- function(mod_data, calls_show = "modified",
 
 #' Plot modification probability distributions
 #'
-#' The y axis reads as the PERCENT OF CALLS inside each probability bin
-#' (`prob_binwidth` wide, default 0.02): every curve sums to 100% over
-#' [0, 1], so the share of a sample's sites in any probability range is the
-#' bars it covers -- a tall bar at 0 means the sample's calls cluster at
-#' unmethylated probabilities, one at 1 the opposite. (A kernel density's
-#' height is per unit probability, not a proportion, and reads as absurd
-#' percentages on concentrated data -- peaks in the thousands.)
+#' Smooth probability-bin percentages, using a Gaussian smoother with a
+#' bandwidth of one bin followed by shape-preserving cubic interpolation.
+#' The y axis is the approximate percentage of calls per `prob_binwidth`
+#' (default 0.02), rather than probability density. Smoothing preserves the
+#' total binned percentage within each sample/modification, stays nonnegative,
+#' and is restricted to [0, 1]. Peaks may be lower than the raw bin counts.
 #'
 #' @param mod_data data.frame from read_mod_bam(); with several samples
 #'   (combine_mod_data()) each sample draws its own curve, coloured by
@@ -469,6 +468,12 @@ plot_mod_frequency <- function(mod_data, calls_show = "modified",
 #'   scales the area fill's built-in 0.3 shading, the outline stays opaque
 #' @param prob_binwidth Probability bin width for the percentage histogram
 #'   (default: 0.02, i.e. 50 bins over [0, 1])
+#' @param meth_thresh Modified base probability threshold used when the data
+#'   was read (default: 0.8, matching read_mod_bam()); marks the modified
+#'   cutoff with a dashed line
+#' @param can_thresh Canonical base probability threshold used when the data
+#'   was read (default: 0.8, matching read_mod_bam()); marks the canonical
+#'   cutoff at `1 - can_thresh` with a dashed line
 #' @param theme Theme name: classic (default, framed), bw, minimal, gray,
 #'   dark, light, void, nanopre, track, chrom
 #' @return A ggplot object
@@ -476,6 +481,7 @@ plot_mod_frequency <- function(mod_data, calls_show = "modified",
 plot_mod_density <- function(mod_data, separate = TRUE,
                              sample_labels = NULL, sample_colors = NULL,
                              sample_alpha = 1, prob_binwidth = 0.02,
+                             meth_thresh = 0.8, can_thresh = 0.8,
                              theme = "classic") {
   alpha <- qc_check_alpha(sample_alpha)
   df <- as.data.frame(mod_data)
@@ -508,6 +514,27 @@ plot_mod_density <- function(mod_data, separate = TRUE,
   agg$pct <- ifelse(tot > 0, 100 * agg$n / tot, 0)
   agg <- agg[order(agg$prob_bin), ]
 
+  # Smooth each curve independently; normalize at the boundaries so calls
+  # near probability 0 or 1 are not lost outside the probability domain.
+  weights <- exp(-0.5 * (outer(centres, centres, "-") / prob_binwidth)^2)
+  weights <- sweep(weights, 2, colSums(weights), "/")
+  groups <- do.call(interaction, c(agg[grp], list(drop = TRUE)))
+  curves <- lapply(split(agg, groups), function(d) {
+    d <- d[order(d$prob_bin), ]
+    y <- as.vector(weights %*% d$pct)
+    x <- seq(min(centres), max(centres), length.out = max(512L, length(centres)))
+    curve <- if (length(centres) > 1L) {
+      stats::splinefun(centres, y, method = "monoH.FC")(x)
+    } else {
+      rep(y, length(x))
+    }
+    out <- d[rep(1L, length(x)), , drop = FALSE]
+    out$prob_bin <- x
+    out$pct <- pmax(0, curve)
+    out
+  })
+  agg <- do.call(rbind, curves)
+
   if (by_sample) {
     p <- ggplot(agg, aes(x = prob_bin, y = pct,
                          fill = sample, colour = sample))
@@ -534,8 +561,16 @@ plot_mod_density <- function(mod_data, separate = TRUE,
 
   p <- p +
     geom_vline(
-      xintercept = 0.5, linetype = "dashed", color = "#9CA3AF",
+      xintercept = 1 - can_thresh, linetype = "dashed", color = "#9CA3AF",
       linewidth = 0.4
+    ) +
+    geom_vline(
+      xintercept = meth_thresh, linetype = "dashed", color = "#9CA3AF",
+      linewidth = 0.4
+    ) +
+    scale_x_continuous(
+      breaks = seq(0, 1, 0.2),
+      labels = function(x) sprintf("%.2f", x)
     ) +
     labs(x = "Modification probability", y = "Percentage (%)") +
     qc_theme(theme) +

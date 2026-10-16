@@ -11,6 +11,8 @@ plot_mod_density(
   sample_colors = NULL,
   sample_alpha = 1,
   prob_binwidth = 0.02,
+  meth_thresh = 0.8,
+  can_thresh = 0.8,
   theme = "classic"
 )
 }
@@ -35,6 +37,14 @@ scales the area fill's built-in 0.3 shading, the outline stays opaque}
 \item{prob_binwidth}{Probability bin width for the percentage histogram
 (default: 0.02, i.e. 50 bins over [0, 1])}
 
+\item{meth_thresh}{Modified base probability threshold used when the data
+was read (default: 0.8, matching read_mod_bam()); marks the modified
+cutoff with a dashed line}
+
+\item{can_thresh}{Canonical base probability threshold used when the data
+was read (default: 0.8, matching read_mod_bam()); marks the canonical
+cutoff at `1 - can_thresh` with a dashed line}
+
 \item{theme}{Theme name: classic (default, framed), bw, minimal, gray,
 dark, light, void, nanopre, track, chrom}
 }
@@ -42,11 +52,10 @@ dark, light, void, nanopre, track, chrom}
 A ggplot object
 }
 \description{
-The y axis reads as the PERCENT OF CALLS inside each probability bin
-(`prob_binwidth` wide, default 0.02): every curve sums to 100% over
-[0, 1], so the share of a sample's sites in any probability range is the
-bars it covers -- a tall bar at 0 means the sample's calls cluster at
-unmethylated probabilities, one at 1 the opposite. (A kernel density's
-height is per unit probability, not a proportion, and reads as absurd
-percentages on concentrated data -- peaks in the thousands.)
+Smooth probability-bin percentages, using a Gaussian smoother with a
+bandwidth of one bin followed by shape-preserving cubic interpolation.
+The y axis is the approximate percentage of calls per `prob_binwidth`
+(default 0.02), rather than probability density. Smoothing preserves the
+total binned percentage within each sample/modification, stays nonnegative,
+and is restricted to [0, 1]. Peaks may be lower than the raw bin counts.
 }
