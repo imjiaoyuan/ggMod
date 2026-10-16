@@ -75,7 +75,7 @@ cols: read_id, chr, pos, strand, mod_code, mod_name, probability, read_pos, call
 |---|---|---|
 | `bam_path` | (none) | BAM file path (`.bai`/`.csi` index required) |
 | `chroms` | `NULL` | Restrict to these chromosomes (passed to `ScanBamParam`; `NULL` = all) |
-| `region` | `NULL` | One or more `chr:start-end` windows (comma-separated in one string or a character vector; thousands separators tolerated) bounding an indexed `bamWhich` scan — the light way to read gene-sized windows out of a large BAM. Takes precedence over `chroms` on a chromosome listed in both. Reads spanning the window edge keep their out-of-window calls (BAM queries are read-granular). |
+| `region` | `NULL` | One or more `chr:start-end` windows (comma-separated in one string or a character vector; thousands separators tolerated) bounding an indexed `bamWhich` scan — the light way to read gene-sized windows out of a large BAM. Disjoint windows stay separate (calls between two windows on one chromosome are not read); overlapping windows collapse. Takes precedence over `chroms` on a chromosome listed in both. Reads spanning the window edge keep their out-of-window calls (BAM queries are read-granular). |
 | `max_reads` | `NULL` | Stop after this many reads, quick exploration on deep BAMs |
 | `ct_bam` | `FALSE` | Parse as C/T substitution data (no MM/ML needed) |
 | `mods` | `NULL` | Keep only these modification types (`NULL` = all found) |

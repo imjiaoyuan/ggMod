@@ -149,18 +149,18 @@ subset_scanbam_chunk <- function(chunk, keep) {
   chunk
 }
 
-#' Parse region strings into per-chromosome start/end bounds
+#' Parse region strings into per-region intervals
 #'
 #' Accepts one or more "chr:start-end" strings (comma-separated in a single
 #' string or as a character vector; thousands separators like
-#' "chr17:43,042,295-43,127,364" are tolerated). Overlapping regions on the
-#' same chromosome merge into their bounding interval - the scan uses BAM-index
-#' ranges, and deduplicating an overlap by per-position filtering would cost
-#' far more than the redundant calls it saves.
+#' "chr17:43,042,295-43,127,364" are tolerated). Disjoint regions stay
+#' separate - the index is queried once per window, so calls between two
+#' windows on one chromosome are not pulled in. Overlapping windows collapse
+#' in \code{build_which_granges()} so the index does not return a read twice.
 #'
 #' @param region Character vector of region strings (NULL = no restriction)
-#' @return Named list per chromosome: \code{list(chr = c(start, end))} with the
-#'   chromosome's tightest bounds, or NULL for empty input
+#' @return data.frame with columns \code{chr}, \code{start}, \code{end} (one
+#'   row per region token), or NULL for empty input
 #' @keywords internal
 parse_region_bounds <- function(region) {
   if (is.null(region) || length(region) == 0L) return(NULL)
@@ -192,20 +192,14 @@ parse_region_bounds <- function(region) {
       stop("Region start > end: '", tokens[i], "'", call. = FALSE)
     }
   }
-  out <- list()
-  for (ch in unique(chrom)) {
-    sel <- chrom == ch
-    out[[ch]] <- c(min(start[sel]), max(end[sel]))
-  }
-  lapply(out, as.integer)
+  data.frame(chr = chrom, start = start, end = end, stringsAsFactors = FALSE)
 }
 
 #' Build the bamWhich GRanges from chroms + parsed region bounds
 #'
 #' \code{region} overrides \code{chroms} for a chromosome listed in both -
 #' the whole-chromosome \code{chroms} entry would otherwise widen the indexed
-#' scan back out. Bare chromosome names in \code{region} ("chr17", no
-#' coordinates) keep the full-chromosome span.
+#' scan back out.
 #'
 #' @param chroms Character vector of chromosome names (NULL = all)
 #' @param region_parsed Output of \code{parse_region_bounds()} (NULL = none)
@@ -219,15 +213,24 @@ build_which_granges <- function(chroms, region_parsed) {
       ranges   = IRanges::IRanges(start = 1, end = 3e8)
     ))
   }
-  full_chroms <- setdiff(chroms %||% character(0), names(region_parsed))
-  seqs <- c(names(region_parsed), full_chroms)
-  starts <- as.integer(c(vapply(region_parsed, function(x) x[1L], numeric(1)),
-                         rep(1, length(full_chroms))))
-  ends <- as.integer(c(vapply(region_parsed, function(x) x[2L], numeric(1)),
-                       rep(3e8, length(full_chroms))))
+  # Keep disjoint windows disjoint: a bounding interval over two windows on
+  # one chromosome pulls in every call in the gap between them (a per-chrom
+  # min/max window used to return ~76M calls for two 100 kb windows 150 Mb
+  # apart). Overlapping windows still collapse, since a read overlapping both
+  # is returned by both index queries.
+  reg <- GenomicRanges::reduce(GenomicRanges::GRanges(
+    seqnames = region_parsed$chr,
+    ranges   = IRanges::IRanges(start = region_parsed$start,
+                                end = region_parsed$end)
+  ))
+  reg_chr <- as.character(GenomicRanges::seqnames(reg))
+  full_chroms <- setdiff(chroms %||% character(0), reg_chr)
   GenomicRanges::GRanges(
-    seqnames = seqs,
-    ranges   = IRanges::IRanges(start = starts, end = ends)
+    seqnames = c(reg_chr, full_chroms),
+    ranges   = IRanges::IRanges(
+      start = c(IRanges::start(reg), rep(1, length(full_chroms))),
+      end   = c(IRanges::end(reg), rep(3e8, length(full_chroms)))
+    )
   )
 }
 
@@ -344,10 +347,13 @@ read_bams_stacked <- function(bam_paths, reader, ...,
 #' When \code{sbp} carries a multi-range \code{which}, Rsamtools returns one
 #' list element per range; \code{scanBam(bf)[[1]]} used to read only the FIRST
 #' range (chroms = c("chr19","chr1") silently dropped chr1), so every element
-#' is now processed. A \code{which} param also makes Rsamtools ignore yieldSize
-#' (one call hands back the whole range), so the loop's per-call chunk trimming
-#' is what bounds memory on large regions - the same mechanism the max_reads
-#' cap already uses.
+#' is now processed. Ranges are queried one by one, so disjoint windows on a
+#' chromosome never pull in the gap between them; overlapping windows would
+#' return a read from both queries, which the loop deduplicates by read
+#' identity. A \code{which} param also makes Rsamtools ignore yieldSize (one
+#' call hands back the whole range), so the loop's per-call chunk trimming is
+#' what bounds memory on large regions - the same mechanism the max_reads cap
+#' already uses.
 #'
 #' @param bam_path BAM file path (index already asserted by caller)
 #' @param sbp ScanBamParam to use
@@ -373,6 +379,13 @@ read_bam_chunked <- function(bam_path, sbp, max_reads, process_chunk,
   all_data <- list()
   chunk_idx <- 0L
   total_reads <- 0L
+  # A same-chromosome multi-window `which` queries the index once per window,
+  # so a read overlapping two windows comes back from both; drop the repeat by
+  # read identity before it reaches the caller (or spends the max_reads
+  # budget). Multi-chromosome scans cannot duplicate a read, so they skip it.
+  which_ranges <- Rsamtools::bamWhich(sbp)
+  dedupe <- length(which_ranges) > 0L && any(lengths(which_ranges) > 1L)
+  seen_keys <- character(0)
   if (verbose) message(scan_msg, bam_path)
 
   repeat {
@@ -386,6 +399,19 @@ read_bam_chunked <- function(bam_path, sbp, max_reads, process_chunk,
     n_taken <- 0L
     for (rg in ranges_res) {
       if (length(rg$qname) == 0) next
+      if (dedupe) {
+        key <- paste(rg$qname, rg$flag, rg$rname, rg$pos, sep = "\r")
+        dup <- if (length(seen_keys)) {
+          duplicated(c(seen_keys, key))[length(seen_keys) + seq_along(key)]
+        } else {
+          duplicated(key)
+        }
+        seen_keys <- c(seen_keys, key[!dup])
+        if (any(dup)) {
+          rg <- subset_scanbam_chunk(rg, !dup)
+          if (length(rg$qname) == 0L) next
+        }
+      }
       rg$tag <- coalesce_mod_tags(rg$tag)
       # A param carrying `which` (region-restricted scan) makes Rsamtools
       # ignore yieldSize and return the whole range as ONE chunk, so

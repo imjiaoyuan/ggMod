@@ -48,9 +48,12 @@ region-restricted scan (\code{which} in \code{sbp}) is capped too.
 When \code{sbp} carries a multi-range \code{which}, Rsamtools returns one
 list element per range; \code{scanBam(bf)[[1]]} used to read only the FIRST
 range (chroms = c("chr19","chr1") silently dropped chr1), so every element
-is now processed. A \code{which} param also makes Rsamtools ignore yieldSize
-(one call hands back the whole range), so the loop's per-call chunk trimming
-is what bounds memory on large regions - the same mechanism the max_reads
-cap already uses.
+is now processed. Ranges are queried one by one, so disjoint windows on a
+chromosome never pull in the gap between them; overlapping windows would
+return a read from both queries, which the loop deduplicates by read
+identity. A \code{which} param also makes Rsamtools ignore yieldSize (one
+call hands back the whole range), so the loop's per-call chunk trimming is
+what bounds memory on large regions - the same mechanism the max_reads cap
+already uses.
 }
 \keyword{internal}

@@ -8,7 +8,8 @@ test_that("parse_region_bounds parses region strings", {
   expect_null(parse_region_bounds(""))
   expect_identical(
     parse_region_bounds("chr17:43042295-43127364"),
-    list(chr17 = c(43042295L, 43127364L)))
+    data.frame(chr = "chr17", start = 43042295L, end = 43127364L,
+               stringsAsFactors = FALSE))
   # comma-separated in one string and vector input are equivalent
   expect_identical(
     parse_region_bounds("chr1:100-200,chr2:300-400"),
@@ -16,11 +17,12 @@ test_that("parse_region_bounds parses region strings", {
   # thousands separators are stripped
   expect_identical(
     parse_region_bounds("chr17:43,042,295-43,127,364"),
-    list(chr17 = c(43042295L, 43127364L)))
-  # overlapping regions on one chromosome merge to bounding interval
+    parse_region_bounds("chr17:43042295-43127364"))
+  # disjoint windows on one chromosome stay separate (no gap-bounding merge)
   expect_identical(
-    parse_region_bounds("chr1:100-200,chr1:150-300"),
-    list(chr1 = c(100L, 300L)))
+    parse_region_bounds("chr1:100-200,chr1:1000-1200"),
+    data.frame(chr = c("chr1", "chr1"), start = c(100L, 1000L),
+               end = c(200L, 1200L), stringsAsFactors = FALSE))
   expect_error(parse_region_bounds("chr19:x-y"), "Invalid region")
   expect_error(parse_region_bounds("chr19:55800000-55750000"), "start > end")
 })
@@ -30,14 +32,29 @@ test_that("build_which_granges composes chroms with regions", {
   expect_identical(sort(as.character(GenomicRanges::seqnames(gr))),
                    c("chr1", "chr19"))
   # region wins on its chromosome; plain chroms stay whole-chromosome
-  gr2 <- build_which_granges("chr19", list(chr19 = c(100, 200)))
+  gr2 <- build_which_granges("chr19", parse_region_bounds("chr19:100-200"))
   expect_identical(as.character(GenomicRanges::seqnames(gr2)), "chr19")
   expect_identical(IRanges::start(gr2), 100L)
   expect_identical(IRanges::end(gr2), 200L)
-  gr3 <- build_which_granges(c("chr19", "chr1"), list(chr19 = c(100, 200)))
+  gr3 <- build_which_granges(c("chr19", "chr1"),
+                             parse_region_bounds("chr19:100-200"))
   expect_identical(sort(as.character(GenomicRanges::seqnames(gr3))),
                    c("chr1", "chr19"))
   expect_null(build_which_granges(NULL, NULL))
+})
+
+test_that("build_which_granges keeps disjoint windows separate", {
+  gr <- build_which_granges(NULL,
+    parse_region_bounds("chr2:100-200,chr2:1000-1200,chr3:1-9"))
+  chr2 <- gr[GenomicRanges::seqnames(gr) == "chr2"]
+  expect_identical(sort(IRanges::start(chr2)), c(100L, 1000L))
+  expect_identical(sort(IRanges::end(chr2)), c(200L, 1200L))
+  # overlapping windows collapse to one range so no read is queried twice
+  gr2 <- build_which_granges(NULL,
+    parse_region_bounds("chr1:100-300,chr1:150-500"))
+  expect_identical(length(gr2), 1L)
+  expect_identical(IRanges::start(gr2), 100L)
+  expect_identical(IRanges::end(gr2), 500L)
 })
 
 bam <- DNA_BAM
@@ -79,21 +96,36 @@ test_that("multi-chroms reads every chromosome (range-iteration fix)", {
 test_that("multi-region scans keep every non-empty range", {
   skip_if_no_bam()
   # one-region baselines: the capped multi-region read must draw its budget
-  # from BOTH windows (regions on the same chromosome merge to their bounding
-  # interval, so two windows there never exercise the multi-range path -
-  # only disjoint-chromosome regions do)
+  # from BOTH windows (disjoint windows on one chromosome are queried
+  # separately, so neither is dropped)
   win_a <- "chr19:56172382-56187168"
   win_b <- "chr19:55750000-55800000"
   a <- read_mod_bam(bam, region = win_a, max_reads = 10, verbose = FALSE)
   b <- read_mod_bam(bam, region = win_b, max_reads = 10, verbose = FALSE)
   m <- read_mod_bam(bam, region = c(win_b, win_a), max_reads = 20,
                     verbose = FALSE)
-  # no call duplicated (a range replayed by scanBam used to duplicate
-  # reads) and both windows contribute - the budget splits 10 + 10
+  # no call duplicated (a read overlapping both windows is returned by both
+  # index queries and deduplicated) and both windows contribute - the budget
+  # splits 10 + 10
   expect_equal(sum(duplicated(m[c("read_id", "pos")])), 0L)
   expect_true(b$read_id[1] %in% m$read_id)
   expect_equal(length(unique(m$read_id)),
                length(unique(a$read_id)) + length(unique(b$read_id)))
+})
+
+test_that("disjoint windows on one chromosome do not pull in the gap", {
+  skip_if_no_bam()
+  win_a <- "chr19:56172382-56187168"
+  win_b <- "chr19:55750000-55800000"
+  a <- read_mod_bam(bam, region = win_b, verbose = FALSE)
+  b <- read_mod_bam(bam, region = win_a, verbose = FALSE)
+  both <- read_mod_bam(bam, region = c(win_b, win_a), verbose = FALSE)
+  # the two windows only: the ~372 kb between them is not scanned
+  expect_equal(length(unique(both$read_id)),
+               length(unique(a$read_id)) + length(unique(b$read_id)))
+  # the bounding interval it replaces returned every read in the gap too
+  gap <- read_mod_bam(bam, region = "chr19:55750000-56187168", verbose = FALSE)
+  expect_true(length(unique(gap$read_id)) > length(unique(both$read_id)))
 })
 
 test_that("wgmeth accepts region", {

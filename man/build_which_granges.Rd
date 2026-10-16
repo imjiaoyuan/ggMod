@@ -17,7 +17,6 @@ GRanges, or NULL when neither restricts the scan
 \description{
 \code{region} overrides \code{chroms} for a chromosome listed in both -
 the whole-chromosome \code{chroms} entry would otherwise widen the indexed
-scan back out. Bare chromosome names in \code{region} ("chr17", no
-coordinates) keep the full-chromosome span.
+scan back out.
 }
 \keyword{internal}
