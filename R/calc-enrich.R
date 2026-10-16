@@ -526,7 +526,7 @@ enrich_great <- function(regions,
 # One-shot enrichment plot -----------------------------------------------------
 
 #' One-shot region enrichment plot (assign → GO/KEGG/GREAT → native dotplot)
-#
+#'
 #' The whole enrichment chain in one call: assign query regions to genes via
 #' \code{\link{assign_region_genes}} (GREAT-style TSS windows), run
 #' \code{\link{enrich_go}} / \code{\link{enrich_kegg}} / \code{\link{enrich_great}},
@@ -536,11 +536,11 @@ enrich_great <- function(regions,
 #' \code{attr(p, "enrichment")} and the gene assignment as
 #' \code{attr(p, "gene_assignment")}, so every enrichplot visualisation stays
 #' reachable (\code{enrichplot::cnetplot(attr(p, "enrichment")$go)} …).
-#
+#'
 #' clusterProfiler + the species' org.*.eg.db (GO/KEGG) or rGREAT (online
 #' GREAT) must be installed - they are optional Suggests; absent packages
 #' stop with the manual install command.
-#
+#'
 #' @param regions Query regions: data.frame (chrom/start/end), dmr_test()
 #'   output, or a BED/TSV path - anything \code{\link{assign_region_genes}}
 #'   accepts.

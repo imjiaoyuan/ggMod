@@ -2,12 +2,7 @@
 % Please edit documentation in R/pl-qc.R
 \name{plot_cooccurrence}
 \alias{plot_cooccurrence}
-\title{Plot modification co-occurrence per read
-One bar per distinct modification COMBINATION carried by a read (the bar
-label prints the mod names, e.g. "5mC+6mA", with the read count and its
-share of all reads); combinations beyond `max_sets` by read count fold
-into a trailing "Other" bar whose label reports how many combination
-sets were folded.}
+\title{Plot modification co-occurrence per read}
 \usage{
 plot_cooccurrence(
   mod_data,
@@ -42,7 +37,6 @@ dark, light, void, nanopre, track, chrom}
 A ggplot object
 }
 \description{
-Plot modification co-occurrence per read
 One bar per distinct modification COMBINATION carried by a read (the bar
 label prints the mod names, e.g. "5mC+6mA", with the read count and its
 share of all reads); combinations beyond `max_sets` by read count fold

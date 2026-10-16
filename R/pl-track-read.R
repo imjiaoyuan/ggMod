@@ -26,12 +26,12 @@ pack_reads <- function(read_df) {
 
 
 #' Resolve the read_flags keep-list into a lookup over SAM FLAG values
-#
+#'
 #' `primary` means none of the duplicate/secondary/supplementary bits is set
 #' (a QC-fail flag alone stays primary); the other three classes match their
 #' bit independently, so a duplicate+secondary record is kept when either
 #' class is listed.
-#
+#'
 #' @param read_flags Character subset of "primary", "duplicate",
 #'   "secondary", "supplementary"
 #' @return Logical vector indexed by SAM FLAG + 1 (0x0..0xFFF); TRUE keeps
@@ -52,13 +52,13 @@ read_flag_keep <- function(read_flags = "primary") {
 
 
 #' Pack read backbones into rows, merging mate alignments into fragments
-#
+#'
 #' With `merge = TRUE`, alignment records sharing a query name first collapse
 #' into one fragment spanning min(start)..max(end); packing assigns rows to
 #' fragments and every record of a fragment inherits its fragment's row, so
 #' a pair draws all its backbone lines on one row instead of two. With
 #' `merge = FALSE` every alignment record packs on its own span.
-#
+#'
 #' @param reads Read records with columns id, start, end
 #' @param merge Merge same-name records into one fragment row
 #' @return The reads frame with a 0-based ypos column, plus attributes

@@ -2,11 +2,7 @@
 % Please edit documentation in R/pl-track-read.R
 \name{read_flag_keep}
 \alias{read_flag_keep}
-\title{Resolve the read_flags keep-list into a lookup over SAM FLAG values
-`primary` means none of the duplicate/secondary/supplementary bits is set
-(a QC-fail flag alone stays primary); the other three classes match their
-bit independently, so a duplicate+secondary record is kept when either
-class is listed.}
+\title{Resolve the read_flags keep-list into a lookup over SAM FLAG values}
 \usage{
 read_flag_keep(read_flags = "primary")
 }
@@ -19,7 +15,6 @@ Logical vector indexed by SAM FLAG + 1 (0x0..0xFFF); TRUE keeps
   the record
 }
 \description{
-Resolve the read_flags keep-list into a lookup over SAM FLAG values
 `primary` means none of the duplicate/secondary/supplementary bits is set
 (a QC-fail flag alone stays primary); the other three classes match their
 bit independently, so a duplicate+secondary record is kept when either

@@ -2,12 +2,7 @@
 % Please edit documentation in R/pl-track-read.R
 \name{pack_fragments}
 \alias{pack_fragments}
-\title{Pack read backbones into rows, merging mate alignments into fragments
-With `merge = TRUE`, alignment records sharing a query name first collapse
-into one fragment spanning min(start)..max(end); packing assigns rows to
-fragments and every record of a fragment inherits its fragment's row, so
-a pair draws all its backbone lines on one row instead of two. With
-`merge = FALSE` every alignment record packs on its own span.}
+\title{Pack read backbones into rows, merging mate alignments into fragments}
 \usage{
 pack_fragments(reads, merge = TRUE)
 }
@@ -21,7 +16,6 @@ The reads frame with a 0-based ypos column, plus attributes
   `n_reads` (fragment count) and `n_rows` (row count)
 }
 \description{
-Pack read backbones into rows, merging mate alignments into fragments
 With `merge = TRUE`, alignment records sharing a query name first collapse
 into one fragment spanning min(start)..max(end); packing assigns rows to
 fragments and every record of a fragment inherits its fragment's row, so

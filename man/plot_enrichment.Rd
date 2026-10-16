@@ -2,19 +2,7 @@
 % Please edit documentation in R/calc-enrich.R
 \name{plot_enrichment}
 \alias{plot_enrichment}
-\title{One-shot region enrichment plot (assign → GO/KEGG/GREAT → native dotplot)
-The whole enrichment chain in one call: assign query regions to genes via
-\code{\link{assign_region_genes}} (GREAT-style TSS windows), run
-\code{\link{enrich_go}} / \code{\link{enrich_kegg}} / \code{\link{enrich_great}},
-and draw the standard dotplot + barplot panel pair. Returns a patchwork
-figure with \code{width}/\code{height} attributes (pass to
-\code{\link{save_plot}}); the raw result object rides along as
-\code{attr(p, "enrichment")} and the gene assignment as
-\code{attr(p, "gene_assignment")}, so every enrichplot visualisation stays
-reachable (\code{enrichplot::cnetplot(attr(p, "enrichment")$go)} …).
-clusterProfiler + the species' org.*.eg.db (GO/KEGG) or rGREAT (online
-GREAT) must be installed - they are optional Suggests; absent packages
-stop with the manual install command.}
+\title{One-shot region enrichment plot (assign → GO/KEGG/GREAT → native dotplot)}
 \usage{
 plot_enrichment(
   regions,
@@ -83,7 +71,6 @@ patchwork figure (enrichplot path) or a single ggplot figure
   cutoff - check \code{attr(, "gene_assignment")} for the gene lists.
 }
 \description{
-One-shot region enrichment plot (assign → GO/KEGG/GREAT → native dotplot)
 The whole enrichment chain in one call: assign query regions to genes via
 \code{\link{assign_region_genes}} (GREAT-style TSS windows), run
 \code{\link{enrich_go}} / \code{\link{enrich_kegg}} / \code{\link{enrich_great}},
@@ -93,6 +80,8 @@ figure with \code{width}/\code{height} attributes (pass to
 \code{attr(p, "enrichment")} and the gene assignment as
 \code{attr(p, "gene_assignment")}, so every enrichplot visualisation stays
 reachable (\code{enrichplot::cnetplot(attr(p, "enrichment")$go)} …).
+}
+\details{
 clusterProfiler + the species' org.*.eg.db (GO/KEGG) or rGREAT (online
 GREAT) must be installed - they are optional Suggests; absent packages
 stop with the manual install command.

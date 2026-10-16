@@ -172,7 +172,7 @@ build_haplotype_groups <- function(hp_by_read, labels, colors, bam_paths,
 
 
 #' Parse user-supplied phase labels into an HP-key lookup
-#
+#'
 #' Accepts either form for every entry:
 #' \itemize{
 #'   \item named vector: \code{c(HP1 = "Maternal", HP2 = "Paternal")}
@@ -183,7 +183,7 @@ build_haplotype_groups <- function(hp_by_read, labels, colors, bam_paths,
 #' }
 #' Keys normalise to \code{HP1}/\code{HP2}/.../\code{unphased}; an
 #' unrecognised entry warns and is dropped.
-#
+#'
 #' @param phase_labels Character vector in either form above.
 #' @return Named list keyed by \code{HP<N>}/\code{unphased}.
 #' @keywords internal

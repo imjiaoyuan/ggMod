@@ -1062,7 +1062,7 @@ plot_metagene <- function(mod_data, n_bins = 50, sample_labels = NULL,
 
 
 #' Plot modification co-occurrence per read
-#
+#'
 #' One bar per distinct modification COMBINATION carried by a read (the bar
 #' label prints the mod names, e.g. "5mC+6mA", with the read count and its
 #' share of all reads); combinations beyond `max_sets` by read count fold

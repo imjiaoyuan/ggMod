@@ -2,17 +2,7 @@
 % Please edit documentation in R/proc-phasing.R
 \name{parse_phase_labels}
 \alias{parse_phase_labels}
-\title{Parse user-supplied phase labels into an HP-key lookup
-Accepts either form for every entry:
-\itemize{
-  \item named vector: \code{c(HP1 = "Maternal", HP2 = "Paternal")}
-  (also the older \code{"HP1=Maternal"} string spelling);
-  \item \code{"hp:name"} strings:
-    \code{c("1:Father", "2:Mother")} - one entry per haplotype, or a
-    single comma-separated string \code{"1:Father,2:Mother"}.
-}
-Keys normalise to \code{HP1}/\code{HP2}/.../\code{unphased}; an
-unrecognised entry warns and is dropped.}
+\title{Parse user-supplied phase labels into an HP-key lookup}
 \usage{
 parse_phase_labels(phase_labels)
 }
@@ -23,7 +13,6 @@ parse_phase_labels(phase_labels)
 Named list keyed by \code{HP<N>}/\code{unphased}.
 }
 \description{
-Parse user-supplied phase labels into an HP-key lookup
 Accepts either form for every entry:
 \itemize{
   \item named vector: \code{c(HP1 = "Maternal", HP2 = "Paternal")}

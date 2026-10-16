@@ -2,13 +2,7 @@
 % Please edit documentation in R/io-bam-core.R
 \name{parse_region_bounds}
 \alias{parse_region_bounds}
-\title{Parse region strings into per-chromosome start/end bounds
-Accepts one or more "chr:start-end" strings (comma-separated in a single
-string or as a character vector; thousands separators like
-"chr17:43,042,295-43,127,364" are tolerated). Overlapping regions on the
-same chromosome merge into their bounding interval - the scan uses BAM-index
-ranges, and deduplicating an overlap by per-position filtering would cost
-far more than the redundant calls it saves.}
+\title{Parse region strings into per-chromosome start/end bounds}
 \usage{
 parse_region_bounds(region)
 }
@@ -20,7 +14,6 @@ Named list per chromosome: \code{list(chr = c(start, end))} with the
   chromosome's tightest bounds, or NULL for empty input
 }
 \description{
-Parse region strings into per-chromosome start/end bounds
 Accepts one or more "chr:start-end" strings (comma-separated in a single
 string or as a character vector; thousands separators like
 "chr17:43,042,295-43,127,364" are tolerated). Overlapping regions on the

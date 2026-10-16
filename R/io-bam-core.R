@@ -150,7 +150,7 @@ subset_scanbam_chunk <- function(chunk, keep) {
 }
 
 #' Parse region strings into per-chromosome start/end bounds
-#
+#'
 #' Accepts one or more "chr:start-end" strings (comma-separated in a single
 #' string or as a character vector; thousands separators like
 #' "chr17:43,042,295-43,127,364" are tolerated). Overlapping regions on the

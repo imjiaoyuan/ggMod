@@ -2,25 +2,33 @@
 % Please edit documentation in R/pl-qc.R
 \name{plot_mod_composition}
 \alias{plot_mod_composition}
-\title{Plot modification type composition}
+\title{Plot modification composition (donut or pie)}
 \usage{
 plot_mod_composition(
   mod_data,
   calls_show = "modified",
+  chart_type = c("donut", "pie"),
   sample_labels = NULL,
   mod_colors = NULL,
-  sample_alpha = 1
+  sample_alpha = 1,
+  label_min = 0.05
 )
 }
 \arguments{
 \item{mod_data}{data.frame from read_mod_bam(); with several samples
-(combine_mod_data() or a multi-path read) one donut per sample is faceted}
+(combine_mod_data() or a multi-path read) one ring/solid disc per
+sample is faceted}
 
 \item{calls_show}{Which `call` classes to include: "modified" (default --
 the historical per-mod donut), "all" (every class present, ambiguous
 only when the reader kept it) or an explicit subset such as
 c("modified", "canonical"). Requesting a class the reader dropped
-warns (ambiguous needs `read_mod_bam(keep_ambiguous = TRUE)`)}
+warns (ambiguous needs `read_mod_bam(keep_ambiguous = TRUE)`); when
+a single class fills the whole disc the legend title names it,
+"Modification (modified)"}
+
+\item{chart_type}{"donut" (default, ring with a hollow centre) or "pie"
+(solid disc)}
 
 \item{sample_labels}{Sample display names, replacing the `sample` factor
 levels in the facet strips: a named vector maps by level (partial renames
@@ -31,13 +39,18 @@ safe), an unnamed vector must cover every sample in order}
 stacking order to the named order; mods without an entry fall back to
 grey #999999}
 
-\item{sample_alpha}{Ring opacity in [0, 1] (default 1 = opaque)}
+\item{sample_alpha}{Segment opacity in [0, 1] (default 1 = opaque)}
+
+\item{label_min}{Inside-label floor as a segment fraction (default 0.05);
+thinner segments move their percentage label outside the rim}
 }
 \value{
 A ggplot object
 }
 \description{
-The donut segments one ring per row of the class x type table selected by
-`calls_show` (default "modified": the plain per-mod donut), labelled
-`mod (class, %)` when several classes are selected.
+One ring/solid disc per sample over the `calls_show` call classes.
+Segments carry their percentage at two decimals (1.86%, not 2%): thin
+segments keep an exact share instead of vanishing into a rounded 0%.
+Labels sit inside the segment where they fit (fraction >= `label_min`)
+and outside the rim with a leader line otherwise -- never dropped.
 }

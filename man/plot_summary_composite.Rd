@@ -13,6 +13,7 @@ plot_summary_composite(
   sample_colors = NULL,
   sample_alpha = 1,
   mod_colors = NULL,
+  chart_type = "donut",
   prob_binwidth = 0.02,
   theme = "classic",
   output_dir = NULL
@@ -40,6 +41,9 @@ levels in every panel's legend/strips: a named vector maps by level
 passed to every panel.}
 
 \item{mod_colors}{Optional named colour vector for the composition donut
+(see [plot_mod_composition()]).}
+
+\item{chart_type}{"donut" (default) or "pie" for the composition panel
 (see [plot_mod_composition()]).}
 
 \item{prob_binwidth}{Probability bin width passed to the density panel
