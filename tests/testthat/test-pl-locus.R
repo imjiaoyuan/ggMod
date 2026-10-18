@@ -4,6 +4,23 @@ NC_BAM <- "../../test/mouse/dna_bam/Mouse_PTFE_NC_dorado_1.0.2_5mC_5hmC_6mA_mode
 
 has_test_data <- file.exists(NC_BAM)
 
+# ONT dorado fixture (test/human/ont_dorado/, gitignored): the hereditary-cancer
+# positive-control run, subsampled to chr2/chr13/chr17. Every read joins three
+# modifications in ONE semicolon-joined MM tag (`A+a` 6mA; `C+h` 5hmC; `C+m`
+# 5mC), the three barcodes of the run double as a multi-sample panel, and the
+# 60 kb walkthrough window holds ~700 reads — unlike the single-gene crops the
+# other BAM fixtures use.
+OD_DIR <- "../../test/human/ont_dorado"
+OD_BAMS <- file.path(OD_DIR, sprintf(
+  "barcode%d_dorado_2.1.2_5mC_5hmC_6mA_hg38_chr2_13_17_sort.bam", 13:15))
+OD_REGION <- "chr17:31290000-31300000"
+OD_WIDE_REGION <- "chr17:31278000-31338000"
+
+od_n_call <- function(p, cls) {
+  sum(vapply(p$layers, function(l)
+    if (is.null(l$data$call)) 0L else sum(l$data$call == cls), numeric(1)))
+}
+
 test_that("removed `highlight` errors as an ambiguous partial match", {
   # The formal is gone; R matches it against the three `highlight_*` formals
   # before the body runs, so the failure is loud (and needs no test data).
@@ -704,4 +721,58 @@ test_that("freq_mincalls drops low-count sites", {
   }
   expect_gt(n_pts(9), 0)
   expect_lt(n_pts(9), n_pts(1))
+})
+
+# ONT dorado: multi-modification parsing, multi-sample panels, canonical toggle.
+
+test_that("dorado BAM resolves all three modifications from one MM tag", {
+  skip_if_not(file.exists(OD_BAMS[1]), "ONT dorado fixture not available")
+  calls <- read_mod_bam(OD_BAMS[1], region = OD_REGION, keep_ambiguous = TRUE)
+  expect_setequal(unique(calls$mod_name), c("5mC", "5hmC", "6mA"))
+  # every segment of the joined tag keeps its own call classes
+  tab <- table(calls$mod_name, calls$call)
+  expect_true(all(c("modified", "canonical") %in% colnames(tab)))
+  # real ONT proportions: CpG 5mC is the common call, 5hmC the rare one
+  expect_gt(tab["5mC", "modified"], tab["6mA", "modified"])
+  expect_gt(tab["6mA", "modified"], tab["5hmC", "modified"])
+})
+
+test_that("mods = keeps only the requested segment of a shared MM tag", {
+  skip_if_not(file.exists(OD_BAMS[1]), "ONT dorado fixture not available")
+  calls <- read_mod_bam(OD_BAMS[1], region = OD_REGION, mods = "5hmC")
+  expect_identical(unique(calls$mod_name), "5hmC")
+  expect_s3_class(plot_locus(OD_BAMS[1], region = OD_REGION, mods = "5hmC"),
+                  "ggplot")
+})
+
+test_that("three barcodes of the same run stack into one panel", {
+  skip_if_not(all(file.exists(OD_BAMS)), "ONT dorado fixture not available")
+  p <- plot_locus(OD_BAMS, region = OD_REGION,
+                  mods = c("5mC", "5hmC", "6mA"),
+                  bam_labels = c("b13", "b14", "b15"))
+  expect_s3_class(p, "ggplot")
+  # three samples occupy more read rows than one, so the figure grows taller
+  one <- plot_locus(OD_BAMS[1], region = OD_REGION, mods = "5mC")
+  expect_gt(attr(p, "height"), attr(one, "height"))
+})
+
+test_that("show_canonical = FALSE drops unmodified marks without touching calls", {
+  skip_if_not(file.exists(OD_BAMS[1]), "ONT dorado fixture not available")
+  mods <- c("5mC", "5hmC", "6mA")
+  with_can <- plot_locus(OD_BAMS[1], region = OD_REGION, mods = mods)
+  without <- plot_locus(OD_BAMS[1], region = OD_REGION, mods = mods,
+                        show_canonical = FALSE)
+  expect_gt(od_n_call(with_can, "canonical"), 0)
+  expect_identical(od_n_call(without, "canonical"), 0)
+  # the display switch never changes which calls are classified as modified
+  expect_identical(od_n_call(with_can, "modified"), od_n_call(without, "modified"))
+})
+
+test_that("the 60 kb walkthrough window reads the full read set", {
+  skip_if_not(file.exists(OD_BAMS[1]), "ONT dorado fixture not available")
+  calls <- read_mod_bam(OD_BAMS[1], region = OD_WIDE_REGION, mods = "5mC")
+  expect_gt(length(unique(calls$read_id)), 600)
+  p <- plot_locus(OD_BAMS[1], region = OD_WIDE_REGION, mods = "5mC",
+                  max_reads = 40)
+  expect_s3_class(p, "ggplot")
 })

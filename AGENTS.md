@@ -93,7 +93,7 @@ plus a fallback script synthesised from the steps when the model omits one.
   reader). New C functions use `C_*` naming without the legacy `_cpp` suffix.
 - **Before build/check**: `rm -f src/*.o src/*.so src/symbols.rds` — leftover compiled objects
   cause a WARNING. They are gitignored but persist after `R CMD INSTALL .`.
-- **`R CMD check` needs a roomy `TMPDIR` and must check the tarball**: `test/` is ~43 GB and
+- **`R CMD check` needs a roomy `TMPDIR` and must check the tarball**: `test/` is ~56 GB and
   `/tmp` may be a small tmpfs — `export TMPDIR=/home/jiaoyuan/.cache/tmp` (any roomy disk),
   then build and check the **tarball**, not the source dir (a source-dir check runs
   `tests/run_test.R`, which fails without `test/` in cwd).
@@ -437,7 +437,7 @@ limitsize = FALSE)`. Multi-panel composition via `patchwork`; QC composites via
 
 Tests are `tests/testthat/test-<module>.R`, mirroring `R/` prefixes; self-contained with `skip()`
 when data is absent. Large fixtures are gitignored and may not exist on a given machine: `test/`
-(~43 GB, human/mouse/zebrafish) and `inst/extdata/` (must be created locally; without it 7 unit
+(~56 GB, human/mouse/zebrafish) and `inst/extdata/` (must be created locally; without it 7 unit
 tests skip). Internal, non-exported C wrappers are only visible via `devtools::load_all()` +
 `test_file()` — `library(ggMod)` can't see them. `tests/run_test.R` is not testthat — it
 `stop()`s if `test/` data is missing. Known non-blocking noise: the full `test_dir()` reports a
@@ -446,8 +446,8 @@ and absent GTF/VCF/BAM fixtures.
 
 ## Test Data
 
-`test/` is gitignored (~43 GB), organised by species → type: `test/human/` (GRCh38: dna_bam,
-rna_bam, bedmethyl, bigwig, gtf, ref, bed, pacbio), `test/mouse/` (mm10: dna_bam, bigwig, bedmethyl,
+`test/` is gitignored (~56 GB), organised by species → type: `test/human/` (GRCh38: dna_bam,
+rna_bam, bedmethyl, bigwig, gtf, ref, bed, pacbio, ont_dorado), `test/mouse/` (mm10: dna_bam, bigwig, bedmethyl,
 modkit_pileup, modkit_extract_calls, gtf, ref, chrm, cytoband) and `test/zebrafish/` (GRCz11:
 bigwig — RNA + PacBio brain/testis pools of the AB and TU strains; the genome's ~1800 KZ alt/KN
 unplaced scaffolds make the RNA files' chrom B+ tree multi-leaf, exercising the interior-node
@@ -469,7 +469,17 @@ HP/PS) plus two Revio movies
 (`pb_hg002_use1/use2_haplotagged_chr19.bam`, MM/ML + HP/PS, Use2's shipped `.bai` renamed to
 match its BAM stem, Use1's index regenerated with samtools), used over
 `chr19:56779437-56871371` for phased locus tests (`tests/run_test.R` +
-`test-pl-locus.R`). `test/human/vcf/` holds the sawfish 2.1.1 calls for the EA260778 Revio
+`test-pl-locus.R`). `test/human/ont_dorado/` holds the ONT hereditary-cancer positive control
+(GRCh38, dorado 2.1.2 basecalling with the 5mC_5hmC_6mA model, SQK-NBD114-24, subsampled to
+chr2/chr13/chr17; 8.6 GB, copy from `~/downloads/ONT_open_dataset/hereditary_cancer_positive_control_2025.11/`):
+the three barcodes of that run (`barcode{13,14,15}_dorado_2.1.2_5mC_5hmC_6mA_hg38_chr2_13_17_sort.bam`).
+Each read carries **three modifications in one semicolon-joined MM tag** (`A+a` 6mA; `C+h` 5hmC;
+`C+m` 5mC) and no HP/PS, so they are unphased. The reference window is
+`chr17:31278000-31338000` (60 kb, ~700 reads per barcode, ~50x; 5mC 19.7%, 6mA 2.8%, 5hmC 0.5%
+of calls) and `chr17:31290000-31300000` is the 10 kb window the unit tests use. This is the
+formal locus fixture for dense real ONT input: multi-modification parsing from one tag, the three
+barcodes as a multi-sample panel, and `show_canonical = FALSE` / `--no-canonical` timing.
+`test/human/vcf/` holds the sawfish 2.1.1 calls for the EA260778 Revio
 run (RAVEN-D-1-120Gb): `*structural_variants.phased.vcf.gz` (BND/DEL/DUP/INS/INV with
 SVLEN/END/PS) and `*small_variants.phased.vcf.gz` (SNV/INDEL), paired 1:1 with the
 haplotagged chr19 BAM `m84009_250920_065744_s3.120Gb.GRCh38.haplotagged_sort_chr19.bam`

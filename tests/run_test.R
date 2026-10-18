@@ -29,7 +29,13 @@ H <- list(
   # both phased — the plot_locus variant-strip fixtures
   raven    = "test/human/pacbio/m84009_250920_065744_s3.120Gb.GRCh38.haplotagged_sort_chr19.bam",
   raven_sv = "test/human/vcf/m84009_250920_065744_s3.120Gb.structural_variants.phased.vcf.gz",
-  raven_sm = "test/human/vcf/m84009_250920_065744_s3.120Gb.small_variants.phased.vcf.gz"
+  raven_sm = "test/human/vcf/m84009_250920_065744_s3.120Gb.small_variants.phased.vcf.gz",
+  # ONT dorado 2.1.2 hereditary-cancer positive control, chr2/13/17 subset:
+  # each read joins three modifications in ONE MM tag (A+a 6mA; C+h 5hmC;
+  # C+m 5mC), and the three barcodes of the run form a multi-sample panel
+  ont13 = "test/human/ont_dorado/barcode13_dorado_2.1.2_5mC_5hmC_6mA_hg38_chr2_13_17_sort.bam",
+  ont14 = "test/human/ont_dorado/barcode14_dorado_2.1.2_5mC_5hmC_6mA_hg38_chr2_13_17_sort.bam",
+  ont15 = "test/human/ont_dorado/barcode15_dorado_2.1.2_5mC_5hmC_6mA_hg38_chr2_13_17_sort.bam"
 )
 M <- list(
   nc   = "test/mouse/dna_bam/Mouse_PTFE_NC_dorado_1.0.2_5mC_5hmC_6mA_model_align_mm10_sort_Agrp_gene.bam",
@@ -96,6 +102,7 @@ BW_REGION  <- "chr8:85000000-86000000";   BW_GENE <- "Itfg1"
 BW_PEAK_REGION <- "chr1:4400000-4700000"  # GSE242515 H3K4me3 peaks (chr1)
 BM_REGION  <- "chr1:4485000-4500000";     BM_GENE <- "Sox17"
 EX_REGION  <- "chr16:23884573-23895958";  EX_GENE <- "Sst"
+OD_REGION  <- "chr17:31278000-31338000"   # ONT dorado 60 kb walkthrough, ~700 reads
 ZF_REGION  <- "chr18:1-17000"
 
 ## guard: stop (no silent skip) if core data is missing
@@ -105,7 +112,7 @@ need <- c(H$bam, H$ct, H$gtf, H$bed, H$fa, H$rna_bam, H$rna_bm, H$rna_bw,
           M$chrm_nc_f, M$chrm_nc_r, M$chrm_t1_f, M$chrm_t1_r,
           M$chrm_gatc_f, M$chrm_gatc_r, M$chrm_gatc_bed,
           Z$rna_ab, Z$rna_tu, Z$pb_ab, Z$pb_tu, H$pb_hg002, H$pb_use1, H$pb_use2,
-          H$raven, H$raven_sv, H$raven_sm)
+          H$raven, H$raven_sv, H$raven_sm, H$ont13, H$ont14, H$ont15)
 if (!all(file.exists(need)))
   stop("missing test data: ", paste(basename(need[!file.exists(need)]), collapse = ", "))
 
@@ -402,6 +409,33 @@ save_plot(plot_locus(rep(H$bam, 2), region = H_REGION, mods = "5mC", bam_labels 
 # MOST COMPLETE locus: multi-sample + new the genome browser gene structure + every panel
 # (reads / mod-link / raw-prob / smoothed / coverage) + highlight + BED + newstyle
 save_plot(plot_locus(rep(H$bam, 2), region = H_REGION, mods = "5mC", bam_labels = c("Rep1", "Rep2"), bam_colors = c("#1F77B4", "#D62728"), gtf_file = H$gtf, gene_show = H_GENE, transcript_style = "expand", highlight_regions = "chr19:56178000-56180000", highlight_alpha = 0.25, show_mod_prob = TRUE, show_coverage = TRUE, coverage_bams = H$bam, read_newstyle = TRUE, bed_file = H$bed, bed_label = TRUE, smooth_func = "hanning", theme = "classic"), "output/human/locus_complete.pdf")
+
+## ---- ONT dorado (chr17 walkthrough, 5mC/5hmC/6mA in one MM tag) --------------
+# test/human/ont_dorado/ holds the hereditary-cancer positive-control run,
+# subsampled to chr2/chr13/chr17. Every read joins three modifications in ONE
+# MM tag (A+a 6mA; C+h 5hmC; C+m 5mC), the three barcodes of the run double as
+# a multi-sample panel, and the 60 kb window holds ~700 reads. This is the
+# reference fixture for locus rendering of dense, real ONT input.
+tgroup("human: ONT dorado locus")
+# all three modifications at once, one lane per mod
+save_plot(plot_locus(H$ont13, region = OD_REGION, mods = c("5mC", "5hmC", "6mA"),
+  bam_labels = "barcode13"), "output/human/locus_ont_dorado_3mod.pdf")
+# canonical marks off: the faster read path for dense windows (display-only)
+save_plot(plot_locus(H$ont13, region = OD_REGION, mods = c("5mC", "5hmC", "6mA"),
+  show_canonical = FALSE, bam_labels = "barcode13"),
+  "output/human/locus_ont_dorado_no_canonical.pdf")
+# rare modification on its own (5hmC is <1% of calls on this window)
+save_plot(plot_locus(H$ont13, region = OD_REGION, mods = "5hmC",
+  bam_labels = "barcode13"), "output/human/locus_ont_dorado_5hmc.pdf")
+# three barcodes of the same run as a multi-sample panel
+save_plot(plot_locus(c(H$ont13, H$ont14, H$ont15), region = OD_REGION,
+  mods = c("5mC", "5hmC", "6mA"), bam_labels = c("b13", "b14", "b15")),
+  "output/human/locus_ont_dorado_3samples.pdf")
+# per-modification thresholds: 6mA sits far below the CpG-calibrated 0.8
+# default, so a named per-mod threshold vector is the usable spelling here
+save_plot(plot_locus(H$ont13, region = OD_REGION, mods = c("5mC", "6mA"),
+  meth_thresh = c("5mC" = 0.8, "6mA" = 0.3), bam_labels = "barcode13"),
+  "output/human/locus_ont_dorado_thresh.pdf")
 
 ## ---- HUMAN / DNA BAM : phasing + remaining locus params ----------------------
 tgroup("human: phasing + named args")
