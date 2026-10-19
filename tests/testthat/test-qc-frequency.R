@@ -95,13 +95,13 @@ test_that("calls_show splits frequency bars by call class", {
   result <- plot_mod_frequency(mod_data,
     calls_show = c("modified", "canonical"))
   expect_s3_class(result, "ggplot")
-  expect_equal(rlang::as_label(result$mapping$fill), "call")
+  expect_equal(deparse(result$mapping$fill), "~call")
   # "all" expands to every class present -> split figure; a single class
   # keeps the per-mod fill (the default)
   result_all <- plot_mod_frequency(mod_data, calls_show = "all")
-  expect_equal(rlang::as_label(result_all$mapping$fill), "call")
+  expect_equal(deparse(result_all$mapping$fill), "~call")
   result_one <- plot_mod_frequency(mod_data)
-  expect_equal(rlang::as_label(result_one$mapping$fill), "mod_name")
+  expect_equal(deparse(result_one$mapping$fill), "~mod_name")
 })
 
 test_that("calls_show warns about classes the data lacks", {

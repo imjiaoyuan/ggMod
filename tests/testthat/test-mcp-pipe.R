@@ -22,18 +22,15 @@ mcp_pipe_roundtrip <- function(requests, env = character()) {
   input <- paste(vapply(requests, mcp_frame, ""), collapse = "")
   tmp_err <- tempfile(); tmp_out <- tempfile(); tmp_in <- tempfile()
   writeBin(charToRaw(input), tmp_in)
-  # system2's stdin=/env= args build a shell command line that breaks on
-  # parens and never exports env to the child; use base::system() with
-  # explicit redirections instead (quoted paths, no shell interpolation)
-  cmd <- sprintf("%s -e %s < %s > %s 2> %s",
-                 shQuote(file.path(R.home("bin"), "Rscript")),
-                 shQuote("ggMod::run_mcp_server()"),
-                 shQuote(tmp_in), shQuote(tmp_out), shQuote(tmp_err))
-  if (length(env) > 0L) {
-    prefix <- paste(sprintf("%s=%s", names(env), shQuote(env)), collapse = " ")
-    cmd <- paste(prefix, cmd)
-  }
-  res <- withr_env(env, suppressWarnings(base::system(cmd)))
+  # Portable spawn: system2 builds the child command itself (no shell on
+  # Windows, one on unix). The -e expression needs shQuote because it
+  # contains parens; env vars reach the child via env= (named "K=V"
+  # strings), never a POSIX prefix which cmd.exe rejects.
+  res <- withr_env(env, suppressWarnings(system2(
+    file.path(R.home("bin"), "Rscript"),
+    c("-e", shQuote("ggMod::run_mcp_server()")),
+    stdin = tmp_in, stdout = tmp_out, stderr = tmp_err,
+    env = if (length(env)) paste(names(env), env, sep = "=") else NULL)))
   out_raw <- if (file.exists(tmp_out) && file.size(tmp_out) > 0)
     readBin(tmp_out, "raw", file.size(tmp_out)) else raw(0)
   err_txt <- if (file.exists(tmp_err))
