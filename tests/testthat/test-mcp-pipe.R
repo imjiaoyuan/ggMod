@@ -1,0 +1,172 @@
+# End-to-end pipe tests: spawn the real server via Rscript against the
+# INSTALLED package, speak framed JSON-RPC over the pipe, parse responses.
+# This mirrors what an MCP client does and is the only test that exercises
+# run_mcp_server() itself. Skips when the installed package is older than
+# the source (no run_mcp_server exported).
+
+mcp_pipe_skip <- function() {
+  out <- system2("Rscript", c("-e",
+    shQuote("cat(requireNamespace('ggMod', quietly = TRUE) && exists('run_mcp_server', where = asNamespace('ggMod')))")),
+    stdout = TRUE)
+  if (!isTRUE(trimws(out) == "TRUE")) skip("installed ggMod lacks run_mcp_server(); R CMD INSTALL first")
+}
+
+mcp_frame <- function(obj) {
+  body <- jsonlite::toJSON(obj, auto_unbox = TRUE)
+  sprintf("Content-Length: %d\r\n\r\n%s", nchar(body, type = "bytes"), body)
+}
+
+# Launch the server, feed a framed request stream, collect one framed
+# response per request. Returns list(responses = list-of-parsed, stderr = chr)
+mcp_pipe_roundtrip <- function(requests, env = character()) {
+  input <- paste(vapply(requests, mcp_frame, ""), collapse = "")
+  tmp_err <- tempfile(); tmp_out <- tempfile(); tmp_in <- tempfile()
+  writeBin(charToRaw(input), tmp_in)
+  # system2's stdin=/env= args build a shell command line that breaks on
+  # parens and never exports env to the child; use base::system() with
+  # explicit redirections instead (quoted paths, no shell interpolation)
+  cmd <- sprintf("%s -e %s < %s > %s 2> %s",
+                 shQuote(file.path(R.home("bin"), "Rscript")),
+                 shQuote("ggMod::run_mcp_server()"),
+                 shQuote(tmp_in), shQuote(tmp_out), shQuote(tmp_err))
+  if (length(env) > 0L) {
+    prefix <- paste(sprintf("%s=%s", names(env), shQuote(env)), collapse = " ")
+    cmd <- paste(prefix, cmd)
+  }
+  res <- withr_env(env, suppressWarnings(base::system(cmd)))
+  out_raw <- if (file.exists(tmp_out) && file.size(tmp_out) > 0)
+    readBin(tmp_out, "raw", file.size(tmp_out)) else raw(0)
+  err_txt <- if (file.exists(tmp_err))
+    paste(readLines(tmp_err, warn = FALSE), collapse = "\n") else ""
+  # parse every Content-Length framed response from the stdout bytes
+  txt <- rawToChar(out_raw)
+  responses <- list()
+  pos <- 1
+  while (pos <= nchar(txt)) {
+    hdr_end <- regexpr("\r\n\r\n", substr(txt, pos, nchar(txt)), fixed = TRUE)
+    if (hdr_end == -1L) break
+    hdr <- substr(txt, pos, pos + hdr_end - 1L)
+    len <- as.integer(sub(".*Content-Length:[ ]*", "", hdr))
+    body_start <- pos + hdr_end + 3L
+    body <- substr(txt, body_start, body_start + len - 1L)
+    responses[[length(responses) + 1L]] <-
+      jsonlite::fromJSON(body, simplifyVector = FALSE)
+    pos <- body_start + len
+  }
+  list(responses = responses, stderr = err_txt, status = res,
+       stdout_txt = txt)
+}
+
+withr_env <- function(env, expr) {
+  if (length(env) == 0L) return(eval(expr))
+  old <- as.list(Sys.getenv())
+  do.call(Sys.setenv, as.list(env))
+  # restore exactly: previously-set vars get their old value back,
+  # newly-set vars are UNSET (Sys.unsetenv) - else they leak into later tests
+  on.exit({
+    restore <- intersect(names(old), names(env))
+    if (length(restore)) do.call(Sys.setenv, old[restore])
+    fresh <- setdiff(names(env), names(old))
+    if (length(fresh)) do.call(Sys.unsetenv, as.list(fresh))
+  }, add = TRUE)
+  eval(expr)
+}
+
+test_that("server handshakes, lists tools and answers ping over the pipe", {
+  skip_on_cran()
+  mcp_pipe_skip()
+  rt <- mcp_pipe_roundtrip(list(
+    list(jsonrpc = "2.0", id = 1, method = "initialize", params = list(
+      protocolVersion = "2025-06-18", capabilities = list(),
+      clientInfo = list(name = "test", version = "0"))),
+    list(jsonrpc = "2.0", method = "notifications/initialized"),
+    list(jsonrpc = "2.0", id = 2, method = "ping"),
+    list(jsonrpc = "2.0", id = 3, method = "tools/list")))
+  expect_equal(rt$status, 0L)
+  expect_gte(length(rt$responses), 3L)
+  expect_equal(rt$responses[[1]]$result$protocolVersion, MCP_PROTOCOL_VERSION)
+  expect_equal(rt$responses[[1]]$result$serverInfo$name, "ggMod")
+  expect_null(rt$responses[[2]]$error)
+  expect_gte(length(rt$responses[[3]]$result$tools), 12L)
+  # stdout carries ONLY framed JSON-RPC: every response starts with a header
+  expect_match(rt$stdout_txt, "^Content-Length: ")
+  expect_false(grepl("ggmod-mcp", rt$stdout_txt, fixed = TRUE))  # logs on stderr
+  expect_match(rt$stderr, "ggMod MCP server starting")
+})
+
+test_that("tools/call runs capabilities offline and errors are in-band", {
+  skip_on_cran()
+  mcp_pipe_skip()
+  rt <- mcp_pipe_roundtrip(list(
+    list(jsonrpc = "2.0", id = 1, method = "tools/call", params = list(
+      name = "ggmod_capabilities", arguments = list())),
+    list(jsonrpc = "2.0", id = 2, method = "tools/call", params = list(
+      name = "ggmod_nope", arguments = list()))))
+  ok <- rt$responses[[1]]$result
+  expect_false(isTRUE(ok$isError))
+  expect_equal(ok$structuredContent$kind, "summary")
+  expect_gte(length(ok$structuredContent$metadata$tools), 12L)
+  err <- rt$responses[[2]]$result
+  expect_true(isTRUE(err$isError))
+  expect_equal(err$structuredContent$code, "UNKNOWN_TOOL")
+  # server exited cleanly (EOF) after answering everything
+  expect_equal(rt$status, 0L)
+})
+
+test_that("GG_MOD_MCP_ROOTS rejects out-of-root inputs through the pipe", {
+  skip_on_cran()
+  mcp_pipe_skip()
+  root <- file.path(tempdir(), "mcp-pipe-roots")
+  dir.create(root, showWarnings = FALSE, recursive = TRUE)
+  outside <- tempfile(fileext = ".bam")
+  writeLines("x", outside)
+  rt <- mcp_pipe_roundtrip(list(
+    list(jsonrpc = "2.0", id = 1, method = "tools/call", params = list(
+      name = "ggmod_inspect_inputs", arguments = list(files = outside)))),
+    env = c(GG_MOD_MCP_ROOTS = root))
+  res <- rt$responses[[1]]$result
+  expect_true(isTRUE(res$isError))
+  expect_equal(res$structuredContent$code, "ACCESS_DENIED")
+})
+
+test_that("plan tool works fully offline over the pipe", {
+  skip_on_cran()
+  mcp_pipe_skip()
+  art_dir <- file.path(tempdir(), "mcp-pipe-plan")
+  unlink(art_dir, recursive = TRUE)
+  reqs <- list(list(jsonrpc = "2.0", id = 1, method = "tools/call", params = list(
+      name = "ggmod_plan_analysis",
+      arguments = list(goal = "compare two samples", ai = FALSE))))
+  rt <- mcp_pipe_roundtrip(reqs, env = c(GG_MOD_MCP_ARTIFACT_DIR = art_dir))
+  res <- rt$responses[[1]]$result
+  expect_false(isTRUE(res$isError))
+  expect_equal(res$structuredContent$kind, "plan")
+  expect_equal(res$structuredContent$metadata$source, "heuristic")
+  art <- res$structuredContent$artifacts[[1]]
+  expect_true(file.exists(art$path))
+})
+
+test_that("plot tools against real fixtures produce PNG artifacts", {
+  skip_on_cran()
+  mcp_pipe_skip()
+  bam <- "../../test/human/dna_bam/MCF7_ATCC.modification_tags.caps_MM_ML.bam"
+  bw <- "../../test/mouse/bigwig/GSM3902590_H3K4me3.mZ.rep1.bigWig"
+  if (!file.exists(bam) || !file.exists(bw)) skip("test/ fixtures absent")
+  art_dir <- file.path(tempdir(), "mcp-pipe-artifacts")
+  unlink(art_dir, recursive = TRUE)
+  rt <- mcp_pipe_roundtrip(list(
+    list(jsonrpc = "2.0", id = 1, method = "tools/call", params = list(
+      name = "ggmod_plot_locus",
+      arguments = list(region = "chr19:56172382-56187168",
+                       bams = bam, mods = "5mC", max_reads = 500)))),
+    env = c(GG_MOD_MCP_ARTIFACT_DIR = art_dir))
+  res <- rt$responses[[1]]$result
+  expect_false(isTRUE(res$isError), info = paste(rt$stderr, collapse = "\n"))
+  expect_equal(res$structuredContent$kind, "plot")
+  png_path <- res$structuredContent$artifacts[[1]]$path
+  expect_true(file.exists(png_path))
+  expect_gt(file.size(png_path), 1000)
+  # PNG inline embedding present for small figures
+  expect_true(any(vapply(res$content, function(c) identical(c$type, "image"),
+                         logical(1))))
+})

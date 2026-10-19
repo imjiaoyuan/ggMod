@@ -11,6 +11,7 @@ BugReports: https://github.com/imjiaoyuan/ggMod/issues
 Encoding: UTF-8
 Imports:
     ggplot2 (>= 4.0.0),
+    jsonlite (>= 1.8.0),
     patchwork (>= 1.0.0),
     Rsamtools (>= 2.6.0),
     GenomicRanges (>= 1.42.0),
@@ -26,7 +27,6 @@ Suggests:
     ggrastr,
     httr,
     httr2,
-    jsonlite,
     rGREAT,
     shiny,
     testthat (>= 3.0.0)
@@ -88,5 +88,10 @@ Collate:
     pl-multiomics.R
     RcppExports.R
     cli.R
+    mcp-protocol.R
+    mcp-validate.R
+    mcp-registry.R
+    mcp-artifacts.R
+    mcp-tools.R
 Config/roxygen2/version: 8.1.0
 Config/roxygen2/namespace: false

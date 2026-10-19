@@ -1,0 +1,89 @@
+# ggMod MCP Server
+
+A Model Context Protocol (MCP) server exposing ggMod's per-read modification analysis to local AI agents (Claude Desktop, Claude Code, Cursor, ...). The server speaks JSON-RPC 2.0 over Content-Length framed stdio, calls the **installed** ggMod R library in-process, and never evaluates arbitrary R code or function names from the client.
+
+## Start
+
+```json
+{
+  "mcpServers": {
+    "ggMod": {
+      "command": "Rscript",
+      "args": ["-e", "ggMod::run_mcp_server()"],
+      "env": {
+        "GG_MOD_MCP_ROOTS": "/path/to/project:/path/to/data"
+      }
+    }
+  }
+}
+```
+
+`Rscript` must resolve the installed ggMod (check with `Rscript -e 'library(ggMod)'`). When working from a source checkout, run `R CMD INSTALL .` first - the server never sources R files from the checkout.
+
+## Tools
+
+| Tool | What it does |
+|------|--------------|
+| `ggmod_capabilities` | version, tool list, input types, limits, path policy - call first |
+| `ggmod_inspect_inputs` | existence/type/index/chromosomes of input files (headers only) |
+| `ggmod_plan_analysis` | analysis plan + runnable R script; `ai: false` (default) is fully offline |
+| `ggmod_plot_locus` | per-read locus plot from BAM / `.modcalls` / modkit extract (+ bedMethyl) → PNG/PDF |
+| `ggmod_plot_bigwig` | multi-track genome browser from bigWigs (+ GTF/BED/link/motif) → PNG/PDF |
+| `ggmod_read_modifications` | parse calls over a region, cache as `.modcalls` artifact, return summary |
+| `ggmod_summarize_modifications` | per-position / per-read / entropy summaries → TSV |
+| `ggmod_annotate_regions` | region-annotation region annotation vs GTF → TSV |
+| `ggmod_enrich_features` | hypergeometric feature enrichment vs annotated background → TSV |
+| `ggmod_interpret_enrichment` | AI narrative of results (needs an API key; fails loudly without one) |
+| `ggmod_run_segmeth` | per-interval methylation aggregation over BAMs (+ DMR prediction) → TSV |
+| `ggmod_write_wgmeth` | windowed genome/region-wide methylation (bedMethyl/DSS) → TSV |
+
+Typical agent flow: `ggmod_inspect_inputs` → `ggmod_plan_analysis` (`ai: false`) → `ggmod_plot_locus` / `ggmod_read_modifications` + `ggmod_summarize_modifications` → `ggmod_annotate_regions` → `ggmod_enrich_features` → `ggmod_interpret_enrichment`.
+
+## Result shape
+
+Every tool returns MCP content plus a structured manifest:
+
+```json
+{
+  "kind": "table|plot|markdown|plan|summary",
+  "data": "one-line human summary",
+  "artifacts": [{"path": "/abs/path/result.png", "mediaType": "image/png", "label": "locus plot", "sizeBytes": 12345}],
+  "warnings": [],
+  "metadata": {}
+}
+```
+
+Large results are never inlined: tables carry a preview (≤ 200 rows) plus a full TSV artifact path; plots carry a PNG artifact (images ≤ 5 MiB are also embedded inline); text is capped at 60,000 chars with the full file on disk.
+
+## Configuration
+
+| Variable | Meaning |
+|----------|---------|
+| `GG_MOD_MCP_ROOTS` | optional colon-separated allow-list of directory roots; when set, every input AND output path must canonicalize inside one of them |
+| `GG_MOD_MCP_ARTIFACT_DIR` | override the default per-process artifact directory (`<tmp>/ggmod-mcp/<timestamp>-<pid>`) |
+| `GG_MOD_AI_PROVIDER` / `GG_MOD_AI_API_KEY` / `GG_MOD_AI_BASE_URL` / `GG_MOD_AI_MODEL` | AI provider config shared with `interpret_enrichment()` / `plan_analysis(ai = TRUE)` |
+
+Resource limits (per region span 50 Mb, 20k reads/file, 12 files/request, table preview 200 rows, 20k cells/artifact) are listed by `ggmod_capabilities`.
+
+## Security posture
+
+- Local trusted agents only. Remote exposure would need auth, TLS, tenant isolation and quotas on top - do **not** front this stdio server with a public HTTP listener.
+- The tool registry is an explicit allow-list; arguments are validated against JSON Schemas (types, ranges, enums, mutual exclusion) before any ggMod call.
+- URLs, shell metacharacters and paths outside `GG_MOD_MCP_ROOTS` (when set) are rejected with `ACCESS_DENIED`.
+- AI tools send only file paths/sizes/assay labels and result summaries - never BAM contents or raw sequence. No API key is ever echoed back.
+
+## Errors
+
+Errors return MCP `isError: true` results with stable codes in the manifest and text: `UNKNOWN_TOOL`, `INVALID_INPUT` (bad argument), `FILE_NOT_FOUND`, `ACCESS_DENIED` (path policy), `UNSUPPORTED` (missing optional dependency), `INTERNAL`. The server keeps running after any tool failure.
+
+## Offline smoke test
+
+```sh
+Rscript -e 'ggMod::run_mcp_server()' <<EOF
+Content-Length: 63
+
+{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"ggmod_capabilities","arguments":{}}}
+EOF
+```
+
+(Content-Length must equal the byte length of the JSON body; `printf` the frame in scripts rather than hand-editing.) A framed end-to-end test also lives in `tests/testthat/test-mcp-protocol.R`.

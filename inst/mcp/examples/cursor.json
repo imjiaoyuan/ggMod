@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "ggMod": {
+      "command": "Rscript",
+      "args": ["-e", "ggMod::run_mcp_server()"],
+      "env": {}
+    }
+  }
+}

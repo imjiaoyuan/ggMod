@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "ggMod": {
+      "command": "Rscript",
+      "args": ["-e", "ggMod::run_mcp_server()"],
+      "env": {
+        "GG_MOD_MCP_ROOTS": "/home/user/projects:/home/user/data"
+      }
+    }
+  }
+}
