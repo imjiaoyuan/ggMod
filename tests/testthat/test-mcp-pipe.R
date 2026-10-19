@@ -23,12 +23,16 @@ mcp_pipe_roundtrip <- function(requests, env = character()) {
   tmp_err <- tempfile(); tmp_out <- tempfile(); tmp_in <- tempfile()
   writeBin(charToRaw(input), tmp_in)
   # Portable spawn: system2 builds the child command itself (no shell on
-  # Windows, one on unix). The -e expression needs shQuote because it
-  # contains parens; env vars reach the child via env= (named "K=V"
-  # strings), never a POSIX prefix which cmd.exe rejects.
+  # Windows, one on unix). The -e expression contains parens so unix sh
+  # needs quoting; Windows CreateProcess must NOT get single quotes (it
+  # does not strip them - the expression would become a quoted literal and
+  # fail to parse). env= takes "K=V" strings appended to the child env on
+  # both platforms; a POSIX VAR=x prefix would break cmd.exe.
+  expr_arg <- if (.Platform$OS.type == "windows")
+    paste0('"', "ggMod::run_mcp_server()", '"') else shQuote("ggMod::run_mcp_server()")
   res <- withr_env(env, suppressWarnings(system2(
     file.path(R.home("bin"), "Rscript"),
-    c("-e", shQuote("ggMod::run_mcp_server()")),
+    c("-e", expr_arg),
     stdin = tmp_in, stdout = tmp_out, stderr = tmp_err,
     env = if (length(env)) paste(names(env), env, sep = "=") else NULL)))
   out_raw <- if (file.exists(tmp_out) && file.size(tmp_out) > 0)
@@ -52,6 +56,16 @@ mcp_pipe_roundtrip <- function(requests, env = character()) {
   }
   list(responses = responses, stderr = err_txt, status = res,
        stdout_txt = txt)
+}
+
+# Diagnostics helper: when a pipe test gets zero responses, surface WHY -
+# the child stderr is the only place the spawn failure is visible
+mcp_pipe_assert_responses <- function(rt, n = 1L) {
+  if (length(rt$responses) < n)
+    stop("mcp pipe produced ", length(rt$responses), " responses (expected >= ",
+         n, "); child status = ", rt$status,
+         "; child stderr:\n", rt$stderr)
+  invisible(TRUE)
 }
 
 withr_env <- function(env, expr) {
@@ -80,7 +94,7 @@ test_that("server handshakes, lists tools and answers ping over the pipe", {
     list(jsonrpc = "2.0", id = 2, method = "ping"),
     list(jsonrpc = "2.0", id = 3, method = "tools/list")))
   expect_equal(rt$status, 0L)
-  expect_gte(length(rt$responses), 3L)
+  mcp_pipe_assert_responses(rt, 3L)
   expect_equal(rt$responses[[1]]$result$protocolVersion, MCP_PROTOCOL_VERSION)
   expect_equal(rt$responses[[1]]$result$serverInfo$name, "ggMod")
   expect_null(rt$responses[[2]]$error)
@@ -99,6 +113,7 @@ test_that("tools/call runs capabilities offline and errors are in-band", {
       name = "ggmod_capabilities", arguments = list())),
     list(jsonrpc = "2.0", id = 2, method = "tools/call", params = list(
       name = "ggmod_nope", arguments = list()))))
+  mcp_pipe_assert_responses(rt, 2L)
   ok <- rt$responses[[1]]$result
   expect_false(isTRUE(ok$isError))
   expect_equal(ok$structuredContent$kind, "summary")
@@ -121,6 +136,7 @@ test_that("GG_MOD_MCP_ROOTS rejects out-of-root inputs through the pipe", {
     list(jsonrpc = "2.0", id = 1, method = "tools/call", params = list(
       name = "ggmod_inspect_inputs", arguments = list(files = outside)))),
     env = c(GG_MOD_MCP_ROOTS = root))
+  mcp_pipe_assert_responses(rt)
   res <- rt$responses[[1]]$result
   expect_true(isTRUE(res$isError))
   expect_equal(res$structuredContent$code, "ACCESS_DENIED")
@@ -135,6 +151,7 @@ test_that("plan tool works fully offline over the pipe", {
       name = "ggmod_plan_analysis",
       arguments = list(goal = "compare two samples", ai = FALSE))))
   rt <- mcp_pipe_roundtrip(reqs, env = c(GG_MOD_MCP_ARTIFACT_DIR = art_dir))
+  mcp_pipe_assert_responses(rt)
   res <- rt$responses[[1]]$result
   expect_false(isTRUE(res$isError))
   expect_equal(res$structuredContent$kind, "plan")
@@ -157,6 +174,7 @@ test_that("plot tools against real fixtures produce PNG artifacts", {
       arguments = list(region = "chr19:56172382-56187168",
                        bams = bam, mods = "5mC", max_reads = 500)))),
     env = c(GG_MOD_MCP_ARTIFACT_DIR = art_dir))
+  mcp_pipe_assert_responses(rt)
   res <- rt$responses[[1]]$result
   expect_false(isTRUE(res$isError), info = paste(rt$stderr, collapse = "\n"))
   expect_equal(res$structuredContent$kind, "plot")
