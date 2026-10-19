@@ -4,6 +4,8 @@ A Model Context Protocol (MCP) server exposing ggMod's per-read modification ana
 
 ## Start
 
+The fastest path is to hand the setup to your agent: copy the prompt from [agent-prompt.md](agent-prompt.md) (also on the GitHub README with a one-click copy button) and paste it into Claude Code / Cursor - it checks R, installs ggMod, smoke-tests the server and writes the client config. Manual setup below.
+
 ```json
 {
   "mcpServers": {
@@ -87,3 +89,7 @@ EOF
 ```
 
 (Content-Length must equal the byte length of the JSON body; `printf` the frame in scripts rather than hand-editing.) A framed end-to-end test also lives in `tests/testthat/test-mcp-protocol.R`.
+
+## Agent setup prompt
+
+The full copy-paste prompt for having an agent do the install and registration lives in [`agent-prompt.md`](agent-prompt.md) and is reproduced verbatim on the GitHub README. Keep the two in sync when editing.

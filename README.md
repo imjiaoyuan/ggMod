@@ -67,6 +67,49 @@ And the same plot from the bundled web interface:
 Rscript -e 'ggMod::run_webui()'   # Shiny workbench, port 8790
 ```
 
+## Use with AI agents
+
+ggMod ships an MCP server (`ggMod::run_mcp_server()`, 12 tools: input inspection, analysis planning, locus/bigWig plotting, summaries, annotation, enrichment, segmeth, wgmeth), so Claude, Cursor and other agents can drive the full analysis chain. Let your agent do the setup: copy the prompt below, paste it into the agent, and it will check R, install ggMod, smoke-test the server and register it with your client.
+
+```text
+You are setting up the ggMod MCP server (Model Context Protocol) on this machine so AI agents can run nanopore modification analysis through ggMod. Work through the steps below yourself, in order, and do not ask the user questions you can answer by checking the system. Report a final summary of what you did, or the exact failure and how to fix it.
+
+1. Check that `Rscript` exists and prints R >= 4.1: `Rscript --version` (or `R --version` if Rscript is not on PATH; if neither exists, stop and tell the user to install R from https://cloud.r-project.org first).
+2. Check whether ggMod is already installed and current: `Rscript -e 'cat(as.character(packageVersion("ggMod")))'`. If this errors or the version is older than 0.1.3, install it from GitHub: `Rscript -e 'install.packages("remotes", repos = "https://cloud.r-project.org"); remotes::install_github("imjiaoyuan/ggMod")'`. A C compiler and zlib headers are required (the package compiles its C backend on install).
+3. Smoke-test the MCP server itself by sending one framed JSON-RPC ping over stdin. The body must be exactly 40 bytes and the frame is `Content-Length: 40\r\n\r\n` followed by the body `{"jsonrpc":"2.0","id":1,"method":"ping"}` (write the frame to a temp file and redirect it, or pipe it verbatim). A working server answers with a `Content-Length` framed `{"jsonrpc":"2.0","id":1,"result":{}}` on stdout and logs `[ggmod-mcp ...]` lines on stderr only. If nothing comes back, run it without the pipe and read the stderr.
+4. Decide which MCP client to configure (ask the user only if you genuinely cannot tell), then register the server:
+   - Claude Code: `claude mcp add ggMod -- Rscript -e "ggMod::run_mcp_server()"`.
+   - Claude Desktop: merge an entry into the config file (`~/Library/Application Support/Claude/claude_desktop_config.json` on macOS, `%APPDATA%\Claude\claude_desktop_config.json` on Windows) under `mcpServers`. Keep the file's existing JSON intact; add only the new key.
+   - Cursor: edit `~/.cursor/mcp.json` the same way (project scope: `.cursor/mcp.json` in the repo).
+5. In the config entry set `env.GG_MOD_MCP_ROOTS` to a colon-separated (semicolon on Windows) list of the directories holding the user's sequencing data and projects (the current working directory plus any data roots you saw while exploring). Example entry:
+
+   ```json
+   {
+     "mcpServers": {
+       "ggMod": {
+         "command": "Rscript",
+         "args": ["-e", "ggMod::run_mcp_server()"],
+         "env": { "GG_MOD_MCP_ROOTS": "/home/user/projects:/home/user/data" }
+       }
+     }
+   }
+   ```
+
+   Leave `GG_MOD_MCP_ROOTS` out only if the user explicitly wants unrestricted local paths. Without it every local path is allowed; with it, inputs and outputs must resolve inside the listed roots.
+6. Verify registration: restart the client (or reconnect the MCP session), list tools and confirm at least `ggmod_capabilities`, `ggmod_inspect_inputs`, `ggmod_plot_locus` are present. If the client shows the server as failed, re-run step 3 and check the config JSON parses.
+7. Final report: state the ggMod version, the client you configured, the config file path you edited, the roots you allowed, and one suggested first call (`ggmod_inspect_inputs` on one of the user's BAM/bigWig files).
+
+Never send file contents to any AI endpoint through this setup; the server only ever passes file paths, sizes and assay labels when the user later runs an AI tool.
+```
+
+For Claude Code there is also a one-liner that skips the prompt entirely:
+
+```sh
+claude mcp add ggMod -- Rscript -e "ggMod::run_mcp_server()"
+```
+
+Manual configuration, the tool list, the path policy (`GG_MOD_MCP_ROOTS`) and artifact conventions are documented in [`inst/mcp/README.md`](inst/mcp/README.md).
+
 ## How To Use
 
 Read the docs under [`docs/`](docs/):
