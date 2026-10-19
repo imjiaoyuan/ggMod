@@ -22,33 +22,37 @@ mcp_pipe_roundtrip <- function(requests, env = character()) {
   input <- paste(vapply(requests, mcp_frame, ""), collapse = "")
   tmp_err <- tempfile(); tmp_out <- tempfile(); tmp_in <- tempfile()
   writeBin(charToRaw(input), tmp_in)
-  # Portable spawn: system2 builds the child command itself (no shell on
-  # Windows, one on unix). The -e expression contains parens so unix sh
-  # needs quoting; Windows CreateProcess must NOT get single quotes (it
-  # does not strip them - the expression would become a quoted literal and
-  # fail to parse). env= takes "K=V" strings appended to the child env on
-  # both platforms; a POSIX VAR=x prefix would break cmd.exe.
+  # Portable spawn. system2 builds the child command itself (no shell on
+  # Windows, one on unix); the -e expression carries parens, so unix sh
+  # needs it quoted while Windows CreateProcess must not receive single
+  # quotes (it does not strip them). env= is deliberately NOT used: on
+  # Windows it builds a fresh environment block that has broken PATH
+  # inheritance; withr_env sets the vars in THIS process and the child
+  # inherits the full environment instead.
   expr_arg <- if (.Platform$OS.type == "windows")
     paste0('"', "ggMod::run_mcp_server()", '"') else shQuote("ggMod::run_mcp_server()")
   res <- withr_env(env, suppressWarnings(system2(
     file.path(R.home("bin"), "Rscript"),
     c("-e", expr_arg),
-    stdin = tmp_in, stdout = tmp_out, stderr = tmp_err,
-    env = if (length(env)) paste(names(env), env, sep = "=") else NULL)))
+    stdin = tmp_in, stdout = tmp_out, stderr = tmp_err)))
   out_raw <- if (file.exists(tmp_out) && file.size(tmp_out) > 0)
     readBin(tmp_out, "raw", file.size(tmp_out)) else raw(0)
   err_txt <- if (file.exists(tmp_err))
     paste(readLines(tmp_err, warn = FALSE), collapse = "\n") else ""
-  # parse every Content-Length framed response from the stdout bytes
+  # parse every Content-Length framed response from the stdout bytes.
+  # The child's stdout redirection may run in text mode on Windows, where
+  # \n becomes \r\n (and our own \r\n becomes \r\r\n); accept either
+  # terminator and either header EOL so both platforms parse.
   txt <- rawToChar(out_raw)
   responses <- list()
   pos <- 1
   while (pos <= nchar(txt)) {
-    hdr_end <- regexpr("\r\n\r\n", substr(txt, pos, nchar(txt)), fixed = TRUE)
-    if (hdr_end == -1L) break
-    hdr <- substr(txt, pos, pos + hdr_end - 1L)
+    rest <- substr(txt, pos, nchar(txt))
+    m <- regexpr("\r\n\r\n|\r\r\n\r\r\n|\n\n", rest)
+    if (m == -1L) break
+    hdr <- substr(rest, 1L, m - 1L)
     len <- as.integer(sub(".*Content-Length:[ ]*", "", hdr))
-    body_start <- pos + hdr_end + 3L
+    body_start <- pos + m + attr(m, "match.length") - 1L
     body <- substr(txt, body_start, body_start + len - 1L)
     responses[[length(responses) + 1L]] <-
       jsonlite::fromJSON(body, simplifyVector = FALSE)
