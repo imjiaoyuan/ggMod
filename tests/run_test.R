@@ -842,20 +842,24 @@ enrich_bg <- local({
   s <- as.integer(runif(600, 1e6, 129e6))
   data.frame(chrom = "chr8", start = s, end = s + 499L)
 })
-# one-shot wrapper: assign -> enrichGO -> dotplot | barplot figure
+# one-shot wrapper: assign -> enrichGO -> dotplot | barplot figure.
+# pvalue_cutoff = 0.2, not 0.1: clusterProfiler filters on the BH-ADJUSTED p,
+# and with these region counts the single real hit (GO:0050808, raw p 6.6e-4)
+# comes out at padj ~0.163 - a 0.1 cutoff silently drops every term. The exact
+# padj moves with the org.Mm.eg.db / GO.db build, so leave headroom here.
 ego_p <- time_step("plot_enrichment(go)",
   plot_enrichment(enrich_q, background = enrich_bg, gtf_file = M$gtf_full,
     method = "go", species = "mouse", show_category = 8,
-    pvalue_cutoff = 0.1))
+    pvalue_cutoff = 0.2))
 save_plot(ego_p, "output/mouse/enrich_one_shot_go.pdf")
 ego_res <- attr(ego_p, "enrichment")
-cat(sprintf("plot_enrichment(go): %d BP terms pass p < 0.1\n",
+cat(sprintf("plot_enrichment(go): %d BP terms pass p_adj < 0.2\n",
   nrow(as.data.frame(ego_res))))
 head(as.data.frame(ego_res))
 # plot = FALSE: skip drawing, reuse the clusterProfiler object directly
 ego_df <- time_step("plot_enrichment(go, plot = FALSE)",
   plot_enrichment(enrich_q, background = enrich_bg, gtf_file = M$gtf_full,
-    method = "go", species = "mouse", ont = "BP", pvalue_cutoff = 0.1,
+    method = "go", species = "mouse", ont = "BP", pvalue_cutoff = 0.2,
     plot = FALSE))
 print(head(as.data.frame(ego_df)[, c("ID", "Description", "pvalue", "Count")]))
 # native ggplot2 visualisations (no enrichplot): dotplot / barplot / lollipop
@@ -880,16 +884,15 @@ save_plot(patchwork::wrap_plots(
   enrichplot::cnetplot(ego_res, showCategory = 4) +
     ggplot2::ggtitle("cnetplot"), ncol = 2),
   "output/mouse/enrich_enrichplot_gallery.pdf")
-# KEGG pathway over the same query (needs internet; the org db maps IDs).
-# The query is GO-seeded, not pathway-seeded, so the cutoff is loose to keep
-# the KEGG branch drawable on this fixture; save_plot is guarded because the
-# wrapper returns the raw enrichResult (not a figure) when nothing passes.
+# KEGG pathway over the same query (needs internet - clusterProfiler downloads
+# rest.kegg.jp/link/mmu/pathway at call time, so this step cannot run on a
+# network-less compute node). The query is GO-seeded, not pathway-seeded, so
+# the cutoff is loose to keep the KEGG branch drawable on this fixture.
 ego_kegg <- time_step("plot_enrichment(kegg)",
   plot_enrichment(enrich_q, background = enrich_bg, gtf_file = M$gtf_full,
     method = "kegg", species = "mouse", show_category = 8,
     pvalue_cutoff = 0.5))
-if (inherits(ego_kegg, "ggplot"))
-  save_plot(ego_kegg, "output/mouse/enrich_one_shot_kegg.pdf")
+save_plot(ego_kegg, "output/mouse/enrich_one_shot_kegg.pdf")
 cat(sprintf("plot_enrichment(kegg): %d pathways pass p < 0.5\n",
   nrow(as.data.frame(attr(ego_kegg, "enrichment")))))
 # GREAT: regions go straight to the web service (basalPlusExt assignment),
