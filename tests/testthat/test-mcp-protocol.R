@@ -232,22 +232,77 @@ test_that("manifest builders produce bounded previews and artifacts", {
   txt <- mcp_save_text_artifact(session, strrep("x", 100), "note", "txt", "n")
   expect_true(file.exists(txt$entry$path))
   expect_equal(txt$inline, strrep("x", 100))
+  # artifact names are never reused: a second process sharing an explicit
+  # artifact dir restarts the counter, and overwriting a path the agent still
+  # holds would invalidate it
+  p1 <- mcp_next_path(session, "again", "tsv")
+  writeLines("x", p1)
+  p2 <- mcp_next_path(session, "again", "tsv")
+  expect_false(identical(p1, p2))
+  expect_false(file.exists(p2))
+  d1 <- mcp_next_path(session, "cache.modcalls", "dir")
+  dir.create(d1)
+  expect_false(identical(d1, mcp_next_path(session, "cache.modcalls", "dir")))
 })
 
 test_that("artifact session dirs default to output/mcp and honor overrides", {
   s <- mcp_test_session()
   expect_true(dir.exists(s$dir))
-  # default: output/mcp/<timestamp>-<pid> under the CURRENT cwd
+  # default: output/mcp/<timestamp>-<pid> under the CURRENT cwd, reported as
+  # an ABSOLUTE path (a relative session dir made save_plot reject its own
+  # artifacts: the handle check realpath()ed the artifact but not the dir)
   s1 <- mcp_new_session()
-  expect_match(normalizePath(s1$dir, winslash = "/"),
-              "/output/mcp/[0-9]{8}-[0-9]{6}-[0-9]+$")
-  expect_true(dir.exists(s1$dir))
+  expect_match(s1$dir, "/output/mcp/[0-9]{8}-[0-9]{6}-[0-9]+$")
+  expect_true(file.exists(s1$dir))
+  expect_equal(normalizePath(s1$dir, winslash = "/"), s1$dir)
   unlink(s1$dir, recursive = TRUE)
   custom <- file.path(tempdir(), "mcp-custom-art")
   Sys.setenv(GG_MOD_MCP_ARTIFACT_DIR = custom)
   on.exit(Sys.unsetenv("GG_MOD_MCP_ARTIFACT_DIR"), add = TRUE)
   s2 <- mcp_new_session()
   expect_equal(mcp_realpath(s2$dir), mcp_realpath(custom))
+})
+
+test_that("output paths keep nested directories that do not exist yet", {
+  base <- file.path(tempdir(), "mcp-nested-out")
+  dir.create(base, recursive = TRUE, showWarnings = FALSE)
+  dest <- file.path(base, "saved", "deep", "plot.png")
+  got <- mcp_check_output_path(dest)
+  # the missing tail must survive resolution: collapsing it to basename()
+  # wrote the copy beside the session dir instead of into `saved/deep/`
+  expect_equal(got, file.path(mcp_realpath(base), "saved", "deep", "plot.png"))
+  # an existing file is still refused without overwrite = TRUE
+  dir.create(dirname(got), recursive = TRUE, showWarnings = FALSE)
+  writeLines("x", got)
+  expect_error(mcp_check_output_path(dest), "already exists")
+  expect_equal(mcp_check_output_path(dest, overwrite = TRUE), got)
+})
+
+test_that("save_plot copies only artifacts this session produced", {
+  session <- mcp_test_session()
+  png <- file.path(session$dir, "plot-01.png")
+  writeBin(as.raw(1:10), png)
+  nested <- file.path(session$dir, "saved", "deep", "copy.png")
+  ok <- mcp_call_tool("ggmod_save_plot",
+                      list(artifact_path = png, output_path = nested), session)
+  expect_false(ok$isError)
+  expect_true(file.exists(nested))
+  expect_equal(file.size(nested), file.size(png))
+  # a file outside the session dir is not a valid handle
+  other <- tempfile(fileext = ".png")
+  writeBin(as.raw(1:10), other)
+  bad <- mcp_call_tool("ggmod_save_plot",
+                       list(artifact_path = other,
+                            output_path = file.path(session$dir, "x.png")),
+                       session)
+  expect_true(bad$isError)
+  expect_equal(bad$structuredContent$code, "INVALID_INPUT")
+  # format conversion is not silently attempted
+  convertible <- mcp_call_tool("ggmod_save_plot",
+    list(artifact_path = png, output_path = file.path(session$dir, "x.pdf")),
+    session)
+  expect_true(convertible$isError)
+  expect_equal(convertible$structuredContent$code, "UNSUPPORTED")
 })
 
 test_that("inspect_inputs flags missing files without throwing", {

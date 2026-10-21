@@ -73,10 +73,23 @@ mcp_within_roots <- function(path) {
 mcp_realpath <- function(path) {
   path <- path.expand(path)
   if (nzchar(path) && file.exists(path)) return(normalizePath(path, winslash = "/"))
-  d <- dirname(path); f <- basename(path)
+  # Keep the WHOLE missing tail, not just basename(): collapsing nested
+  # directories (out/saved/x.png -> out/x.png) made mcp_check_output_path()
+  # return a path the caller never asked for, so ggmod_save_plot wrote the
+  # copy beside the session dir instead of into the requested subdirectory.
+  tail_parts <- character(0)
+  d <- path
   depth <- 0L
-  while (!dir.exists(d) && depth < 64L) { d <- dirname(d); depth <- depth + 1L }
-  file.path(normalizePath(d, winslash = "/", mustWork = TRUE), f)
+  while (!dir.exists(d) && depth < 64L) {
+    tail_parts <- c(basename(d), tail_parts)
+    parent <- dirname(d)
+    if (identical(parent, d)) break
+    d <- parent
+    depth <- depth + 1L
+  }
+  do.call(file.path,
+          c(list(normalizePath(d, winslash = "/", mustWork = TRUE)),
+            as.list(tail_parts)))
 }
 
 # Validate an INPUT path: exists, allowed characters, within roots. Returns

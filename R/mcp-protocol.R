@@ -218,6 +218,13 @@ mcp_server_instructions <- function() {
 run_mcp_server <- function(...) {
   if (!requireNamespace("jsonlite", quietly = TRUE))
     stop("run_mcp_server() needs the 'jsonlite' package")
+  # Text measurement (`strwidth()`/`convertWidth()` for the locus gutter and
+  # band names) opens R's default device when none is active, which in a
+  # non-interactive Rscript means a stray `Rplots.pdf` in the CLIENT's working
+  # directory - the server must not litter there. A null pdf device measures
+  # text exactly the same without writing a file; explicit png()/ggsave()
+  # devices in save_plot() are unaffected.
+  options(device = function(...) grDevices::pdf(file = NULL))
   mcp_serve_loop(mcp_new_session())
   invisible(NULL)
 }

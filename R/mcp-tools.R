@@ -925,12 +925,13 @@ mcp_tool_save_plot <- function() {
         # also accept the absolute artifact path as returned in the manifest
         if (mcp_path_allowed_chars(src_rel) &&
             file.exists(src_rel) &&
-            startsWith(mcp_realpath(src_rel), session$dir))
+            startsWith(mcp_realpath(src_rel), mcp_realpath(session$dir)))
           src <- mcp_realpath(src_rel)
         else
           mcp_bad(paste0("not a plot artifact of this session: ", src_rel,
                          "; pass the path returned by a ggmod_plot_* tool"))
       }
+      if (file.exists(src)) src <- mcp_realpath(src)
       out <- mcp_check_output_path(mcp_arg_str(args, "output_path"))
       dir.create(dirname(out), showWarnings = FALSE, recursive = TRUE)
       src_ext <- tolower(tools::file_ext(src))

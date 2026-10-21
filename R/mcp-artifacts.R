@@ -19,13 +19,14 @@ mcp_new_session <- function() {
                                        showWarnings = FALSE)) {
       cand <- file.path(base, paste0(format(Sys.time(), "%Y%m%d-%H%M%S"),
                                     "-", Sys.getpid()))
-      if (dir.create(cand, showWarnings = FALSE)) dir <- cand
+      if (dir.create(cand, showWarnings = FALSE)) dir <- mcp_realpath(cand)
     }
     if (!exists("dir", inherits = FALSE) || !dir.exists(dir)) {
       dir <- file.path(tempdir(), "ggmod-mcp",
                        paste0(format(Sys.time(), "%Y%m%d-%H%M%S"), "-",
                               Sys.getpid()))
       dir.create(dir, recursive = TRUE, showWarnings = FALSE)
+      dir <- mcp_realpath(dir)
       mcp_log("warning: cannot create output/mcp under the working ",
               "directory; artifacts go to a temp dir that may be cleaned ",
               "up: ", dir)
@@ -50,8 +51,16 @@ mcp_check_output_dir <- function(path, create = FALSE) {
 }
 
 mcp_next_path <- function(session, stem, ext) {
-  session$counter <- session$counter + 1L
-  file.path(session$dir, sprintf("%s-%02d.%s", stem, session$counter, ext))
+  # Never reuse a name: an explicit GG_MOD_MCP_ARTIFACT_DIR shared by two
+  # server processes (a client restart, the pipe tests) restarts the counter
+  # at 1, and overwriting the previous run's plot/table/`.modcalls` dir would
+  # silently invalidate a path the agent is still holding.
+  repeat {
+    session$counter <- session$counter + 1L
+    path <- file.path(session$dir, sprintf("%s-%02d.%s", stem, session$counter, ext))
+    if (!file.exists(path) && !dir.exists(path)) break
+  }
+  path
 }
 
 mcp_public_path <- function(session, path) {

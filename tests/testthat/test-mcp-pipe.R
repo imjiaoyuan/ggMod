@@ -82,7 +82,9 @@ withr_env <- function(env, expr) {
     restore <- intersect(names(old), names(env))
     if (length(restore)) do.call(Sys.setenv, old[restore])
     fresh <- setdiff(names(env), names(old))
-    if (length(fresh)) do.call(Sys.unsetenv, as.list(fresh))
+    # Sys.unsetenv() takes a character vector; one argument per name is an
+    # error as soon as a test sets more than one previously-unset var
+    if (length(fresh)) Sys.unsetenv(fresh)
   }, add = TRUE)
   eval(expr)
 }
@@ -176,12 +178,12 @@ test_that("plot tools against real fixtures produce PNG artifacts", {
     list(jsonrpc = "2.0", id = 1, method = "tools/call", params = list(
       name = "ggmod_plot_locus",
       arguments = list(region = "chr19:56172382-56187168",
-                       bams = bam, mods = "5mC", max_reads = 500)))),
+                       bams = bam, mods = "5mC", max_reads = 500))),
     # bigwig was previously only used for the skip guard; actually call it
     list(jsonrpc = "2.0", id = 2, method = "tools/call", params = list(
       name = "ggmod_plot_bigwig",
       arguments = list(region = "chr19:56172382-56187168",
-                       bw_files = bw))),
+                       bw_files = bw)))),
     env = c(GG_MOD_MCP_ARTIFACT_DIR = art_dir))
   mcp_pipe_assert_responses(rt, 2L)
   res <- rt$responses[[1]]$result
@@ -340,9 +342,16 @@ test_that("interpret tool fails with a diagnostic error over the pipe without a 
   mcp_pipe_skip()
   env <- c(GG_MOD_AI_API_KEY = "", ANTHROPIC_API_KEY = "", OPENAI_API_KEY = "",
            GG_MOD_MCP_ARTIFACT_DIR = tempfile())
+  # a real annotated table, so the failure is the missing key and not the
+  # argument validation in front of it
+  tsv <- file.path(tempdir(), "mcp-pipe-interpret-ann.tsv")
+  utils::write.table(data.frame(region = "chr1:100-200", feature = "Promoter",
+                                gene = "GeneA", distance = 10L),
+                     tsv, sep = "\t", quote = FALSE, row.names = FALSE)
   rt <- mcp_pipe_roundtrip(list(
     list(jsonrpc = "2.0", id = 1, method = "tools/call", params = list(
-      name = "ggmod_interpret_enrichment", arguments = list()))), env)
+      name = "ggmod_interpret_enrichment",
+      arguments = list(annotated_tsv = tsv)))), env)
   mcp_pipe_assert_responses(rt)
   res <- rt$responses[[1]]$result
   expect_true(isTRUE(res$isError))
