@@ -55,7 +55,11 @@ enrichplot::dotplot + graphics::barplot pair for direct comparison
 \item{ont}{GO ontology (\code{"BP"}/\code{"CC"}/\code{"MF"}), GO/KEGG only.}
 
 \item{pvalue_cutoff}{Reported-row cutoff: passed to enrichGO()/enrichKEGG(),
-applied to the returned table for GREAT (whose API has no cutoff).}
+applied to the returned table for GREAT (whose API has no cutoff). NOTE:
+clusterProfiler filters on the BH-**adjusted** p, not the raw one, so a
+term with a tiny raw p can still be dropped here (a single 6.6e-4 hit in a
+~250-term test comes out at padj ~0.16); GREAT's table is filtered on the
+raw \code{pvalue} column.}
 
 \item{plot}{Logical; \code{FALSE} skips drawing and returns NULL with the
 attributes attached - useful to reuse the result objects directly.}
@@ -66,9 +70,12 @@ attributes attached - useful to reuse the result objects directly.}
 \value{
 patchwork figure (enrichplot path) or a single ggplot figure
   (native styles) with \code{width}/\code{height}
-  and \code{enrichment}/\code{gene_assignment} attributes; NULL when
-  \code{plot = FALSE}. NULL (with a message) when nothing passes the
-  cutoff - check \code{attr(, "gene_assignment")} for the gene lists.
+  and \code{enrichment}/\code{gene_assignment} attributes; the enrichment
+  object itself when \code{plot = FALSE}. When nothing passes the cutoff a
+  message is emitted and an EMPTY ggplot is returned (never the raw
+  enrichment object - \code{save_plot()} and the webui both assume a plot),
+  with the result still reachable via \code{attr(p, "enrichment")} and the
+  gene lists via \code{attr(p, "gene_assignment")}.
 }
 \description{
 The whole enrichment chain in one call: assign query regions to genes via

@@ -567,16 +567,23 @@ enrich_great <- function(regions,
 #'   (needs the enrichplot package installed).
 #' @param ont GO ontology (\code{"BP"}/\code{"CC"}/\code{"MF"}), GO/KEGG only.
 #' @param pvalue_cutoff Reported-row cutoff: passed to enrichGO()/enrichKEGG(),
-#'   applied to the returned table for GREAT (whose API has no cutoff).
+#'   applied to the returned table for GREAT (whose API has no cutoff). NOTE:
+#'   clusterProfiler filters on the BH-**adjusted** p, not the raw one, so a
+#'   term with a tiny raw p can still be dropped here (a single 6.6e-4 hit in a
+#'   ~250-term test comes out at padj ~0.16); GREAT's table is filtered on the
+#'   raw \code{pvalue} column.
 #' @param plot Logical; \code{FALSE} skips drawing and returns NULL with the
 #'   attributes attached - useful to reuse the result objects directly.
 #' @param ... Further arguments to the underlying enrich_*() call
 #'   (\code{org_db}, \code{key_type}, \code{universe}, \code{rule}, …).
 #' @return patchwork figure (enrichplot path) or a single ggplot figure
 #'   (native styles) with \code{width}/\code{height}
-#'   and \code{enrichment}/\code{gene_assignment} attributes; NULL when
-#'   \code{plot = FALSE}. NULL (with a message) when nothing passes the
-#'   cutoff - check \code{attr(, "gene_assignment")} for the gene lists.
+#'   and \code{enrichment}/\code{gene_assignment} attributes; the enrichment
+#'   object itself when \code{plot = FALSE}. When nothing passes the cutoff a
+#'   message is emitted and an EMPTY ggplot is returned (never the raw
+#'   enrichment object - \code{save_plot()} and the webui both assume a plot),
+#'   with the result still reachable via \code{attr(p, "enrichment")} and the
+#'   gene lists via \code{attr(p, "gene_assignment")}.
 #' @seealso \code{\link{assign_region_genes}}, \code{\link{enrich_go}}
 #' @export
 #' @examples
@@ -635,15 +642,28 @@ plot_enrichment <- function(regions,
     return(res)
   }
 
+  title <- switch(method, go = paste0("GO ", ont), kegg = "KEGG pathway",
+                  great = "GREAT")
+
   if (nrow(as.data.frame(res)) == 0L) {
     message("plot_enrichment: no terms passed pvalue_cutoff = ",
             pvalue_cutoff, " - nothing to draw")
-    attr(res, "gene_assignment") <- ga
-    return(res)
+    # Keep the return type a plot even when there is nothing to draw: the old
+    # `return(res)` handed callers an enrichment object, so save_plot() died in
+    # grid.draw() with "no applicable method" and the webui's plot renderer
+    # choked on the same thing. The table stays reachable through the attrs.
+    p <- ggplot2::ggplot() +
+      ggplot2::labs(title = title,
+                    subtitle = paste0("no terms passed pvalue_cutoff = ",
+                                      pvalue_cutoff)) +
+      theme_nanopre(base_size = 11)
+    attr(p, "width") <- 8
+    attr(p, "height") <- 3
+    attr(p, "enrichment") <- res
+    attr(p, "gene_assignment") <- ga
+    return(p)
   }
 
-  title <- switch(method, go = paste0("GO ", ont), kegg = "KEGG pathway",
-                  great = "GREAT")
   if (style == "enrichplot") {
     # Legacy comparison path: the enrichplot dotplot + graphics::barplot pair.
     .need_packages(c("enrichplot", "clusterProfiler"))
