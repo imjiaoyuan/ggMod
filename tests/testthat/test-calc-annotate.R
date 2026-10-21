@@ -143,6 +143,26 @@ test_that("promoter beats 5'UTR when both overlap", {
   expect_identical(annot$distance_to_tss, 50L)
 })
 
+test_that("regions on contigs the GTF does not cover stay as NA rows", {
+  regs <- data.frame(chrom = c("chr1", "chrUn_GL456210_random"),
+                     start = c(1250L, 1250L), end = c(1300L, 1300L),
+                     stringsAsFactors = FALSE)
+  # One row is really annotated, the other sits on a contig the GTF lacks (a
+  # UCSC random scaffold vs an Ensembl-named one): keep the row - callers join
+  # the result back by region_id - with NA gene/feature rather than aborting.
+  expect_warning(
+    annot <- annotate_regions(regs, gtf_file = annot_gtf(), verbose = FALSE),
+    "absent from the GTF")
+  expect_identical(nrow(annot), 2L)
+  expect_identical(annot$feature[1], "5'UTR")
+  expect_true(is.na(annot$feature[2]))
+  expect_true(is.na(annot$gene_name[2]))
+  expect_true(is.na(annot$distance_to_tss[2]))
+  # NA terms are dropped from the enrichment test rather than counted
+  smry <- summarize_region_features(annot, categories = "feature")
+  expect_false("NA" %in% smry$term)
+})
+
 test_that("gene_biotype filter excludes the lncRNA gene", {
   # Without the filter the distal region's nearest TSS is GeneC (4.9 kb away);
   # with protein_coding only, GeneC is gone and the nearest is GeneD (25 kb).

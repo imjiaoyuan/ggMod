@@ -255,6 +255,12 @@ load_gtf_genes <- function(gtf_file, chrom, region_start, region_end,
     alt_chrom <- if (grepl("^chr", chrom)) sub("^chr", "", chrom) else paste0("chr", chrom)
     if (alt_chrom %in% avail_chroms) query_chrom <- alt_chrom
   }
+  # A GTF that simply does not cover this contig (a chrom-subset GTF, or a
+  # scaffold named differently in UCSC vs Ensembl) has no genes here: report
+  # "nothing found" and let the caller decide. scanTabix() would otherwise
+  # abort the whole run (annotate_regions on genome-wide regions, a locus on
+  # chrM against a GTF that calls it MT, ...).
+  if (!query_chrom %in% avail_chroms) return(NULL)
 
   gr <- GenomicRanges::GRanges(
     query_chrom,

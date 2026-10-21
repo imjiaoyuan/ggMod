@@ -463,21 +463,38 @@ annotate_regions <- function(regions,
                                                select = "arbitrary",
                                                ignore.strand = TRUE)
   }
-  if (anyNA(gene_hit)) {
-    stop("internal error: unannotated regions remain after Distal Intergenic")
+  # A region on a contig the GTF does not carry (a UCSC random scaffold such
+  # as chr1_GL456210_random against an Ensembl GTF that calls it
+  # GL456210.1, chrM vs MT, ...) has no nearest gene and no annotation. Keep
+  # its row - callers join the result back to their regions by region_id -
+  # but leave the gene fields and feature NA, and say so once, instead of
+  # aborting the whole run because one contig was not covered.
+  unmapped <- is.na(gene_hit)
+  if (any(unmapped)) {
+    feature[unmapped] <- NA_character_
+    warning(sprintf(
+      "%d region(s) on %d contig(s) absent from the GTF could not be annotated: %s",
+      sum(unmapped), length(unique(regs$chrom[unmapped])),
+      paste(utils::head(unique(regs$chrom[unmapped]), 5L), collapse = ", ")),
+      call. = FALSE)
   }
 
   g <- gene_list[gene_hit]
+  # gene_list[NA] is NULL, so every per-gene field must tolerate a hole
+  gchr <- function(fn) vapply(g, function(x)
+    if (is.null(x)) NA_character_ else as.character(fn(x)), character(1))
+  gnum <- function(fn) vapply(g, function(x)
+    if (is.null(x)) NA_real_ else as.numeric(fn(x)), numeric(1))
   out <- data.frame(
     region_id       = regs$region_id,
     chrom           = regs$chrom,
     start           = regs$start,
     end             = regs$end,
-    gene_id         = vapply(g, function(x) as.character(x$gene_id), character(1)),
-    gene_name       = vapply(g, function(x) as.character(x$gene_name), character(1)),
-    gene_strand     = vapply(g, function(x) x$strand, character(1)),
-    gene_start      = as.integer(vapply(g, function(x) x$start, numeric(1))),
-    gene_end        = as.integer(vapply(g, function(x) x$end, numeric(1))),
+    gene_id         = gchr(function(x) x$gene_id),
+    gene_name       = gchr(function(x) x$gene_name),
+    gene_strand     = gchr(function(x) x$strand),
+    gene_start      = as.integer(gnum(function(x) x$start)),
+    gene_end        = as.integer(gnum(function(x) x$end)),
     feature         = feature,
     stringsAsFactors = FALSE
   )
