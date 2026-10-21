@@ -31,15 +31,18 @@ The fastest path is to hand the setup to your agent: copy the prompt from [agent
 | `ggmod_plan_analysis` | analysis plan + runnable R script; `ai: false` (default) is fully offline |
 | `ggmod_plot_locus` | per-read locus plot from BAM / `.modcalls` / modkit extract (+ bedMethyl) → PNG/PDF |
 | `ggmod_plot_bigwig` | multi-track genome browser from bigWigs (+ GTF/BED/link/motif) → PNG/PDF |
-| `ggmod_read_modifications` | parse calls over a region, cache as `.modcalls` artifact, return summary |
+| `ggmod_read_modifications` | parse calls over a region (BAM / `.modcalls` / modkit extract / bedMethyl), cache as `.modcalls` / `.modpos` artifact, return summary |
 | `ggmod_summarize_modifications` | per-position / per-read / entropy summaries → TSV |
 | `ggmod_annotate_regions` | region-annotation region annotation vs GTF → TSV |
 | `ggmod_enrich_features` | hypergeometric feature enrichment vs annotated background → TSV |
 | `ggmod_interpret_enrichment` | AI narrative of results (needs an API key; fails loudly without one) |
 | `ggmod_run_segmeth` | per-interval methylation aggregation over BAMs (+ DMR prediction) → TSV |
 | `ggmod_write_wgmeth` | windowed genome/region-wide methylation (bedMethyl/DSS) → TSV |
+| `ggmod_plot_metagene` | per-gene per-gene gene-body heatmap from `.modcalls` + GTF → PNG/PDF |
+| `ggmod_plot_qc` | QC composite (composition / genomic) from a BAM region or `.modcalls` → PNG |
+| `ggmod_save_plot` | copy a plot artifact of this session to a user path (same format) |
 
-Typical agent flow: `ggmod_inspect_inputs` → `ggmod_plan_analysis` (`ai: false`) → `ggmod_plot_locus` / `ggmod_read_modifications` + `ggmod_summarize_modifications` → `ggmod_annotate_regions` → `ggmod_enrich_features` → `ggmod_interpret_enrichment`.
+Typical agent flow: `ggmod_inspect_inputs` → `ggmod_plan_analysis` (`ai: false`) → `ggmod_plot_locus` / `ggmod_read_modifications` + `ggmod_summarize_modifications` → `ggmod_annotate_regions` → `ggmod_enrich_features` → `ggmod_interpret_enrichment`; QC and gene-body views via `ggmod_plot_qc` / `ggmod_plot_metagene`, figures kept via `ggmod_save_plot`.
 
 ## Result shape
 
@@ -62,7 +65,7 @@ Large results are never inlined: tables carry a preview (≤ 200 rows) plus a fu
 | Variable | Meaning |
 |----------|---------|
 | `GG_MOD_MCP_ROOTS` | optional colon-separated allow-list of directory roots; when set, every input AND output path must canonicalize inside one of them |
-| `GG_MOD_MCP_ARTIFACT_DIR` | override the default per-process artifact directory (`<tmp>/ggmod-mcp/<timestamp>-<pid>`) |
+| `GG_MOD_MCP_ARTIFACT_DIR` | override the default per-process artifact directory (`output/mcp/<timestamp>-<pid>` under the server's working directory; falls back to a temp dir when that is not writable) |
 | `GG_MOD_AI_PROVIDER` / `GG_MOD_AI_API_KEY` / `GG_MOD_AI_BASE_URL` / `GG_MOD_AI_MODEL` | AI provider config shared with `interpret_enrichment()` / `plan_analysis(ai = TRUE)` |
 
 Resource limits (per region span 50 Mb, 20k reads/file, 12 files/request, table preview 200 rows, 20k cells/artifact) are listed by `ggmod_capabilities`.

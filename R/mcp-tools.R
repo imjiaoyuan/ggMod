@@ -369,18 +369,22 @@ mcp_tool_read_modifications <- function() {
     name = "ggmod_read_modifications",
     description = paste0(
       "Read per-read modification calls from a BAM (MM/ML), a .modcalls ",
-      "directory or a modkit extract TSV over a region, cache them as a ",
-      ".modcalls artifact directory for reuse by later tools, and return a ",
-      "small summary (calls per mod, reads, fraction modified). The big ",
-      "data.frame never travels through JSON."),
+      "directory, a modkit extract TSV or a modkit pileup bedMethyl over a ",
+      "region. Read-level sources (bam / modcalls_dir / extract_file) are ",
+      "cached as a .modcalls artifact directory for reuse by later tools; the ",
+      "per-position bedMethyl source is cached as a .modpos artifact. Returns ",
+      "a small summary (calls or positions per mod, fraction modified). The ",
+      "big data.frame never travels through JSON."),
     inputSchema = mcp_schema_required(
       list(
         bam = mcp_schema_str("MM/ML-tagged BAM file"),
         modcalls_dir = mcp_schema_str("existing .modcalls directory"),
         extract_file = mcp_schema_str("modkit extract per-read .txt.gz file"),
+        bedmethyl_file = mcp_schema_str("modkit pileup bedMethyl .gz file (per-position aggregate)"),
         region = mcp_schema_str("genomic window, chr:start-end"),
         mods = mcp_schema_str_array("modification types to keep"),
         meth_thresh = mcp_schema_num("modified-call probability threshold [0,1]", 0, 1, 0.8),
+        min_coverage = mcp_schema_int("bedMethyl: minimum coverage per position", 1, 100000, 1),
         max_reads = mcp_schema_int("cap on reads parsed", 1, 100000),
         rna = mcp_schema_bool("RNA mode (m6A/m5C naming)", FALSE)),
       list("region")),
@@ -389,11 +393,41 @@ mcp_tool_read_modifications <- function() {
       bam <- mcp_opt_path(args, "bam", "BAM")
       mcdir <- mcp_opt_path(args, "modcalls_dir", ".modcalls directory")
       exf <- mcp_opt_path(args, "extract_file", "modkit extract file")
-      nsrc <- !is.null(bam) + !is.null(mcdir) + !is.null(exf)
+      bmf <- mcp_opt_path(args, "bedmethyl_file", "bedMethyl file")
+      nsrc <- sum(!is.null(bam), !is.null(mcdir), !is.null(exf), !is.null(bmf))
       if (nsrc != 1)
-        mcp_bad("provide exactly one of: bam, modcalls_dir, extract_file")
+        mcp_bad("provide exactly one of: bam, modcalls_dir, extract_file, bedmethyl_file")
       mods <- mcp_arg_mods(args, "mods", rna = isTRUE(mcp_arg_bool_opt(args, "rna")))
       max_reads <- mcp_arg_int_opt(args, "max_reads", 1, mcp_limits()$max_reads)
+      if (!is.null(bmf)) {
+        # per-position aggregate: cache as .modpos, summarise per mod
+        pw <- mcp_with_captured_warnings(function()
+          read_bedmethyl(bmf, reg$chrom, reg$start, reg$end, mods = mods,
+                         min_coverage = mcp_arg_int_opt(args, "min_coverage", 1, 100000) %||% 1L,
+                         rna_mode = isTRUE(mcp_arg_bool_opt(args, "rna"))))
+        md <- pw$value
+        if (is.null(md) || nrow(md) == 0L)
+          mcp_bad(paste0("no bedMethyl positions found in ", reg$string,
+                         "; check the chromosome name (chr1 vs 1) and the mods filter"))
+        stem <- tools::file_path_sans_ext(tools::file_path_sans_ext(basename(bmf)))
+        cache_dir <- mcp_next_path(session, paste0(stem, ".modpos"), "dir")
+        write_modpos(md, cache_dir)
+        tab <- table(md$mod_name)
+        sm <- data.frame(mod = names(tab),
+                         n_positions = as.integer(tab),
+                         mean_meth_frac = round(tapply(md$meth_frac,
+                           md$mod_name, mean)[names(tab)], 4),
+                         stringsAsFactors = FALSE)
+        arts <- list(mcp_artifact_entry(cache_dir, "modpos cache", NA))
+        m <- mcp_manifest("summary",
+          data = paste0(nrow(md), " positions cached at ", cache_dir),
+          artifacts = arts,
+          warnings = pw$warnings,
+          metadata = list(region = reg$string, source = "bedmethyl",
+                          per_mod = sm, chroms = as.character(unique(md$chr))))
+        return(mcp_result_ok(list(mcp_text_content(
+          paste(utils::capture.output(print(sm)), collapse = "\n"))), m))
+      }
       pw <- mcp_with_captured_warnings(function() {
         md <- if (!is.null(bam)) {
           if (isTRUE(mcp_arg_bool_opt(args, "rna")))
@@ -708,6 +742,215 @@ mcp_tool_run_segmeth <- function() {
 }
 
 # P2: write wgmeth ----------------------------------------------------------
+
+# P2: plot metagene ---------------------------------------------------------
+
+mcp_tool_plot_metagene <- function() {
+  list(
+    name = "ggmod_plot_metagene",
+    description = paste0(
+      "Per-gene per-gene gene-body modification heatmap (upstream / ",
+      "TSS-TES body / downstream bins, optional row clustering, mean profile ",
+      "on top) from one or more .modcalls directories plus a GTF. Writes a ",
+      "PNG/PDF artifact and returns its path."),
+    inputSchema = mcp_schema_required(
+      list(
+        modcalls_dirs = mcp_schema_str_array(".modcalls directories (one per sample; from ggmod_read_modifications or write_modcalls)"),
+        gtf_file = mcp_schema_str("GTF gene model file (genes collected over the data span)"),
+        labels = mcp_schema_str_array("sample labels, same order as modcalls_dirs"),
+        chrom = mcp_schema_str("chromosome (default: the unique chr in the data)"),
+        mod = mcp_schema_str("single modification type (default: first found)"),
+        upstream = mcp_schema_int("upstream flank in bp", 1, 1000000, 2000),
+        downstream = mcp_schema_int("downstream flank in bp", 1, 1000000, 2000),
+        n_bins = mcp_schema_int("gene-body bins", 1, 1000, 40),
+        flank_bins = mcp_schema_int("bins per flank", 1, 1000, 20),
+        min_reads = mcp_schema_int("min calls per gene x bin", 1, 1000000, 1),
+        cluster_rows = mcp_schema_bool("hclust row ordering (default true)", TRUE),
+        max_rows = mcp_schema_int("row cap before clustering", 1, 1000000, 2000),
+        palette = mcp_schema_str("fill palette", c("Blues", "Viridis", "RdYlBu", "Spectral", "YlGnBu")),
+        format = mcp_schema_str("artifact format", c("png", "pdf"))),
+      list("modcalls_dirs", "gtf_file")),
+    handler = function(args, session) {
+      dirs <- mcp_check_input_paths(mcp_arg_str_vec(args, "modcalls_dirs") %||% character(0),
+                                    ".modcalls directory")
+      if (length(dirs) == 0L)
+        mcp_bad("modcalls_dirs must be a non-empty array of .modcalls directories")
+      gtf <- mcp_opt_path(args, "gtf_file", "GTF")
+      if (is.null(gtf)) mcp_bad("gtf_file is required")
+      labels <- mcp_arg_str_vec(args, "labels")
+      if (!is.null(labels) && length(labels) != length(dirs))
+        mcp_bad(paste0("labels needs one label per .modcalls dir (", length(dirs), ")"))
+      if (is.null(labels)) labels <- basename(dirs)
+      names(dirs) <- labels
+      fmt <- mcp_arg_enum_opt(args, "format", c("png", "pdf")) %||% "png"
+      pw <- mcp_with_captured_warnings(function()
+        plot_metagene_heatmap(mod_data = dirs,
+          gtf_file = gtf,
+          chrom = mcp_arg_str_opt(args, "chrom"),
+          mod = mcp_arg_str_opt(args, "mod"),
+          upstream = mcp_arg_int_opt(args, "upstream", 1, 1000000) %||% 2000L,
+          downstream = mcp_arg_int_opt(args, "downstream", 1, 1000000) %||% 2000L,
+          n_bins = mcp_arg_int_opt(args, "n_bins", 1, 1000) %||% 40L,
+          flank_bins = mcp_arg_int_opt(args, "flank_bins", 1, 1000) %||% 20L,
+          min_reads = mcp_arg_int_opt(args, "min_reads", 1, 1000000) %||% 1L,
+          cluster_rows = mcp_arg_bool_opt(args, "cluster_rows") %||% TRUE,
+          max_rows = mcp_arg_int_opt(args, "max_rows", 1, 1000000) %||% 2000L,
+          palette = mcp_arg_enum_opt(args, "palette",
+            c("Blues", "Viridis", "RdYlBu", "Spectral", "YlGnBu")) %||% "Blues"))
+      art <- mcp_save_plot_artifact(session, pw$value, "metagene", fmt,
+                                    "metagene heatmap")
+      m <- mcp_manifest("plot",
+        data = paste0("metagene heatmap (", length(dirs), " sample(s)) -> ",
+                      art$entry$path),
+        artifacts = list(art$entry),
+        warnings = pw$warnings,
+        metadata = list(n_samples = length(dirs), labels = labels,
+                        chrom = mcp_arg_str_opt(args, "chrom"),
+                        format = fmt,
+                        width_in = art$dims[["width"]], height_in = art$dims[["height"]]))
+      mcp_result_ok(art$content, m)
+    })
+}
+
+# P2: plot qc ---------------------------------------------------------------
+
+mcp_tool_plot_qc <- function() {
+  list(
+    name = "ggmod_plot_qc",
+    description = paste0(
+      "QC composite figures from modification calls: type=composition ",
+      "(donut/pie composition, probability density, co-occurrence, metagene) ",
+      "or type=genomic (genome track, per-chromosome landscape, frequency). ",
+      "Input is one BAM (region-restricted scan keeps memory bounded) or a ",
+      ".modcalls directory. Writes a PNG artifact."),
+    inputSchema = mcp_schema_required(
+      list(
+        bam = mcp_schema_str("MM/ML-tagged BAM file"),
+        modcalls_dir = mcp_schema_str("existing .modcalls directory"),
+        region = mcp_schema_str("region-restricted BAM scan, chr:start-end (strongly recommended on large BAMs)"),
+        type = mcp_schema_str("which composite to draw", c("composition", "genomic")),
+        mods = mcp_schema_str_array("modification types to keep"),
+        meth_thresh = mcp_schema_num("modified-call probability threshold [0,1]", 0, 1, 0.8),
+        max_reads = mcp_schema_int("cap on reads parsed", 1, 100000),
+        chrom = mcp_schema_str("chromosome for the genomic track (default: busiest)"),
+        bin_width = mcp_schema_int("landscape bin width in bp", 1000, 10000000, 100000),
+        rna = mcp_schema_bool("RNA mode (m6A/m5C naming)", FALSE)),
+      list("type")),
+    handler = function(args, session) {
+      bam <- mcp_opt_path(args, "bam", "BAM")
+      mcdir <- mcp_opt_path(args, "modcalls_dir", ".modcalls directory")
+      if (!is.null(bam) && !is.null(mcdir))
+        mcp_bad("provide exactly one of: bam, modcalls_dir")
+      typ <- mcp_arg_str(args, "type")
+      chrom <- mcp_arg_str_opt(args, "chrom")
+      pw <- mcp_with_captured_warnings(function() {
+        md <- if (!is.null(bam)) {
+          reg <- NULL
+          if (!is.null(args$region)) reg <- mcp_arg_region(args, "region")$string
+          if (isTRUE(mcp_arg_bool_opt(args, "rna")))
+            read_rna_bam(bam, region = reg,
+              mods = mcp_arg_mods(args, "mods", rna = TRUE),
+              meth_thresh = mcp_arg_num_opt(args, "meth_thresh", 0, 1) %||% 0.8,
+              max_reads = mcp_arg_int_opt(args, "max_reads", 1, mcp_limits()$max_reads),
+              verbose = FALSE)
+          else
+            read_mod_bam(bam, region = reg,
+              mods = mcp_arg_mods(args, "mods"),
+              meth_thresh = mcp_arg_num_opt(args, "meth_thresh", 0, 1) %||% 0.8,
+              max_reads = mcp_arg_int_opt(args, "max_reads", 1, mcp_limits()$max_reads),
+              verbose = FALSE)
+        } else {
+          if (is.null(mcdir))
+            mcp_bad("provide one of: bam (with region recommended), modcalls_dir")
+          read_modcalls(mcdir, chrom = chrom)
+        }
+        if (is.null(md) || nrow(md) == 0L)
+          mcp_bad("no modification calls parsed; check the region / chromosome name")
+        md
+      })
+      md <- pw$value
+      grob <- mcp_with_captured_warnings(function()
+        plot_summary_composite(md, type = typ, chrom = chrom,
+          bin_width = mcp_arg_int_opt(args, "bin_width", 1000, 10000000) %||% 100000))
+      dims <- if (identical(typ, "composition")) c(12, 10) else c(14, 10)
+      path <- mcp_next_path(session, "qc", "png")
+      # plot_summary_composite returns a grob, not a ggplot: draw it on an
+      # explicit device (same sizes the QC PDF writer uses)
+      grDevices::png(path, width = dims[[1]], height = dims[[2]], units = "in",
+                     res = 150)
+      tryCatch({
+        grid::grid.draw(grob$value)
+        grDevices::dev.off()
+      }, error = function(e) {
+        grDevices::dev.off()
+        stop(e)
+      })
+      entry <- mcp_artifact_entry(path, paste0("QC ", typ))
+      content <- list(mcp_text_content(paste0("QC composite saved: ", path)))
+      sz <- tryCatch(file.size(path), error = function(e) 0)
+      if (!is.na(sz) && sz > 0 && sz <= 5 * 1024 * 1024)
+        content <- c(content, list(mcp_image_content(path)))
+      m <- mcp_manifest("plot",
+        data = paste0("QC ", typ, " composite -> ", path),
+        artifacts = list(entry),
+        warnings = c(pw$warnings, grob$warnings),
+        metadata = list(type = typ, n_calls = nrow(md),
+                        n_samples = if ("sample" %in% names(md)) length(unique(md$sample)) else 1L,
+                        width_in = dims[[1]], height_in = dims[[2]]))
+      mcp_result_ok(content, m)
+    })
+}
+
+# P1: save plot (controlled handle) ----------------------------------------
+
+mcp_tool_save_plot <- function() {
+  list(
+    name = "ggmod_save_plot",
+    description = paste0(
+      "Copy a plot artifact this server produced to a user-specified path. ",
+      "Input is the artifact path from a previous ggmod_plot_* result - not ",
+      "an arbitrary file. The destination extension must match the source ",
+      "format (.png or .pdf; re-run the plot tool with format= to change ",
+      "format). Returns the destination path."),
+    inputSchema = mcp_schema_required(
+      list(
+        artifact_path = mcp_schema_str("plot artifact path from a previous ggmod_plot_* result"),
+        output_path = mcp_schema_str("destination path ending in .png or .pdf")),
+      list("artifact_path", "output_path")),
+    handler = function(args, session) {
+      src_rel <- mcp_arg_str(args, "artifact_path")
+      # the handle must be a file this session dir already produced
+      src <- file.path(session$dir, src_rel)
+      if (!file.exists(src)) {
+        # also accept the absolute artifact path as returned in the manifest
+        if (mcp_path_allowed_chars(src_rel) &&
+            file.exists(src_rel) &&
+            startsWith(mcp_realpath(src_rel), session$dir))
+          src <- mcp_realpath(src_rel)
+        else
+          mcp_bad(paste0("not a plot artifact of this session: ", src_rel,
+                         "; pass the path returned by a ggmod_plot_* tool"))
+      }
+      out <- mcp_check_output_path(mcp_arg_str(args, "output_path"))
+      dir.create(dirname(out), showWarnings = FALSE, recursive = TRUE)
+      src_ext <- tolower(tools::file_ext(src))
+      out_ext <- tolower(tools::file_ext(out))
+      if (!out_ext %in% c("png", "pdf"))
+        mcp_bad("output_path must end in .png or .pdf")
+      if (!identical(src_ext, out_ext))
+        mcp_unsupported(paste0("cannot convert a .", src_ext,
+          " artifact to .", out_ext,
+          "; re-run the plot tool with format = ", out_ext))
+      if (!file.copy(src, out))
+        mcp_bad(paste0("failed to copy ", src, " to ", out))
+      entry <- mcp_artifact_entry(out, "saved plot")
+      m <- mcp_manifest("plot",
+        data = paste0("plot saved -> ", out),
+        artifacts = list(entry),
+        metadata = list(source = src, output = out))
+      mcp_result_ok(list(mcp_text_content(paste0("plot saved: ", out))), m)
+    })
+}
 
 mcp_tool_write_wgmeth <- function() {
   list(

@@ -10,10 +10,26 @@ mcp_new_session <- function() {
   if (nzchar(root)) {
     dir <- mcp_check_output_dir(root, create = TRUE)
   } else {
-    base <- file.path(tempdir(), "ggmod-mcp")
-    dir <- file.path(base, paste0(format(Sys.time(), "%Y%m%d-%H%M%S"), "-",
-                                  Sys.getpid()))
-    dir.create(dir, recursive = TRUE, showWarnings = FALSE)
+    # The plan's default: output/mcp/<timestamp>-<pid>/ under the working
+    # directory, so artifacts survive the R process and agents can reopen
+    # them across restarts. Read-only or non-writable cwd falls back to
+    # tempdir (with a warning) instead of refusing to start.
+    base <- file.path("output", "mcp")
+    if (dir.exists(base) || dir.create(base, recursive = TRUE,
+                                       showWarnings = FALSE)) {
+      cand <- file.path(base, paste0(format(Sys.time(), "%Y%m%d-%H%M%S"),
+                                    "-", Sys.getpid()))
+      if (dir.create(cand, showWarnings = FALSE)) dir <- cand
+    }
+    if (!exists("dir", inherits = FALSE) || !dir.exists(dir)) {
+      dir <- file.path(tempdir(), "ggmod-mcp",
+                       paste0(format(Sys.time(), "%Y%m%d-%H%M%S"), "-",
+                              Sys.getpid()))
+      dir.create(dir, recursive = TRUE, showWarnings = FALSE)
+      mcp_log("warning: cannot create output/mcp under the working ",
+              "directory; artifacts go to a temp dir that may be cleaned ",
+              "up: ", dir)
+    }
   }
   mcp_log("artifact session dir: ", dir)
   list(dir = dir, initialized = FALSE, counter = 0L, t0 = Sys.time())

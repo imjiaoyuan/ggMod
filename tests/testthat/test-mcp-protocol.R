@@ -45,6 +45,28 @@ test_that("mcp_read_frame rejects missing Content-Length and oversize bodies", {
   expect_error(mcp_read_frame(con2), "exceeds")
 })
 
+test_that("mcp_read_frame errors on streams truncated inside header or body", {
+  # header cut off before the blank line: EOF while headers pending
+  tmp <- tempfile()
+  writeBin(charToRaw("Content-Length: 20\r\nContent-Junk: "), tmp)
+  con <- file(tmp, open = "rb")
+  on.exit(close(con), add = TRUE)
+  expect_error(mcp_read_frame(con), "header")
+  # header complete, body shorter than declared
+  tmp2 <- tempfile()
+  body <- "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}"
+  writeBin(charToRaw(sprintf("Content-Length: 1000\r\n\r\n%s", body)), tmp2)
+  con2 <- file(tmp2, open = "rb")
+  on.exit(close(con2), add = TRUE)
+  expect_error(mcp_read_frame(con2), "body")
+  # zero-length body is rejected, not silently returned as empty
+  tmp3 <- tempfile()
+  writeBin(charToRaw("Content-Length: 0\r\n\r\n"), tmp3)
+  con3 <- file(tmp3, open = "rb")
+  on.exit(close(con3), add = TRUE)
+  expect_error(mcp_read_frame(con3), "empty")
+})
+
 test_that("mcp_is_request distinguishes requests from notifications", {
   expect_true(mcp_is_request(list(method = "ping", id = 1)))
   expect_false(mcp_is_request(list(method = "notifications/initialized")))
@@ -67,7 +89,7 @@ test_that("tools/list returns schema-complete tool definitions", {
   out <- mcp_dispatch_request(list(jsonrpc = "2.0", id = 2, method = "tools/list"),
                               session)
   tools <- out$result$tools
-  expect_gte(length(tools), 12L)
+  expect_gte(length(tools), 15L)
   for (t in tools) {
     expect_true(all(c("name", "description", "inputSchema") %in% names(t)))
     expect_equal(t$inputSchema$type, "object")
@@ -88,6 +110,23 @@ test_that("unknown method gets -32601 and unknown tool gets isError", {
          params = list(name = "ggmod_nope", arguments = list())), session)
   expect_true(out2$result$isError)
   expect_equal(out2$result$structuredContent$code, "UNKNOWN_TOOL")
+})
+
+test_that("JSON-RPC batch arrays get -32600 instead of hanging or misparsing", {
+  session <- mcp_test_session()
+  batch <- jsonlite::fromJSON(
+    "[{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"},{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"ping\"}]",
+    simplifyVector = FALSE)
+  out <- mcp_handle_message(batch, session)
+  expect_equal(out$error$code, MCP_ERRORS$invalid_request)
+  expect_match(out$error$message, "batch")
+  # empty array body ([]) also degrades to invalid_request, not a crash
+  empty <- jsonlite::fromJSON("[]", simplifyVector = FALSE)
+  out2 <- mcp_handle_message(empty, session)
+  expect_equal(out2$error$code, MCP_ERRORS$invalid_request)
+  # and the server still answers a normal request afterwards
+  ok <- mcp_dispatch_request(list(jsonrpc = "2.0", id = 3, method = "ping"), session)
+  expect_null(ok$error)
 })
 
 test_that("tool errors carry structured codes and never kill dispatch", {
@@ -195,9 +234,15 @@ test_that("manifest builders produce bounded previews and artifacts", {
   expect_equal(txt$inline, strrep("x", 100))
 })
 
-test_that("artifact session dirs are created under tmp by default and honored when overridden", {
+test_that("artifact session dirs default to output/mcp and honor overrides", {
   s <- mcp_test_session()
   expect_true(dir.exists(s$dir))
+  # default: output/mcp/<timestamp>-<pid> under the CURRENT cwd
+  s1 <- mcp_new_session()
+  expect_match(normalizePath(s1$dir, winslash = "/"),
+              "/output/mcp/[0-9]{8}-[0-9]{6}-[0-9]+$")
+  expect_true(dir.exists(s1$dir))
+  unlink(s1$dir, recursive = TRUE)
   custom <- file.path(tempdir(), "mcp-custom-art")
   Sys.setenv(GG_MOD_MCP_ARTIFACT_DIR = custom)
   on.exit(Sys.unsetenv("GG_MOD_MCP_ARTIFACT_DIR"), add = TRUE)
@@ -248,4 +293,64 @@ test_that("frame writer emits exactly one Content-Length header per message", {
   hdr <- grep("Content-Length:", strsplit(txt, "\r\n")[[1]], value = TRUE)
   expect_equal(length(hdr), 1L)
   expect_match(txt, '"ok":true')
+})
+
+test_that("read_modifications tool reads bedMethyl into a .modpos artifact", {
+  skip_on_cran()
+  # synthetic modkit pileup bedMethyl (same format as write_bedmethyl in
+  # test-io-bedmethyl.R, inlined here to keep the file self-contained)
+  hdr <- paste0(
+    "#chrom\tchromStart\tchromEnd\tname\tscore\tstrand\tthickStart\t",
+    "thickEnd\tcolor\tvalid_coverage\tpercent_modified\tcount_modified\t",
+    "count_canonical\tcount_other_mod\tcount_delete\tcount_fail\t",
+    "count_diff\tcount_nocall")
+  row <- function(chr, s0, code, vc, pct, nm, nc)
+    sprintf("%s\t%d\t%d\t%s\t%d\t+\t%d\t%d\t255,0,0\t%d\t%.2f\t%d\t%d\t0\t0\t0\t0\t0",
+            chr, s0, s0 + 1L, code, vc, s0, s0 + 1L, vc, pct, nm, nc)
+  f <- tempfile(fileext = ".bedMethyl.gz")
+  con <- gzfile(f, "wt")
+  writeLines(c(hdr,
+    row("chr1", 999, "m", 10, 80.00, 8, 2),
+    row("chr1", 1499, "m", 4, 25.00, 1, 3),
+    row("chr1", 1999, "h", 10, 10.00, 1, 9)), con)
+  close(con)
+  out <- mcp_call_tool("ggmod_read_modifications", list(
+    bedmethyl_file = f, region = "chr1:1000-2000"), mcp_test_session())
+  expect_false(out$isError)
+  m <- out$structuredContent
+  expect_equal(m$kind, "summary")
+  expect_equal(m$metadata$source, "bedmethyl")
+  expect_equal(m$metadata$per_mod$mod, c("5hmC", "5mC"))
+  expect_equal(m$metadata$per_mod$n_positions, c(1L, 2L))
+  # artifact is a .modpos dir that read_modpos can replay
+  mp <- m$artifacts[[1]]$path
+  expect_true(file.exists(file.path(mp, "META.json")))
+  replay <- read_modpos(mp, chrom = "chr1", start = 1000, end = 2000)
+  expect_equal(nrow(replay), 3L)
+  # two sources at once is rejected
+  out2 <- mcp_call_tool("ggmod_read_modifications", list(
+    bedmethyl_file = f, bam = f, region = "chr1:1000-2000"), mcp_test_session())
+  expect_true(isTRUE(out2$isError))
+})
+
+test_that("interpret tool without an AI key returns a diagnostic error, not a fake result", {
+  skip_on_cran()
+  # no key in ANY of the recognised env vars -> must fail loudly in-band
+  old <- Sys.getenv(c("GG_MOD_AI_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY"))
+  Sys.setenv(GG_MOD_AI_API_KEY = "", ANTHROPIC_API_KEY = "", OPENAI_API_KEY = "")
+  on.exit({
+    do.call(Sys.setenv, as.list(old))
+  }, add = TRUE)
+  # minimal TSV inputs so validation passes and the failure is the key
+  tsv <- tempfile(fileext = ".tsv")
+  utils::write.table(data.frame(region = "chr1:100-200", feature = "Promoter",
+                                gene = "GeneA", distance = 10L),
+                     tsv, sep = "\t", quote = FALSE, row.names = FALSE)
+  out <- mcp_call_tool("ggmod_interpret_enrichment",
+                       list(annotated_tsv = tsv), mcp_test_session())
+  expect_true(isTRUE(out$isError))
+  expect_match(out$structuredContent$message, "no AI API key")
+  # the error is in-band: a following tool call still works on the same session
+  ok <- mcp_call_tool("ggmod_capabilities", list(), mcp_test_session())
+  expect_false(ok$isError)
 })

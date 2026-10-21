@@ -18,7 +18,10 @@ mcp_registry <- function() {
     mcp_tool_enrich_features(),
     mcp_tool_interpret_enrichment(),
     mcp_tool_run_segmeth(),
-    mcp_tool_write_wgmeth()
+    mcp_tool_write_wgmeth(),
+    mcp_tool_plot_metagene(),
+    mcp_tool_plot_qc(),
+    mcp_tool_save_plot()
   )
 }
 

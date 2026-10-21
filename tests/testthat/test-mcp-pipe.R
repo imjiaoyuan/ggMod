@@ -102,7 +102,7 @@ test_that("server handshakes, lists tools and answers ping over the pipe", {
   expect_equal(rt$responses[[1]]$result$protocolVersion, MCP_PROTOCOL_VERSION)
   expect_equal(rt$responses[[1]]$result$serverInfo$name, "ggMod")
   expect_null(rt$responses[[2]]$error)
-  expect_gte(length(rt$responses[[3]]$result$tools), 12L)
+  expect_gte(length(rt$responses[[3]]$result$tools), 15L)
   # stdout carries ONLY framed JSON-RPC: every response starts with a header
   expect_match(rt$stdout_txt, "^Content-Length: ")
   expect_false(grepl("ggmod-mcp", rt$stdout_txt, fixed = TRUE))  # logs on stderr
@@ -121,7 +121,7 @@ test_that("tools/call runs capabilities offline and errors are in-band", {
   ok <- rt$responses[[1]]$result
   expect_false(isTRUE(ok$isError))
   expect_equal(ok$structuredContent$kind, "summary")
-  expect_gte(length(ok$structuredContent$metadata$tools), 12L)
+  expect_gte(length(ok$structuredContent$metadata$tools), 15L)
   err <- rt$responses[[2]]$result
   expect_true(isTRUE(err$isError))
   expect_equal(err$structuredContent$code, "UNKNOWN_TOOL")
@@ -177,8 +177,13 @@ test_that("plot tools against real fixtures produce PNG artifacts", {
       name = "ggmod_plot_locus",
       arguments = list(region = "chr19:56172382-56187168",
                        bams = bam, mods = "5mC", max_reads = 500)))),
+    # bigwig was previously only used for the skip guard; actually call it
+    list(jsonrpc = "2.0", id = 2, method = "tools/call", params = list(
+      name = "ggmod_plot_bigwig",
+      arguments = list(region = "chr19:56172382-56187168",
+                       bw_files = bw))),
     env = c(GG_MOD_MCP_ARTIFACT_DIR = art_dir))
-  mcp_pipe_assert_responses(rt)
+  mcp_pipe_assert_responses(rt, 2L)
   res <- rt$responses[[1]]$result
   expect_false(isTRUE(res$isError), info = paste(rt$stderr, collapse = "\n"))
   expect_equal(res$structuredContent$kind, "plot")
@@ -188,4 +193,164 @@ test_that("plot tools against real fixtures produce PNG artifacts", {
   # PNG inline embedding present for small figures
   expect_true(any(vapply(res$content, function(c) identical(c$type, "image"),
                          logical(1))))
+  res2 <- rt$responses[[2]]$result
+  expect_false(isTRUE(res2$isError), info = paste(rt$stderr, collapse = "\n"))
+  expect_equal(res2$structuredContent$kind, "plot")
+  expect_equal(res2$structuredContent$metadata$n_tracks, 1L)
+  bw_png <- res2$structuredContent$artifacts[[1]]$path
+  expect_true(file.exists(bw_png))
+  expect_gt(file.size(bw_png), 1000)
+})
+
+test_that("inspect_inputs answers end-to-end over the pipe", {
+  skip_on_cran()
+  mcp_pipe_skip()
+  bam <- "../../test/human/dna_bam/MCF7_ATCC.modification_tags.caps_MM_ML.bam"
+  if (!file.exists(bam)) skip("test/ fixtures absent")
+  rt <- mcp_pipe_roundtrip(list(
+    list(jsonrpc = "2.0", id = 1, method = "tools/call", params = list(
+      name = "ggmod_inspect_inputs",
+      arguments = list(files = c(bam, "/does/not/exist.bam"))))))
+  mcp_pipe_assert_responses(rt)
+  res <- rt$responses[[1]]$result
+  expect_false(isTRUE(res$isError))
+  m <- res$structuredContent
+  expect_equal(m$kind, "summary")
+  expect_equal(length(m$metadata$files), 2L)
+  expect_true(isTRUE(m$metadata$files[[1]]$exists))
+  expect_equal(m$metadata$files[[1]]$type, "bam")
+  expect_false(isTRUE(m$metadata$files[[2]]$exists))
+})
+
+test_that("annotate -> enrich chain over the pipe with real fixtures", {
+  skip_on_cran()
+  mcp_pipe_skip()
+  bed_q <- "../../test/mouse/bed/GSE242515_H3K4me3_RS2_peaks.bed"
+  bed_bg <- "../../test/mouse/bed/GSE242515_H3K4me3_RS4_peaks.bed"
+  gtf <- "../../test/mouse/gtf/mm10_ensembl_chr1.gtf.gz"
+  if (!all(file.exists(c(bed_q, bed_bg, gtf)))) skip("test/ fixtures absent")
+  art_dir <- file.path(tempdir(), "mcp-pipe-annot")
+  unlink(art_dir, recursive = TRUE)
+  rt <- mcp_pipe_roundtrip(list(
+    list(jsonrpc = "2.0", id = 1, method = "tools/call", params = list(
+      name = "ggmod_annotate_regions",
+      arguments = list(regions_bed = bed_q, gtf_file = gtf,
+                       background_bed = bed_bg)))),
+    env = c(GG_MOD_MCP_ARTIFACT_DIR = art_dir))
+  mcp_pipe_assert_responses(rt)
+  ann <- rt$responses[[1]]$result
+  expect_false(isTRUE(ann$isError), info = paste(rt$stderr, collapse = "\n"))
+  expect_equal(ann$structuredContent$kind, "table")
+  expect_gt(ann$structuredContent$metadata$n_regions, 100L)
+  q_tsv <- ann$structuredContent$artifacts[[1]]$path
+  bg_tsv <- ann$structuredContent$artifacts[[2]]$path
+  expect_true(file.exists(q_tsv)); expect_true(file.exists(bg_tsv))
+  # enrich consumed in a second roundtrip (fresh process, same artifact dir)
+  rt2 <- mcp_pipe_roundtrip(list(
+    list(jsonrpc = "2.0", id = 3, method = "tools/call", params = list(
+      name = "ggmod_enrich_features",
+      arguments = list(query_tsv = q_tsv, background_tsv = bg_tsv)))),
+    env = c(GG_MOD_MCP_ARTIFACT_DIR = art_dir))
+  mcp_pipe_assert_responses(rt2)
+  enr <- rt2$responses[[1]]$result
+  expect_false(isTRUE(enr$isError), info = paste(rt2$stderr, collapse = "\n"))
+  expect_equal(enr$structuredContent$kind, "table")
+  expect_gt(length(enr$structuredContent$artifacts), 0L)
+  expect_true(file.exists(enr$structuredContent$artifacts[[1]]$path))
+})
+
+test_that("metagene, qc and save_plot over the pipe", {
+  skip_on_cran()
+  mcp_pipe_skip()
+  bam <- "../../test/human/dna_bam/MCF7_ATCC.modification_tags.caps_MM_ML.bam"
+  if (!file.exists(bam)) skip("test/ fixtures absent")
+  art_dir <- file.path(tempdir(), "mcp-pipe-mcq")
+  unlink(art_dir, recursive = TRUE)
+  env <- c(GG_MOD_MCP_ARTIFACT_DIR = art_dir)
+  # read -> metagene chain: first cache calls as .modcalls, then heatmap it
+  rt <- mcp_pipe_roundtrip(list(
+    list(jsonrpc = "2.0", id = 1, method = "tools/call", params = list(
+      name = "ggmod_read_modifications",
+      arguments = list(bam = bam, region = "chr19:56172382-56187168",
+                       mods = "5mC", max_reads = 300)))), c(GG_MOD_MCP_ARTIFACT_DIR = art_dir))
+  mcp_pipe_assert_responses(rt)
+  rd <- rt$responses[[1]]$result
+  expect_false(isTRUE(rd$isError), info = paste(rt$stderr, collapse = "\n"))
+  mc_dir <- rd$structuredContent$artifacts[[1]]$path
+  expect_true(dir.exists(mc_dir))
+  # missing required gtf_file: must fail cleanly with INVALID_INPUT
+  rt2 <- mcp_pipe_roundtrip(list(
+    list(jsonrpc = "2.0", id = 2, method = "tools/call", params = list(
+      name = "ggmod_plot_metagene",
+      arguments = list(modcalls_dirs = mc_dir, chrom = "chr19")))), env)
+  mcp_pipe_assert_responses(rt2)
+  mg <- rt2$responses[[1]]$result
+  expect_true(isTRUE(mg$isError))
+  expect_equal(mg$structuredContent$code, "INVALID_INPUT")
+  # with the GTF it draws a real heatmap
+  hgtf <- "../../test/human/gtf/Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz"
+  if (!file.exists(hgtf)) skip("human GTF fixture absent")
+  rt2b <- mcp_pipe_roundtrip(list(
+    list(jsonrpc = "2.0", id = 2, method = "tools/call", params = list(
+      name = "ggmod_plot_metagene",
+      arguments = list(modcalls_dirs = mc_dir, gtf_file = hgtf,
+                       chrom = "chr19", max_rows = 200)))), env)
+  mcp_pipe_assert_responses(rt2b)
+  mg2 <- rt2b$responses[[1]]$result
+  expect_false(isTRUE(mg2$isError), info = paste(rt2b$stderr, collapse = "\n"))
+  expect_equal(mg2$structuredContent$kind, "plot")
+  mg_png <- mg2$structuredContent$artifacts[[1]]$path
+  expect_true(file.exists(mg_png))
+  expect_gt(file.size(mg_png), 1000)
+  # qc composite from a small BAM region scan
+  rt3 <- mcp_pipe_roundtrip(list(
+    list(jsonrpc = "2.0", id = 3, method = "tools/call", params = list(
+      name = "ggmod_plot_qc",
+      arguments = list(bam = bam, region = "chr19:56172382-56187168",
+                       type = "composition", max_reads = 300)))), env)
+  mcp_pipe_assert_responses(rt3)
+  qc <- rt3$responses[[1]]$result
+  expect_false(isTRUE(qc$isError), info = paste(rt3$stderr, collapse = "\n"))
+  expect_equal(qc$structuredContent$kind, "plot")
+  qc_png <- qc$structuredContent$artifacts[[1]]$path
+  expect_true(file.exists(qc_png))
+  expect_gt(file.size(qc_png), 1000)
+  # save_plot copies the qc artifact to a user path (same format)
+  dest <- file.path(art_dir, "saved", "qc-copy.png")
+  rt4 <- mcp_pipe_roundtrip(list(
+    list(jsonrpc = "2.0", id = 4, method = "tools/call", params = list(
+      name = "ggmod_save_plot",
+      arguments = list(artifact_path = qc_png, output_path = dest)))), env)
+  mcp_pipe_assert_responses(rt4)
+  sv <- rt4$responses[[1]]$result
+  expect_false(isTRUE(sv$isError), info = paste(rt4$stderr, collapse = "\n"))
+  expect_true(file.exists(dest))
+  expect_equal(file.size(dest), file.size(qc_png))
+  # arbitrary paths are rejected as handles
+  rt5 <- mcp_pipe_roundtrip(list(
+    list(jsonrpc = "2.0", id = 5, method = "tools/call", params = list(
+      name = "ggmod_save_plot",
+      arguments = list(artifact_path = bam, output_path = dest)))), env)
+  mcp_pipe_assert_responses(rt5)
+  expect_true(isTRUE(rt5$responses[[1]]$result$isError))
+})
+
+test_that("interpret tool fails with a diagnostic error over the pipe without a key", {
+  skip_on_cran()
+  mcp_pipe_skip()
+  env <- c(GG_MOD_AI_API_KEY = "", ANTHROPIC_API_KEY = "", OPENAI_API_KEY = "",
+           GG_MOD_MCP_ARTIFACT_DIR = tempfile())
+  rt <- mcp_pipe_roundtrip(list(
+    list(jsonrpc = "2.0", id = 1, method = "tools/call", params = list(
+      name = "ggmod_interpret_enrichment", arguments = list()))), env)
+  mcp_pipe_assert_responses(rt)
+  res <- rt$responses[[1]]$result
+  expect_true(isTRUE(res$isError))
+  expect_match(res$structuredContent$message, "no AI API key")
+  # the server survives: a follow-up capabilities call works in the same pipe
+  rt2 <- mcp_pipe_roundtrip(list(
+    list(jsonrpc = "2.0", id = 2, method = "tools/call", params = list(
+      name = "ggmod_capabilities", arguments = list()))), env)
+  mcp_pipe_assert_responses(rt2)
+  expect_false(isTRUE(rt2$responses[[1]]$result$isError))
 })

@@ -100,6 +100,13 @@ mcp_is_request <- function(msg) {
 mcp_handle_message <- function(msg, session) {
   if (mcp_is_request(msg)) {
     mcp_dispatch_request(msg, session)
+  } else if (is.list(msg) && length(msg) > 0L && is.null(names(msg))) {
+    # unnamed list = a JSON-RPC batch array. Batches are not supported
+    # (a single in-band frame must map to a single response); answer with the
+    # standard invalid-request error instead of misparsing or hanging.
+    mcp_jsonrpc_error(MCP_ERRORS$invalid_request,
+                      "batch requests are not supported; send one request per frame",
+                      id = NULL)
   } else if (is.list(msg) && "method" %in% names(msg)) {
     mcp_handle_notification(msg, session)
     NULL  # notifications never answer
