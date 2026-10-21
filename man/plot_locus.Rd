@@ -482,23 +482,24 @@ sample/mod). Defaults `TRUE` in RNA mode (when the smoothed panel is
 off) and `FALSE` in DNA.}
 
 \item{freq_mincalls}{Minimum calls (modified + canonical, per sample per
-mod) backing a site; sites below it are dropped from the frequency line
+mod) backing a site; sites below it are dropped from the frequency band
 (default 5 - sparse RNA sites otherwise read as 0/1 noise). `NULL`/`0`
 keeps every site.}
 
-\item{freq_linewidth}{Frequency line width (default 0.4).}
+\item{freq_linewidth}{Frequency line/stem width (default 0.4; the `"bar"`
+style sizes its bars from the site pitch instead).}
 
 \item{freq_alpha}{Frequency line transparency (default 0.85).}
 
-\item{freq_style}{Frequency line drawing style: `"spike"` draws each
-site as a vertical stem from the baseline, `"line"`
-keeps a connected line between sites, `"heatmap"` draws a per-track
+\item{freq_style}{Frequency drawing style. `"bar"` (default) draws each
+site as its own narrow bar rising from the baseline - per-site values are
+measurements, so nothing is drawn between two sites; `"spike"` draws a
+vertical stem per site (same idea, thinner mark), `"line"` keeps a
+connected curve between sites (it interpolates - wherever the sites thin
+out the connectors read as diagonal spikes), `"heatmap"` draws a per-track
 heat strip (one tile per called site coloured by the methylation
-fraction - the genome browser's missing-data convention: sites absent from a sample
-stay background). RNA-mode lines never connect across an intron.
-Default: `"spike"` in RNA mode, `"line"` in DNA mode (gxh 26-10-11) -
-a connected line over sparse RNA sites shows connector diagonals and
-box tops wherever sites thin out.}
+fraction - the genome browser's missing-data convention: sites absent from a sample stay
+background). Bars and lines never cross an intron in RNA mode.}
 
 \item{freq_color_by}{Colour key of the frequency panel. RNA-mode default
 (`"sample"` for single-mod input) - one mod would paint every sample the
@@ -511,8 +512,8 @@ no per-track ylim). `NULL` follows the smooth band's `meth_ylim` window
 the window) and the heatmap colourbar breaks.}
 
 \item{freq_ht_color}{Two or more colours for the `freq_style = "heatmap"`
-fill gradient (default the smoothed-heatmap ramp). Ignored by the line
-and spike styles.}
+fill gradient (default the smoothed-heatmap ramp). Ignored by the bar,
+line and spike styles.}
 
 \item{freq_ht_range}{Authoritative fill limits for the heatmap colourbar
 `c(min, max)` (default `c(0, 1)`), like `meth_ht_range`; values outside

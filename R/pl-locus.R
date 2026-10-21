@@ -245,33 +245,35 @@
 #'
 #' @param show_mod_freq Show a per-modification frequency peak panel: at every
 #'   mod-space site the fraction of calls classified modified, drawn 0-1 as
-#'   one coloured line per mod (per mod within each sample). RNA mode: default TRUE - the smooth panel is off there, so
+#'   one coloured series per mod (per mod within each sample; a narrow bar per
+#'   site by default - see `freq_style`). RNA mode: default TRUE - the smooth panel is off there, so
 #'   this is the aggregate frequency view of the sparse per-read marks; DNA
 #'   keeps the smooth panel. Uses the SAME mod colours as the reads panel
 #'   (legend "Modification" at the bottom, per mod).
 #' @param freq_mincalls Minimum calls (modified + canonical, per sample per
-#'   mod) backing a site; sites below it are dropped from the frequency line
+#'   mod) backing a site; sites below it are dropped from the frequency band
 #'   (default 5 - sparse RNA sites otherwise read as 0/1 noise). `NULL`/`0`
 #'   keeps every site.
-#' @param freq_linewidth Frequency line width (default 0.4).
+#' @param freq_linewidth Frequency line/stem width (default 0.4; the `"bar"`
+#'   style sizes its bars from the site pitch instead).
 #' @param freq_alpha Frequency line transparency (default 0.85).
-#' @param freq_style Frequency line drawing style: `"spike"` draws each
-#'   site as a vertical stem from the baseline, `"line"`
-#'   keeps a connected line between sites, `"heatmap"` draws a per-track
+#' @param freq_style Frequency drawing style. `"bar"` (default) draws each
+#'   site as its own narrow bar rising from the baseline - per-site values are
+#'   measurements, so nothing is drawn between two sites; `"spike"` draws a
+#'   vertical stem per site (same idea, thinner mark), `"line"` keeps a
+#'   connected curve between sites (it interpolates - wherever the sites thin
+#'   out the connectors read as diagonal spikes), `"heatmap"` draws a per-track
 #'   heat strip (one tile per called site coloured by the methylation
-#'   fraction - the genome browser's missing-data convention: sites absent from a sample
-#'   stay background). RNA-mode lines never connect across an intron.
-#'   Default: `"spike"` in RNA mode, `"line"` in DNA mode (gxh 26-10-11) -
-#'   a connected line over sparse RNA sites shows connector diagonals and
-#'   box tops wherever sites thin out.
+#'   fraction - the genome browser's missing-data convention: sites absent from a sample stay
+#'   background). Bars and lines never cross an intron in RNA mode.
 #' @param freq_ylim Frequency band y-axis window `c(min, max)`, applied to
 #'   every track of the RNA comparison stack (a band-level knob - there is
 #'   no per-track ylim). `NULL` follows the smooth band's `meth_ylim` window
 #'   (0-1 by default). Also relabels the band ladder (pretty() levels inside
 #'   the window) and the heatmap colourbar breaks.
 #' @param freq_ht_color Two or more colours for the `freq_style = "heatmap"`
-#'   fill gradient (default the smoothed-heatmap ramp). Ignored by the line
-#'   and spike styles.
+#'   fill gradient (default the smoothed-heatmap ramp). Ignored by the bar,
+#'   line and spike styles.
 #' @param freq_ht_range Authoritative fill limits for the heatmap colourbar
 #'   `c(min, max)` (default `c(0, 1)`), like `meth_ht_range`; values outside
 #'   are squished.
@@ -1033,10 +1035,12 @@ plot_locus <- function(
     show_mod_link <- FALSE
   }
   # RNA defaults to "spike" (gxh 26-10-11): a connected line over sparse
-  # sites shows its connectors wherever the sites thin out. DNA keeps "line"
-  # (continuous CpG coverage; per-site stems would moire there).
-  freq_style <- (freq_style %||% if (isTRUE(rna_mode)) "spike" else "line")
-  freq_style <- match.arg(freq_style, c("spike", "line", "heatmap"))
+  # sites shows its connectors wherever the sites thin out. Default is now
+  # "bar" in BOTH modes (gxh 26-10-21): the frequency band carries per-site
+  # measurements, and a bar can never pretend a value exists between two
+  # sites. "line" stays available for a continuous look.
+  freq_style <- freq_style %||% "bar"
+  freq_style <- match.arg(freq_style, c("bar", "spike", "line", "heatmap"))
   # Coverage style default follows the data shape (gxh 26-10-11): RNA coverage
   # is exon-sparse, so per-bin stems read as clean bars with empty introns;
   # DNA coverage is continuous, and stems at every bin fuse into a moire
@@ -4270,9 +4274,43 @@ custom_mod_plot <- function(mod_data, chrom, start, end, ...) {
 }
 
 
+# Bar width for the frequency band's per-site bars: half the site pitch
+# (median nearest-gap), so neighbouring bars keep a seam; capped at 2% of the
+# drawn span (an isolated site must not smear a block) and floored at 0.15%
+# of the view - a bar has to stay visibly wider than a line, otherwise the
+# per-site bars read as the stems/line the reviewer rejected (gxh 26-10-21).
+freq_bar_width <- function(x, span) {
+  span <- max(as.numeric(span)[1], 1e-9)
+  xu <- sort(unique(x[is.finite(x)]))
+  gap <- if (length(xu) > 1L) stats::median(diff(xu), na.rm = TRUE) else NA_real_
+  if (!is.finite(gap) || gap <= 0) gap <- 0.004 * span
+  min(max(0.5 * gap, 0.0015 * span), 0.02 * span)
+}
+
+# One narrow BAR per called site, from the lane baseline up to the site's
+# value: the frequency band's per-site measurement. A connected line
+# interpolates sites that do not exist, and wherever the sites thin out that
+# interpolation draws connector triangles - the reviewer read them as a
+# "chart that is still connected" twice (gxh 26-10-11, 26-10-21). Bars never
+# claim a value between two sites.
+freq_site_bars <- function(d, col, y0, x_col, span, alpha = 0.85, bar_w = NULL) {
+  d <- d[!is.na(d$yplot) & is.finite(d$yplot), , drop = FALSE]
+  if (nrow(d) == 0) return(NULL)
+  y0 <- as.numeric(y0)[1]
+  if (is.null(bar_w)) bar_w <- freq_bar_width(d[[x_col]], span)
+  half <- bar_w / 2
+  d$xmin_bar <- d[[x_col]] - half
+  d$xmax_bar <- d[[x_col]] + half
+  ggplot2::geom_rect(
+    data = d,
+    ggplot2::aes(xmin = .data$xmin_bar, xmax = .data$xmax_bar,
+                 ymin = y0, ymax = .data$yplot),
+    fill = col, color = NA, alpha = alpha, na.rm = TRUE)
+}
+
 #' Per-modification frequency panel (per-mod frequency peaks)
 #'
-#' One coloured line per mod (per mod within each sample): at every mod-space
+#' One coloured series per mod (per mod within each sample): at every mod-space
 #' site the fraction of calls classified modified, drawn 0-1. Colours follow
 #' the reads panel's mod registry (RNA mode uses RNA_MOD_COLORS); the bottom
 #' legend maps "Modification".
@@ -4286,8 +4324,8 @@ custom_mod_plot <- function(mod_data, chrom, start, end, ...) {
 #' @param freq_h Panel height in plot units.
 #' @param mod_colors Mod-name-to-colour vector (the reads panel's own scale).
 #' @param freq_linewidth,freq_alpha Line styling.
-#' @param freq_style `"line"` per-mod lines, `"spike"` vertical stems,
-#'   `"heatmap"` a tile matrix over mod x site.
+#' @param freq_style `"bar"` one narrow bar per site, `"line"` per-mod lines,
+#'   `"spike"` vertical stems, `"heatmap"` a tile matrix over mod x site.
 #' @param freq_color_by Colour lines by `"mod"` or `"sample"`.
 #' @param sample_colors Named per-sample colours for `freq_color_by =
 #'   "sample"`; `NULL` falls back to the default palette.
@@ -4315,7 +4353,7 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
     x_col = "genomic_pos",
     mod_colors = MOD_COLORS,
     freq_linewidth = 0.4, freq_alpha = 0.85,
-    freq_style = c("line", "spike", "heatmap"),
+    freq_style = c("bar", "line", "spike", "heatmap"),
     freq_color_by = c("mod", "sample"),
     sample_colors = NULL, labels = NULL,
     freq_ylim = NULL,
@@ -4422,6 +4460,10 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
       length(kd_list[[i]]$yplot) > 0L
     }, logical(1))
     tr_cum <- cumsum(tr_slot) - 1L
+    # One bar width across the whole band: a lane with a denser site set must
+    # not draw different-sized bars than its neighbours (the comparison is
+    # read horizontally).
+    band_bar_w <- freq_bar_width(freq_rows[[x_col]], fx2 - fx1)
     for (i in seq_len(n_tr)) {
       if (!tr_slot[i]) next
       kd <- kd_list[[i]]
@@ -4476,6 +4518,13 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
                        width = .data$tile_w, height = .data$tile_h,
                        fill = .data$meth_frac),
           color = NA, alpha = freq_alpha, na.rm = TRUE)
+      } else if (freq_style == "bar") {
+        # Per-site bars (gxh 26-10-21): one narrow rect per called site, no
+        # connector between neighbours. Width comes from the band-wide site
+        # pitch so every lane draws the same bar shape.
+        g <- freq_site_bars(kd, col, tb, x_col, fx2 - fx1,
+          alpha = freq_alpha, bar_w = band_bar_w)
+        if (!is.null(g)) L[[length(L) + 1]] <- g
       } else if (freq_style == "spike") {
         L[[length(L) + 1]] <- ggplot2::geom_segment(
           data = kd,
@@ -4587,6 +4636,13 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
         guide = ggplot2::guide_colorbar(
           barwidth = ggplot2::unit(2.2, "in"),
           barheight = ggplot2::unit(0.28, "in")))
+    } else if (freq_style == "bar") {
+      # Per-site bars (gxh 26-10-21): from the window's floor to each site's
+      # fraction - a measurement, never an interpolated curve.
+      y_floor <- yb + (ladder_lo - ladder_lo) / (ladder_hi - ladder_lo) * freq_h
+      g <- freq_site_bars(kd, col, y_floor, x_col, fx2 - fx1,
+        alpha = freq_alpha)
+      if (!is.null(g)) L[[length(L) + 1]] <- g
     } else if (freq_style == "spike") {
       # Stems anchored at the window's floor (freq_ylim may raise it above
       # the band's yb; the plain 0-1 window keeps the yb baseline).
@@ -6995,7 +7051,7 @@ merge_mod_colors <- function(defaults, mod_colors) {
 #' |---|---|---|---|
 #' | `show_meth_smooth` | `TRUE` | `FALSE` | RNA mods are discrete sparse sites; a smoothed curve misleads |
 #' | `show_mod_freq` | `FALSE` | `TRUE` | per-modification frequency panel replaces the smooth track |
-#' | `freq_style` | `"line"` | `"line"` | line reads best (gxh 26-10-4); spike stems and a heat strip stay available |
+#' | `freq_style` | `"bar"` | `"bar"` | a frequency site is a measurement, so each one draws its own bar; `"line"` interpolates (connector spikes where sites thin out), `"spike"`/`"heatmap"` stay available (gxh 26-10-21) |
 #' | `freq_color_by` | `"mod"` (multi-mod) | `"sample"` (single-mod) | one mod would paint every sample the same registry colour |
 #' | `read_splice` | `FALSE` | `TRUE` | reads bridge introns; backbones split into exon blocks + thin connectors |
 #'

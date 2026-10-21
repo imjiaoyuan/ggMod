@@ -221,7 +221,7 @@ browser-style gene track: `arrow_size` scales the strand chevrons overall (heigh
 | `--show-mod-freq` / `--no-show-mod-freq` | flag | off | Per-mod frequency peak panel (0-1); RNA mode: on by default, one track per (sample, mod) |
 | `--freq-mincalls` | int | 5 | Min calls backing a frequency site; lower-count sites are dropped |
 | `--freq-linewidth` / `--freq-alpha` | num | 0.4 / 0.85 | Frequency line width / transparency |
-| `--freq-style` | str | auto | Frequency drawing style: `spike` (stem per site, RNA default), `line`, or `heatmap` (per-track heat strip; missing sites draw no tile) |
+| `--freq-style` | str | auto | Frequency drawing style: `bar` (default - one narrow bar per site, nothing drawn between sites), `spike` (stem per site), `line` (connected curve; it interpolates and shows connector spikes where sites thin out), or `heatmap` (per-track heat strip; missing sites draw no tile) |
 | `--freq-ylim` | num_list | (none) | Frequency band y window `min,max` shared by every RNA track (relabels the ladder + heatmap colourbar; NULL follows the smooth band's `--meth-ylim`) |
 | `--freq-color-by` | str | sample | Frequency line colour: `sample` (single-mod default) or `mod` |
 | `--meth-ht-color` | str_list | (none) | Heatmap ramp colours, e.g. blue,white,red |
@@ -284,7 +284,7 @@ Rscript ggMod.R 6mA.bam chr8:105535000-105650000 --mods 5mC,6mA \
 
 # RNA mode (splice backbones + freq/coverage tracks per sample; labels sit left of the panel)
 Rscript ggMod.R rna.bam chr1:1000-50000 --rna --mods m6A --gtf genes.gtf.gz \
-    --freq-style spike --freq-ylim 0,0.6 --show-coverage --coverage-ylim 40
+    --freq-style bar --freq-ylim 0,0.6 --show-coverage --coverage-ylim 40
 
 # Variant highlighting + split by allele
 Rscript ggMod.R sample.bam chr8:105535000-105650000 --mods 5mC \

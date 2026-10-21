@@ -181,6 +181,38 @@ test_that("coverage ticks form a ladder over coverage_ylim", {
   expect_true(any(ticks == "20"))
 })
 
+test_that("frequency band draws per-site bars, never connectors", {
+  # gxh 26-10-21: a frequency site is a measurement - the default style draws
+  # one narrow bar per site. Only the explicit "line" style may connect two
+  # sites (it interpolated and showed connector triangles where sites thin
+  # out, which the reviewer rejected twice).
+  fr <- data.frame(
+    genomic_pos = c(1000, 1010, 1025, 5000, 5004, 9000),
+    meth_frac = c(0.2, 0.9, 0.4, 1, 0.3, 0.6),
+    sample = rep(c("s1", "s2"), each = 3),
+    mod_name = "5mC",
+    yplot = c(0.2, 0.9, 0.4, 1, 0.3, 0.6),
+    stringsAsFactors = FALSE)
+  # Only the data layers (ladder ticks are segments without these columns).
+  site_geoms <- function(layers) {
+    keep <- vapply(layers, function(l)
+      is.data.frame(l$data) && all(c("mod_name", "yplot") %in% names(l$data)),
+      logical(1))
+    vapply(layers[keep], function(l) class(l$geom)[1], character(1))
+  }
+  for (split in c(FALSE, TRUE)) {
+    bars <- site_geoms(panel_mod_freq(fr, 1000, 9000, 0, 1, 1,
+                                      split_tracks = split))
+    expect_true("GeomRect" %in% bars)
+    expect_false("GeomLine" %in% bars)
+    expect_false("GeomSegment" %in% bars)
+    line <- site_geoms(panel_mod_freq(fr, 1000, 9000, 0, 1, 1,
+                                      freq_style = "line",
+                                      split_tracks = split))
+    expect_true("GeomLine" %in% line)
+  }
+})
+
 test_that("gutter annotations never widen the x-scale (fixed cartesian window)", {
   skip_if_not(has_test_data, "Test BAM files not available")
   gutter_bp <- function(w, region) {
@@ -682,11 +714,18 @@ freq_band <- function(...) {
 
 freq_line_layers <- function(band) {
   # a layer's $data is the plot data it was created with (not the built aes
-  # columns), so match on the freq block's own columns: mod_name + yplot
+  # columns), so match on the freq block's own columns: mod_name + yplot.
+  # The band's bars are GeomRect (default), stems GeomSegment, curves GeomLine -
+  # the ladder ticks are segments WITHOUT these columns, so they drop out.
   Filter(function(l)
-    inherits(l$geom, "GeomLine") && is.data.frame(l$data) &&
+    inherits(l$geom, c("GeomLine", "GeomSegment", "GeomRect")) &&
+      is.data.frame(l$data) &&
       all(c("mod_name", "yplot") %in% names(l$data)),
     band$layers)
+}
+
+freq_site_colour <- function(l) {
+  if (inherits(l$geom, "GeomRect")) l$aes_params$fill else l$aes_params$colour
 }
 
 test_that("show_mod_freq draws the frequency panel with fixed mod colours", {
@@ -697,9 +736,10 @@ test_that("show_mod_freq draws the frequency panel with fixed mod colours", {
   expect_gt(length(lines), 0)
   # no mapped colour scale of its own — fixed per-mod colours from the reads
   # panel's registry
-  expect_true(all(vapply(lines, function(l)
-    is.character(l$aes_params$colour) && l$aes_params$colour %in% unlist(MOD_COLORS),
-    logical(1))))
+  expect_true(all(vapply(lines, function(l) {
+    cc <- freq_site_colour(l)
+    is.character(cc) && cc %in% unlist(MOD_COLORS)
+  }, logical(1))))
 })
 
 test_that("show_mod_freq = FALSE and default DNA keep the panel off", {

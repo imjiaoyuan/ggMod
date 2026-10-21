@@ -335,7 +335,7 @@ build_inspector <- function(mode, s) {
                 min = 0, max = 1, step = 0.05, width = "90px")),
             shiny::tags$span("freq style",
               shiny::selectInput("freq_style", NULL,
-                choices = c("auto" = "", "line", "spike", "heatmap"),
+                choices = c("auto" = "", "bar", "spike", "line", "heatmap"),
                 selected = s$freq_style %||% d$freq_style,
                 width = "90px"))),
           shiny::div(class = "dual",

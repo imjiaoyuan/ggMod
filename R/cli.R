@@ -515,8 +515,8 @@ locus_specs <- function() {
       validate = c(0, 1), category = "Panels"
     ),
     flag_spec("--freq-style", "freq_style", "str", NULL,
-      "Frequency drawing style: spike (RNA default), line (DNA default), heatmap",
-      validate = c("spike", "line", "heatmap"), category = "Panels"
+      "Frequency drawing style: bar (default, one bar per site), spike (stems), line (connected), heatmap",
+      validate = c("bar", "spike", "line", "heatmap"), category = "Panels"
     ),
     flag_spec("--freq-ylim", "freq_ylim", "num_list", NULL,
       "Frequency band y-axis window c(min, max) shared by every RNA track",

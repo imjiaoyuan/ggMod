@@ -18,7 +18,7 @@ panel_mod_freq(
   mod_colors = MOD_COLORS,
   freq_linewidth = 0.4,
   freq_alpha = 0.85,
-  freq_style = c("line", "spike", "heatmap"),
+  freq_style = c("bar", "line", "spike", "heatmap"),
   freq_color_by = c("mod", "sample"),
   sample_colors = NULL,
   labels = NULL,
@@ -56,8 +56,8 @@ sits below the mod-link fan, i.e. in mod space); `"genomic_pos"` default.}
 
 \item{freq_linewidth, freq_alpha}{Line styling.}
 
-\item{freq_style}{`"line"` per-mod lines, `"spike"` vertical stems,
-`"heatmap"` a tile matrix over mod x site.}
+\item{freq_style}{`"bar"` one narrow bar per site, `"line"` per-mod lines,
+`"spike"` vertical stems, `"heatmap"` a tile matrix over mod x site.}
 
 \item{freq_color_by}{Colour lines by `"mod"` or `"sample"`.}
 
@@ -90,7 +90,7 @@ see [panel_smooth()].}
 A list of ggplot2 layers.
 }
 \description{
-One coloured line per mod (per mod within each sample): at every mod-space
+One coloured series per mod (per mod within each sample): at every mod-space
 site the fraction of calls classified modified, drawn 0-1. Colours follow
 the reads panel's mod registry (RNA mode uses RNA_MOD_COLORS); the bottom
 legend maps "Modification".
