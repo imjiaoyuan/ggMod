@@ -255,25 +255,38 @@
 #'   (default 5 - sparse RNA sites otherwise read as 0/1 noise). `NULL`/`0`
 #'   keeps every site.
 #' @param freq_linewidth Frequency line/stem width (default 0.4; the `"bar"`
-#'   style sizes its bars from the site pitch instead).
+#'   style sizes its bars with `freq_barwidth` instead - a rect has no stroke
+#'   width to scale).
+#' @param freq_barwidth Thickness of the `freq_style = "bar"` bars, in POINTS
+#'   (device-independent - the same visual width at any `width`/`dpi`). `NULL`
+#'   (default) derives the width from the site pitch (half the median gap,
+#'   capped at 2% of the view), so dense tracks draw thin bars and isolated
+#'   sites stay visible. A bar is a rectangle, so `freq_linewidth` - a stroke
+#'   width - has no say in it; raise `freq_barwidth` to fatten the bars (e.g.
+#'   `3`) or lower it to thin them (e.g. `0.5`).
 #' @param freq_alpha Frequency line transparency (default 0.85).
 #' @param freq_style Frequency drawing style. `"bar"` (default) draws each
 #'   site as its own narrow bar rising from the baseline - per-site values are
 #'   measurements, so nothing is drawn between two sites; `"spike"` draws a
-#'   vertical stem per site (same idea, thinner mark), `"line"` keeps a
-#'   connected curve between sites (it interpolates - wherever the sites thin
-#'   out the connectors read as diagonal spikes), `"heatmap"` draws a per-track
-#'   heat strip (one tile per called site coloured by the methylation
-#'   fraction - the genome browser's missing-data convention: sites absent from a sample stay
-#'   background). Bars and lines never cross an intron in RNA mode.
+#'   vertical stem per site (the same idea, a thinner mark); `"heatmap"` draws
+#'   a per-track heat strip (one tile per called site coloured by the
+#'   methylation fraction - the genome browser's missing-data convention: sites absent from a
+#'   sample stay background). The old `"line"` style (a connected curve) is
+#'   retired: it interpolated between sites and drew connector triangles
+#'   wherever the sites thinned out - it now resolves to `"bar"` with a
+#'   warning. Works in DNA and RNA mode; the RNA comparison stacks draw one
+#'   track per (sample, mod) pair, and each lane prints its own scale as an
+#'   in-frame `[min-max]` label in the top-left corner (the bigwig
+#'   `show_ylim` convention - a gutter ladder collided at the shared lane
+#'   boundaries).
 #' @param freq_ylim Frequency band y-axis window `c(min, max)`, applied to
 #'   every track of the RNA comparison stack (a band-level knob - there is
 #'   no per-track ylim). `NULL` follows the smooth band's `meth_ylim` window
-#'   (0-1 by default). Also relabels the band ladder (pretty() levels inside
-#'   the window) and the heatmap colourbar breaks.
+#'   (0-1 by default). This window is what each lane's in-frame `[min-max]`
+#'   range label prints, and it also sets the heatmap colourbar breaks.
 #' @param freq_ht_color Two or more colours for the `freq_style = "heatmap"`
-#'   fill gradient (default the smoothed-heatmap ramp). Ignored by the bar,
-#'   line and spike styles.
+#'   fill gradient (default the smoothed-heatmap ramp). Ignored by the bar
+#'   and spike styles.
 #' @param freq_ht_range Authoritative fill limits for the heatmap colourbar
 #'   `c(min, max)` (default `c(0, 1)`), like `meth_ht_range`; values outside
 #'   are squished.
@@ -689,6 +702,7 @@ plot_locus <- function(
   show_mod_freq = NULL,
   freq_mincalls = 5L,
   freq_linewidth = 0.4,
+  freq_barwidth = NULL,
   freq_alpha = 0.85,
   freq_style = NULL,
   freq_color_by = NULL,
@@ -1034,13 +1048,18 @@ plot_locus <- function(
             "in RNA mode (exon-focused figure)")
     show_mod_link <- FALSE
   }
-  # RNA defaults to "spike" (gxh 26-10-11): a connected line over sparse
-  # sites shows its connectors wherever the sites thin out. Default is now
-  # "bar" in BOTH modes (gxh 26-10-21): the frequency band carries per-site
-  # measurements, and a bar can never pretend a value exists between two
-  # sites. "line" stays available for a continuous look.
+  # The frequency band draws per-site BARS (gxh 26-10-21): a site is a
+  # measurement, so nothing may be drawn between two sites. The retired
+  # "line" style connected them and showed connector triangles wherever the
+  # sites thinned out; it now resolves to bars with a warning instead of
+  # silently drawing the old artefact.
   freq_style <- freq_style %||% "bar"
-  freq_style <- match.arg(freq_style, c("bar", "spike", "line", "heatmap"))
+  if (identical(freq_style, "line")) {
+    warning("freq_style = \"line\" is retired - drawing per-site bars",
+            call. = FALSE)
+    freq_style <- "bar"
+  }
+  freq_style <- match.arg(freq_style, c("bar", "spike", "heatmap"))
   # Coverage style default follows the data shape (gxh 26-10-11): RNA coverage
   # is exon-sparse, so per-bin stems read as clean bars with empty introns;
   # DNA coverage is continuous, and stems at every bin fuse into a moire
@@ -3126,13 +3145,28 @@ plot_locus <- function(
     # (4x) - the gutter annotation then pulled the x-scale itself 58% wider
     # (expand = c(0,0) turns annotation x into data range) and every band
     # squeezed into the right 63% of the figure (gxh 26-10-5, take 2).
+    # Measure the strings the panels actually DRAW: the frequency band labels
+    # its lanes "<sample> · <mod>" (much wider than the bare sample label),
+    # so measuring `labels` alone clipped the names a character or two at the
+    # device edge (gxh 26-10-21).
+    labs_drawn <- labels
+    if (show_mod_freq && nrow(freq_rows) > 0) {
+      mods_u <- unique(as.character(freq_rows$mod_name))
+      labs_drawn <- c(labs_drawn, as.vector(t(outer(
+        labels, mods_u, paste, sep = " · "))))
+    }
     track_lab_pt <- max(graphics::strwidth(
-      labels, units = "inches", cex = 7.5 / graphics::par("ps"))) * 72.27 * 1.05
+      labs_drawn, units = "inches", cex = 7.5 / graphics::par("ps"))) *
+      72.27 * 1.05
     # The label column must live OUTSIDE the data range: with
     # expand = c(0, 0) any annotation x left of x0 widens the scale itself
     # (the bands shrink to the remaining fraction). Pin the cartesian window
     # to the region (below) and hold the ink in the left margin instead.
-    track_lab_extra <- track_lab_pt
+    # The name anchor sits (5 + ladder + 2) pt left of the frame, so the
+    # margin holds that offset PLUS the label's own ink - forgetting the
+    # ladder column clipped the names to "2 · m6A" once the per-lane ladders
+    # gave that column real content (gxh 26-10-21).
+    track_lab_extra <- track_lab_pt + 7 + ladder_pt
   }
   name_frac <- (5 + 2 + name_half_pt) * pt2x    # name: clear of the ticks
   # Bold track labels RIGHT edge sits just left of the ladder-number column
@@ -3349,6 +3383,12 @@ plot_locus <- function(
       x_col = x_col_agg,
       mod_colors = mod_colors,
       freq_linewidth = freq_linewidth, freq_alpha = freq_alpha,
+      # Bars are rectangles: their thickness is a POINT width converted to the
+      # band's x units (a stroke width cannot size a rect). NULL keeps the
+      # pitch-derived auto width.
+      bar_w = if (!is.null(freq_barwidth) && is.finite(freq_barwidth) &&
+                   freq_barwidth > 0)
+        freq_barwidth / panel_pt * (eff_xlim[2] - eff_xlim[1]) else NULL,
       freq_style = freq_style, freq_color_by = freq_color_by,
       sample_colors = colors, labels = labels,
       # Band-level ladder window (freq_ylim zooms every track's shared 0-1
@@ -4274,6 +4314,13 @@ custom_mod_plot <- function(mod_data, chrom, start, end, ...) {
 }
 
 
+# Compact "min"/"max" text for the in-frame range labels the split bands draw
+# ("[0-1]", "[0-94]"): 3 significant digits, no scientific notation, no
+# trailing zeros - the numbers sit inside a lane a few mm tall.
+fmt_range <- function(v) {
+  format(signif(as.numeric(v), 3), trim = TRUE, scientific = FALSE)
+}
+
 # Bar width for the frequency band's per-site bars: half the site pitch
 # (median nearest-gap), so neighbouring bars keep a seam; capped at 2% of the
 # drawn span (an isolated site must not smear a block) and floored at 0.15%
@@ -4323,9 +4370,14 @@ freq_site_bars <- function(d, col, y0, x_col, span, alpha = 0.85, bar_w = NULL) 
 #' @param yb,yt Panel y bounds (bottom, top).
 #' @param freq_h Panel height in plot units.
 #' @param mod_colors Mod-name-to-colour vector (the reads panel's own scale).
-#' @param freq_linewidth,freq_alpha Line styling.
-#' @param freq_style `"bar"` one narrow bar per site, `"line"` per-mod lines,
-#'   `"spike"` vertical stems, `"heatmap"` a tile matrix over mod x site.
+#' @param bar_w Bar thickness in x units (the drawn column's units) for
+#'   `freq_style = "bar"`; `NULL` derives it from the site pitch. Callers
+#'   scaling a POINT width to the band must convert it themselves - the panel
+#'   has no device geometry.
+#' @param freq_linewidth,freq_alpha Line/stem styling.
+#' @param freq_style `"bar"` one narrow bar per site (default), `"spike"`
+#'   vertical stems, `"heatmap"` a tile matrix over mod x site. The retired
+#'   `"line"` style resolves to `"bar"` with a warning.
 #' @param freq_color_by Colour lines by `"mod"` or `"sample"`.
 #' @param sample_colors Named per-sample colours for `freq_color_by =
 #'   "sample"`; `NULL` falls back to the default palette.
@@ -4333,8 +4385,8 @@ freq_site_bars <- function(d, col, y0, x_col, span, alpha = 0.85, bar_w = NULL) 
 #' @param freq_ylim Frequency y-axis range `c(min, max)`; `NULL` is automatic.
 #' @param freq_ht_color,freq_ht_range Heatmap-mode colour gradient and its
 #'   value range.
-#' @param line_breaks Optional x positions (genomic or mod space, matching
-#'   `x_col`) where a divider is drawn between sample blocks.
+#' @param line_breaks Retired with the `"line"` style (kept so old callers
+#'   still match the signature); ignored.
 #' @param hilites Highlight rectangles, one list per entry with start/end/color.
 #' @param highlight_alpha Alpha of the highlight rectangles.
 #' @param frame_xlim Drawn x-range; `NULL` derives it from r_start/r_end.
@@ -4353,7 +4405,8 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
     x_col = "genomic_pos",
     mod_colors = MOD_COLORS,
     freq_linewidth = 0.4, freq_alpha = 0.85,
-    freq_style = c("bar", "line", "spike", "heatmap"),
+    bar_w = NULL,
+    freq_style = c("bar", "spike", "heatmap"),
     freq_color_by = c("mod", "sample"),
     sample_colors = NULL, labels = NULL,
     freq_ylim = NULL,
@@ -4392,13 +4445,18 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
                                ladder_vals <= ladder_hi + 1e-9]
     ladder_labs <- format(signif(ladder_vals, 3), trim = TRUE)
   }
-  # One line (or spike set) per (sample, mod). Colour source: `mod` keys to
+  # One bar (or spike) set per (sample, mod). Colour source: `mod` keys to
   # the reads panel's per-mod registry colours (multi-mod default); `sample`
   # keys to the sample colour the backbones carry (single-mod default - with
-  # one mod, per-mod colour makes every sample the same red). Spikes draw
-  # each site as a vertical stem from the baseline: a geom_line
-  # over sparse RNA sites connects them into a dense
-  # tangle that reads as noise (26-9-29 PDF, page 6 reference).
+  # one mod, per-mod colour makes every sample the same red).
+  # The retired "line" style interpolated between sites (connector triangles
+  # wherever the sites thinned out, gxh 26-10-21) - keep old callers running,
+  # but draw bars. Checked BEFORE match.arg, which no longer lists it.
+  if (identical(freq_style, "line")) {
+    warning("freq_style = \"line\" is retired - drawing per-site bars",
+            call. = FALSE)
+    freq_style <- "bar"
+  }
   freq_style <- match.arg(freq_style)
   freq_color_by <- match.arg(freq_color_by)
   # Comparison layout (gxh req 26-10-4): split_tracks stacks ONE track per
@@ -4462,8 +4520,10 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
     tr_cum <- cumsum(tr_slot) - 1L
     # One bar width across the whole band: a lane with a denser site set must
     # not draw different-sized bars than its neighbours (the comparison is
-    # read horizontally).
-    band_bar_w <- freq_bar_width(freq_rows[[x_col]], fx2 - fx1)
+    # read horizontally). `bar_w` (a caller-set POINT width converted to x
+    # units) wins over the pitch-derived auto width.
+    band_bar_w <- if (!is.null(bar_w) && is.finite(bar_w) && bar_w > 0) bar_w else
+      freq_bar_width(freq_rows[[x_col]], fx2 - fx1)
     for (i in seq_len(n_tr)) {
       if (!tr_slot[i]) next
       kd <- kd_list[[i]]
@@ -4534,39 +4594,23 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
           lineend = "butt", na.rm = TRUE)
         # No cap dots (gxh 26-10-11, reviewer req): the tip circle read as
         # a bead on every stem; the stem length alone carries the value.
-      } else {
-        # Intron-gap kill (see the legacy branch): no line across an N. The
-        # run ids ride as a COLUMN - a bare vector named in aes() is captured
-        # lazily and shared across the loop's layers (the last kd's length
-        # wins, and ggplot dies on the group length mismatch).
-        kd$run <- findInterval(kd[[x_col]], line_breaks)
-        L[[length(L) + 1]] <- ggplot2::geom_line(
-          data = kd,
-          ggplot2::aes(x = .data[[x_col]], y = .data$yplot,
-                       group = .data$run),
-          color = col, linewidth = freq_linewidth, alpha = freq_alpha,
-          na.rm = TRUE)
       }
       L[[length(L) + 1]] <- ggplot2::annotate("rect",
         xmin = fx1, xmax = fx2, ymin = tb, ymax = kd_tb,
         fill = NA, color = "#444444", linewidth = 0.3)
-      # Ladder ticks + numbers per track in the gutter - this band's tracks
-      # are short (a whole band split four ways), so one shared ladder at the
-      # band edge reads as belonging to nobody. gxh 26-9-30 (phasediff band).
-      # Yields to a composer's shared label column.
-      if (!no_text && is.null(track_labels)) {
-        for (ti in seq_along(ladder_vals)) {
-          ly <- tb + (ladder_vals[ti] - ladder_lo) /
-            (ladder_hi - ladder_lo) * tr_h
-          L[[length(L) + 1]] <- ggplot2::annotate("segment",
-            x = locus_gutter_x(gutter[["tick"]], frame_xlim, r_start, r_end),
-                xend = locus_gutter_x(0, frame_xlim, r_start, r_end),
-            y = ly, yend = ly, color = "#666666", linewidth = 0.25)
-          L[[length(L) + 1]] <- ggplot2::annotate("text",
-            x = locus_gutter_x(gutter[["text"]], frame_xlim, r_start, r_end),
-            y = ly, label = ladder_labs[ti], hjust = 1, size = 2.2,
-            color = "#333333")
-        }
+      # In-frame range label, bigwig-style (gxh 26-10-21): "[0-1]" just
+      # inside the lane's top-left corner. The gutter ladder is GONE in a
+      # stacked band - the lanes share contiguous boundaries, so lane 1's
+      # floor and lane 2's ceiling sit on the same y and their numbers printed
+      # on top of each other no matter how they were justified. One compact
+      # range per lane carries the same information with no collision.
+      if (!no_text) {
+        L[[length(L) + 1]] <- ggplot2::annotate("text",
+          x = fx1 + 0.008 * (fx2 - fx1),
+          y = kd_tb - 0.06 * tr_h,
+          label = paste0("[", fmt_range(c(ladder_lo, ladder_hi))[1], "-",
+                         fmt_range(c(ladder_lo, ladder_hi))[2], "]"),
+          hjust = 0, vjust = 1, size = 2.2, color = "#333333")
       }
       # Bold label per track, right-aligned in the name column (the same
       # bold convention the bed/link tracks use).
@@ -4641,7 +4685,7 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
       # fraction - a measurement, never an interpolated curve.
       y_floor <- yb + (ladder_lo - ladder_lo) / (ladder_hi - ladder_lo) * freq_h
       g <- freq_site_bars(kd, col, y_floor, x_col, fx2 - fx1,
-        alpha = freq_alpha)
+        alpha = freq_alpha, bar_w = bar_w)
       if (!is.null(g)) L[[length(L) + 1]] <- g
     } else if (freq_style == "spike") {
       # Stems anchored at the window's floor (freq_ylim may raise it above
@@ -4655,19 +4699,6 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
         lineend = "butt", na.rm = TRUE)
       # No cap dots (gxh 26-10-11, reviewer req): stems alone, matching the
       # coverage comb - the measured value is the stem height.
-    } else {
-      # Splice-mode connector kill: two sites flanking a splice junction are
-      # not adjacent - the measured curve connects INSIDE each exon run,
-      # never across an intron (the RNA figure's ghost diagonals). Runs key
-      # off the caller's junction-edge breaks; a column, not a bare vector
-      # (see the split branch above).
-      kd$run <- findInterval(kd[[x_col]], line_breaks)
-      L[[length(L) + 1]] <- ggplot2::geom_line(
-        data = kd,
-        ggplot2::aes(x = .data[[x_col]], y = .data$yplot,
-                     group = .data$run),
-        color = col, linewidth = freq_linewidth, alpha = freq_alpha,
-        na.rm = TRUE)
     }
   }
 
@@ -5590,6 +5621,20 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
   cov_ticks <- unique(signif(c(cov_min, cov_min + cov_range, cov_ticks), 10))
   cov_ticks <- sort(cov_ticks[cov_ticks >= cov_min - 1e-9 &
                               cov_ticks <= cov_min + cov_range + 1e-9])
+  # Thin the ladder for a lane stack: pretty() plus the exact window edges can
+  # leave two ticks a hair apart (60 next to a 65 top), which print on top of
+  # each other once the band is split into short lanes. Endpoints always stay
+  # (they ARE the lane bounds); an interior tick closer than 12% of the window
+  # to either neighbour is dropped.
+  if (length(cov_ticks) > 2L && cov_range > 0) {
+    keep <- rep(TRUE, length(cov_ticks))
+    for (ti in 2:(length(cov_ticks) - 1L)) {
+      gap <- min(cov_ticks[ti] - cov_ticks[ti - 1L],
+                 cov_ticks[ti + 1L] - cov_ticks[ti])
+      if (gap < 0.12 * cov_range) keep[ti] <- FALSE
+    }
+    cov_ticks <- cov_ticks[keep]
+  }
 
   if (split_tracks) {
     cov_samples <- unique(as.character(cov_data$sample))
@@ -5654,6 +5699,19 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
       L[[length(L) + 1]] <- ggplot2::annotate("rect",
         xmin = fx1, xmax = fx2, ymin = tb, ymax = tb + tr_h,
         fill = NA, color = "#444444", linewidth = 0.3)
+      # In-frame depth range label per lane, bigwig-style (gxh 26-10-21):
+      # "[0-94]" at the lane's top-left. Same reason as the freq band - the
+      # stacked lanes share boundaries, so gutter numbers collided; the range
+      # text says the depth window without repeating one label per lane edge.
+      if (!no_text && cov_range > 0) {
+        L[[length(L) + 1]] <- ggplot2::annotate("text",
+          x = fx1 + 0.008 * (fx2 - fx1),
+          y = tb + tr_h - 0.06 * tr_h,
+          label = paste0("[", fmt_range(c(cov_min, cov_min + cov_range))[1],
+                         "-", fmt_range(c(cov_min, cov_min + cov_range))[2],
+                         "]"),
+          hjust = 0, vjust = 1, size = 2.2, color = "#333333")
+      }
       # Bold sample label per track, right-aligned in the name column.
       if (!no_text && !is.null(track_labels) && length(track_labels) > 0) {
         lab_x <- locus_gutter_x(gutter[["name"]], frame_xlim, r_start, r_end)
@@ -5665,29 +5723,6 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
             size = 7.5 / ggplot2::.pt, fontface = "bold", hjust = 1,
             vjust = 0.5, color = "#333333")
         }
-      }
-    }
-    # Depth ladder over the FIRST drawn track only (the scale is shared, so
-    # the numbers read for every lane; drawing them per track would repeat).
-    # In-panel horizontal gridlines are GONE (gxh 26-10-11) - the gutter
-    # ticks + numbers carry the depth scale.
-    first_tb <- yb + tr_cum[which(tr_slot)[1]] * tr_h
-    cov_tick_y <- pmin(first_tb + tr_h, pmax(first_tb,
-      first_tb + ((cov_ticks - cov_min) / cov_range) * tr_h))
-    if (!no_text && is.null(track_labels)) {
-      for (i in seq_along(cov_ticks)) {
-        ty <- cov_tick_y[i]
-        L[[length(L) + 1]] <- ggplot2::annotate("segment",
-          x = locus_gutter_x(gutter[["tick"]], frame_xlim, r_start, r_end),
-              xend = locus_gutter_x(0, frame_xlim, r_start, r_end),
-          y = ty, yend = ty, color = "#666666", linewidth = 0.25)
-        L[[length(L) + 1]] <- ggplot2::annotate("text",
-          x = locus_gutter_x(gutter[["text"]], frame_xlim, r_start, r_end),
-          y = ty,
-          label = format(signif(cov_ticks[i], 3), big.mark = ",",
-                         scientific = FALSE, trim = TRUE),
-          size = 2.2, color = "#333333", hjust = 1,
-          vjust = if (i == length(cov_ticks)) 1 else 0.5)
       }
     }
     cov_name_x <- if (!is.null(track_labels))
@@ -7051,7 +7086,7 @@ merge_mod_colors <- function(defaults, mod_colors) {
 #' |---|---|---|---|
 #' | `show_meth_smooth` | `TRUE` | `FALSE` | RNA mods are discrete sparse sites; a smoothed curve misleads |
 #' | `show_mod_freq` | `FALSE` | `TRUE` | per-modification frequency panel replaces the smooth track |
-#' | `freq_style` | `"bar"` | `"bar"` | a frequency site is a measurement, so each one draws its own bar; `"line"` interpolates (connector spikes where sites thin out), `"spike"`/`"heatmap"` stay available (gxh 26-10-21) |
+#' | `freq_style` | `"bar"` | `"bar"` | a frequency site is a measurement, so each one draws its own bar; `"spike"`/`"heatmap"` stay available, the old `"line"` is retired (gxh 26-10-21) |
 #' | `freq_color_by` | `"mod"` (multi-mod) | `"sample"` (single-mod) | one mod would paint every sample the same registry colour |
 #' | `read_splice` | `FALSE` | `TRUE` | reads bridge introns; backbones split into exon blocks + thin connectors |
 #'

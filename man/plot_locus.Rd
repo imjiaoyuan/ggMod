@@ -83,6 +83,7 @@ plot_locus(
   show_mod_freq = NULL,
   freq_mincalls = 5L,
   freq_linewidth = 0.4,
+  freq_barwidth = NULL,
   freq_alpha = 0.85,
   freq_style = NULL,
   freq_color_by = NULL,
@@ -487,19 +488,33 @@ mod) backing a site; sites below it are dropped from the frequency band
 keeps every site.}
 
 \item{freq_linewidth}{Frequency line/stem width (default 0.4; the `"bar"`
-style sizes its bars from the site pitch instead).}
+style sizes its bars with `freq_barwidth` instead - a rect has no stroke
+width to scale).}
+
+\item{freq_barwidth}{Thickness of the `freq_style = "bar"` bars, in POINTS
+(device-independent - the same visual width at any `width`/`dpi`). `NULL`
+(default) derives the width from the site pitch (half the median gap,
+capped at 2% of the view), so dense tracks draw thin bars and isolated
+sites stay visible. A bar is a rectangle, so `freq_linewidth` - a stroke
+width - has no say in it; raise `freq_barwidth` to fatten the bars (e.g.
+`3`) or lower it to thin them (e.g. `0.5`).}
 
 \item{freq_alpha}{Frequency line transparency (default 0.85).}
 
 \item{freq_style}{Frequency drawing style. `"bar"` (default) draws each
 site as its own narrow bar rising from the baseline - per-site values are
 measurements, so nothing is drawn between two sites; `"spike"` draws a
-vertical stem per site (same idea, thinner mark), `"line"` keeps a
-connected curve between sites (it interpolates - wherever the sites thin
-out the connectors read as diagonal spikes), `"heatmap"` draws a per-track
-heat strip (one tile per called site coloured by the methylation
-fraction - the genome browser's missing-data convention: sites absent from a sample stay
-background). Bars and lines never cross an intron in RNA mode.}
+vertical stem per site (the same idea, a thinner mark); `"heatmap"` draws
+a per-track heat strip (one tile per called site coloured by the
+methylation fraction - the genome browser's missing-data convention: sites absent from a
+sample stay background). The old `"line"` style (a connected curve) is
+retired: it interpolated between sites and drew connector triangles
+wherever the sites thinned out - it now resolves to `"bar"` with a
+warning. Works in DNA and RNA mode; the RNA comparison stacks draw one
+track per (sample, mod) pair, and each lane prints its own scale as an
+in-frame `[min-max]` label in the top-left corner (the bigwig
+`show_ylim` convention - a gutter ladder collided at the shared lane
+boundaries).}
 
 \item{freq_color_by}{Colour key of the frequency panel. RNA-mode default
 (`"sample"` for single-mod input) - one mod would paint every sample the
@@ -508,12 +523,12 @@ same registry colour; the DNA default is `"mod"`.}
 \item{freq_ylim}{Frequency band y-axis window `c(min, max)`, applied to
 every track of the RNA comparison stack (a band-level knob - there is
 no per-track ylim). `NULL` follows the smooth band's `meth_ylim` window
-(0-1 by default). Also relabels the band ladder (pretty() levels inside
-the window) and the heatmap colourbar breaks.}
+(0-1 by default). This window is what each lane's in-frame `[min-max]`
+range label prints, and it also sets the heatmap colourbar breaks.}
 
 \item{freq_ht_color}{Two or more colours for the `freq_style = "heatmap"`
-fill gradient (default the smoothed-heatmap ramp). Ignored by the bar,
-line and spike styles.}
+fill gradient (default the smoothed-heatmap ramp). Ignored by the bar
+and spike styles.}
 
 \item{freq_ht_range}{Authoritative fill limits for the heatmap colourbar
 `c(min, max)` (default `c(0, 1)`), like `meth_ht_range`; values outside

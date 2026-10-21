@@ -507,16 +507,20 @@ locus_specs <- function() {
       validate = c(0, 100000), category = "Panels"
     ),
     flag_spec("--freq-linewidth", "freq_linewidth", "num", 0.4,
-      "Frequency line width",
+      "Frequency line/stem width (the bar style uses --freq-barwidth)",
       validate = c(0, 10), category = "Panels"
+    ),
+    flag_spec("--freq-barwidth", "freq_barwidth", "num", NULL,
+      "Frequency bar thickness in points (bar style; default sizes bars from the site pitch)",
+      validate = c(0, 40), category = "Panels"
     ),
     flag_spec("--freq-alpha", "freq_alpha", "num", 0.85,
       "Frequency line transparency",
       validate = c(0, 1), category = "Panels"
     ),
     flag_spec("--freq-style", "freq_style", "str", NULL,
-      "Frequency drawing style: bar (default, one bar per site), spike (stems), line (connected), heatmap",
-      validate = c("bar", "spike", "line", "heatmap"), category = "Panels"
+      "Frequency drawing style: bar (default, one bar per site), spike (stems), heatmap",
+      validate = c("bar", "spike", "heatmap"), category = "Panels"
     ),
     flag_spec("--freq-ylim", "freq_ylim", "num_list", NULL,
       "Frequency band y-axis window c(min, max) shared by every RNA track",

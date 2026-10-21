@@ -1078,6 +1078,7 @@ run_locus <- function(s, cache) {
         show_mod_freq = mod_freq_on(s),
         freq_mincalls = as.integer(s$freq_mincalls %||% 5L),
         freq_linewidth = s$freq_linewidth %||% 0.4,
+        freq_barwidth = num_or_null(s$freq_barwidth),
         freq_alpha = s$freq_alpha %||% 0.85,
         freq_style = str_or_null(s$freq_style),
         freq_color_by = str_or_null(s$freq_color_by),
@@ -1129,6 +1130,7 @@ run_locus <- function(s, cache) {
         show_mod_freq = mod_freq_on(s),
         freq_mincalls = as.integer(s$freq_mincalls %||% 5L),
         freq_linewidth = s$freq_linewidth %||% 0.4,
+        freq_barwidth = num_or_null(s$freq_barwidth),
         freq_alpha = s$freq_alpha %||% 0.85,
         freq_style = str_or_null(s$freq_style),
         freq_color_by = str_or_null(s$freq_color_by),
@@ -1871,6 +1873,9 @@ build_locus_code <- function(s) {
         !identical(s$freq_linewidth %||% 0.4, 0.4))
       paste0("freq_linewidth = ", s$freq_linewidth),
     if (!identical(s$show_mod_freq, FALSE) &&
+        length(num_or_null(s$freq_barwidth)))
+      paste0("freq_barwidth = ", num_or_null(s$freq_barwidth)),
+    if (!identical(s$show_mod_freq, FALSE) &&
         !identical(s$freq_alpha %||% 0.85, 0.85))
       paste0("freq_alpha = ", s$freq_alpha),
     if (!identical(s$show_mod_freq, FALSE) &&
@@ -2287,6 +2292,7 @@ default_state <- function() {
       show_canonical = TRUE, show_link = TRUE, show_coverage = FALSE,
       show_ambiguous = FALSE, exon_filter = TRUE,
       show_mod_freq = NA, freq_mincalls = 5L, freq_linewidth = 0.4,
+      freq_barwidth = NA_real_,
       freq_alpha = 0.85, freq_style = "", freq_color_by = "",
       read_splice = NA, read_flags = "primary", merge_mates = TRUE,
       min_mods_calls = 0L,

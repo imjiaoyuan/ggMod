@@ -220,8 +220,9 @@ browser-style gene track: `arrow_size` scales the strand chevrons overall (heigh
 | `--coverage-smooth` | int | 3 | Coverage moving-average width (0 = raw polyline) |
 | `--show-mod-freq` / `--no-show-mod-freq` | flag | off | Per-mod frequency peak panel (0-1); RNA mode: on by default, one track per (sample, mod) |
 | `--freq-mincalls` | int | 5 | Min calls backing a frequency site; lower-count sites are dropped |
-| `--freq-linewidth` / `--freq-alpha` | num | 0.4 / 0.85 | Frequency line width / transparency |
-| `--freq-style` | str | auto | Frequency drawing style: `bar` (default - one narrow bar per site, nothing drawn between sites), `spike` (stem per site), `line` (connected curve; it interpolates and shows connector spikes where sites thin out), or `heatmap` (per-track heat strip; missing sites draw no tile) |
+| `--freq-linewidth` / `--freq-alpha` | num | 0.4 / 0.85 | Frequency line/stem width / transparency (the `bar` style sizes bars with `--freq-barwidth`) |
+| `--freq-barwidth` | num | (none) | Bar thickness in POINTS for `--freq-style bar`; default derives the width from the site pitch (half the median gap, capped at 2% of the view) |
+| `--freq-style` | str | auto | Frequency drawing style: `bar` (default - one narrow bar per site, nothing drawn between sites), `spike` (stem per site), or `heatmap` (per-track heat strip; missing sites draw no tile). The old `line` style is retired and resolves to `bar` with a warning |
 | `--freq-ylim` | num_list | (none) | Frequency band y window `min,max` shared by every RNA track (relabels the ladder + heatmap colourbar; NULL follows the smooth band's `--meth-ylim`) |
 | `--freq-color-by` | str | sample | Frequency line colour: `sample` (single-mod default) or `mod` |
 | `--meth-ht-color` | str_list | (none) | Heatmap ramp colours, e.g. blue,white,red |

@@ -18,7 +18,8 @@ panel_mod_freq(
   mod_colors = MOD_COLORS,
   freq_linewidth = 0.4,
   freq_alpha = 0.85,
-  freq_style = c("bar", "line", "spike", "heatmap"),
+  bar_w = NULL,
+  freq_style = c("bar", "spike", "heatmap"),
   freq_color_by = c("mod", "sample"),
   sample_colors = NULL,
   labels = NULL,
@@ -54,10 +55,16 @@ sits below the mod-link fan, i.e. in mod space); `"genomic_pos"` default.}
 
 \item{mod_colors}{Mod-name-to-colour vector (the reads panel's own scale).}
 
-\item{freq_linewidth, freq_alpha}{Line styling.}
+\item{freq_linewidth, freq_alpha}{Line/stem styling.}
 
-\item{freq_style}{`"bar"` one narrow bar per site, `"line"` per-mod lines,
-`"spike"` vertical stems, `"heatmap"` a tile matrix over mod x site.}
+\item{bar_w}{Bar thickness in x units (the drawn column's units) for
+`freq_style = "bar"`; `NULL` derives it from the site pitch. Callers
+scaling a POINT width to the band must convert it themselves - the panel
+has no device geometry.}
+
+\item{freq_style}{`"bar"` one narrow bar per site (default), `"spike"`
+vertical stems, `"heatmap"` a tile matrix over mod x site. The retired
+`"line"` style resolves to `"bar"` with a warning.}
 
 \item{freq_color_by}{Colour lines by `"mod"` or `"sample"`.}
 
@@ -71,8 +78,8 @@ sits below the mod-link fan, i.e. in mod space); `"genomic_pos"` default.}
 \item{freq_ht_color, freq_ht_range}{Heatmap-mode colour gradient and its
 value range.}
 
-\item{line_breaks}{Optional x positions (genomic or mod space, matching
-`x_col`) where a divider is drawn between sample blocks.}
+\item{line_breaks}{Retired with the `"line"` style (kept so old callers
+still match the signature); ignored.}
 
 \item{gutter}{Left-gutter offsets (tick marks, ladder labels, panel names) -
 see [panel_smooth()].}

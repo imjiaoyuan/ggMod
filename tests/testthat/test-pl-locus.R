@@ -206,11 +206,27 @@ test_that("frequency band draws per-site bars, never connectors", {
     expect_true("GeomRect" %in% bars)
     expect_false("GeomLine" %in% bars)
     expect_false("GeomSegment" %in% bars)
-    line <- site_geoms(panel_mod_freq(fr, 1000, 9000, 0, 1, 1,
-                                      freq_style = "line",
-                                      split_tracks = split))
-    expect_true("GeomLine" %in% line)
+    # The retired "line" style warns and falls back to bars, never a curve.
+    retired <- suppressWarnings(site_geoms(panel_mod_freq(
+      fr, 1000, 9000, 0, 1, 1, freq_style = "line", split_tracks = split)))
+    expect_true("GeomRect" %in% retired)
+    expect_false("GeomLine" %in% retired)
   }
+  expect_warning(panel_mod_freq(fr, 1000, 9000, 0, 1, 1, freq_style = "line"),
+                 "retired")
+  # bar thickness is the caller's point width (converted to x units upstream);
+  # a NULL bar_w keeps the pitch-derived auto width
+  bar_w <- function(layers) {
+    keep <- vapply(layers, function(l)
+      inherits(l$geom, "GeomRect") && is.data.frame(l$data) &&
+        "yplot" %in% names(l$data), logical(1))
+    d <- layers[keep][[1]]$data
+    d$xmax_bar[1] - d$xmin_bar[1]
+  }
+  auto <- bar_w(panel_mod_freq(fr, 1000, 9000, 0, 1, 1))
+  wide <- bar_w(panel_mod_freq(fr, 1000, 9000, 0, 1, 1, bar_w = 40))
+  expect_equal(wide, 40)
+  expect_lt(auto, wide)
 })
 
 test_that("gutter annotations never widen the x-scale (fixed cartesian window)", {
@@ -397,8 +413,8 @@ test_that("plot_locus argument order follows the 27-9-18 final list", {
     "meth_ylim", "smooth_func", "smooth_linewidth", "smooth_line_alpha",
     "smooth_window_size", "smooth_window_step", "meth_smooth_csv",
     "show_meth_heatmap", "meth_ht_color", "meth_ht_range",
-    "show_mod_freq", "freq_mincalls", "freq_linewidth", "freq_alpha",
-    "freq_style", "freq_color_by", "freq_ylim", "freq_ht_color",
+    "show_mod_freq", "freq_mincalls", "freq_linewidth", "freq_barwidth",
+    "freq_alpha", "freq_style", "freq_color_by", "freq_ylim", "freq_ht_color",
     "freq_ht_range", "show_coverage",
     "coverage_bams", "coverage_style", "coverage_smooth", "coverage_ylim",
     "coverage_ylim_log",

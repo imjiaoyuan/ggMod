@@ -360,8 +360,14 @@ limitsize = FALSE)`. Multi-panel composition via `patchwork`; QC composites via
   are exon-focused); with a GTF the RNA coverage/frequency tracks are computed over the exon union
   only (no-GTF windows keep the full region with a warning), and both bands render as comparison
   stacks — one track per (sample, mod) pair (freq) / per sample (coverage), each with its own
-  frame and bold name in the label column, all sharing ONE y scale per band (fixed 0–1 for freq;
-  `coverage_ylim`, else 0 → global max, for coverage). The left gutter (tick marks,
+  frame, bold name in the label column and an in-frame `[min-max]` range label in its top-left
+  corner (the bigwig `show_ylim` convention — a gutter ladder collided at the shared lane
+  boundaries), all sharing ONE y scale per band (fixed 0–1 for freq;
+  `coverage_ylim`, else 0 → global max, for coverage). The frequency band draws per-site BARS
+  (`freq_style = "bar"`, the default in DNA and RNA; `"spike"` stems and `"heatmap"` strips stay
+  available; the old `"line"` curve is retired and resolves to bars with a warning) — a site is a
+  measurement, so nothing is drawn between two sites. Bar thickness is `freq_barwidth` in POINTS
+  (`freq_linewidth` is a stroke width and cannot size a rect). The left gutter (tick marks,
   ladder labels, panel names) is drawn as data layers left of the frame, so it is sized in POINTS
   from the plot width (`plot_w * 72 - margins`), not as a share of the span — a share stretched
   the panel and drifted the names off the frame as the region grew. `panel_*()` take a `gutter`
