@@ -629,52 +629,67 @@ parse_read_mods <- function(seq, flag, mm_string, ml_values) {
 
 #' Calculate read coverage from a BAM file over a genomic region
 #'
-#' Bins aligned read start positions to produce a coverage profile.
+#' Pileup depth from the CIGAR-aligned blocks of the reads overlapping a region
+#' (browser-style coverage): every aligned reference block contributes, spliced gaps
+#' (CIGAR `N`) and query-only operations (`I`/`S`/`H`) do not, so an RNA read
+#' reports depth over each of its exons instead of one span at its start.
 #'
 #' @param bam_path Path to indexed BAM file.
 #' @param chrom Chromosome name.
 #' @param start Region start (1-based).
 #' @param end Region end (1-based).
-#' @param n_bins Number of bins for coverage profile (default: 500, clamped to
-#'   the number of unique positions).
+#' @param n_bins Number of bins for coverage profile (default: 500).
 #' @param log Logical; if TRUE, log2-transform coverage (default: FALSE).
 #' @param positions Positions to report the read depth at instead of the binned
 #'   profile (`NULL` bins the region). The coverage panel uses them so the track
 #'   sits on the sites the methylation curve is drawn on.
-#' @return A data.frame with columns \code{pos} and \code{count} (reads whose
-#'   span covers the bin or position), or NULL if no reads found.
+#' @param read_flags Which alignment classes contribute depth - the same
+#'   vocabulary as [plot_locus()]'s `read_flags` (`"primary"`, `"duplicate"`,
+#'   `"secondary"`, `"supplementary"`). Default `"primary"` matches the reads
+#'   panel and `samtools depth`: secondary alignments and duplicates would
+#'   otherwise inflate the pileup far beyond the reads drawn above it.
+#' @return A data.frame with columns \code{pos} and \code{count} (depth at the
+#'   bin centre / position), or NULL if no reads found.
 #' @export
 calculate_bam_coverage <- function(bam_path, chrom, start, end,
                                    n_bins = 500L, log = FALSE,
-                                   positions = NULL) {
+                                   positions = NULL,
+                                   read_flags = "primary") {
   if (length(bam_path) > 1) bam_path <- bam_path[1]
+  start <- as.integer(start)
+  end <- as.integer(end)
+  # `cigar` (not `qwidth`) is what makes the depth correct: POS + query length
+  # is not the aligned span, and only the CIGAR knows where the exons are.
   sbp <- Rsamtools::ScanBamParam(
-    what = c("pos", "qwidth"),
+    what = c("pos", "cigar", "flag"),
     which = GenomicRanges::GRanges(chrom, IRanges::IRanges(start, end))
   )
   chunk <- Rsamtools::scanBam(bam_path, param = sbp)[[1]]
   starts <- chunk$pos
-  widths <- chunk$qwidth
-  if (length(starts) == 0) {
+  cigars <- chunk$cigar
+  flags <- chunk$flag
+  if (length(starts) == 0 || length(cigars) == 0) {
     return(NULL)
   }
-  keep <- !is.na(starts) & !is.na(widths) &
-    starts + widths - 1L >= start & starts <= end
+  keep <- !is.na(starts) & !is.na(cigars) & cigars != "*"
+  if (length(flags) == length(starts) && any(keep)) {
+    # Same keep-list as the reads panel (read_flag_keep()): a secondary or
+    # duplicate alignment stacks depth the figure never draws.
+    flags[is.na(flags)] <- 0L
+    keep <- keep & read_flag_keep(read_flags)[flags + 1L]
+  }
   starts <- starts[keep]
-  widths <- widths[keep]
+  cigars <- cigars[keep]
   if (length(starts) == 0) {
     return(NULL)
   }
-  ends <- starts + widths - 1L
 
-  # Depth AT GIVEN POSITIONS - the coverage is a pileup over the sites the
-  # methylation curve is drawn on, so the two tracks share their features.
-  # depth(p) = #spans covering p, from one binary search per position over
-  # the sorted span edges.
   if (!is.null(positions)) {
     pos <- as.numeric(positions)
     if (length(pos) == 0) return(NULL)
-    count <- findInterval(pos, sort(starts)) - findInterval(pos - 1, sort(ends))
+    win_lo <- min(start, as.integer(floor(min(pos, na.rm = TRUE))))
+    win_hi <- max(end, as.integer(ceiling(max(pos, na.rm = TRUE))))
+    count <- cigar_depth_at(cigars, starts, pos, win_lo, win_hi)
     out <- data.frame(pos = pos, count = as.numeric(count),
                       stringsAsFactors = FALSE)
     if (log) out$count <- log2(out$count + 1)
@@ -683,23 +698,11 @@ calculate_bam_coverage <- function(bam_path, chrom, start, end,
 
   n_bins <- max(1L, as.integer(n_bins))
   bin_w <- (end - start + 1) / n_bins
-  bin_of <- function(x) pmin(n_bins, pmax(1L, as.integer((x - start) %/% bin_w) + 1L))
-
-  # Coverage is the number of reads whose SPAN covers the bin. Counting read
-  # START positions per bin (what this used to do) reports the read-start
-  # density, not the coverage: with ~150 bp reads a 40x region comes out at 4x,
-  # and the panel disagrees with the reads drawn right above it. Difference
-  # array over the read spans: O(reads + bins) instead of per-read bin loops.
-  d <- numeric(n_bins + 1L)
-  d <- d + tabulate(bin_of(pmax(starts, start)), nbins = n_bins + 1L)
-  d <- d - tabulate(
-    pmin(bin_of(pmin(ends, end)) + 1L, n_bins + 1L),
-    nbins = n_bins + 1L)
-  count <- cumsum(d)[seq_len(n_bins)]
-
+  pos <- start + (seq_len(n_bins) - 0.5) * bin_w
+  count <- cigar_depth_at(cigars, starts, pos, start, end)
   result <- data.frame(
-    pos   = start + (seq_len(n_bins) - 0.5) * bin_w,
-    count = count,
+    pos   = pos,
+    count = as.numeric(count),
     stringsAsFactors = FALSE
   )
   if (log) result$count <- log2(result$count + 1)

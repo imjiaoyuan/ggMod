@@ -147,6 +147,49 @@ test_that("coverage panel is drawn below the frequency panel", {
   expect_lt(max(cov_y), min(smooth_y))
 })
 
+test_that("rna_coverage switches the RNA coverage band", {
+  skip_if_not(has_test_data, "Test BAM files not available")
+  region <- "chr8:105535000-105570000"
+  has_band <- function(p) "coverage" %in% names(p$panels)
+  # RNA draws the depth band by default and `rna_coverage = FALSE` drops it
+  # (it used to come along with the frequency panel, with no switch at all).
+  expect_true(has_band(plot_locus(NC_BAM, region = region, mods = "m6A",
+                                  rna_mode = TRUE, .return_panels = TRUE)))
+  expect_false(has_band(plot_locus(NC_BAM, region = region, mods = "m6A",
+                                   rna_mode = TRUE, rna_coverage = FALSE,
+                                   .return_panels = TRUE)))
+  # DNA keeps the opt-in `show_coverage`
+  expect_false(has_band(plot_locus(NC_BAM, region = region, mods = "5mC",
+                                   .return_panels = TRUE)))
+  expect_true(has_band(plot_locus(NC_BAM, region = region, mods = "5mC",
+                                  show_coverage = TRUE,
+                                  .return_panels = TRUE)))
+  # rna_cov_ylim is the RNA depth window: a two-sample RNA figure stacks one
+  # coverage lane per sample and prints the SHARED window as a "[min-max]"
+  # label in each lane, so the label proves the cap.
+  ptfe <- sub("PTFE_NC_", "PTFE_400_merge_", NC_BAM)
+  skip_if_not(file.exists(ptfe), "second mouse BAM fixture not available")
+  lane_range <- function(p) {
+    labs <- unlist(lapply(p$layers, function(l)
+      if (inherits(l$geom, "GeomText")) as.character(l$aes_params$label) else NULL))
+    labs[grepl("^\\[.*\\]$", labs)]
+  }
+  cov_lanes <- function(ylim) lane_range(plot_locus(c(NC_BAM, ptfe),
+    region = region, mods = "m6A", rna_mode = TRUE, rna_cov_ylim = ylim,
+    max_reads = 5))
+  expect_true("[0-10]" %in% cov_lanes(c(0, 10)))
+  expect_true("[0-25]" %in% cov_lanes(c(0, 25)))
+  # ... and it is the RNA override of `coverage_ylim`
+  expect_true("[0-7]" %in% lane_range(plot_locus(c(NC_BAM, ptfe),
+    region = region, mods = "m6A", rna_mode = TRUE,
+    coverage_ylim = c(0, 7), rna_cov_ylim = c(0, 7), max_reads = 5)))
+  # rna_cov_ylim is RNA-only: DNA warns instead of silently using it
+  expect_warning(
+    plot_locus(NC_BAM, region = region, mods = "5mC", rna_cov_ylim = c(0, 5),
+               max_reads = 5),
+    "rna_cov_ylim.*RNA-only")
+})
+
 test_that("read_line_type reaches the read backbones", {
   skip_if_not(has_test_data, "Test BAM files not available")
   backbone_lt <- function(p) {
@@ -416,8 +459,8 @@ test_that("plot_locus argument order follows the 27-9-18 final list", {
     "show_mod_freq", "freq_mincalls", "freq_linewidth", "freq_barwidth",
     "freq_alpha", "freq_style", "freq_color_by", "freq_ylim", "freq_ht_color",
     "freq_ht_range", "show_coverage",
-    "coverage_bams", "coverage_style", "coverage_smooth", "coverage_ylim",
-    "coverage_ylim_log",
+    "rna_coverage", "coverage_bams", "coverage_style", "coverage_smooth",
+    "coverage_ylim", "rna_cov_ylim", "coverage_ylim_log",
     "coverage_nbins", "coverage_linetype", "coverage_linewidth",
     "panel_ratios", "panel_label_size", "gutter_labels", "chr_axis", "cytoband_file",
     "chr_ticklabels_pos", "x_axis_pos", "x_axis_label", "x_axis_limits",

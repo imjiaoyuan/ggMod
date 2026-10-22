@@ -42,15 +42,18 @@ argument explicitly):
 | `freq_style` | `"bar"` | `"bar"` | a frequency site is a measurement, so each one draws its own bar; `"spike"`/`"heatmap"` stay available, the old `"line"` is retired (gxh 26-10-21) |
 | `freq_color_by` | `"mod"` (multi-mod) | `"sample"` (single-mod) | one mod would paint every sample the same registry colour |
 | `read_splice` | `FALSE` | `TRUE` | reads bridge introns; backbones split into exon blocks + thin connectors |
+| `rna_coverage` | - | `TRUE` | the RNA figure draws a CIGAR-aware depth band; `FALSE` drops it (`coverage_ylim`/`rna_cov_ylim` set its window) |
 
 DNA parameters with no RNA meaning (accepted but unused - do not set
 them in RNA mode): `motif`/`motif_size` (CpG-context filtering is
 DNA-only), `show_meth_heatmap`/`meth_ht_color`/`meth_ht_range`
 (smooth-panel extras, panel is off), `smooth_*` styling (same). The
-coverage panel (`show_coverage`, `coverage_*`) works in both modes and
-aggregates over spliced exons in RNA. Conversely `exon_filter` and
-`read_splice` are RNA-only - see the RNA-only parameters section on
-[plot_locus()].
+coverage panel (`show_coverage`, `coverage_*`) works in both modes, its
+depth comes from the CIGAR-aligned blocks (so spliced reads cover each of
+their exons), and in RNA it aggregates over exons and is switched by
+`rna_coverage` / `rna_cov_ylim`. Conversely `exon_filter`, `read_splice`,
+`rna_coverage` and `rna_cov_ylim` are RNA-only - see the RNA-only
+parameters section on [plot_locus()].
 }
 
 \examples{

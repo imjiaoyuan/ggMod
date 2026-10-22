@@ -1067,6 +1067,7 @@ run_locus <- function(s, cache) {
         exon_filter = isTRUE(s$exon_filter),
         show_mod_link = isTRUE(s$show_link),
         show_coverage = isTRUE(s$show_coverage),
+        rna_coverage = if (isTRUE(s$rna_mode)) isTRUE(s$show_coverage) else NULL,
         show_mod_prob = isTRUE(s$show_mod_prob),
         mod_prob_label = str_or_null(s$mod_prob_label),
         mod_prob_size = num_or_null(s$mod_prob_size),
@@ -1119,6 +1120,7 @@ run_locus <- function(s, cache) {
         exon_filter = isTRUE(s$exon_filter),
         show_mod_link = isTRUE(s$show_link),
         show_coverage = isTRUE(s$show_coverage),
+        rna_coverage = if (isTRUE(s$rna_mode)) isTRUE(s$show_coverage) else NULL,
         show_mod_prob = isTRUE(s$show_mod_prob),
         mod_prob_label = str_or_null(s$mod_prob_label),
         mod_prob_size = num_or_null(s$mod_prob_size),
@@ -1862,6 +1864,9 @@ build_locus_code <- function(s) {
       paste0("meth_ht_range = c(",
              paste(num_pair_or_null(s$meth_ht_range), collapse = ", "), ")"),
     if (isTRUE(s$show_coverage)) "show_coverage = TRUE",
+    # RNA figures draw the coverage band by default; an unchecked Coverage
+    # pill has to say so explicitly or a re-run would bring the band back.
+    if (isTRUE(s$rna_mode) && !isTRUE(s$show_coverage)) "rna_coverage = FALSE",
     # NA state = "unset": only forward an explicit TRUE/FALSE, and the numeric
     # styling only when they differ from the library defaults
     if (identical(s$show_mod_freq, FALSE)) "show_mod_freq = FALSE"

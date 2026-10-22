@@ -498,6 +498,18 @@ locus_specs <- function() {
       "Draw the per-sample coverage panel",
       category = "Panels"
     ),
+    flag_spec("--rna-coverage", "rna_coverage", "flag", NULL,
+      "Draw the RNA coverage band (RNA mode: on by default)",
+      category = "Panels"
+    ),
+    flag_spec("--no-rna-coverage", "rna_coverage", "neg_flag", NULL,
+      "Hide the RNA coverage band (frequency band stays)",
+      category = "Panels"
+    ),
+    flag_spec("--rna-cov-ylim", "rna_cov_ylim", "num_list", NULL,
+      "RNA coverage band y-axis window c(min, max); falls back to --coverage-ylim",
+      category = "Panels"
+    ),
     flag_spec("--show-mod-freq", "show_mod_freq", "flag", NULL,
       "Draw the per-mod frequency peak panel (0-1). RNA mode: on by default",
       category = "Panels"

@@ -665,6 +665,10 @@ save_plot(plot_locus(bedmethyl_files = H$rna_bm, region = RNA_REGION, mods = "m6
 save_plot(plot_locus(bedmethyl_files = H$rna_bm, region = RNA_REGION, mods = "Inosine", rna_mode = TRUE, gtf_file = H$gtf, bam_labels = "HG002"), "output/human/rna_bedmethyl_inosine.pdf")
 # per-mod frequency peak panel: RNA default-on (freq + coverage below reads)
 save_plot(plot_locus(H$rna_bam, region = RNA_REGION, rna_mode = TRUE, mods = "m6A", gtf_file = H$gtf, gene_show = RNA_GENE, bam_labels = "HG002", show_coverage = TRUE), "output/human/rna_locus_freq.pdf")
+# RNA coverage band: `rna_coverage` switches it (on by default), `rna_cov_ylim`
+# sets its shared depth window
+save_plot(plot_locus(H$rna_bam, region = RNA_REGION, rna_mode = TRUE, mods = "m6A", gtf_file = H$gtf, bam_labels = "HG002", rna_cov_ylim = c(0, 50)), "output/human/rna_locus_cov_ylim.pdf")
+save_plot(plot_locus(H$rna_bam, region = RNA_REGION, rna_mode = TRUE, mods = "m6A", gtf_file = H$gtf, bam_labels = "HG002", rna_coverage = FALSE), "output/human/rna_locus_no_cov.pdf")
 # explicit DNA freq panel (rare: stacked on top of the smooth panel)
 save_plot(plot_locus(H$bam, region = H_REGION, mods = "5mC", show_mod_freq = TRUE), "output/human/dna_locus_freq.pdf")
 save_plot(plot_bigwig(H$rna_bw, region = RNA_REGION, bw_labels = "HG002 m6A", gtf_file = H$gtf, gene = RNA_GENE), "output/human/rna_bigwig_m6A.pdf")

@@ -89,7 +89,9 @@ otherwise               → "ambiguous"  (gray dots; --no-ambiguous drops them;
 | `--show-mod-align` / `--no-mod-align` | flag | on | Read alignment panel |
 | `--heatmap` / `--no-heatmap` | flag | off | Smoothed heatmap mode |
 | `--coverage-bams` | str | sample BAMs | BAM path(s) for the coverage track |
-| `--show-coverage` | flag | off | Draw the coverage panel (bottom of the figure); in `--rna` mode one bigwig-style ribbon track per sample on a shared depth scale |
+| `--show-coverage` | flag | off | Draw the coverage panel (bottom of the figure); in `--rna` mode one bigwig-style ribbon track per sample on a shared depth scale, on by default |
+| `--rna-coverage` / `--no-rna-coverage` | flag | on in `--rna` | Draw/hide the RNA coverage band (ignored in DNA mode, where `--show-coverage` is the switch) |
+| `--rna-cov-ylim` | num_list | (none) | RNA coverage band depth window `min,max` (falls back to `--coverage-ylim`) |
 | `--log-coverage` | flag | off | Log-scale coverage |
 | `--coverage-nbins` | int | 500 | Number of coverage bins |
 | `--coverage-ylim` | num_list | (none) | Coverage y range `min,max` (one value = lower bound) |

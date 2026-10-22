@@ -11,7 +11,8 @@ calculate_bam_coverage(
   end,
   n_bins = 500L,
   log = FALSE,
-  positions = NULL
+  positions = NULL,
+  read_flags = "primary"
 )
 }
 \arguments{
@@ -23,19 +24,27 @@ calculate_bam_coverage(
 
 \item{end}{Region end (1-based).}
 
-\item{n_bins}{Number of bins for coverage profile (default: 500, clamped to
-the number of unique positions).}
+\item{n_bins}{Number of bins for coverage profile (default: 500).}
 
 \item{log}{Logical; if TRUE, log2-transform coverage (default: FALSE).}
 
 \item{positions}{Positions to report the read depth at instead of the binned
 profile (`NULL` bins the region). The coverage panel uses them so the track
 sits on the sites the methylation curve is drawn on.}
+
+\item{read_flags}{Which alignment classes contribute depth - the same
+vocabulary as [plot_locus()]'s `read_flags` (`"primary"`, `"duplicate"`,
+`"secondary"`, `"supplementary"`). Default `"primary"` matches the reads
+panel and `samtools depth`: secondary alignments and duplicates would
+otherwise inflate the pileup far beyond the reads drawn above it.}
 }
 \value{
-A data.frame with columns \code{pos} and \code{count} (reads whose
-  span covers the bin or position), or NULL if no reads found.
+A data.frame with columns \code{pos} and \code{count} (depth at the
+  bin centre / position), or NULL if no reads found.
 }
 \description{
-Bins aligned read start positions to produce a coverage profile.
+Pileup depth from the CIGAR-aligned blocks of the reads overlapping a region
+(browser-style coverage): every aligned reference block contributes, spliced gaps
+(CIGAR `N`) and query-only operations (`I`/`S`/`H`) do not, so an RNA read
+reports depth over each of its exons instead of one span at its start.
 }

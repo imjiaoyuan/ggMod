@@ -10,6 +10,14 @@ read_to_ref_map_cpp <- function(cigar, ref_start, seq_length) {
         as.integer(ref_start), as.integer(seq_length), PACKAGE = "ggMod")
 }
 
+# CIGAR-aware depth at genomic positions (aligned blocks only; N gaps carry no
+# depth). Used by calculate_bam_coverage().
+cigar_depth_at <- function(cigars, starts, positions, win_start, win_end) {
+  .Call("C_cigar_depth_at", as.character(cigars), as.numeric(starts),
+        as.numeric(positions), as.integer(win_start), as.integer(win_end),
+        PACKAGE = "ggMod")
+}
+
 deltas_to_positions_cpp <- function(seq, base, deltas, from_three_prime = FALSE) {
   .Call("C_deltas_to_positions_cpp", as.character(seq),
         as.character(base), as.integer(deltas),

@@ -301,26 +301,36 @@
 #'   vector to use separate BAMs (lines are
 #'   then labelled by file basename). Lines reuse the sample colours.
 #' @param coverage_ylim_log Log-transform coverage.
-#' @param show_coverage Draw the coverage panel (default FALSE - opt in).
-#'   With BAM input, coverage defaults to one line per
+#' @param show_coverage Draw the coverage panel (default FALSE in DNA mode -
+#'   opt in). With BAM input, coverage defaults to one line per
 #'   sample BAM; for bedMethyl input it derives per-sample coverage from the
 #'   pileup counts. The panel is always the bottom track of the stack. In
 #'   RNA mode the panel splits into ONE bigwig/browser-style ribbon track per
 #'   sample on a single shared depth scale (see `coverage_ylim`), computed
-#'   over exons only when a GTF is available.
+#'   over exons only when a GTF is available, and it defaults ON - see
+#'   `rna_coverage` to turn it off.
+#' @param rna_coverage **RNA only** - draw the coverage band in `rna_mode`
+#'   (default `TRUE`). The RNA figure used to draw coverage implicitly,
+#'   piggybacked on the frequency panel, which left no way to switch it off;
+#'   `FALSE` drops the band (and its panel slot) while keeping the frequency
+#'   band, `TRUE` is the default. Explicit `show_coverage = TRUE` still wins.
+#'   Ignored in DNA mode, where `show_coverage` is the switch.
+#' @param rna_cov_ylim **RNA only** - depth window `c(min, max)` of the RNA
+#'   coverage band; falls back to `coverage_ylim` when `NULL`. Same semantics
+#'   as `coverage_ylim` (one range shared by every per-sample track).
 #' @param coverage_nbins Coverage track number of bins (default 500). This is a
 #'   bin COUNT, not a bin width: raise it for a finer (noisier) polyline, lower
-#'   it to smooth the shape. On the BAM/extract paths the depth is instead
-#'   sampled AT the mod-space sites (a pileup over the coordinates
-#'   the curve is drawn on) and convolved with the same window as the smooth
-#'   curve, so the two panels line up; `coverage_nbins` then applies only where
-#'   there is no site grid (bedMethyl input).
+#'   it to smooth the shape. Under `coverage_style = "bar"` the bin count IS
+#'   the bar pitch, and the bars are sampled on the panel's own bin grid over
+#'   the drawn window; with site positions available and line style the depth is
+#'   instead sampled AT the mod-space sites the curve is drawn on.
 #' @param coverage_ylim Coverage track y-axis range `c(min, max)`, like `ylim`
 #'   (replaces the old `coverage_ymin`/`coverage_ymax`). `NULL` spans 0 to the
 #'   data maximum; `NA` in either slot leaves that end automatic. Tick lines
 #'   with numeric labels are drawn in the left gutter. In RNA mode this one
 #'   range is the SHARED scale behind every per-sample coverage track (a
-#'   comparison needs a common axis; per-track ylim is not exposed).
+#'   comparison needs a common axis; per-track ylim is not exposed), and
+#'   `rna_cov_ylim` overrides it there.
 #' @param coverage_linetype Coverage line type (`"solid"`, `"dashed"`, ...).
 #' @param coverage_linewidth Coverage line width.
 #' @param coverage_style Coverage draw style: `"bar"` draws each site as a
@@ -512,14 +522,16 @@
 #' one track per (sample, mod) pair in the frequency band and one track per
 #' sample in the coverage band, each with its own frame and bold name in the
 #' label column. All tracks within a band share ONE y scale - the fixed 0-1
-#' fraction for frequency, one depth window for coverage (`coverage_ylim`,
-#' otherwise 0 to the global data maximum) - so heights read against a
-#' common axis; there is no per-track ylim. With a GTF available the two
-#' bands are computed over exons only (the mod-link fan is skipped entirely
-#' in RNA mode - see `show_mod_link`).
+#' fraction for frequency, one depth window for coverage (`rna_cov_ylim`,
+#' else `coverage_ylim`, otherwise 0 to the global data maximum) - so heights
+#' read against a common axis; there is no per-track ylim. The coverage band
+#' is on by default in RNA mode and is switched by `rna_coverage`. With a GTF
+#' available the two bands are computed over exons only (the mod-link fan is
+#' skipped entirely in RNA mode - see `show_mod_link`).
 #'
 #' @section RNA-only parameters:
-#' `exon_filter` and `read_splice` are RNA-only (marked **RNA only** above):
+#' `exon_filter`, `read_splice`, `rna_coverage` and `rna_cov_ylim` are
+#' RNA-only (marked **RNA only** above):
 #' they exist because RNA alignments splice and RNA modification analysis is
 #' scoped to exons, neither of which applies to contiguous genomic DNA. Used
 #' with `rna_mode = FALSE` they draw a `warning()` naming the parameter; the
@@ -710,10 +722,12 @@ plot_locus <- function(
   freq_ht_color = NULL,
   freq_ht_range = c(0, 1),
   show_coverage = FALSE,
+  rna_coverage = NULL,
   coverage_bams = NULL,
   coverage_style = NULL,
   coverage_smooth = 3,
   coverage_ylim = NULL,
+  rna_cov_ylim = NULL,
   coverage_ylim_log = FALSE,
   coverage_nbins = 500L,
   coverage_linetype = "solid",
@@ -1124,6 +1138,22 @@ plot_locus <- function(
       warning("`read_splice = TRUE` is an RNA-only setting (spliced read ",
               "backbones need `rna_mode = TRUE`); ignored in DNA mode - DNA ",
               "alignments are contiguous.", call. = FALSE)
+    if (!is.null(rna_coverage))
+      warning("`rna_coverage` is an RNA-only setting (the DNA coverage panel ",
+              "is switched by `show_coverage`); ignored in DNA mode.",
+              call. = FALSE)
+    if (!is.null(rna_cov_ylim))
+      warning("`rna_cov_ylim` is an RNA-only setting (use `coverage_ylim` in ",
+              "DNA mode); ignored.", call. = FALSE)
+  }
+  # RNA coverage band (gxh 27-11): the band used to come along with the
+  # frequency panel implicitly - `show_coverage` (DNA's opt-in switch) had no
+  # say over it. `rna_coverage` is that switch for RNA: default ON (the
+  # reviewer expects an browser-style depth track under the reads), `FALSE`
+  # drops the band, and `rna_cov_ylim` overrides the shared depth window.
+  if (isTRUE(rna_mode)) {
+    rna_coverage <- rna_coverage %||% TRUE
+    if (!is.null(rna_cov_ylim)) coverage_ylim <- rna_cov_ylim
   }
 
   # RNA mode: pre-load exon regions once (before the per-read loop) so the
@@ -2678,8 +2708,13 @@ plot_locus <- function(
   }
   if (!use_bedmethyl) {
     coverage_data <- NULL
-    if ((show_coverage || show_mod_freq || !is.null(coverage_bams)) &&
-        show_mod_align) {
+    # Coverage band switch: DNA opts in via `show_coverage`; the RNA figure
+    # draws it by default and `rna_coverage` governs it (`show_coverage = TRUE`
+    # still forces it on). The frequency panel no longer drags coverage in -
+    # it used to, which is why `show_coverage` seemed to do nothing in RNA.
+    cov_wanted <- show_coverage || !is.null(coverage_bams) ||
+      (isTRUE(rna_mode) && isTRUE(rna_coverage))
+    if (cov_wanted && show_mod_align) {
       cover_bams <- if (!is.null(coverage_bams)) coverage_bams else bam_paths
       if (length(cover_bams) > 0) {
         # Depth is sampled at the mod-space SITES and convolved with the same
@@ -2690,18 +2725,23 @@ plot_locus <- function(
         # up with the site curve.
         site_pos <- if (!is.null(mod_map) && nrow(mod_map) > 0)
           sort(unique(as.numeric(mod_map$genomic_pos))) else NULL
-        # RNA exon focus: compute the depth over the exon union only (gxh req
-        # 26-10-4) and keep exonic bins/sites afterwards, so the tracks read
-        # over exons like the frequency band. DNA keeps the full region.
-        cov_rng <- if (!is.null(exons_ci))
-          c(min(IRanges::start(exons_ci)), max(IRanges::end(exons_ci))) else
-          c(r_start, r_end)
+        # Scan the DRAWN window, not the exon union (gxh 27-11): the panel
+        # lays its bars out on (frame span)/coverage_nbins, so a grid built
+        # over the narrower exon-union span packed several depth samples into
+        # one panel bin - only the tallest survived and a narrow exon drew as
+        # a single bar. Exonic bins are still the only ones KEPT (below), so
+        # the exon-focus behaviour is unchanged.
+        cov_rng <- c(r_start, r_end)
         # BAR style samples the COVERAGE GRID (gxh 26-10-11): the comb must
         # stand on every bin of the exons (no coverage = 0 = no bar), not
         # only under mod sites - site-sampled depth clustered the bars at
-        # the DRACH positions and left exon stretches unpainted. LINE style
-        # keeps the site positions so the envelope mirrors the smooth curve.
-        grid_pos <- if (coverage_style == "bar") {
+        # the DRACH positions and left exon stretches unpainted. RNA LINE
+        # style samples the same grid: RNA figures keep genomic x (no
+        # mod-space bridge), and site-sampled depth drew a plateau across
+        # every gap between two mod sites instead of an the genome browser depth profile.
+        # DNA LINE keeps the site positions so the envelope mirrors the
+        # smooth curve in mod space.
+        grid_pos <- if (coverage_style == "bar" || isTRUE(rna_mode)) {
           gbw <- (cov_rng[2] - cov_rng[1]) / max(1L, coverage_nbins)
           cov_rng[1] + (seq_len(max(1L, coverage_nbins)) - 0.5) * gbw
         } else site_pos
@@ -2718,20 +2758,43 @@ plot_locus <- function(
             cdat <- calculate_bam_coverage(
               cover_bams[ci], chrom, cov_rng[1], cov_rng[2],
               n_bins = coverage_nbins, positions = grid_pos,
-              log = coverage_ylim_log
+              log = coverage_ylim_log,
+              # Same alignment classes as the reads panel, so the depth lanes
+              # describe the reads drawn above them (not the stacked secondary
+              # alignments - they used to add ~200x of hidden depth).
+              read_flags = read_flags
             )
           }
           if (!is.null(exons_ci) && nrow(cdat) > 0) {
             keep_i <- IRanges::overlapsAny(
               IRanges::IRanges(cdat$pos, cdat$pos), exons_ci)
-            cdat <- cdat[keep_i, , drop = FALSE]
+            if (coverage_style == "line" && !is.null(grid_pos)) {
+              # The LINE envelope must BREAK at the exon edges. Dropping the
+              # intronic rows leaves geom_line() to connect the two exons with
+              # a straight segment, which reads as a plateau of depth across
+              # the intron (the reviewer compared that with the genome browser and saw
+              # coverage "in the wrong place"). NA rows keep the grid spacing
+              # and punch a hole in the stroke instead.
+              keep_count <- rep(NA_real_, length(grid_pos))
+              keep_count[match(cdat$pos, grid_pos)] <- cdat$count
+              keep_count[!keep_i] <- NA_real_
+              cdat <- data.frame(pos = grid_pos, count = keep_count,
+                                 stringsAsFactors = FALSE)
+            } else {
+              cdat <- cdat[keep_i, , drop = FALSE]
+            }
           }
           if (is.null(cdat)) next
           # Site-level hanning serves the LINE style only (gxh 26-10-11): the
           # envelope mirrors the smooth curve's window; bar style reports RAW
           # per-site depth - smoothing would flatten every bar to the same
           # height and lie about the coverage.
-          if (coverage_style == "line" && !is.null(site_pos) &&
+          # The wide smooth-curve window is a DNA-only convenience (the
+          # envelope then mirrors the methylation curve on the same sites).
+          # RNA line coverage samples the grid instead, so a window sized in
+          # hundreds of bases flattened every exon into its neighbouring
+          # intron; there the panel's own bin-level `coverage_smooth` applies.
+          if (coverage_style == "line" && !isTRUE(rna_mode) && !is.null(site_pos) &&
               !is.null(sw_size) && sw_size >= 3L && nrow(cdat) >= sw_size)
             cdat$count <- smooth_np(cdat$count, sw_size, smooth_func)
           cdat$sample <- if (identical(cover_bams, bam_paths) && ci <= n_samples) {
@@ -3537,6 +3600,10 @@ plot_locus <- function(
       hilites = hilites_mod, highlight_alpha = highlight_alpha,
       x_col = if (aggregate_modspace) "x_mod" else "pos",
       coverage_ylim = coverage_ylim,
+      # The bar pitch must match the grid the depth was sampled on, otherwise
+      # the panel groups several samples into one bin and draws only the
+      # tallest (a custom `coverage_nbins` used to leave the panel at 500).
+      coverage_nbins = coverage_nbins,
       coverage_linetype = coverage_linetype,
       coverage_linewidth = coverage_linewidth,
       coverage_smooth = coverage_smooth,
@@ -5570,12 +5637,19 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
   fx2 <- frame_xlim[2] %||% r_end
 
   # Per-bin depth BARS (gxh 26-10-11 review, 3rd round): the genome browser panel-4 anatomy
-  # - a narrow vertical bar per covered BIN, white seams between bars, no
-  # connecting stroke, no coverage = empty. Two earlier attempts failed:
-  # hairline geom_segments fuse at 300dpi, and per-SITE bars fuse because
-  # canonical sites sit ~2bp apart in exons (sub-pixel pitch). Binning to
-  # the coverage grid (~coverage_nbins over the window) gives every bar a
-  # constant visible pitch; each bin reports its PEAK site's depth.
+  # - one vertical bar per covered BIN, no connecting stroke, no coverage =
+  # empty. Two earlier attempts failed: hairline geom_segments fuse at 300dpi,
+  # and per-SITE bars fuse because canonical sites sit ~2bp apart in exons
+  # (sub-pixel pitch). Binning to the coverage grid (~coverage_nbins over the
+  # window) gives every bar a constant pitch; each bin reports its PEAK site's
+  # depth.
+  #
+  # Width: the bar spans its WHOLE bin (gxh 27-11). The old 20% width - and a
+  # second `0.25 * min(bin_w, span) / 2` cap that halved it again, to 12.5% -
+  # drew sub-pixel hairlines at 500 bins over a 30 kb window, so a covered exon
+  # read as a comb of single lines instead of the genome browser's solid depth block. A 1%
+  # overlap keeps neighbouring rects fused: the bin pitch is ~2 px at typical
+  # device sizes, and a deliberate seam there rasterises as a white stripe.
   cov_bar_rects <- function(d, col, y0, bin_w) {
     d <- d[d$count > 0, , drop = FALSE]
     if (nrow(d) == 0) return(NULL)
@@ -5583,10 +5657,9 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
     # and unresolved promises would all read the LAST iteration's tb/colour
     # at build time - the first track's bars hung from the second lane's base.
     y0 <- as.numeric(y0)[1]
-    bin_w <- as.numeric(bin_w)[1]
     span <- max(fx2 - fx1, 1)
-    half <- 0.2 * bin_w            # bar <= 40% of the pitch: seams guaranteed
-    half <- pmin(half, 0.25 * min(bin_w, span) / 2)
+    bin_w <- min(as.numeric(bin_w)[1], span)
+    half <- 0.505 * bin_w          # full bin, 1% overlap: solid block
     ggplot2::geom_rect(
       data = d,
       ggplot2::aes(xmin = .data[[x_col]] - half,
@@ -5617,6 +5690,19 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
   # translated sub-window of it. Ticks/gridlines ride the FIRST track only.
   split_tracks <- isTRUE(split_tracks) && "sample" %in% names(cov_data) &&
     length(unique(as.character(cov_data$sample))) > 1L
+  # In-frame depth-window label ("[0-115]") for the RNA styles that carry
+  # per-track labels instead of a gutter ladder: one shared scale, so every
+  # lane says which window it is drawn on. Also the single-track RNA lane
+  # (one sample, no stack) needs it - a caller-supplied track_labels
+  # suppresses the ladder there, which used to leave the lane unlabelled.
+  cov_range_label <- function(y0, h) {
+    ggplot2::annotate("text",
+      x = fx1 + 0.008 * (fx2 - fx1),
+      y = y0 + h - 0.06 * h,
+      label = paste0("[", fmt_range(c(cov_min, cov_min + cov_range))[1],
+                     "-", fmt_range(c(cov_min, cov_min + cov_range))[2], "]"),
+      hjust = 0, vjust = 1, size = 2.2, color = "#333333")
+  }
   cov_ticks <- pretty(c(cov_min, cov_min + cov_range), n = 5)
   cov_ticks <- unique(signif(c(cov_min, cov_min + cov_range, cov_ticks), 10))
   cov_ticks <- sort(cov_ticks[cov_ticks >= cov_min - 1e-9 &
@@ -5703,15 +5789,8 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
       # "[0-94]" at the lane's top-left. Same reason as the freq band - the
       # stacked lanes share boundaries, so gutter numbers collided; the range
       # text says the depth window without repeating one label per lane edge.
-      if (!no_text && cov_range > 0) {
-        L[[length(L) + 1]] <- ggplot2::annotate("text",
-          x = fx1 + 0.008 * (fx2 - fx1),
-          y = tb + tr_h - 0.06 * tr_h,
-          label = paste0("[", fmt_range(c(cov_min, cov_min + cov_range))[1],
-                         "-", fmt_range(c(cov_min, cov_min + cov_range))[2],
-                         "]"),
-          hjust = 0, vjust = 1, size = 2.2, color = "#333333")
-      }
+      if (!no_text && cov_range > 0)
+        L[[length(L) + 1]] <- cov_range_label(tb, tr_h)
       # Bold sample label per track, right-aligned in the name column.
       if (!no_text && !is.null(track_labels) && length(track_labels) > 0) {
         lab_x <- locus_gutter_x(gutter[["name"]], frame_xlim, r_start, r_end)
@@ -5791,6 +5870,10 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
     xmin = frame_xlim[1] %||% r_start, xmax = frame_xlim[2] %||% r_end,
     ymin = yb, ymax = yt,
     fill = NA, color = "#444444", linewidth = 0.3)
+  # Label column supplied by the caller (RNA): the ladder is skipped below, so
+  # the shared depth window has to be printed inside the frame instead.
+  if (!no_text && !is.null(track_labels) && cov_range > 0)
+    L[[length(L) + 1]] <- cov_range_label(yb, yt - yb)
   # Coverage tick marks and labels (0 / max by default) in the left gutter,
   # matching the frequency track's own labels. They yield to a composer's
   # sample names (in-panel gridlines stay), like every other laddered band
@@ -7089,15 +7172,18 @@ merge_mod_colors <- function(defaults, mod_colors) {
 #' | `freq_style` | `"bar"` | `"bar"` | a frequency site is a measurement, so each one draws its own bar; `"spike"`/`"heatmap"` stay available, the old `"line"` is retired (gxh 26-10-21) |
 #' | `freq_color_by` | `"mod"` (multi-mod) | `"sample"` (single-mod) | one mod would paint every sample the same registry colour |
 #' | `read_splice` | `FALSE` | `TRUE` | reads bridge introns; backbones split into exon blocks + thin connectors |
+#' | `rna_coverage` | - | `TRUE` | the RNA figure draws a CIGAR-aware depth band; `FALSE` drops it (`coverage_ylim`/`rna_cov_ylim` set its window) |
 #'
 #' DNA parameters with no RNA meaning (accepted but unused - do not set
 #' them in RNA mode): `motif`/`motif_size` (CpG-context filtering is
 #' DNA-only), `show_meth_heatmap`/`meth_ht_color`/`meth_ht_range`
 #' (smooth-panel extras, panel is off), `smooth_*` styling (same). The
-#' coverage panel (`show_coverage`, `coverage_*`) works in both modes and
-#' aggregates over spliced exons in RNA. Conversely `exon_filter` and
-#' `read_splice` are RNA-only - see the RNA-only parameters section on
-#' [plot_locus()].
+#' coverage panel (`show_coverage`, `coverage_*`) works in both modes, its
+#' depth comes from the CIGAR-aligned blocks (so spliced reads cover each of
+#' their exons), and in RNA it aggregates over exons and is switched by
+#' `rna_coverage` / `rna_cov_ylim`. Conversely `exon_filter`, `read_splice`,
+#' `rna_coverage` and `rna_cov_ylim` are RNA-only - see the RNA-only
+#' parameters section on [plot_locus()].
 #'
 #' @param ... All [plot_locus()] arguments except `rna_mode`.
 #' @return A ggplot object with attributes `width` and `height` (see

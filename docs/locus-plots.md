@@ -137,6 +137,8 @@ p <- plot_locus("UHRR_barcode02_reads.bam", region = "chr12:6534000-6544000",
 
 ![locus-rna](assets/locus-rna.webp)
 
+The RNA figure draws a CIGAR-aware coverage band (browser-style depth from the aligned blocks, exons only when a GTF is given) at the bottom by default; `rna_coverage = FALSE` drops it and `rna_cov_ylim = c(min, max)` sets its shared depth window (falls back to `coverage_ylim`).
+
 modkit extract files are a complete read-level source, per-read marks come from `$meth`, read backbones from the true alignment spans in `$reads`:
 
 ```r
@@ -233,9 +235,11 @@ Sample labels are not drawn: the `sample_box`/`sample_label_*` arguments are gon
 | `mod_prob_color` | `NULL` | Dot colour: one flat colour, or a ramp for length >= 2 (`c("blue", "white", "red")` maps probability 0 → 1 across it). `NULL` keeps the built-in diverging blue (0) → red (1) ramp |
 | `mod_prob_alpha` | `NULL` | Dot transparency; `NULL` maps the probability itself onto alpha |
 | `coverage_bams` | `NULL` | Coverage BAM(s); `NULL` = the sample BAMs (so `show_coverage = TRUE` alone is enough) |
-| `show_coverage` | `FALSE` | Opt in to the coverage panel (drawn at the bottom of the figure since 26-9-10) |
+| `show_coverage` | `FALSE` | Opt in to the coverage panel (drawn at the bottom of the figure since 26-9-10); in RNA mode the band is on by default and `rna_coverage` switches it |
+| `rna_coverage` | `NULL` | **RNA only** - draw the RNA coverage band (`NULL` = `TRUE` in RNA mode, ignored + warns in DNA). The band used to come along with the frequency panel implicitly, so `show_coverage = FALSE` could not turn it off |
+| `rna_cov_ylim` | `NULL` | **RNA only** - depth window `c(min, max)` of the RNA coverage band (one shared scale for every per-sample track); falls back to `coverage_ylim` |
 | `coverage_ylim_log` | `FALSE` | Log-transform coverage |
-| `coverage_nbins` | `500` | Number of coverage bins (`calculate_bam_coverage`); counts bins, not bases |
+| `coverage_nbins` | `500` | Number of coverage bins (`calculate_bam_coverage`); counts bins, not bases. The depth behind it is CIGAR-aware (`M`/`=`/`X`/`D` blocks), so a spliced RNA read covers each of its exons instead of one `POS + query-length` span |
 | `coverage_smooth` | `3` | Centred moving-average width over the coverage counts; raw per-bin counts at `coverage_nbins = 500` render as a sawtooth, `0`/`FALSE` turns smoothing off, larger values give a smoother envelope (points are averaged, never dropped) |
 | `coverage_ylim` | `NULL` | Coverage y-range `c(min, max)`; a single value sets the lower bound and the top follows the data (replaces `coverage_ymin`/`coverage_ymax`). The panel draws a left tick ladder (gridline + tick + label) over the visible range, like the frequency panel |
 | `coverage_linetype`, `coverage_linewidth` | `"solid"`, `0.4` | Coverage line style; colour always follows the sample |

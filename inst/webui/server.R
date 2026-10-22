@@ -1934,7 +1934,9 @@ server <- function(input, output, session) {
   # RNA mods are discrete sites: flipping RNA mode on turns the smooth panel
   # off by default (the left-panel checkbox can still re-enable it). Sync the
   # left-panel checkbox directly instead of relying on a panel rebuild (which
-  # would re-bind every input).
+  # would re-bind every input). The Coverage pill follows the opposite default:
+  # the RNA figure draws the depth band by default (`rna_coverage`), DNA does
+  # not, so the same pill has to start checked when RNA mode comes on.
   shiny::observeEvent(input$rna_mode, {
     if (state$mode != "locus") return()
     new_val <- !isTRUE(input$rna_mode)
@@ -1942,6 +1944,10 @@ server <- function(input, output, session) {
       state$s$show_smoothed <- new_val
       shiny::updateCheckboxInput(session, "trk_smooth", value = new_val)
       state$bump <- state$bump + 1L
+    }
+    if (!identical(isTRUE(input$rna_mode), isTRUE(state$s$show_coverage))) {
+      state$s$show_coverage <- isTRUE(input$rna_mode)
+      shiny::updateCheckboxInput(session, "trk_cov", value = isTRUE(input$rna_mode))
     }
   })
 

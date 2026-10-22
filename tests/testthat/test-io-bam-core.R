@@ -83,3 +83,70 @@ test_that("missing file in a multi-BAM vector reports the path", {
                                   verbose = FALSE)),
     "missing.bam")
 })
+
+test_that("cigar_depth_at counts aligned blocks, not query spans", {
+  # A read's depth must come from its CIGAR: POS + query length is not the
+  # aligned span. N (intron) and I/S/H (query-only) paint nothing.
+  cigars <- c("10M", "5M100N5M", "5S10M", "3M2D7M")
+  starts <- c(100L, 200L, 300L, 400L)
+  pos <- 100:410
+  d <- cigar_depth_at(cigars, starts, pos, 100L, 410L)
+  # plain block
+  expect_equal(d[pos == 100], 1L)
+  expect_equal(d[pos == 109], 1L)
+  # spliced read: both exon blocks count, the intron does not
+  expect_equal(d[pos == 200], 1L)
+  expect_equal(d[pos == 204], 1L)
+  expect_equal(d[pos == 250], 0L)   # intron interior
+  expect_equal(d[pos == 304], 1L)   # soft-clipped read's block starts here
+  expect_equal(d[pos == 305], 2L)   # + the spliced read's second exon
+  expect_equal(d[pos == 309], 2L)
+  expect_equal(d[pos == 310], 0L)
+  # soft clip consumes query only: the aligned start is unchanged
+  expect_equal(d[pos == 300], 1L)
+  expect_equal(d[pos == 299], 0L)
+  # deletion stays inside the covered span, like the drawn exon block
+  expect_equal(d[pos == 403], 1L)
+  expect_equal(d[pos == 410], 1L)
+  # positions outside the window report 0 instead of indexing out of bounds
+  expect_equal(cigar_depth_at(cigars, starts, c(99, 411), 100L, 410L),
+               c(0L, 0L))
+})
+
+test_that("calculate_bam_coverage is CIGAR-aware for spliced RNA reads", {
+  bam <- "../../test/human/rna_bam/HG002_barcode01_reads.bam"
+  skip_if_not(file.exists(bam), "human RNA BAM fixture not available")
+  win <- c(24791425L, 24795425L)
+  sbp <- Rsamtools::ScanBamParam(
+    what = c("pos", "cigar", "flag"),
+    which = GenomicRanges::GRanges("chr2", IRanges::IRanges(win[1], win[2])))
+  chunk <- Rsamtools::scanBam(bam, param = sbp)[[1]]
+  keep <- !is.na(chunk$pos) & !is.na(chunk$cigar) & chunk$cigar != "*" &
+    read_flag_keep("primary")[chunk$flag + 1L]
+  starts <- chunk$pos[keep]
+  cigars <- chunk$cigar[keep]
+  skip_if(length(starts) == 0, "no reads in the fixture window")
+  # Reference pileup: walk every CIGAR in R and count the aligned blocks (N and
+  # I/S/H paint nothing - the same contract as the C helper).
+  pos <- win[1]:win[2]
+  d <- numeric(length(pos))
+  for (i in seq_along(starts)) {
+    ops <- parse_cigar(cigars[i])
+    if (nrow(ops) == 0) next
+    p <- starts[i]
+    for (j in seq_len(nrow(ops))) {
+      op <- ops$op[j]
+      len <- ops$len[j]
+      if (op %in% c("M", "=", "X", "D")) {
+        lo <- max(p, win[1])
+        hi <- min(p + len - 1L, win[2])
+        if (hi >= lo) d[lo:hi - win[1] + 1L] <- d[lo:hi - win[1] + 1L] + 1
+      }
+      if (op %in% c("M", "=", "X", "D", "N")) p <- p + len
+    }
+  }
+  got <- calculate_bam_coverage(bam, "chr2", win[1], win[2], positions = pos)
+  expect_equal(got$pos, as.numeric(pos))
+  expect_equal(got$count, d)
+  expect_gt(sum(d), 0)
+})
