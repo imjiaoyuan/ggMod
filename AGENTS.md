@@ -8,9 +8,14 @@ Shiny app shipped inside the installed package and driving the **installed** lib
 optional Suggests, not hard deps). `AGENTS.md`, `docs/`, `test/` and `output/` are excluded
 from the package.
 
-`docs/` holds `cli-reference.md`, `data-requirements.md` and `modifications.md` (the full
-mod-registry reference); the older `pipeline.md`/`modules.md` were deleted rather than kept
-stale. `README.md` and the function help pages (`?plot_locus`, `?plot_bigwig`) are authoritative
+`docs/` holds the user guide set: `README.md` (index), `data-requirements.md`, `input-data.md`
+(readers + `.modcalls`/`.modpos`), `analysis.md` (segmeth/stats/annotation/enrichment/AI),
+`locus-plots.md`, `bigwig-browser.md`, `other-plots.md` (interval/QC/metagene/layer), 
+`formats-semantics.md`, `modifications.md` (full mod-registry reference), `cli-reference.md`,
+`cli-webui-dev.md` and `mcp-plan.md` (MCP design notes). The older
+`pipeline.md`/`modules.md`/`plan-locus-followups.md` were deleted rather than kept stale, and
+every example/parameter table was re-synced to the final dataset (no MCF7/RNA/extract/modkit
+walkthroughs — those features are documented with generic `sample*.bam` placeholders). `README.md` and the function help pages (`?plot_locus`, `?plot_bigwig`) are authoritative
 for the live API.
 
 ## Project Structure
@@ -93,8 +98,8 @@ plus a fallback script synthesised from the steps when the model omits one.
   reader). New C functions use `C_*` naming without the legacy `_cpp` suffix.
 - **Before build/check**: `rm -f src/*.o src/*.so src/symbols.rds` — leftover compiled objects
   cause a WARNING. They are gitignored but persist after `R CMD INSTALL .`.
-- **`R CMD check` needs a roomy `TMPDIR` and must check the tarball**: `test/` is ~56 GB and
-  `/tmp` may be a small tmpfs — `export TMPDIR=/home/jiaoyuan/.cache/tmp` (any roomy disk),
+- **`R CMD check` needs a roomy `TMPDIR` and must check the tarball**: a full fixture tree is
+  large and `/tmp` may be a small tmpfs — `export TMPDIR=/home/jiaoyuan/.cache/tmp` (any roomy disk),
   then build and check the **tarball**, not the source dir (a source-dir check runs
   `tests/run_test.R`, which fails without `test/` in cwd).
 - `NAMESPACE` is hand-maintained (`Config/roxygen2/namespace: false`): new exports need both
@@ -127,7 +132,9 @@ rm -f src/*.o src/*.so src/symbols.rds && cd .. && \
   export TMPDIR=/home/jiaoyuan/.cache/tmp && \
   R CMD build ggMod && R CMD check ggMod_0.1.0.tar.gz --no-manual
 
-# Regenerate every README figure into docs/assets/ (rerun after changing plot appearance)
+# Regenerate the README figures in docs/assets/ (rerun after changing plot appearance).
+# NOTE: it still contains the RNA / mouse-DNA / DNA-BAM figures, so with only the
+# final-dataset fixtures it prints FAIL for those; the retained four groups render.
 Rscript docs/regenerate_assets.R
 
 # CLI help / smoke test (convenience vars under Test Data)
@@ -140,9 +147,9 @@ Rscript -e 'ggMod::run_webui()'   # from the installed package (RStudio: Addins 
 Rscript inst/webui/app.R          # from a source checkout
 ```
 
-`tests/run_test.R` is a standalone declarative driver (not testthat): it calls every plot
-function with representative parameters against `test/` data, saving to `output/`. It `stop()`s
-if data is missing. CI (`.github/workflows/R-CMD-check.yaml`) runs the check matrix
+`tests/run_test.R` is a standalone declarative driver (not testthat): it calls the retained
+plotting functions with representative parameters against `test/` data (the four Zenodo data
+groups), saving to `output/`. It `stop()`s if data is missing and takes ~2 min. CI (`.github/workflows/R-CMD-check.yaml`) runs the check matrix
 (Linux × R release/devel/oldrel-1, macOS, Windows) on pushes to main and PRs, via
 `rcmdcheck --no-manual --as-cran`.
 
@@ -165,7 +172,11 @@ forward to a free port); it locates the app dir across entry points (`Rscript --
 holds all shared logic — `validate_mode_inputs()` pre-flight checks, `map_error()` diagnostics,
 the `run_<mode>()` execution engine, cache manager, `build_<mode>_code()` live R-codegen,
 `default_state()` per-mode defaults (fields start EMPTY; `example_state()` seeds `test/` fixtures
-only when the Examples modal loads one); `server.R`/`ui.R` build the genome-browser workbench:
+only when the Examples modal loads one, and now returns a per-mode `region` — the final dataset
+spans mouse chr8/chrM and human chr17/chr19, so the Examples loader reads `s$region` instead of
+the shared `DEFAULT_REGION`; fixture GTFs ride `annot_mode = "custom"` because the built-in
+branch resolves the genome's downloaded annotation); `server.R`/`ui.R` build the
+genome-browser workbench:
 navbar (mode tabs + Examples/Session/Settings modals + Export), View-by-Region/Gene toolbar (gene
 jump via `query_gene_coords`, span dropdown recentring), left DATA & TRACKS panel (checkbox track
 toggles, per-file include/exclude via `state$s$*_off` lists, drag-reorderable track order that
@@ -435,9 +446,10 @@ limitsize = FALSE)`. Multi-panel composition via `patchwork`; QC composites via
   never a contiguous offset array at the node end — plus one trailing slot that may be zero
   padding; leaf items are `key_size + val_size` bytes with names NUL-padded (a name exactly
   `key_size` long has no terminator). pyBigWig-written files keep all chromosomes in one leaf;
-  Kent-written files (blockSize 256) go multi-leaf once the assembly has many scaffolds (GRCz11:
-  1800+). `test/zebrafish/bigwig/` covers both layouts; run `test-io-bigwig.R` after touching the
-  tree walk.
+  Kent-written files (blockSize 256) go multi-leaf once the assembly has many scaffolds — the
+  GRCz11 zebrafish RNA files (1800+ alt/unplaced scaffolds) used to be that fixture but are no
+  longer shipped, so the multi-leaf path is unit-tested from synthetic trees; run
+  `test-io-bigwig.R` after touching the tree walk.
 - **Segmeth counting is per-call, not per-read**: each modification call counts only in the
   interval containing its genomic position (reads still overlap-assign to every interval they
   span). Breaking this inflates counts ~N×.
@@ -452,67 +464,103 @@ limitsize = FALSE)`. Multi-panel composition via `patchwork`; QC composites via
 ## Testing & Fixtures
 
 Tests are `tests/testthat/test-<module>.R`, mirroring `R/` prefixes; self-contained with `skip()`
-when data is absent. Large fixtures are gitignored and may not exist on a given machine: `test/`
-(~56 GB, human/mouse/zebrafish) and `inst/extdata/` (must be created locally; without it 7 unit
-tests skip). Internal, non-exported C wrappers are only visible via `devtools::load_all()` +
-`test_file()` — `library(ggMod)` can't see them. `tests/run_test.R` is not testthat — it
-`stop()`s if `test/` data is missing. Known non-blocking noise: the full `test_dir()` reports a
+when data is absent. Fixtures are gitignored and may not exist on a given machine: `test/`
+(~13 GB, the four Zenodo data groups above) and `inst/extdata/` (must be created locally;
+without it 7 unit tests skip). Most of the old per-module tests (RNA, mouse 6mA/5mC, C/T,
+modkit extract, zebrafish) now skip because those fixtures were removed from the final
+dataset — that is expected, not a regression. Internal, non-exported C wrappers are only
+visible via `devtools::load_all()` + `test_file()` — `library(ggMod)` can't see them.
+`tests/run_test.R` is not testthat — it `stop()`s if `test/` data is missing, and covers exactly
+the four data groups (ONT locus, PacBio phased + variant strip, mouse H3K4me3 bigWig + motif,
+mouse chrM circos); it runs in ~2 min. Known non-blocking noise: the full `test_dir()` reports a
 handful of WARN/SKIP for missing clusterProfiler, `GG_MOD_AI_TEST`/`GG_MOD_GREAT_TEST` env vars,
-and absent GTF/VCF/BAM fixtures.
+and the removed fixtures.
 
 ## Test Data
 
-`test/` is gitignored (~56 GB), organised by species → type: `test/human/` (GRCh38: dna_bam,
-rna_bam, bedmethyl, bigwig, gtf, ref, bed, pacbio, ont_dorado), `test/mouse/` (mm10: dna_bam, bigwig, bedmethyl,
-modkit_pileup, modkit_extract_calls, gtf, ref, chrm, cytoband) and `test/zebrafish/` (GRCz11:
-bigwig — RNA + PacBio brain/testis pools of the AB and TU strains; the genome's ~1800 KZ alt/KN
-unplaced scaffolds make the RNA files' chrom B+ tree multi-leaf, exercising the interior-node
-path). Mouse bigWigs are all mm10 (ChIP-seq H3K4me3), used over mouse chr8 loci.
-`test/{mouse,human}/cytoband/` hold UCSC `cytoBand.txt.gz` (mm10/hg38) for
-`chr_axis = "ideogram"` — mm10 uses gpos33/66 stain values (not human's 25/50/75), so colour
-mapping interpolates the gpos number rather than hardcoding four greys. `test/mouse/chrm/` holds
-six strand-specific chrM coverage bigWigs (NC/Treat1/Treat2 × fwd/rev, UCSC `chrM` naming, real
-signal `chrM:1-16299` although headers over-declare the length) for `plot_circos_bigwig()`; the
-Treat2 pair is Dam/GATC signal, paired with `test/mouse/bed/mm10_chrM_GATC_locate.bed` (every
-GATC site on mm10 chrM, BED3, 0-based) as the `bed_files` motif-ring case. The Ensembl GTF calls
-the chromosome `MT`, bridged internally. `test/mouse/modkit_*/` hold the hypothalamus 25-gene
-interest set (3 samples × pileup + extract calls, from `Mouse_hypothalamus_modkit.zip`), used
-over chr16 Sst (`chr16:23884573-23895958`); extract files are ~300 MB gz, streamed in C
-(`C_scan_extract_file`), never `readLines`. `test/human/pacbio/` holds HG002 GRCh38
-haplotagged chr19 subsets from the PacBio open dataset (copy from the download; ~3.3 GB): the
-2022 CpG methylation release BAM (`Pacbio_HG002_GRCh38_haplotagged_sort_chr19.bam`, MM/Ml +
-HP/PS) plus two Revio movies
-(`pb_hg002_use1/use2_haplotagged_chr19.bam`, MM/ML + HP/PS, Use2's shipped `.bai` renamed to
-match its BAM stem, Use1's index regenerated with samtools), used over
-`chr19:56779437-56871371` for phased locus tests (`tests/run_test.R` +
-`test-pl-locus.R`). `test/human/ont_dorado/` holds the ONT hereditary-cancer positive control
-(GRCh38, dorado 2.1.2 basecalling with the 5mC_5hmC_6mA model, SQK-NBD114-24, subsampled to
-chr2/chr13/chr17; 8.6 GB, copy from `~/downloads/ONT_open_dataset/hereditary_cancer_positive_control_2025.11/`):
-the three barcodes of that run (`barcode{13,14,15}_dorado_2.1.2_5mC_5hmC_6mA_hg38_chr2_13_17_sort.bam`).
-Each read carries **three modifications in one semicolon-joined MM tag** (`A+a` 6mA; `C+h` 5hmC;
-`C+m` 5mC) and no HP/PS, so they are unphased. The reference window is
-`chr17:31278000-31338000` (60 kb, ~700 reads per barcode, ~50x; 5mC 19.7%, 6mA 2.8%, 5hmC 0.5%
-of calls) and `chr17:31290000-31300000` is the 10 kb window the unit tests use. This is the
-formal locus fixture for dense real ONT input: multi-modification parsing from one tag, the three
-barcodes as a multi-sample panel, and `show_canonical = FALSE` / `--no-canonical` timing.
-`test/human/vcf/` holds the sawfish 2.1.1 calls for the EA260778 Revio
-run (RAVEN-D-1-120Gb): `*structural_variants.phased.vcf.gz` (BND/DEL/DUP/INS/INV with
-SVLEN/END/PS) and `*small_variants.phased.vcf.gz` (SNV/INDEL), paired 1:1 with the
-haplotagged chr19 BAM `m84009_250920_065744_s3.120Gb.GRCh38.haplotagged_sort_chr19.bam`
-(also in `test/human/pacbio/`) — the `plot_locus()` variant-strip fixtures. Window
-`chr19:56600000-57000000` carries 13 SVs (7 DEL + 6 INS, 2 phased: one `1|0` one `0|1`, same
-PS) for the strip/two-row/filter cases; the walkthrough region `chr19:56779437-56871371`
-carries 79 small variants (63 phased).
+`test/` is gitignored (~13 GB) and mirrors the four Zenodo data groups (the
+`ggMod_Zenodo_data_summary.xlsx` sheet names are the plotting functions they
+feed):
+
+- `test/mouse/bigwig/` + `test/mouse/bed/` — GSE242515 H3K4me3 (SETD1B paper):
+  `GSE242515_H3K4me3.RS{2,4,8}.merged.ext150.bigWig` (mm10) with their MACS2
+  `GSE242515_H3K4me3_RS*_peaks.bed` (chr1). The `plot_bigwig()` fixture set
+  (multi-track styling, heatmap, link/BED/motif panels, grid, ideogram).
+- `test/mouse/motif/DAZL_CTCF_motif.txt` — fake CTCF sites over the Dazl locus
+  (chr17:50277393-50295620), `chr<TAB>start<TAB>end<TAB>strand` with a header;
+  the `motif_files` track fixture (a coordinate table, not a sequence scan).
+- `test/mouse/chrm/` — six strand-specific chrM coverage bigWigs
+  (NC/Treat1/Treat2 × fwd/rev, UCSC `chrM` naming, real signal `chrM:1-16299`
+  although headers over-declare the length) for `plot_circos_bigwig()`; the
+  Treat2 pair is Dam/GATC signal, paired with
+  `test/mouse/bed/mm10_chrM_GATC_locate.bed` (every GATC site on mm10 chrM,
+  BED3, 0-based) as the `bed_files` motif-ring case. The Ensembl GTF calls the
+  chromosome `MT`, bridged internally.
+- `test/{mouse,human}/cytoband/` — UCSC `cytoBand.txt.gz` (mm10/hg38) for
+  `chr_axis = "ideogram"`; mm10 uses gpos33/66 stain values (not human's
+  25/50/75), so the colour map interpolates the gpos number rather than
+  hardcoding four greys.
+- `test/human/ont_dorado/` — ONT hereditary-cancer positive control (GRCh38,
+  dorado 2.1.2 with the 5mC_5hmC_6mA model, SQK-NBD114-24, subsampled to
+  chr2/chr13/chr17; 8.6 GB): the three barcodes
+  (`barcode{13,14,15}_dorado_2.1.2_5mC_5hmC_6mA_hg38_chr2_13_17_sort.bam`).
+  Each read carries **three modifications in one semicolon-joined MM tag**
+  (`A+a` 6mA; `C+h` 5hmC; `C+m` 5mC) and no HP/PS, so they are unphased. The
+  reference window is `chr17:31278000-31338000` (60 kb, ~700 reads per barcode;
+  5mC 19.7%, 6mA 2.8%, 5hmC 0.5% of calls) — the dense real-ONT locus fixture
+  (multi-mod parsing from one tag, three barcodes as a multi-sample panel,
+  `show_canonical = FALSE` timing). **The final dataset has no VCFs for the
+  ONT barcodes** (only BAMs + cytoBand).
+- `test/human/pacbio/` — HG002 Revio movies EA260778, chr19 subsets: Use1
+  `m84009_250920_065744_s3.120Gb.GRCh38.haplotagged_sort_chr19.bam` and Use2
+  `pb_hg002_use2_haplotagged_chr19.bam` (the same movie as
+  `m84009_250921_121606_s3`; keep either name, note the alias). Both are
+  MM/ML + HP/PS, used over `chr19:56779437-56871371` for the phased-locus and
+  variant-strip fixtures. **Use2's shipped `.bai` indexed the full BAM, not this
+  chr19 subset — region queries fail until it is regenerated with
+  `samtools index`.**
+- `test/human/vcf/` — sawfish 2.1.1 phased **small variants** (SNV/INDEL) for
+  both movies: `m84009_250920_065744_s3.120Gb.small_variants.phased.vcf.gz`
+  (sample `RAVEN-D-1-120Gb`) and
+  `m84009_250921_121606_s3.120Gb.small_variants.phased.vcf.gz`
+  (`RAVEN-D-2-120Gb`), each with `.tbi` — the `plot_locus()` variant-strip
+  fixtures (one shared VCF, one per sample, phased HP1/HP2 rows, type filter).
+  The walkthrough region carries 79 small variants after the reader's filters.
+  **No structural-variant VCFs are shipped**, and the sawfish calls carry
+  `VID == "."`, so there is no ID for `variant_split` to split on.
+- support files the figures above need (not separate data groups):
+  `test/{human,mouse}/gtf/` — Ensembl GRCh38.97 (chr-prefixed names) and mm10
+  Ensembl (no prefix; bridged internally), plus chr1/chr8 subsets;
+  `test/{human,mouse}/ref/` — `hg38_chr{2,13,17,19}.fa` and `mm10_chr8.fa`
+  (`.fa` + `.fai` + `.fa.gz`) for gene tracks and `ref_fasta`/`motif` context
+  filtering.
+
+Removed from the final dataset (they made up the old ~56 GB `test/`): the human
+RNA m6A dataset (BAMs/bedMethyl/bigWigs), the mouse 6mA/5mC dorado BAMs with
+their modkit pileup + extract outputs, the MCF7/EM-seq DNA BAMs, the A/G 6mA
+chrM BAMs, the methylartist benchmark `archive/`, the zebrafish bigWigs and the
+PacBio 2022 CpG BAM. Tests that need them `skip()` (no FAIL); `run_test.R` only
+runs the four groups above.
 
 ```bash
-# Human DNA convenience vars
-TD="test/human/dna_bam"
+# Convenience vars for the final dataset
 GTF="test/human/gtf/Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz"
-BAM="$TD/MCF7_ATCC.modification_tags.caps_MM_ML.bam"   # only caps_MM_ML has usable MM/ML tags
-CT="$TD/NA12878.EMSEQ.GAPDH.bam"                       # C/T-substitution sample (per-strand calls at ref CpGs; region chr12:6517169-6555718, ~57% methylated overall, ~95% outside / ~0% inside the GAPDH CGI at 6532-6540k)
-BED="test/human/bed/MCF7.example.segments.bed"
-REGION="chr19:56172382-56187168"
-```
+# ONT (chr17 walkthrough, three mods in one MM tag, no VCFs)
+ONT="test/human/ont_dorado/barcode13_dorado_2.1.2_5mC_5hmC_6mA_hg38_chr2_13_17_sort.bam"
+ONT_REGION="chr17:31278000-31338000"
+# PacBio Revio Use1/Use2 (chr19) + their phased small-variant VCFs
+PB1="test/human/pacbio/m84009_250920_065744_s3.120Gb.GRCh38.haplotagged_sort_chr19.bam"
+PB2="test/human/pacbio/pb_hg002_use2_haplotagged_chr19.bam"
+PB_VCF1="test/human/vcf/m84009_250920_065744_s3.120Gb.small_variants.phased.vcf.gz"
+PB_VCF2="test/human/vcf/m84009_250921_121606_s3.120Gb.small_variants.phased.vcf.gz"
+PB_REGION="chr19:56779437-56871371"
+# mouse H3K4me3 (GSE242515) + the fake CTCF motif track
+BW="test/mouse/bigwig/GSE242515_H3K4me3.RS2.merged.ext150.bigWig"
+BW_REGION="chr8:85000000-86000000"
+MOTIF="test/mouse/motif/DAZL_CTCF_motif.txt"
+MOTIF_REGION="chr17:50277393-50295620"
+# mouse chrM coverage rings
+CHRM="test/mouse/chrm/NC_forward.bigwig"
 
 `inst/extdata/` is not tracked and must be created locally (`genes.gtf.gz`,
 `variants.vcf.gz`, `test.bam` + `.bai`).
@@ -533,4 +581,5 @@ REGION="chr19:56172382-56187168"
 
 Conventional Commits, single line, module scope: `feat(bigwig): ...`, `fix(locus): ...`,
 `docs(build): ...`. Commit/push only when asked. Regenerate README figures after changing plot
-appearance: `Rscript docs/regenerate_assets.R`.
+appearance: `Rscript docs/regenerate_assets.R` (needs the figures' own fixtures; see the
+final-dataset note under Test Data).

@@ -4,14 +4,20 @@
 
 ## Per-read locus plots: `plot_locus()`
 
-The locus plot is a stack of up to six panels over one genomic region: gene model, per-read marks, mod-space link, raw probabilities, smoothed methylation fraction and coverage. Reads are packed by an interval-packing algorithm in C (`pack.c`): they are sorted by alignment start, then placed on the first row whose previous read ends before the new one starts (first-fit), so overlapping reads stack without gaps. Row 1 is the bottom row and samples stack bottom-up (sample 1 lowest).
+The locus plot is a stack of up to nine panels over one genomic region: gene model, variant strip, per-read marks, mod-space link, raw probabilities, smoothed methylation fraction, mod-frequency, coverage and the HP1-vs-HP2 difference; only the panels the data and switches ask for are drawn. Reads are packed by an interval-packing algorithm in C (`pack.c`): they are sorted by alignment start, then placed on the first row whose previous read ends before the new one starts (first-fit), so overlapping reads stack without gaps. Row 1 is the bottom row and samples stack bottom-up (sample 1 lowest).
 
 Before packing, three opt-out-able prefilters trim the reads panel: duplicate/secondary/supplementary records are dropped (`read_flags = "primary"`), a read pair's records merge into one fragment row spanning min(start)..max(end) (`merge_mates = FALSE` draws every record on its own row), and `min_mapq` (default 0) drops low-quality alignments. `min_mods_calls` (default 0, keep every read) additionally hides reads carrying fewer modification calls than the threshold; `min_mods_calls = 1` drops zero-call backbones that would burn a packing row without carrying per-read information. With uniform short-read data (EM-seq/WGBS ~100 bp reads at even coverage) the prefilters change the texture: fragments are on average longer (a pair spans the insert) and the panel reads as irregularly stacked molecules instead of uniform horizontal stripes. Reads are NOT ordered by methylation, strand or any biological state.
 
+The examples use the repository's test dataset (the same files the package's figures were rendered from): the ONT
+dorado hereditary-cancer barcodes (`barcode13/14_..._hg38_chr2_13_17_sort.bam`,
+window `chr17:31278000-31338000`) and the PacBio HG002 Revio movies
+(`m84009_250920_065744_s3...` = Use1, `pb_hg002_use2...` = Use2, window
+`chr19:56779437-56871371`). Other file names stand for your own data.
+
 ```r
-p <- plot_locus("MCF7_ATCC.modification_tags.caps_MM_ML.bam",
-                region = "chr19:56172382-56187168",
-                mods = "5mC", bam_labels = "MCF7",
+p <- plot_locus("barcode13_dorado_2.1.2_5mC_5hmC_6mA_hg38_chr2_13_17_sort.bam",
+                region = "chr17:31278000-31338000",
+                mods = "5mC", bam_labels = "barcode13",
                 gtf_file = "Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz")
 save_plot(p, "locus.pdf")
 ```
@@ -21,8 +27,8 @@ save_plot(p, "locus.pdf")
 Multiple samples stack in the reads panel and get one smoothed line each:
 
 ```r
-p <- plot_locus(c(mouse_nc, mouse_ptfe), region = "chr8:105535000-105650000",
-                mods = "5mC", bam_labels = c("NC", "PTFE_400"),
+p <- plot_locus(c(ont_b13, ont_b14), region = "chr17:31278000-31338000",
+                mods = "5mC", bam_labels = c("barcode13", "barcode14"),
                 bam_colors = c("#1F77B4", "#D62728"))
 ```
 
@@ -31,7 +37,7 @@ p <- plot_locus(c(mouse_nc, mouse_ptfe), region = "chr8:105535000-105650000",
 `show_canonical = TRUE` adds hollow marks for canonical calls (same size as modified marks):
 
 ```r
-p <- plot_locus(bam, region = region, mods = "5mC", bam_labels = "MCF7",
+p <- plot_locus(bam, region = region, mods = "5mC", bam_labels = "barcode13",
                 gtf_file = gtf, show_canonical = TRUE)
 ```
 
@@ -40,7 +46,7 @@ p <- plot_locus(bam, region = region, mods = "5mC", bam_labels = "MCF7",
 `show_mod_prob = TRUE` inserts the raw-probability panel (per-call dot whose colour rides a blue→red probability ramp, height = the call's ML probability, over labelled 0-1 axis ticks):
 
 ```r
-p <- plot_locus(bam, region = region, mods = "5mC", bam_labels = "MCF7",
+p <- plot_locus(bam, region = region, mods = "5mC", bam_labels = "barcode13",
                 gtf_file = gtf, show_mod_prob = TRUE)
 ```
 
@@ -49,7 +55,7 @@ p <- plot_locus(bam, region = region, mods = "5mC", bam_labels = "MCF7",
 `split_strand = TRUE` splits each sample into `+_`/`-_` virtual samples, reads panel and smoothed lines both double:
 
 ```r
-p <- plot_locus(bam, region = region, mods = "5mC", bam_labels = "MCF7",
+p <- plot_locus(bam, region = region, mods = "5mC", bam_labels = "barcode13",
                 gtf_file = gtf, split_strand = TRUE)
 ```
 
@@ -58,26 +64,31 @@ p <- plot_locus(bam, region = region, mods = "5mC", bam_labels = "MCF7",
 `show_meth_heatmap = TRUE` renders the smoothed panel as a per-sample tile heatmap instead of lines:
 
 ```r
-p <- plot_locus(bam, region = region, mods = "5mC", bam_labels = "MCF7",
+p <- plot_locus(bam, region = region, mods = "5mC", bam_labels = "barcode13",
                 gtf_file = gtf, show_meth_heatmap = TRUE)
 ```
 
 ![locus-heatmap](assets/locus-heatmap.webp)
 
-`coverage_bams` adds a coverage track at the bottom of the figure (it defaults to the sample BAMs, so `show_coverage = TRUE` alone is enough; `coverage_ylim_log = TRUE` log-scales it):
+`show_coverage = TRUE` adds a coverage track at the bottom of the figure: a pileup
+computed from each read's **CIGAR-aligned blocks** (so a spliced RNA read covers each
+of its exons, an intron stays empty, and soft-clips stop at the aligned start). It
+defaults to the sample BAMs, so `coverage_bams` is only needed for separate files;
+`coverage_ylim = c(min, max)` sets the depth window and `coverage_ylim_log = TRUE`
+log-scales it:
 
 ```r
-p <- plot_locus(bam, region = region, mods = "5mC", bam_labels = "MCF7", gtf_file = gtf,
-                coverage_bams = bam, show_coverage = TRUE, coverage_ylim_log = TRUE)
+p <- plot_locus(bam, region = region, mods = "5mC", bam_labels = "barcode13", gtf_file = gtf,
+                show_coverage = TRUE, coverage_ylim = c(0, 200))
 ```
 
 ![locus-coverage](assets/locus-coverage.webp)
 
-`ref_fasta` + `motif` verify each call against the reference before plotting, here a dorado all-context 5mC model filtered to CpG:
+`ref_fasta` + `motif` verify each call against the reference before plotting, here a dorado all-context 5mC model filtered to CpG (IUPAC motifs such as `"CHG"` work too, with `motif_size`):
 
 ```r
-p <- plot_locus(mouse_nc, region = "chr8:105535000-105650000", mods = "5mC",
-                bam_labels = "NC", ref_fasta = "mm10_chr8.fa", motif = "CG")
+p <- plot_locus(bam, region = region, mods = "5mC",
+                bam_labels = "barcode13", ref_fasta = "hg38_chr17.fa", motif = "CG")
 ```
 
 ![locus-motif](assets/locus-motif.webp)
@@ -85,27 +96,54 @@ p <- plot_locus(mouse_nc, region = "chr8:105535000-105650000", mods = "5mC",
 `show_phased = TRUE` splits reads by the `HP` tag into haplotype groups (scanned by `scan_phased_bam()`; `show_unphased`, `phase_labels`, `phase_colors` control the display, `show_phasediff` draws the pointwise HP1 − HP2 difference band, and `show_phaseset = TRUE` additionally keys groups on the `PS` phase-set tag so same-HP reads from different phase blocks stay apart):
 
 ```r
-p <- plot_locus(bam, region = region, mods = "5mC", bam_labels = "MCF7",
-                gtf_file = gtf, show_phased = TRUE)
+p <- plot_locus(use1_bam, region = "chr19:56779437-56871371", mods = "5mC",
+                bam_labels = "Use1", gtf_file = gtf, show_phased = TRUE,
+                show_phasediff = TRUE, phase_labels = "1:Father,2:Mother")
 ```
 
 ![locus-phased](assets/locus-phased.webp)
 
-C/T substitution BAMs go through `ctbam_files` (EM-seq/WGBS, no MM/ML). The cytosines come from the reference (MD tag), and each read is scored on the cytosine its own strand carries, reference `C` for top-strand molecules (`C`/`T`), the complementary cytosine paired with the reference `G` for bottom-strand ones (`G`/`A`), so both strands contribute calls and an unmethylated CpG island is not read as half methylated. Scoring both strands from the reference keeps every molecule in the window: on the NA12878 EM-seq GAPDH window all 6,603 drawn molecules carry calls, because an unmethylated bottom-strand CpG contributes its own call instead of being read as permanently methylated the way a top-strand-only mapping would.
+`vcf_file` annotates the reads with the variants that fall in the window: a strip
+above the reads band carries one row per sample (SNV/INDEL markers by type, or
+HP1/HP2 rows once `show_phased` is on). A single shared VCF is recycled across
+samples; pass a vector to give every sample its own file:
+
+```r
+p <- plot_locus(use1_bam, region = "chr19:56779437-56871371", mods = "5mC",
+                bam_labels = "Use1", gtf_file = gtf, vcf_file = "use1_small_variants.vcf.gz")
+
+# one VCF per sample + type filter + named shapes/palette
+p <- plot_locus(c(use1_bam, use2_bam), region = "chr19:56779437-56871371",
+                mods = "5mC", bam_labels = c("Use1", "Use2"),
+                vcf_file = c("use1_small_variants.vcf.gz", "use2_small_variants.vcf.gz"),
+                variant_type = c("SNV", "INDEL"),
+                variant_shape = c(SNV = 17, INDEL = "inverted-triangle"),
+                variant_palette = c(SNV = "#377EB8", INDEL = "#E41A1C"))
+```
+
+![variant-strip](assets/variant-strip.webp)
+
+`variant_split = "<variant ID>"` splits reads into ref/alt virtual samples at one
+recorded variant; the sawfish calls in the test data carry `VID = "."`, so
+the per-sample VCF figure above is the multi-sample case. Structural-variant VCFs
+(DEL/INS/DUP) are not part of the shipped data; the strip renders them the same way
+when you pass one (`variant_type = "DEL"` etc.).
+
+C/T substitution BAMs go through `ctbam_files` (EM-seq/WGBS, no MM/ML). The cytosines come from the reference (MD tag), and each read is scored on the cytosine its own strand carries, reference `C` for top-strand molecules (`C`/`T`), the complementary cytosine paired with the reference `G` for bottom-strand ones (`G`/`A`), so both strands contribute calls and an unmethylated CpG island is not read as half methylated. Scoring both strands from the reference keeps every molecule in the window: an unmethylated bottom-strand CpG contributes its own call instead of being read as permanently methylated the way a top-strand-only mapping would.
 
 It is a flag on the sample list rather than a second list: a path that is already in `bam_files` keeps its position, label and colour, and simply gets the reference-based mapping. A path that is not in `bam_files` is appended, so the older separate-list call still works:
 
 ```r
 # one of two samples is EM-seq
-p <- plot_locus(bam_files = c("sample1.bam", "NA12878.EMSEQ.GAPDH.bam"),
-                ctbam_files = "NA12878.EMSEQ.GAPDH.bam",
-                region = "chr12:6532000-6550000", mods = "5mC",
-                bam_labels = c("sample1", "NA12878 EM-seq"), gtf_file = gtf)
+p <- plot_locus(bam_files = c("sample1.bam", "sample1_emseq.bam"),
+                ctbam_files = "sample1_emseq.bam",
+                region = region, mods = "5mC",
+                bam_labels = c("sample1", "EM-seq"), gtf_file = gtf)
 
 # the whole list is EM-seq
-p <- plot_locus(ctbam_files = "NA12878.EMSEQ.GAPDH.bam",
-                region = "chr12:6532000-6550000", mods = "5mC",
-                bam_labels = "NA12878 EM-seq", gtf_file = gtf)
+p <- plot_locus(ctbam_files = "sample1_emseq.bam",
+                region = region, mods = "5mC",
+                bam_labels = "EM-seq", gtf_file = gtf)
 ```
 
 ![locus-ct](assets/locus-ct.webp)
@@ -131,8 +169,8 @@ p <- plot_locus_6ma(c("6mA_fwd.bam", "6mA_rev.bam"), "chrM:2500-3500",
 RNA mode (`rna_mode = TRUE`) reads via `read_rna_bam()`, m6A/m5C naming, exon-only filtering with a GTF:
 
 ```r
-p <- plot_locus("UHRR_barcode02_reads.bam", region = "chr12:6534000-6544000",
-                rna_mode = TRUE, mods = "m6A", bam_labels = "UHRR", gtf_file = gtf)
+p <- plot_locus("sample1_rna.bam", region = "chr12:6534000-6544000",
+                rna_mode = TRUE, mods = "m6A", bam_labels = "sample1", gtf_file = gtf)
 ```
 
 ![locus-rna](assets/locus-rna.webp)
@@ -142,9 +180,10 @@ The RNA figure draws a CIGAR-aware coverage band (browser-style depth from the a
 modkit extract files are a complete read-level source, per-read marks come from `$meth`, read backbones from the true alignment spans in `$reads`:
 
 ```r
-p <- plot_locus(extract_files = c(ext_nc, ext_t1, ext_t2),
-                region = "chr16:23884573-23895958",
-                mods = "5mC", bam_labels = c("NC", "Treat1", "Treat2"))
+p <- plot_locus(extract_files = c("NC_extract.txt.gz", "Treat1_extract.txt.gz",
+                                 "Treat2_extract.txt.gz"),
+                region = region, mods = "5mC",
+                bam_labels = c("NC", "Treat1", "Treat2"))
 ```
 
 ![locus-extract](assets/locus-extract.webp)
@@ -152,10 +191,12 @@ p <- plot_locus(extract_files = c(ext_nc, ext_t1, ext_t2),
 …or paired with `bedmethyl_files` so smooth/coverage tracks come from the pileup while the reads panel stays per-read (lengths must match, a single file is recycled):
 
 ```r
-p <- plot_locus(extract_files = c(ext_nc, ext_t1, ext_t2),
-                bedmethyl_files = c(pile_nc, pile_t1, pile_t2),
-                region = "chr16:23884573-23895958",
-                mods = "5mC", bam_labels = c("NC", "Treat1", "Treat2"))
+p <- plot_locus(extract_files = c("NC_extract.txt.gz", "Treat1_extract.txt.gz",
+                                 "Treat2_extract.txt.gz"),
+                bedmethyl_files = c("NC_pileup.gz", "Treat1_pileup.gz",
+                                    "Treat2_pileup.gz"),
+                region = region, mods = "5mC",
+                bam_labels = c("NC", "Treat1", "Treat2"))
 ```
 
 ![locus-extract-pileup](assets/locus-extract-pileup.webp)
@@ -242,8 +283,9 @@ Sample labels are not drawn: the `sample_box`/`sample_label_*` arguments are gon
 | `coverage_nbins` | `500` | Number of coverage bins (`calculate_bam_coverage`); counts bins, not bases. The depth behind it is CIGAR-aware (`M`/`=`/`X`/`D` blocks), so a spliced RNA read covers each of its exons instead of one `POS + query-length` span |
 | `coverage_smooth` | `3` | Centred moving-average width over the coverage counts; raw per-bin counts at `coverage_nbins = 500` render as a sawtooth, `0`/`FALSE` turns smoothing off, larger values give a smoother envelope (points are averaged, never dropped) |
 | `coverage_ylim` | `NULL` | Coverage y-range `c(min, max)`; a single value sets the lower bound and the top follows the data (replaces `coverage_ymin`/`coverage_ymax`). The panel draws a left tick ladder (gridline + tick + label) over the visible range, like the frequency panel |
-| `coverage_linetype`, `coverage_linewidth` | `"solid"`, `0.4` | Coverage line style; colour always follows the sample |
-| `panel_ratios` | `NULL` | Relative panel heights in canonical order (gene, reads, mod-link, raw-stat, smooth, coverage) counting only the panels shown; 0.25 in per unit, gaps fixed. Fewer values than shown panels warns and keeps the defaults. Data-driven defaults render at double height (26-9-10: smooth bands read as thin ribbons at single height); explicit vectors pass through untouched |
+| `coverage_style` | `NULL` | `"bar"` (one filled bar per bin: a covered exon reads as a solid block, introns stay empty) or `"line"` (continuous envelope; in RNA it samples the same grid and breaks at the exon edges). `NULL` picks by assay: `"bar"` in RNA mode, `"line"` in DNA |
+| `coverage_linetype`, `coverage_linewidth` | `"solid"`, `1` | Coverage line style; colour always follows the sample |
+| `panel_ratios` | `NULL` | Relative panel heights in canonical order (gene, variants, reads, mod-link, raw-prob, smooth, freq, coverage, phasediff) counting only the panels shown; 0.25 in per unit, gaps fixed. Fewer values than shown panels warns and keeps the defaults. Data-driven defaults render at double height (26-9-10: smooth bands read as thin ribbons at single height); explicit vectors pass through untouched |
 | `panel_label_size` | `3.5` | In-panel text size |
 
 **Gene model** (browser-style: continuous backbone, directional arrows, thick CDS, thin UTR, UTR = exon \ CDS via `IRanges::setdiff`)
@@ -283,9 +325,11 @@ Sample labels are not drawn: the `sample_box`/`sample_label_*` arguments are gon
 
 | Argument | Default | Meaning / implementation |
 |---|---|---|
-| `vcf_file` | `NULL` | VCF(s): one per sample or a single shared file (recycled); SNVs render as coloured triangles (`check_variant` on read sequence) |
-| `variant_split` | `NULL` | Variant ID splitting reads into ref/alt virtual samples |
-| `variant_palette`, `variant_size` | `"Set1"`, `4` | Variant marker style |
+| `vcf_file` | `NULL` | VCF(s): one per sample or a single shared file (recycled); renders the variant strip above the reads band |
+| `variant_type` | `NULL` | Keep only these types (case-insensitive): `"SNV"`, `"INDEL"`, or SVTYPE values `"DEL"`, `"DUP"`, `"INS"`, `"INV"`, `"BND"` |
+| `variant_shape`, `variant_palette` | `25`, `"Set1"` | Marker pch per type (named vector) and colours (palette name, named or positional vector; in phased figures key it by `HP1`/`HP2`) |
+| `variant_size` | `4` | Marker size |
+| `variant_split` | `NULL` | Variant **ID** splitting reads into ref/alt virtual samples (needs a VCF whose records carry an ID) |
 | `show_phased` | `FALSE` | Split reads by `HP` tag. Renamed from `phased`; the old spelling cannot resolve (R partial-matching: it prefixes `phased_linewidth`/`phasediff_ylim`) and errors before the deprecation handler |
 | `phase_labels` | `NULL` | `"HP1=Name1,HP2=Name2"` mapping |
 | `phase_colors` | `NULL` | HP colour map: named `c(HP1 = …, HP2 = …)`, or `"hp"`/`"sample"` (the old `color_by_hp`/`color_by_phase` values) to use the sample palette; colours read backbones, smooth/coverage curves and the phasediff panel |

@@ -7,17 +7,17 @@
 `run_segmeth()` aggregates per-call data over BED intervals, every modification call counts only in the interval containing its genomic position, while reads overlap-assign to each interval they span:
 
 ```r
-segs <- run_segmeth(c(bam_atcc, bam_ecacc), "MCF7.example.segments.bed",
-                    mods = "5mC", labels = c("ATCC", "ECACC"),
+segs <- run_segmeth(c("sample1.bam", "sample2.bam"), "regions.bed",
+                    mods = "5mC", labels = c("sample1", "sample2"),
                     verbose = FALSE)
 ```
 
 ```text
 cols: seg_id, seg_chrom, seg_start, seg_end, seg_name, seg_strand,
-      ATCC_5mC_meth_calls, ATCC_5mC_unmeth_calls, ATCC_5mC_no_calls,
-      ATCC_5mC_readcount, ATCC_5mC_methfrac, ECACC_5mC_meth_calls, ...
+      sample1_5mC_meth_calls, sample1_5mC_unmeth_calls, sample1_5mC_no_calls,
+      sample1_5mC_readcount, sample1_5mC_methfrac, sample2_5mC_meth_calls, ...
 
-                   seg_id seg_chrom seg_strand ATCC_5mC_readcount
+                   seg_id seg_chrom seg_strand sample1_5mC_readcount
 1 chr19:56722083-56723082     chr19                            21
 2 chr19:56710083-56711082     chr19                            20
 3 chr19:57486083-57487082     chr19                            24
@@ -44,7 +44,7 @@ Intervals within `gap = 1000` bp are merged into one `scanBam` query (`merge_int
 `write_wgmeth()` walks a whole BAM and writes per-site (or `window`-binned) aggregate methylation:
 
 ```r
-write_wgmeth(bam, mods = "5mC", chroms = "chr19", min_coverage = 3,
+write_wgmeth("sample1.bam", mods = "5mC", chroms = "chr19", min_coverage = 3,
              output_path = "output/wgmeth_example.bedmethyl")
 ```
 
@@ -62,7 +62,7 @@ chr19  55776103 55776104 5mC      3       3     1
 `dmr_test()`, two-sample Fisher exact (batched in C) with effect sizes:
 
 ```r
-dm <- dmr_test(segs, sample1 = "ATCC", sample2 = "ECACC",
+dm <- dmr_test(segs, sample1 = "sample1", sample2 = "sample2",
                mods = "5mC", min_calls = 5)
 ```
 
@@ -93,10 +93,10 @@ Each mod type is tested independently (5mC and 5hmC get separate rows); `padj_me
 `ks_test_meth()` / `ks_test_segmeth()`, two-sample Kolmogorov-Smirnov in C (statistic matches `stats::ks.test`; p-value asymptotic):
 
 ```r
-a <- segs$ATCC_5mC_methfrac[segs$ATCC_5mC_meth_calls >= 5]
-b <- segs$ECACC_5mC_methfrac[segs$ECACC_5mC_meth_calls >= 5]
+a <- segs$sample1_5mC_methfrac[segs$sample1_5mC_meth_calls >= 5]
+b <- segs$sample2_5mC_methfrac[segs$sample2_5mC_meth_calls >= 5]
 ks_test_meth(a, b)                       # two numeric vectors
-ks_test_segmeth(segs, "ATCC", "ECACC")   # per mod on a segmeth frame
+ks_test_segmeth(segs, "sample1", "sample2")   # per mod on a segmeth frame
 ```
 
 ```text
@@ -263,7 +263,7 @@ In the web interface the Provider and Model fields mirror `--ai-provider` / `--a
 ```r
 md <- interpret_enrichment(annotated = annot, feature_enrichment = enr,
                            gene_assignment = ga,
-                           extra_context = "hypothalamus, 2 reps")
+                           extra_context = "2 reps, treatment vs control")
 writeLines(md, "interpretation.md")
 ```
 
@@ -291,7 +291,7 @@ plan <- plan_analysis(
     list(path = "wt.bam",  assay = "dna_bam", label = "WT"),
     list(path = "mm10.gtf.gz", assay = "gtf"),
     list(path = "regions.bed", assay = "bed")),
-  goal = "find hypothalamus DMRs between KO and WT",
+  goal = "find DMRs between KO and WT",
   samples = c("KO", "WT"), species = "mouse", genome = "mm10")
 
 attr(plan, "source")          # "ai" or "heuristic"
@@ -317,7 +317,7 @@ instead of erroring.
 
 ```bash
 Rscript ggMod.R recommend ko.bam,wt.bam,genes.gtf.gz,regions.bed \
-  --goal "find DMRs between KO and WT hypothalamus" \
+  --goal "find DMRs between KO and WT" \
   --samples KO,WT --species mouse --genome mm10
 # writes plan_<date>_plan.md + plan_<date>_plan.R (--output overrides the stem)
 ```

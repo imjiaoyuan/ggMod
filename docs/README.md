@@ -13,7 +13,8 @@ Start here:
 Reference:
 
 * [Modification types](modifications.md): the mod registry, name spelling, dual-threshold classification and the "marks" counter
-* [CLI reference](cli-reference.md): all 8 CLI modes with every flag and default
+* [CLI reference](cli-reference.md): all 10 CLI modes with every flag and default
 * [CLI, WebUI and development](cli-webui-dev.md): command-line usage, the Shiny web interface, and development/contribution notes
+* [MCP design notes](mcp-plan.md): the JSON-RPC server design (user manual: `inst/mcp/README.md`)
 
 The authoritative developer reference is `AGENTS.md` (repo-local, not shipped). For function-level help in R, see `?plot_locus`, `?plot_bigwig`, `?run_segmeth`, etc.

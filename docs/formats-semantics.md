@@ -25,4 +25,11 @@
 
 ## Performance
 
-The C batch architecture keeps R out of inner loops. Measured on the MCF7 chr19 test BAM (2,776 reads, 612,273 calls): `read_mod_bam()` 2.4 s, `write_wgmeth()` over the same BAM (61,645 bedMethyl rows at `min_coverage = 3`) 1.6 s, a single-sample `plot_locus()` with GTF gene model (48 reads, 7,336 marks, 29 packed rows) 0.5 s. A ~300 MB gz modkit extract file streams in C at 10.8 s for the first region query and 0.11 s afterwards (per file+region cache). bigWig decode is a direct binary parse with no rtracklayer round-trip.
+The C batch architecture keeps R out of inner loops. Measured on the ONT
+walkthrough fixture (barcode13, `chr17:31278000-31338000`, 716 reads): the three
+modifications of the joined MM tag parse in `read_mod_bam()` 0.8 s (318,758
+calls), and a single-sample `plot_locus()` with the GTF gene model (716 reads,
+16,465 5mC modified + 78,262 canonical marks) renders in 1.8 s. The modkit
+extract reader streams its gz text in C (`C_scan_extract_file`) and re-uses a
+per file+region cache on the second query. bigWig decode is a direct binary
+parse with no rtracklayer round-trip.

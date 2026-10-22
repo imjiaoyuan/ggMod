@@ -1,6 +1,6 @@
 # CLI Reference
 
-ggMod has **8 modes**, run via `Rscript ggMod.R [subcommand] [options]`:
+ggMod has **10 modes** (the default locus plus nine subcommands), run via `Rscript ggMod.R [subcommand] [options]`:
 
 | Mode | Command | Core function |
 |------|---------|---------------|
@@ -9,9 +9,11 @@ ggMod has **8 modes**, run via `Rscript ggMod.R [subcommand] [options]`:
 | Wgmeth | `Rscript ggMod.R wgmeth <bam>` | `write_wgmeth()` |
 | Bigwig | `Rscript ggMod.R bigwig <bws> <region>` | `plot_bigwig()` |
 | Annotate | `Rscript ggMod.R annotate <regions> --gtf GTF` | `annotate_regions()` |
-| Enrich | `Rscript ggMod.R enrich <regions|annotated> [options]` | `enrich_features()` + friends |
+| Enrich | `Rscript ggMod.R enrich <regions\|annotated> [options]` | `enrich_features()` + friends |
 | Metagene | `Rscript ggMod.R metagene <modcalls_dirs>` | `plot_metagene_heatmap()` |
 | MultiOmics | `Rscript ggMod.R multiomics --bams B --bw W <region>` | `plot_multiomics()` |
+| Recommend | `Rscript ggMod.R recommend <inputs...>` | `plan_analysis()` |
+| Annotation | `Rscript ggMod.R annotation list\|install\|remove [genome]` | `list_annotations()` / `install_annotation()` / `remove_annotation()` |
 
 Run `Rscript ggMod.R --help` or `Rscript ggMod.R <subcommand> --help` for the exhaustive flag list (locus alone has ~100 flags; the tables below cover the commonly used ones). Unrecognised flags and out-of-range values raise an error, not a silent skip.
 
@@ -267,34 +269,34 @@ browser-style gene track: `arrow_size` scales the strand chevrons overall (heigh
 
 ```bash
 # Basic locus plot
-Rscript ggMod.R sample.bam chr8:105535000-105650000 --mods 5mC
+Rscript ggMod.R sample.bam chr17:31278000-31338000 --mods 5mC
 
 # Multi-sample, canonical marks + raw probability panel
-Rscript ggMod.R ctl.bam,treat.bam chr8:105535000-105650000 \
+Rscript ggMod.R ctl.bam,treat.bam chr17:31278000-31338000 \
     --mods 5mC --no-canonical --show-mod-prob \
     --bam-labels ctl,treat --bam-colors '#1F77B4,#FF7F0E'
 
 # Gene lookup
-Rscript ggMod.R sample.bam --gene Agrp --mods 5mC --gtf mm10.gtf
+Rscript ggMod.R sample.bam --gene NF1 --mods 5mC --gtf grch38.gtf
 
 # Gene lookup + CpG motif filter
-Rscript ggMod.R sample.bam --gene Agrp --mods 5mC --gtf mm10.gtf --ref mm10.fa --motif CG
+Rscript ggMod.R sample.bam --gene NF1 --mods 5mC --gtf grch38.gtf --ref grch38.fa --motif CG
 
 # Per-modification thresholds + coverage track
-Rscript ggMod.R 6mA.bam chr8:105535000-105650000 --mods 5mC,6mA \
+Rscript ggMod.R 6mA.bam chr17:31278000-31338000 --mods 5mC,6mA \
     --meth-thresh 5mC=0.8,6mA=0.3 --mod-colors 5mC=#E69F00,6mA=#0072B2 \
-    --show-coverage --gtf mm10.gtf
+    --show-coverage --gtf grch38.gtf
 
 # RNA mode (splice backbones + freq/coverage tracks per sample; labels sit left of the panel)
 Rscript ggMod.R rna.bam chr1:1000-50000 --rna --mods m6A --gtf genes.gtf.gz \
     --freq-style bar --freq-ylim 0,0.6 --show-coverage --coverage-ylim 40
 
-# Variant highlighting + split by allele
-Rscript ggMod.R sample.bam chr8:105535000-105650000 --mods 5mC \
+# Variant highlighting (strip above the reads band)
+Rscript ggMod.R sample.bam chr19:56779437-56871371 --mods 5mC \
     --variants snps.vcf.gz --variant-split sample1
 
 # Structural variants (sawfish VCF): type filter + per-type shape/colour
-Rscript ggMod.R sample.bam chr19:56600000-57000000 --mods 5mC \
+Rscript ggMod.R sample.bam chr19:56779437-56871371 --mods 5mC \
     --variants sample.sawfish.vcf.gz \
     --variant-type DEL,DUP,INS \
     --variant-shape DEL=25,DUP=17,INS=15 \
@@ -680,7 +682,7 @@ annotate → enrich (when the inventory carries BED intervals and ≥2 samples),
 ```bash
 # full AI-orchestrated plan (needs GG_MOD_AI_API_KEY)
 Rscript ggMod.R recommend ko.bam,wt.bam,genes.gtf.gz,regions.bed \
-  --goal "find DMRs between KO and WT hypothalamus" \
+  --goal "find DMRs between KO and WT" \
   --samples KO,WT --species mouse --genome mm10
 
 # deterministic offline skeleton
@@ -719,7 +721,7 @@ Rscript ggMod.R annotation list --installed
 
 # install an assembly's GTF, then use it without a --gtf path
 Rscript ggMod.R annotation install hg38
-Rscript ggMod.R bigwig bw.bw chr19:56172382-56187168 --genome hg38
+Rscript ggMod.R bigwig bw.bw chr19:56779437-56871371 --genome hg38
 
 # a specific source, and the cytoband table for chr_axis = "ideogram"
 Rscript ggMod.R annotation install mm10 --source Ensembl

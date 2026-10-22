@@ -5,7 +5,7 @@ Required input files for each CLI mode. ✓ = required, ○ = optional.
 ## Locus (default mode)
 
 ```
-Rscript ggMod.R sample.bam chr8:105535000-105650000
+Rscript ggMod.R sample.bam chr17:31278000-31338000
 ```
 
 | Req | File | Format | Notes |
@@ -51,7 +51,7 @@ Rscript ggMod.R bigwig sample1.bw,sample2.bw chr1:1000000-2000000
 | ○ | GTF | `.gtf.gz` + `.tbi` | Gene track (`--gtf`) |
 | ○ | BED | BED3+ | Peak track (`--bed`) |
 | ○ | link data | BED-like / data.frame | Chromatin loops (R API: `link_files=` in `plot_bigwig`; BED5 score column maps to the `value` signal) |
-| ○ | cytoBand | `cytoBand.txt.gz` | UCSC cytoband table for `--chr-axis ideogram`; a few KB per assembly from `https://hgdownload.soe.ucsc.edu/goldenPath/<assembly>/database/cytoBand.txt.gz`. Acen bands drive the p/q arm split (flat-ended blocks, centromere tips meeting tip-to-tip); a table with no `acen` rows has no centromere to place and renders one flat band block (mm10, zebrafish). `--chr-axis arrow` was removed; a file-less or bandless chromosome (chrM) draws no strip |
+| ○ | cytoBand | `cytoBand.txt.gz` | UCSC cytoband table for `--chr-axis ideogram`; a few KB per assembly from `https://hgdownload.soe.ucsc.edu/goldenPath/<assembly>/database/cytoBand.txt.gz`. Acen bands drive the p/q arm split (flat-ended blocks, centromere tips meeting tip-to-tip); a table with no `acen` rows has no centromere to place and renders one flat band block (mm10). `--chr-axis arrow` was removed; a file-less or bandless chromosome (chrM) draws no strip |
 
 ## Library-only functions
 

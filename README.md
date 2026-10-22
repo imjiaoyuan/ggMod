@@ -47,17 +47,18 @@ Past releases stay installable from their tags or the archived tarballs on the [
 library(ggMod)
 
 # per-read 5mC locus plot from a dorado MM/ML BAM
-bam <- "MCF7_ATCC.modification_tags.caps_MM_ML.bam"
-md  <- read_mod_bam(bam, chroms = "chr19", max_reads = 2000, verbose = FALSE)
-p   <- plot_locus(bam_files = bam, region = "chr19:56172382-56187168",
-                  gtf_file = "Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz")
+bam <- "sample.bam"
+md  <- read_mod_bam(bam, region = "chr17:31278000-31338000", mods = "5mC",
+                    verbose = FALSE)
+p   <- plot_locus(bam_files = bam, region = "chr17:31278000-31338000",
+                  gtf_file = "genes.gtf.gz")
 save_plot(p, "locus.pdf")
 ```
 
 The same plot from the command line:
 
 ```sh
-Rscript ggMod.R sample.bam chr19:56172382-56187168 --gtf genes.gtf.gz \
+Rscript ggMod.R sample.bam chr17:31278000-31338000 --gtf genes.gtf.gz \
   --mods 5mC --smooth-func hanning --output locus.pdf
 ```
 
@@ -123,7 +124,7 @@ Read the docs under [`docs/`](docs/):
 * [Other plots](docs/other-plots.md): interval analyses, QC composites, metagene, the composable layer API
 * [Output formats and plot semantics](docs/formats-semantics.md): file formats, classification rules, performance notes
 * [Modification types](docs/modifications.md): the mod registry, name spelling, dual-threshold classification, the "marks" counter
-* [CLI reference](docs/cli-reference.md): all 8 CLI modes with every flag and default
+* [CLI reference](docs/cli-reference.md): all 10 CLI modes with every flag and default
 * [CLI, WebUI and development](docs/cli-webui-dev.md): command line, Shiny web interface, development notes
 
 Function-level help lives in R: `?plot_locus`, `?plot_bigwig`, `?run_segmeth`.
