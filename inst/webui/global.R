@@ -551,7 +551,11 @@ agbam_subset <- function(s, bams) {
   bams[basename(bams) %in% ag]
 }
 
-DEFAULT_REGION <- "chr19:56172382-56187168"
+# Default window for a fresh session: the ONT walkthrough of the final test
+# dataset (chr17, dense 5mC/5hmC/6mA input). Each Examples entry carries its
+# own `region` (see example_state()) - the fixtures live on different
+# chromosomes/species, so one shared default cannot serve them all.
+DEFAULT_REGION <- "chr17:31278000-31338000"
 MAX_CACHE_ENTRIES <- 4L   # LRU cap on in-memory parse cache (per session)
 
 # Dev convenience: fixture paths for the Examples modal (explicit load only).
@@ -1983,8 +1987,11 @@ build_circos_code <- function(s) {
   ylim <- suppressWarnings(as.numeric(s$ylim %||% NA))
   bin <- suppressWarnings(as.numeric(s$bin_size %||% NA))
   args <- c(
-    if (length(s$cir_bw_files) == 1)
-      paste0("bw_files = ", qq(s$cir_bw_files))
+    # cir_bw_files is a comma-joined string in the state, so the vector test
+    # has to run on paths_of() - the old length() check always saw one string
+    # and emitted the whole list as a single (non-existent) path.
+    if (length(paths_of(s$cir_bw_files)) == 1)
+      paste0("bw_files = ", qq(paths_of(s$cir_bw_files)))
     else paste0("bw_files = c(",
                 paste(qq(paths_of(s$cir_bw_files)), collapse = ", "), ")"),
     paste0("region = ", qq(s$region)),
@@ -2376,43 +2383,52 @@ default_state <- function() {
 #' itself starts with empty fields).
 example_state <- function(m) {
   s <- default_state()[[m]]
+  # Paths point at the FINAL test dataset (AGENTS.md, "Test Data"): the mouse
+  # H3K4me3 bigWigs + peaks, the mouse chrM coverage rings, the ONT dorado
+  # heredity-cancer barcodes and the PacBio Revio movies + sawfish VCFs.
+  # `annot_mode = "custom"` is required for a fixture GTF: the built-in branch
+  # resolves the genome's downloaded annotation instead of this path.
   if (m == "locus") {
-    s$bam_files <- test_fixture("human", "dna_bam",
-                                "MCF7_ATCC.modification_tags.caps_MM_ML.bam")
+    s$bam_files <- test_fixture("human", "ont_dorado",
+                                "barcode13_dorado_2.1.2_5mC_5hmC_6mA_hg38_chr2_13_17_sort.bam")
     s$gtf_file <- test_fixture("human", "gtf",
                                "Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz")
+    s$annot_mode <- "custom"
+    s$mods <- "5mC"
+    s$region <- "chr17:31278000-31338000"
   } else if (m == "bigwig") {
-    s$bw_files <- test_fixture("human", "bigwig",
-                               "HG002_barcode01.mods.m5C.bw")
-    s$gtf_file <- test_fixture("human", "gtf",
-                               "Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz")
+    s$bw_files <- c(
+      test_fixture("mouse", "bigwig", "GSE242515_H3K4me3.RS2.merged.ext150.bigWig"),
+      test_fixture("mouse", "bigwig", "GSE242515_H3K4me3.RS4.merged.ext150.bigWig"))
+    s$bw_labels <- "RS2,RS4"
+    s$gtf_file <- test_fixture("mouse", "gtf", "mm10_ensembl_chr8.gtf.gz")
+    s$annot_mode <- "custom"
+    s$genome <- "mm10"
+    s$region <- "chr8:85000000-86000000"
   } else if (m == "multiomics") {
-    # both blocks: the human BAM drives the reads block, the bigWig the signal
-    # block, over one shared window
-    s$bam_files <- test_fixture("human", "dna_bam",
-                                "MCF7_ATCC.modification_tags.caps_MM_ML.bam")
-    s$bw_files <- test_fixture("human", "bigwig",
-                               "HG002_barcode01.mods.m5C.bw")
+    # The final dataset has no bigWig that shares a species + window with a
+    # BAM, so the example loads the reads block only (plot_multiomics() takes
+    # either block alone); point bw_files at a bigWig to add the signal block.
+    s$bam_files <- test_fixture("human", "ont_dorado",
+                                "barcode13_dorado_2.1.2_5mC_5hmC_6mA_hg38_chr2_13_17_sort.bam")
     s$gtf_file <- test_fixture("human", "gtf",
                                "Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz")
+    s$annot_mode <- "custom"
+    s$mods <- "5mC"
+    s$region <- "chr17:31278000-31338000"
   } else if (m == "qc") {
-    s$enr_gtf <- test_fixture("human", "gtf",
-                              "Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz")
-    base <- test_fixture("mouse", "dna_bam")
-    if (nzchar(base) && dir.exists(base)) {
-      bams <- sort(list.files(base,
-        pattern = "Mouse_(NC|Treat1|Treat2)_dorado_5mC.*interest_genes_sort\\.bam$",
-        full.names = TRUE))
-      if (length(bams) >= 2) {
-        s$qc_bam <- paste(bams, collapse = ", ")
-        s$qc_plot <- "genomic"
-      }
-    }
+    # One BAM is enough; the region restriction keeps the scan to the 60 kb
+    # walkthrough instead of the whole chr17 subset.
+    s$qc_bam <- test_fixture("human", "ont_dorado",
+                             "barcode13_dorado_2.1.2_5mC_5hmC_6mA_hg38_chr2_13_17_sort.bam")
+    s$qc_region <- "chr17:31278000-31338000"
+    s$qc_plot <- "genomic"
+    s$max_reads <- 5000L
   } else if (m == "enrich") {
     s$enr_gtf <- test_fixture("human", "gtf",
                               "Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz")
   } else if (m == "circos") {
-    # mouse chrM coverage, six strand-specific tracks (NC/Treat x fwd/rev)
+    # mouse chrM coverage, six strand-specific tracks (NC/Treat1/Treat2 x fwd/rev)
     s$genome <- "mm10"
     base <- test_fixture("mouse", "chrm")
     if (nzchar(base) && dir.exists(base)) {
@@ -2421,6 +2437,8 @@ example_state <- function(m) {
       s$cir_labels <- paste(sub("\\.(bw|bigwig)$", "", basename(ws)), collapse = ", ")
       s$region <- "chrM:1-16299"
     }
+    s$gtf_file <- test_fixture("mouse", "gtf", "mm10_ensembl_full.gtf.gz")
+    s$annot_mode <- "custom"
     bg <- test_fixture("mouse", "bed", "mm10_chrM_GATC_locate.bed")
     if (nzchar(bg)) s$bed_files <- bg
   }

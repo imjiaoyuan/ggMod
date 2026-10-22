@@ -2366,11 +2366,15 @@ server <- function(input, output, session) {
     state$mode <- m
     state$s <- example_state(m)
     state$plot <- NULL
-    state$region <- DEFAULT_REGION
+    # Examples carry their own window: the final dataset spans mouse chr8/chrM
+    # (bigWig/circos) and human chr17/chr19 (ONT/PacBio), so a single shared
+    # default cannot serve them.
+    reg <- state$s$region %||% DEFAULT_REGION
+    state$region <- reg
     state$ui_token <- state$ui_token + 1L
     state$status <- list(kind = "READY",
       msg = sprintf("[READY] %s example loaded — press Go (Ctrl+Enter).", m), elapsed = 0)
-    shiny::updateTextInput(session, "region", value = DEFAULT_REGION)
+    shiny::updateTextInput(session, "region", value = reg)
     state$code <- build_code(m, collect_cfg())
     shiny::removeModal()
     state$bump <- state$bump + 1L
