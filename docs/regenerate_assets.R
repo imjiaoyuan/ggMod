@@ -1,7 +1,10 @@
 #!/usr/bin/env Rscript
 # Regenerate the docs/assets/*.webp figures + output/example_outputs.txt
 # (console-output snippets quoted verbatim in README.md) from the current
-# code + test data. Run from the repo root:
+# code + FINAL test dataset (the four Zenodo data groups; see AGENTS.md).
+# Figures whose data is no longer shipped (human DNA locus, RNA m6A,
+# segmeth/QC/metagene, zebrafish) are not rendered here; their existing
+# assets stay in docs/assets untouched. Run from the repo root:
 #   Rscript docs/regenerate_assets.R
 # Requires ImageMagick (`magick`), ghostscript (`gs`), and ragg.
 suppressPackageStartupMessages(devtools::load_all("."))
@@ -52,225 +55,178 @@ pdf_to_webp <- function(src, dst) {
   ok
 }
 
-# ---- Test data (see AGENTS.md "Test Data") --------------------------------
-human_bam    <- "test/human/dna_bam/MCF7_ATCC.modification_tags.caps_MM_ML.bam"
-human_bam2   <- "test/human/dna_bam/MCF7_ECACC.modification_tags.bam"
-human_ct     <- "test/human/dna_bam/NA12878.EMSEQ.GAPDH.bam"
+# ---- Test data (the four Zenodo groups; see AGENTS.md "Test Data") ----------
+# mouse H3K4me3 (GSE242515) + MACS2 peaks + fake CTCF motif
+mouse_bw     <- c("test/mouse/bigwig/GSE242515_H3K4me3.RS2.merged.ext150.bigWig",
+                  "test/mouse/bigwig/GSE242515_H3K4me3.RS4.merged.ext150.bigWig",
+                  "test/mouse/bigwig/GSE242515_H3K4me3.RS8.merged.ext150.bigWig")
+mouse_bw_labels <- c("RS2", "RS4", "RS8")
+mouse_peak   <- c("test/mouse/bed/GSE242515_H3K4me3_RS2_peaks.bed",
+                  "test/mouse/bed/GSE242515_H3K4me3_RS4_peaks.bed",
+                  "test/mouse/bed/GSE242515_H3K4me3_RS8_peaks.bed")
+mouse_motif  <- "test/mouse/motif/DAZL_CTCF_motif.txt"
+mouse_gtf    <- "test/mouse/gtf/mm10_ensembl_chr8.gtf.gz"
+mouse_gtf_full <- "test/mouse/gtf/mm10_ensembl_full.gtf.gz"
+mouse_cyto   <- "test/mouse/cytoband/mm10.cytoBand.txt.gz"
+mouse_region <- "chr8:85000000-86000000"        # Itfg1, H3K4me3 signal
+mouse_peak_region <- "chr1:4400000-4700000"     # MACS2 peaks
+dazl_region  <- "chr17:50277393-50295620"       # fake CTCF motif window
+chrm_bw      <- c("test/mouse/chrm/NC_forward.bigwig",
+                  "test/mouse/chrm/NC_reverse.bigwig",
+                  "test/mouse/chrm/Treat1_forward.bigwig",
+                  "test/mouse/chrm/Treat1_reverse.bigwig")
+chrm_gatc    <- c("test/mouse/chrm/Treat2_GATC_forward.bigwig",
+                  "test/mouse/chrm/Treat2_GATC_reverse.bigwig")
+chrm_gatc_bed <- "test/mouse/bed/mm10_chrM_GATC_locate.bed"
+# human ONT dorado hereditary-cancer control (three mods in one MM tag, no VCFs)
+ont_bam      <- "test/human/ont_dorado/barcode13_dorado_2.1.2_5mC_5hmC_6mA_hg38_chr2_13_17_sort.bam"
+ont_bam2     <- "test/human/ont_dorado/barcode14_dorado_2.1.2_5mC_5hmC_6mA_hg38_chr2_13_17_sort.bam"
+ont_region   <- "chr17:31278000-31338000"
+ont_start    <- 31278000L
+ont_end      <- 31338000L
+# human PacBio Revio movies + sawfish phased small variants
+pb_use1      <- "test/human/pacbio/m84009_250920_065744_s3.120Gb.GRCh38.haplotagged_sort_chr19.bam"
+pb_use2      <- "test/human/pacbio/pb_hg002_use2_haplotagged_chr19.bam"
+pb_vcf1      <- "test/human/vcf/m84009_250920_065744_s3.120Gb.small_variants.phased.vcf.gz"
+pb_vcf2      <- "test/human/vcf/m84009_250921_121606_s3.120Gb.small_variants.phased.vcf.gz"
+pb_region    <- "chr19:56779437-56871371"
+# support: annotations + reference
 human_gtf    <- "test/human/gtf/Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz"
-human_bed    <- "test/human/bed/MCF7.example.segments.bed"
-human_ref    <- "test/human/ref/hg38_chr19.fa"
-human_region <- "chr19:56172382-56187168"
-gapdh_region <- "chr12:6532000-6550000"
-uhrr_bam     <- "test/human/rna_bam/UHRR_barcode02_reads.bam"
-uhrr_bw      <- c(m6A  = "test/human/bigwig/UHRR_barcode01.mods.m6A.bw",
-                  m5C  = "test/human/bigwig/UHRR_barcode01.mods.m5C.bw",
-                  pseU = "test/human/bigwig/UHRR_barcode01.mods.pseU.bw")
+human_ref17  <- "test/human/ref/hg38_chr17.fa"
+human_cyto   <- "test/human/cytoband/hg38.cytoBand.txt.gz"
+mouse_ref8   <- "test/mouse/ref/mm10_chr8.fa"
 
-mouse_nc     <- "test/mouse/dna_bam/Mouse_PTFE_NC_dorado_1.0.2_5mC_5hmC_6mA_model_align_mm10_sort_Agrp_gene.bam"
-mouse_ptfe   <- "test/mouse/dna_bam/Mouse_PTFE_400_merge_dorado_1.0.2_5mC_5hmC_6mA_model_align_mm10_sort_Agrp_gene.bam"
-mouse_gtf8   <- "test/mouse/gtf/mm10_ensembl_chr8.gtf.gz"
-mouse_ref    <- "test/mouse/ref/mm10_chr8.fa"
-mouse_region <- "chr8:105535000-105650000"
-mouse_bw     <- c("test/mouse/bigwig/H3K4me3.L.rep1.rep2.merge.sort.bigwig",
-                  "test/mouse/bigwig/H3K4me3.mP.rep1.rep2.merge.sort.bigwig")
+# One read-level table reused by the layer / reader / transform snippets.
+md <- read_mod_bam(ont_bam, region = ont_region, mods = c("5mC", "5hmC", "6mA"),
+                   verbose = FALSE)
+cat(sprintf("ONT read table: %d calls over %d reads\n", nrow(md),
+            length(unique(md$read_id))))
 
-ext_nc  <- "test/mouse/modkit_extract_calls/Mouse_NC_dorado_5mC_5hmC_6mA_model_interest_genes_modkit_extract_calls_txt.gz"
-ext_t1  <- "test/mouse/modkit_extract_calls/Mouse_Treat1_dorado_5mC_5hmC_6mA_model_interest_genes_modkit_extract_calls_txt.gz"
-ext_t2  <- "test/mouse/modkit_extract_calls/Mouse_Treat2_dorado_5mC_5hmC_6mA_model_interest_genes_modkit_extract_calls_txt.gz"
-pile_nc <- "test/mouse/modkit_pileup/Mouse_NC_dorado_5mC_5hmC_6mA_model_interest_genes_modkit_pileup_bedMethyl.gz"
-pile_t1 <- "test/mouse/modkit_pileup/Mouse_Treat1_dorado_5mC_5hmC_6mA_model_interest_genes_modkit_pileup_bedMethyl.gz"
-pile_t2 <- "test/mouse/modkit_pileup/Mouse_Treat2_dorado_5mC_5hmC_6mA_model_interest_genes_modkit_pileup_bedMethyl.gz"
-sst_region <- "chr16:23884573-23895958"
-
-# Pick an RNA locus with real signal: SNAP25 first, GAPDH fallback.
-rna_region <- local({
-  s <- read_bigwig(unname(uhrr_bw[1]), "chr20", 10254500, 10262500, bins = 4)
-  if (nrow(s) > 0 && sum(s$score, na.rm = TRUE) > 0) "chr20:10254500-10262500"
-  else "chr12:6534000-6544000"
-})
-cat("rna_region =", rna_region, "\n")
-
-# ---- Locus plots -----------------------------------------------------------
+# ---- Locus plots (ONT walkthrough + PacBio phased/variant) ------------------
 render("locus-basic",
-  plot_locus(human_bam, region = human_region, mods = "5mC", bam_labels = "MCF7",
-             gtf_file = human_gtf))
+  plot_locus(ont_bam, region = ont_region, mods = "5mC",
+             bam_labels = "barcode13", gtf_file = human_gtf))
 render("locus-two-samples",
-  plot_locus(c(mouse_nc, mouse_ptfe), region = mouse_region, mods = "5mC",
-             bam_labels = c("NC", "PTFE_400"),
+  plot_locus(c(ont_bam, ont_bam2), region = ont_region, mods = "5mC",
+             bam_labels = c("barcode13", "barcode14"),
              bam_colors = c("#1F77B4", "#D62728")))
 render("locus-canonical",
-  plot_locus(human_bam, region = human_region, mods = "5mC", bam_labels = "MCF7",
-             gtf_file = human_gtf, show_canonical = TRUE))
+  plot_locus(ont_bam, region = ont_region, mods = c("5mC", "5hmC", "6mA"),
+             bam_labels = "barcode13", gtf_file = human_gtf,
+             show_canonical = TRUE))
 render("locus-rawstat",
-  plot_locus(human_bam, region = human_region, mods = "5mC", bam_labels = "MCF7",
-             gtf_file = human_gtf, show_mod_prob = TRUE))
+  plot_locus(ont_bam, region = ont_region, mods = "5mC",
+             bam_labels = "barcode13", gtf_file = human_gtf,
+             show_mod_prob = TRUE))
 render("locus-split-strand",
-  plot_locus(human_bam, region = human_region, mods = "5mC", bam_labels = "MCF7",
-             gtf_file = human_gtf, split_strand = TRUE))
+  plot_locus(ont_bam, region = ont_region, mods = "5mC",
+             bam_labels = "barcode13", gtf_file = human_gtf,
+             split_strand = TRUE))
 render("locus-heatmap",
-  plot_locus(human_bam, region = human_region, mods = "5mC", bam_labels = "MCF7",
-             gtf_file = human_gtf, show_meth_heatmap = TRUE))
+  plot_locus(ont_bam, region = ont_region, mods = "5mC",
+             bam_labels = "barcode13", gtf_file = human_gtf,
+             show_meth_heatmap = TRUE))
 render("locus-coverage",
-  plot_locus(human_bam, region = human_region, mods = "5mC", bam_labels = "MCF7",
-             gtf_file = human_gtf, coverage_bams = human_bam,
-             show_coverage = TRUE, coverage_ylim_log = TRUE))
+  plot_locus(ont_bam, region = ont_region, mods = "5mC",
+             bam_labels = "barcode13", gtf_file = human_gtf,
+             show_coverage = TRUE, coverage_ylim = c(0, 200)))
 render("locus-phased",
-  plot_locus(human_bam, region = human_region, mods = "5mC", bam_labels = "MCF7",
-             gtf_file = human_gtf, show_phased = TRUE))
+  plot_locus(pb_use1, region = pb_region, mods = "5mC",
+             bam_labels = "Use1", gtf_file = human_gtf,
+             show_phased = TRUE, show_phasediff = TRUE,
+             phase_labels = "1:Father,2:Mother"))
 render("locus-motif",
-  plot_locus(human_bam, region = human_region, mods = "5mC", bam_labels = "MCF7",
-             gtf_file = human_gtf, ref_fasta = human_ref, motif = "CG"))
-render("locus-ct",
-  plot_locus(ctbam_files = human_ct, region = gapdh_region, mods = "5mC",
-             bam_labels = "NA12878 EM-seq", gtf_file = human_gtf))
-render("locus-rna",
-  plot_locus(uhrr_bam, region = rna_region, rna_mode = TRUE, mods = "m6A",
-             bam_labels = "UHRR", gtf_file = human_gtf))
-render("locus-extract",
-  plot_locus(extract_files = c(ext_nc, ext_t1, ext_t2), region = sst_region,
-             mods = "5mC", bam_labels = c("NC", "Treat1", "Treat2")))
-render("locus-extract-pileup",
-  plot_locus(extract_files = c(ext_nc, ext_t1, ext_t2),
-             bedmethyl_files = c(pile_nc, pile_t1, pile_t2),
-             region = sst_region, mods = "5mC",
-             bam_labels = c("NC", "Treat1", "Treat2")))
+  plot_locus(ont_bam, region = ont_region, mods = "5mC",
+             bam_labels = "barcode13", gtf_file = human_gtf,
+             ref_fasta = human_ref17, motif = "CG"))
+render("variant-strip",
+  plot_locus(pb_use1, region = pb_region, mods = "5mC", max_reads = 60,
+             vcf_file = pb_vcf1, gtf_file = human_gtf))
 
-# ---- bigWig browser --------------------------------------------------------
+# ---- bigWig browser (GSE242515 H3K4me3, mm10) -------------------------------
 render("bigwig-basic",
-  plot_bigwig(mouse_bw, region = mouse_region, gtf_file = mouse_gtf8,
-              bw_labels = c("H3K4me3 L", "H3K4me3 mP")))
+  plot_bigwig(mouse_bw, region = mouse_region, gtf_file = mouse_gtf,
+              bw_labels = mouse_bw_labels))
 render("bigwig-heatmap",
   plot_bigwig(mouse_bw, region = mouse_region, bw_ht = TRUE,
-              bw_labels = c("H3K4me3 L", "H3K4me3 mP")))
+              bw_labels = mouse_bw_labels))
 render("bigwig-grid",
-  plot_bigwig_grid(genes = c("Agrp"), gtf_file = mouse_gtf8,
-                   bw_files = mouse_bw, bw_labels = c("H3K4me3 L", "H3K4me3 mP"),
+  plot_bigwig_grid(genes = c("Itfg1"), gtf_file = mouse_gtf,
+                   bw_files = mouse_bw[1:2], bw_labels = mouse_bw_labels[1:2],
                    ncol = 1))
-render("bigwig-rna",
-  plot_bigwig(unname(uhrr_bw), region = "chr7:5553000-5560000",
-              bw_labels = names(uhrr_bw)))
 render("bigwig-chr-axis",
-  plot_bigwig(unname(uhrr_bw[1:2]), region = "chr7:5553000-5560000",
-              bw_labels = names(uhrr_bw)[1:2], gtf_file = human_gtf,
-              chr_axis = "ideogram",
-              cytoband_file = "test/human/cytoband/hg38.cytoBand.txt.gz"))
+  plot_bigwig(mouse_bw[1:2], region = mouse_region,
+              bw_labels = mouse_bw_labels[1:2], gtf_file = mouse_gtf,
+              chr_axis = "ideogram", cytoband_file = mouse_cyto))
+render("bigwig-peaks",
+  plot_bigwig(mouse_bw, region = mouse_peak_region, bw_labels = mouse_bw_labels,
+              bed_files = mouse_peak,
+              bed_labels = paste0(mouse_bw_labels, " peaks")))
+render("bigwig-motif",
+  plot_bigwig(mouse_bw[1], region = dazl_region, bw_labels = "RS2",
+              gtf_file = mouse_gtf_full, motif_files = mouse_motif,
+              motif_labels = "CTCF (fake)"))
 
-# ---- Segmeth-backed analysis plots -----------------------------------------
-segs1 <- run_segmeth(human_bam, human_bed, mods = "5mC", verbose = FALSE)
-segs2 <- run_segmeth(human_bam2, human_bed, mods = "5mC", verbose = FALSE)
-segs_multi <- run_segmeth(c(human_bam, human_bam2), human_bed, mods = "5mC",
-                          labels = c("ATCC", "ECACC"), verbose = FALSE)
-
-render("segplot-strip",    plot_segplot(segs_multi, type = "strip"))
-render("segplot-violin",   plot_segplot(segs_multi, type = "violin"))
-render("segplot-ridge",    plot_segplot(segs_multi, type = "ridge"))
-render("segplot-combined", plot_segplot(segs_multi, type = "combined"))
-render("scatter",
-  plot_scatter(segs_multi, sampleA = "ATCC", sampleB = "ECACC"))
-render("meth-heatmap",
-  plot_meth_heatmap(segs_multi, cluster_intervals = TRUE))
-render("correlation", plot_correlation(segs_multi))
-render("haplotype",
-  plot_haplotype(segs1, segs2, label_a = "MCF7 ATCC", label_b = "MCF7 ECACC"))
-render("scoredist", plot_scoredist(c(human_bam, human_bam2),
-                                   labels = c("ATCC", "ECACC")))
-render("composite",
-  plot_composite(human_bam, human_bed, human_ref, human_ref,
-                 motif = "CG", mod = "5mC"))
+# ---- circos: locus rings (ONT) + chrM coverage rings ------------------------
 render("circos",
-  plot_circos(human_bam, region = "chr19:56160000-56200000",
-              mods = "5mC", gtf_file = human_gtf))
+  plot_circos(ont_bam, region = ont_region, labels = "barcode13", mods = "5mC",
+              gene_ring_show = TRUE, gtf_file = human_gtf,
+              read_marker_size = 0.8, marker_alpha = 0.7))
+render("circos-chrm",
+  plot_circos_bigwig(c(chrm_bw, chrm_gatc), region = "chrM:1-16299",
+                     bw_labels = c("NC fwd", "NC rev", "Treat1 fwd", "Treat1 rev",
+                                   "GATC fwd", "GATC rev"),
+                     gtf_file = mouse_gtf_full,
+                     bed_files = chrm_gatc_bed, bed_labels = "GATC",
+                     bw_label_pos = "radial"))
 
-# ---- QC plots (composites, as the README shows them) -----------------------
-md <- read_mod_bam(human_bam, chroms = "chr19", max_reads = 4000, verbose = FALSE)
-render("qc-panel-composition",
-  arrange_plots(list(plot_mod_frequency(md, top_n = 8),
-                     plot_mod_density(md),
-                     plot_mod_composition(md),
-                     plot_cooccurrence(md)), ncol = 2),
-  w = 12, h = 9)
-render("qc-panel-genomic",
-  arrange_plots(list(plot_mod_landscape(md, bin_width = 1e5),
-                     plot_genome_track(md, "chr19", 56172382, 56187168),
-                     plot_metagene(md, n_bins = 50)), ncol = 2),
-  w = 12, h = 8)
-tryCatch(plot_summary_composite(md, type = "composition", output_dir = tmp),
-  error = function(e) cat("FAIL qc_composition:", conditionMessage(e), "\n"))
-tryCatch(plot_summary_composite(md, type = "genomic", output_dir = tmp),
-  error = function(e) cat("FAIL qc_genomic:", conditionMessage(e), "\n"))
-
-# ---- Gene-body metagene (RNA) ----------------------------------------------
-rna_md <- read_rna_bam(uhrr_bam, chroms = "chr20", max_reads = 30000,
-                       verbose = FALSE)
-rna_genes <- load_gtf_genes(human_gtf, "chr20", 10200000, 10400000)
-render("metagene-genes",
-  plot_metagene_genes(rna_md, rna_genes, chrom = "chr20", mod = "m6A"))
-
-# ---- Composable layer API ---------------------------------------------------
-genes_df <- load_gtf_genes(human_gtf, "chr19", 56172382, 56187168)
+# ---- Composable layer API + BED/link tracks ---------------------------------
 render("layers-custom",
-  custom_mod_plot(md, "chr19", 56172382, 56187168) +
-    layer_gene_model(genes_df, y_position = -2) +
+  custom_mod_plot(md, "chr17", ont_start, ont_end) +
+    layer_gene_model(load_gtf_genes(human_gtf, "chr17", ont_start, ont_end),
+                     y_position = -2) +
     theme_nanopre())
 render("bed-track",
-  plot_bed(human_bed, region = human_region))
+  plot_bed(mouse_peak[1], region = mouse_peak_region))
 render("link-arcs",
   plot_link(data.frame(
-    chrom = "chr19",
-    start = c(56172500, 56175000, 56179000),
-    end   = c(56184000, 56187000, 56186000)),
-    region = human_region, link_arc_height = 0.6))
+    chrom = "chr1",
+    start = c(4410000, 4490000, 4580000),
+    end   = c(4490000, 4580000, 4660000)),
+    region = mouse_peak_region, link_arc_height = 0.6))
 
-# ---- Console-output snippets (README text blocks) ---------------------------
+# ---- Console-output snippets (README text blocks) --------------------------
 cap("read_mod_bam", {
-  x <- read_mod_bam(human_bam, chroms = "chr19", max_reads = 2000, verbose = FALSE)
+  x <- md[md$pos >= ont_start & md$pos <= ont_start + 20000, ]
   cat("cols:", paste(names(x), collapse = ", "), "\n\n")
   print(head(x, 4))
 })
-cap("read_rna_bam", {
-  x <- read_rna_bam(uhrr_bam, chroms = "chr20", max_reads = 2000,
-                    mods = "m6A", verbose = FALSE)
-  cat("cols:", paste(names(x), collapse = ", "), "\n\n")
-  print(head(x, 3))
-})
-cap("read_ct_bam", {
-  x <- read_ct_bam(human_ct, chroms = "chr12", max_reads = 1000, verbose = FALSE)
-  cat("cols:", paste(names(x), collapse = ", "), "\n\n")
-  print(head(x, 3))
-})
-cap("read_bedmethyl", {
-  x <- read_bedmethyl(pile_nc, "chr16", 23884573, 23895958, mods = "5mC")
-  print(head(x, 3))
-})
-cap("read_modkit_extract", {
-  x <- read_modkit_extract(ext_nc, "chr16", 23884573, 23895958, mods = "5mC")
-  cat("cols:", paste(names(x), collapse = ", "), "\n\n")
-  print(head(x, 3))
-})
 cap("modcalls-roundtrip", {
-  x <- read_mod_bam(human_bam, chroms = "chr19", max_reads = 500, verbose = FALSE)
+  x <- md[md$pos >= ont_start & md$pos <= ont_start + 20000, ]
+  unlink("output/example.modcalls", recursive = TRUE)
   write_modcalls(x, "output/example.modcalls")
-  y <- read_modcalls("output/example.modcalls", "chr19", 56172382, 56187168)
+  y <- read_modcalls("output/example.modcalls", "chr17", ont_start, ont_start + 20000)
   cat("wrote output/example.modcalls ; read back", nrow(y), "rows\n\n")
   print(head(y, 3))
 })
 cap("modpos-roundtrip", {
-  x <- read_mod_bam(human_bam, chroms = "chr19", max_reads = 500, verbose = FALSE)
+  x <- md[md$pos >= ont_start & md$pos <= ont_start + 20000, ]
   mp <- summarize_mod_positions(x)
+  unlink("output/example.modpos", recursive = TRUE)
   write_modpos(mp, "output/example.modpos")
-  y <- read_modpos("output/example.modpos", "chr19", 56172382, 56187168)
+  y <- read_modpos("output/example.modpos", "chr17", ont_start, ont_start + 20000)
   cat("cols:", paste(names(y), collapse = ", "), "\n\n")
   print(head(y, 3))
 })
 cap("load_gtf_genes", {
-  g <- load_gtf_genes(human_gtf, "chr19", 56172382, 56187168)
+  g <- load_gtf_genes(human_gtf, "chr17", ont_start, ont_end)
   cat(length(g), "genes; first entry:\n\n")
   str(g[[1]], max.level = 1)
 })
 cap("read_bed_annotations",
-  print(head(read_bed_annotations(human_bed, "chr19", 56172382, 56187168), 3)))
+  print(head(read_bed_annotations(mouse_peak[1], "chr1", 4400000, 4700000), 3)))
 cap("read_bigwig",
-  print(head(read_bigwig(mouse_bw[1], "chr8", 105535000, 105650000, bins = 5), 3)))
+  print(head(read_bigwig(mouse_bw[1], "chr8", 85000000, 86000000, bins = 5), 3)))
 cap("classify_calls", {
   x <- classify_calls(c(0.05, 0.5, 0.82, 0.93, 0.19),
                       meth_thresh = 0.8, can_thresh = 0.8)
@@ -278,29 +234,24 @@ cap("classify_calls", {
 })
 cap("auto_threshold", {
   set.seed(1)
-  probs <- read_mod_bam(human_bam, chroms = "chr19", max_reads = 500,
-                       verbose = FALSE)$probability
-  print(auto_threshold(probs[1:10000]))
+  print(auto_threshold(md$probability[1:10000]))
 })
 cap("filter_by_read", {
-  x <- read_mod_bam(human_bam, chroms = "chr19", max_reads = 1000, verbose = FALSE)
-  y <- filter_by_read(x, min_calls = 10, min_frac = 0.05, max_frac = 0.95)
-  cat(nrow(x), "calls ->", nrow(y), "calls after per-read filtering\n")
+  y <- filter_by_read(md, min_calls = 10, min_frac = 0.05, max_frac = 0.95)
+  cat(nrow(md), "calls ->", nrow(y), "calls after per-read filtering\n")
 })
 cap("motif", {
   cat("resolve_motif('DRACH'):\n"); print(head(resolve_motif("DRACH")))
   cat("\nfind_motif_sites('ACGCGTTACG', 'CG'):\n")
   print(find_motif_sites("ACGCGTTACG", "CG"))
-  m <- read_mod_bam(mouse_nc, chroms = "chr8", max_reads = 2000,
-                    verbose = FALSE)
-  m <- m[m$pos >= 105535000 & m$pos <= 105650000, ]
-  cat("\ntable(check_motif(mm10_chr8.fa, chr8, positions, 'CG',",
+  m <- md[md$mod_name == "5mC" & md$call == "modified", ]
+  cat("\ntable(check_motif(hg38_chr17.fa, chr17, positions, 'CG',",
       "is_reverse = strand == '-')):\n")
-  print(table(check_motif(mouse_ref, "chr8", m$pos, "CG",
+  print(table(check_motif(human_ref17, "chr17", m$pos, "CG",
                           is_reverse = m$strand == "-")))
 })
 cap("mod-space", {
-  pos <- sort(sample(56172382:56187168, 400))
+  pos <- sort(sample(ont_start:ont_end, 400))
   map <- build_mod_space_map(pos)
   cat("to_mod_space: genomic", pos[1], "and", pos[400], "-> mod-space",
       to_mod_space(pos)[1], "and", to_mod_space(pos)[400], "\n")
@@ -321,20 +272,6 @@ cap("mask_meth_frac", {
                   frac = c(0.80, 0.33, 0.10))
   print(mask_meth_frac(d, cutoff = 20))
 })
-cap("run_segmeth", {
-  cat("cols:", paste(names(segs_multi), collapse = ", "), "\n\n")
-  print(segs_multi[1:3, c(1, 2, 6, 10)])
-})
-cap("dmr_test",
-  print(dmr_test(segs_multi, sample1 = "ATCC", sample2 = "ECACC",
-                 mods = "5mC", min_calls = 5)))
-cap("ks_test", {
-  a <- segs_multi$ATCC_5mC_methfrac[segs_multi$ATCC_5mC_meth_calls >= 5]
-  b <- segs_multi$ECACC_5mC_methfrac[segs_multi$ECACC_5mC_meth_calls >= 5]
-  print(ks_test_meth(a, b))
-  print(ks_test_segmeth(segs_multi, sample1 = "ATCC", sample2 = "ECACC",
-                        mods = "5mC"))
-})
 cap("summarize_read_mods", {
   s <- summarize_read_mods(md)
   cat("cols:", paste(names(s), collapse = ", "), "\n\n")
@@ -345,13 +282,6 @@ cap("methylation_entropy", {
   cat("cols:", paste(names(e), collapse = ", "), "\n\n")
   print(head(e, 4))
 })
-cap("write_wgmeth", {
-  p <- write_wgmeth(human_bam, mods = "5mC", chroms = "chr19",
-                    min_coverage = 3,
-                    output_path = "output/wgmeth_example.bedmethyl")
-  cat("wrote", p, "\n\n")
-  cat(readLines(p, n = 4), sep = "\n")
-})
 
 # ---- Convert everything to webp ---------------------------------------------
 close(txt_con)
@@ -359,13 +289,6 @@ n_ok <- 0; n_fail <- 0
 for (nm in names(png_done)) {
   dst <- file.path(assets, paste0(nm, ".webp"))
   if (to_webp(png_done[[nm]], dst)) n_ok <- n_ok + 1 else n_fail <- n_fail + 1
-}
-for (pair in list(c("QC_composition.pdf", "qc-summary-composition.webp"),
-                  c("QC_genomic.pdf",     "qc-summary-genomic.webp"))) {
-  src <- file.path(tmp, pair[1])
-  if (file.exists(src)) {
-    if (pdf_to_webp(src, file.path(assets, pair[2]))) n_ok <- n_ok + 1 else n_fail <- n_fail + 1
-  } else { cat("skip (no pdf):", pair[1], "\n"); n_fail <- n_fail + 1 }
 }
 unlink(tmp, recursive = TRUE)
 unlink("Rplots.pdf")
