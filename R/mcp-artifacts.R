@@ -129,10 +129,11 @@ mcp_save_table_artifact <- function(session, df, stem, label = NULL,
                      na = "")
   preview_df <- utils::head(df, min(max_rows, nrow(out_rows)))
   preview <- mcp_df_preview(preview_df)
+  preview$n_rows_total <- nrow(df)
   list(entry = mcp_artifact_entry(path, label %||% stem),
        preview = preview,
        n_rows = nrow(df), n_cols = ncol(df),
-       preview_rows = nrow(preview_df), truncated = truncated)
+       preview_rows = length(preview$rows), truncated = truncated)
 }
 
 # Compact data.frame preview for the manifest: columns + first rows as an

@@ -14,11 +14,13 @@ Called for its side effect; returns invisibly on EOF
 }
 \description{
 Starts a Model Context Protocol server speaking JSON-RPC 2.0 with
-Content-Length framing on stdin/stdout, exposing a curated allow-list of
+newline-delimited messages on stdin/stdout, exposing a curated allow-list of
 ggMod analysis tools (input inspection, analysis planning, plotting,
 summarisation, annotation and enrichment). Diagnostics go to stderr; the
 protocol stream on stdout stays clean. The server exits cleanly at EOF or
 on SIGINT/SIGTERM.
+Legacy Content-Length framing is detected from the first request and
+responses use the same transport for the lifetime of the connection.
 }
 \details{
 Configuration via environment variables:

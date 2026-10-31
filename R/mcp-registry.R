@@ -8,6 +8,8 @@ mcp_registry <- function() {
   # resolved lazily so handlers can reference helpers defined later in collate
   list(
     mcp_tool_capabilities(),
+    mcp_tool_find_inputs(),
+    mcp_tool_resolve_region(),
     mcp_tool_inspect_inputs(),
     mcp_tool_plan_analysis(),
     mcp_tool_plot_locus(),
@@ -122,5 +124,7 @@ mcp_schema_num_array <- function(desc, min = NULL, max = NULL) {
   list(type = "array", items = it, description = desc)
 }
 mcp_schema_required <- function(props, required) {
+  # jsonlite otherwise serializes an empty list as [], which is not a schema object.
+  if (length(props) == 0L) props <- setNames(list(), character())
   list(type = "object", properties = props, required = required)
 }

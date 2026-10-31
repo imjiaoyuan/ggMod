@@ -491,13 +491,15 @@ mcp_tool_summarize_modifications <- function() {
         region = mcp_schema_str("genomic window, chr:start-end"),
         level = mcp_schema_str("what to compute", c("position", "read", "entropy")),
         mod = mcp_schema_str("modification type for entropy"),
-        k = mcp_schema_int("entropy k-mer length", 2, 20, 4),
+        k = mcp_schema_int("entropy k-mer length", 2, 16, 4),
         bin_width = mcp_schema_int("position-level bin size in bp", 1, 1000000)),
       list("modcalls_dir", "region", "level")),
     handler = function(args, session) {
       mcdir <- mcp_opt_path(args, "modcalls_dir", ".modcalls directory")
       reg <- mcp_arg_region(args, "region")
       level <- mcp_arg_str(args, "level")
+      if (!level %in% c("position", "read", "entropy"))
+        mcp_bad("level must be one of: position, read, entropy")
       md <- read_modcalls(mcdir, chrom = reg$chrom, start = reg$start,
                           end = reg$end)
       if (nrow(md) == 0L)
@@ -511,10 +513,11 @@ mcp_tool_summarize_modifications <- function() {
           summarize_read_mods(md)
         else
           methylation_entropy(md,
-            k = mcp_arg_int_opt(args, "k", 2, 20) %||% 4L,
+            k = mcp_arg_int_opt(args, "k", 2, 16) %||% 4L,
             mod = mcp_arg_str_opt(args, "mod"))
       })
-      tab <- pw$value
+      # The library returns both per-read rows and a per-mod summary in a list.
+      tab <- if (identical(level, "read")) pw$value$reads else pw$value
       if (is.null(tab) || nrow(tab) == 0L)
         mcp_bad(paste0("the ", level, " summary of ", reg$string, " is empty"))
       art <- mcp_save_table_artifact(session, tab, paste0("summary-", level),
@@ -525,6 +528,7 @@ mcp_tool_summarize_modifications <- function() {
         artifacts = list(art$entry),
         warnings = pw$warnings,
         metadata = list(level = level, region = reg$string,
+                        read_summary = if (identical(level, "read")) pw$value$summary else NULL,
                         columns = as.character(names(tab)),
                         n_rows = nrow(tab), preview = art$preview))
       mcp_result_ok(list(mcp_text_content(paste(

@@ -1,6 +1,6 @@
 Package: ggMod
 Title: ggplot2-Based Nanopore Modification Visualization
-Version: 0.1.3
+Version: 0.1.4
 Authors@R: person(family = "Jiaoyuan", email = "imjiaoyuan@gmail.com", role = c("aut", "cre"))
 Description: A ggplot2-based visualization toolkit for DNA methylation
     and RNA modification landscapes, with seamless support for nanopore
@@ -9,6 +9,8 @@ License: MIT + file LICENSE
 URL: https://github.com/imjiaoyuan/ggMod
 BugReports: https://github.com/imjiaoyuan/ggMod/issues
 Encoding: UTF-8
+Depends:
+    R (>= 4.1.0)
 Imports:
     ggplot2 (>= 4.0.0),
     jsonlite (>= 1.8.0),
@@ -93,5 +95,6 @@ Collate:
     mcp-registry.R
     mcp-artifacts.R
     mcp-tools.R
+    mcp-discovery.R
 Config/roxygen2/version: 8.1.0
 Config/roxygen2/namespace: false

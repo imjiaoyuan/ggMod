@@ -1,4 +1,4 @@
-# MCP protocol layer: JSON-RPC 2.0 over Content-Length framed stdio
+# MCP protocol layer: newline-delimited JSON-RPC 2.0 over stdio
 #
 # The MCP server speaks only framed JSON-RPC on stdout. Logs, progress and
 # diagnostics go to stderr so a plotting device or a message() from deep
@@ -40,28 +40,44 @@ mcp_jsonrpc_result <- function(id, result) {
   list(jsonrpc = "2.0", id = id, result = result)
 }
 
-mcp_write_frame <- function(msg) {
-  mcp_write_frame_to(msg, stdout())
+mcp_write_frame <- function(msg, transport = "newline") {
+  mcp_write_frame_to(msg, stdout(), transport)
 }
 
-mcp_write_frame_to <- function(msg, con = stdout()) {
+mcp_write_frame_to <- function(msg, con = stdout(), transport = "content_length") {
   body <- jsonlite::toJSON(msg, auto_unbox = TRUE, null = "null",
                            na = "null", digits = NA)
-  cat(sprintf("Content-Length: %d\r\n\r\n%s", nchar(body, type = "bytes"),
-              body), file = con)
+  if (identical(transport, "newline")) {
+    cat(body, "\n", sep = "", file = con)
+  } else {
+    cat(sprintf("Content-Length: %d\r\n\r\n%s", nchar(body, type = "bytes"),
+                body), file = con)
+  }
   if (inherits(con, "connection")) flush(con)
   invisible(NULL)
 }
 
-mcp_read_frame <- function(con) {
+mcp_read_frame <- function(con, transport = NULL) {
+  first <- readLines(con, n = 1L, warn = FALSE)
+  if (length(first) == 0L) return(NULL)
+  mode <- if (!is.null(transport)) transport$mode else NULL
+  if (is.null(mode)) {
+    mode <- if (grepl("^[[:space:]]*[\\[{]", first)) "newline" else "content_length"
+    if (!is.null(transport)) transport$mode <- mode
+  }
+  if (identical(mode, "newline")) {
+    if (nchar(first, type = "bytes") > MCP_MAX_BODY_BYTES)
+      stop("message body exceeds the ", MCP_MAX_BODY_BYTES, " byte limit", call. = FALSE)
+    return(jsonlite::fromJSON(first, simplifyVector = FALSE))
+  }
   # Read one Content-Length framed message. Returns the parsed JSON (a list)
   # or NULL on EOF. Header budget stops a headerless stream from looping
   # forever; body budget stops a hostile size declaration from allocating
   # gigabytes.
   headers <- character(0)
   total <- 0L
+  line <- first
   repeat {
-    line <- readLines(con, n = 1L, warn = FALSE)
     if (length(line) == 0L) {
       if (length(headers) == 0L) return(NULL)  # clean EOF between messages
       stop("stream ended inside a message header", call. = FALSE)
@@ -72,17 +88,19 @@ mcp_read_frame <- function(con) {
            call. = FALSE)
     if (line == "") break  # end of headers
     headers <- c(headers, line)
+    line <- readLines(con, n = 1L, warn = FALSE)
   }
   len <- NA_integer_
   for (h in headers) {
     if (grepl("^Content-Length:", h, ignore.case = TRUE))
-      len <- suppressWarnings(as.integer(trimws(sub("^Content-Length:", "", h))))
+      len <- suppressWarnings(as.integer(trimws(sub("^Content-Length:", "", h,
+                                                   ignore.case = TRUE))))
   }
   if (is.na(len)) stop("message is missing Content-Length", call. = FALSE)
   if (len > MCP_MAX_BODY_BYTES)
     stop("message body of ", len, " bytes exceeds the ", MCP_MAX_BODY_BYTES,
          " byte limit", call. = FALSE)
-  if (len == 0L) stop("message body is empty", call. = FALSE)
+  if (len <= 0L) stop("message body is empty or has a negative length", call. = FALSE)
   body <- readChar(con, len, useBytes = TRUE)
   if (nchar(body, type = "bytes") != len)
     stop("stream ended inside a message body", call. = FALSE)
@@ -154,7 +172,7 @@ mcp_route <- function(method, params, id, session) {
                             as.character(utils::packageVersion("ggMod"))),
         instructions = mcp_server_instructions()))
     },
-    "ping" = mcp_jsonrpc_result(id, list()),
+    "ping" = mcp_jsonrpc_result(id, setNames(list(), character())),
     "tools/list" = mcp_jsonrpc_result(id,
                                       list(tools = mcp_registry_definitions())),
     "tools/call" = {
@@ -184,7 +202,9 @@ mcp_server_instructions <- function() {
   paste0(
     "ggMod MCP server: per-read nanopore modification and RNA-modification ",
     "analysis over local BAM/bigWig/GTF/BED files. Start with ",
-    "ggmod_inspect_inputs to validate files, ggmod_plan_analysis (ai=false) ",
+    "ggmod_find_inputs to discover local data, ggmod_resolve_region to turn ",
+    "a gene name or ID into coordinates, ggmod_inspect_inputs to validate files, ",
+    "ggmod_plan_analysis (ai=false) ",
     "for an offline analysis plan, then ggmod_plot_locus / ggmod_plot_bigwig ",
     "for figures and ggmod_summarize_modifications for tables. All inputs ",
     "are local paths; outputs are written as artifacts under the session ",
@@ -194,11 +214,13 @@ mcp_server_instructions <- function() {
 #' Run the ggMod MCP server over stdio
 #'
 #' Starts a Model Context Protocol server speaking JSON-RPC 2.0 with
-#' Content-Length framing on stdin/stdout, exposing a curated allow-list of
+#' newline-delimited messages on stdin/stdout, exposing a curated allow-list of
 #' ggMod analysis tools (input inspection, analysis planning, plotting,
 #' summarisation, annotation and enrichment). Diagnostics go to stderr; the
 #' protocol stream on stdout stays clean. The server exits cleanly at EOF or
 #' on SIGINT/SIGTERM.
+#' Legacy Content-Length framing is detected from the first request and
+#' responses use the same transport for the lifetime of the connection.
 #'
 #' Configuration via environment variables:
 #' \itemize{
@@ -236,8 +258,11 @@ mcp_serve_loop <- function(session) {
   # cannot readChar; file("stdin") is the file connection bound to fd 0
   # that the framed protocol needs
   con <- file("stdin", open = "rb")
+  on.exit(close(con), add = TRUE)
+  # Remember the client's transport so standard clients receive only JSON lines.
+  transport <- new.env(parent = emptyenv())
   repeat {
-    msg <- tryCatch(mcp_read_frame(con),
+    msg <- tryCatch(mcp_read_frame(con, transport),
                     error = function(e) {
                       mcp_log("read error: ", conditionMessage(e))
                       NULL
@@ -253,7 +278,7 @@ mcp_serve_loop <- function(session) {
                                         paste("internal error:",
                                               conditionMessage(e)), id = NULL)
                     })
-    if (!is.null(out)) mcp_write_frame(out)
+    if (!is.null(out)) mcp_write_frame(out, transport$mode)
   }
   mcp_log("stdin closed; exiting")
 }

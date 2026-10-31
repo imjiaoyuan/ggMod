@@ -17,3 +17,4 @@
 .code-review-graph
 ^inst/webui/output$
 ^inst/webui/Rplots\.pdf$
+^tests/testthat/output$

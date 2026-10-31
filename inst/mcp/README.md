@@ -1,6 +1,6 @@
 # ggMod MCP Server
 
-A Model Context Protocol (MCP) server exposing ggMod's per-read modification analysis to local AI agents (Claude Desktop, Claude Code, Cursor, ...). The server speaks JSON-RPC 2.0 over Content-Length framed stdio, calls the **installed** ggMod R library in-process, and never evaluates arbitrary R code or function names from the client.
+A Model Context Protocol (MCP) server exposing ggMod's per-read modification analysis to local AI agents (Claude Desktop, Claude Code, Cursor, ...). The server speaks JSON-RPC 2.0 over standard newline-delimited stdio (with automatic support for legacy Content-Length framing), calls the **installed** ggMod R library in-process, and never evaluates arbitrary R code or function names from the client.
 
 ## Start
 
@@ -27,6 +27,8 @@ The fastest path is to hand the setup to your agent: copy the prompt from [agent
 | Tool | What it does |
 |------|--------------|
 | `ggmod_capabilities` | version, tool list, input types, limits, path policy - call first |
+| `ggmod_find_inputs` | find inputs/caches by directory, literal path substring and type, with bounded depth/results |
+| `ggmod_resolve_region` | exact gene symbol/ID → strand-aware region from a custom GTF or cached genome annotation |
 | `ggmod_inspect_inputs` | existence/type/index/chromosomes of input files (headers only) |
 | `ggmod_plan_analysis` | analysis plan + runnable R script; `ai: false` (default) is fully offline |
 | `ggmod_plot_locus` | per-read locus plot from BAM / `.modcalls` / modkit extract (+ bedMethyl) → PNG/PDF |
@@ -42,7 +44,33 @@ The fastest path is to hand the setup to your agent: copy the prompt from [agent
 | `ggmod_plot_qc` | QC composite (composition / genomic) from a BAM region or `.modcalls` → PNG |
 | `ggmod_save_plot` | copy a plot artifact of this session to a user path (same format) |
 
-Typical agent flow: `ggmod_inspect_inputs` → `ggmod_plan_analysis` (`ai: false`) → `ggmod_plot_locus` / `ggmod_read_modifications` + `ggmod_summarize_modifications` → `ggmod_annotate_regions` → `ggmod_enrich_features` → `ggmod_interpret_enrichment`; QC and gene-body views via `ggmod_plot_qc` / `ggmod_plot_metagene`, figures kept via `ggmod_save_plot`.
+Typical agent flow: `ggmod_find_inputs` → `ggmod_resolve_region` → `ggmod_inspect_inputs` → `ggmod_plan_analysis` (`ai: false`) → `ggmod_plot_locus` / `ggmod_read_modifications` + `ggmod_summarize_modifications` → `ggmod_annotate_regions` → `ggmod_enrich_features` → `ggmod_interpret_enrichment`; QC and gene-body views via `ggmod_plot_qc` / `ggmod_plot_metagene`, figures kept via `ggmod_save_plot`.
+
+## Find files and resolve genes
+
+For “plot barcode13 at NF1 with 5 kb flanks”, call:
+
+1. `ggmod_find_inputs(directory = "/path/to/project/test", query = "barcode13", types = ["bam"])`.
+2. `ggmod_find_inputs(directory = "/path/to/project/test", types = ["gtf"])`, then select the matching genome annotation.
+3. `ggmod_resolve_region(gene = "NF1", gtf_file = "<selected GTF>", upstream = 5000, downstream = 5000)`.
+4. Pass `metadata.region`, the selected BAM path and `metadata.gtf_file` to `ggmod_plot_locus`.
+
+These are tool argument examples, not R expressions. File discovery defaults to
+three subdirectory levels, 10,000 examined entries and 50 results (maximum 200).
+Hidden entries and directory symlinks are skipped; cache directories are returned
+as one input. `truncated` and `depth_limited` indicate incomplete searches. BAM
+indexes are reported separately and alongside their BAM; no BAM bodies are read.
+
+Gene matching is exact and case-sensitive, against `gene_name` or `gene_id`.
+Flanks extend the whole gene, upstream/downstream relative to its strand; starts
+are clipped to 1. A unique match returns `status = "resolved"` and a plot-ready
+1-based inclusive `region`. Ambiguous or missing matches return `region = null`
+and `status = "ambiguous"` / `"not_found"`; choose a candidate's `gene_id` or
+supply `chrom` to disambiguate. Custom GTF build identity is the caller's responsibility.
+`genome = "hg38"` can replace `gtf_file` when that annotation is already cached;
+no download or index creation is performed. Cached annotations must also be
+inside `GG_MOD_MCP_ROOTS`. Gene lookup scans at most 10 million GTF lines and
+returns at most 200 candidates; regions obey the same 50 Mb limit as plotting.
 
 ## Result shape
 
@@ -85,13 +113,11 @@ Errors return MCP `isError: true` results with stable codes in the manifest and 
 
 ```sh
 Rscript -e 'ggMod::run_mcp_server()' <<EOF
-Content-Length: 63
-
 {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"ggmod_capabilities","arguments":{}}}
 EOF
 ```
 
-(Content-Length must equal the byte length of the JSON body; `printf` the frame in scripts rather than hand-editing.) A framed end-to-end test also lives in `tests/testthat/test-mcp-protocol.R`.
+Each request and response is one JSON line. Legacy clients sending Content-Length frames receive framed responses on that connection. An interactive stdio test lives in `tests/testthat/test-mcp-stdio.R`.
 
 ## Agent setup prompt
 
