@@ -29,6 +29,7 @@ Suggests:
     ggrastr,
     httr,
     httr2,
+    processx,
     rGREAT,
     shiny,
     testthat (>= 3.0.0)

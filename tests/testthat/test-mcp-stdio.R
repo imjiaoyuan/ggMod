@@ -1,3 +1,31 @@
+mcp_stdio_receive_line <- function(server, timeout = 15) {
+  deadline <- Sys.time() + timeout
+  logs <- character()
+  repeat {
+    ready <- server$poll_io(500)
+    if (identical(unname(ready["error"]), "ready"))
+      logs <- c(logs, server$read_error_lines())
+    if (identical(unname(ready["output"]), "ready")) {
+      # A readable pipe can contain only part of a JSON line. processx buffers
+      # that fragment and returns zero lines until the newline arrives.
+      lines <- server$read_output_lines(n = 1)
+      if (length(lines) == 1L) return(lines)
+    }
+    if (Sys.time() > deadline || (!server$is_alive() && !server$is_incomplete_output()))
+      stop("server did not respond with a complete line: ", paste(logs, collapse = "\n"))
+  }
+}
+
+test_that("stdio client waits for the newline after a fragmented response", {
+  skip_if_not_installed("processx")
+  expr <- paste0('cat(\'{"ok":true}\'); flush(stdout()); ',
+                  'Sys.sleep(0.3); cat("\\n"); flush(stdout())')
+  server <- processx::process$new(file.path(R.home("bin"), "Rscript"),
+    c("-e", expr), stdout = "|", stderr = "|")
+  on.exit(server$kill(), add = TRUE)
+  expect_identical(mcp_stdio_receive_line(server), '{"ok":true}')
+})
+
 test_that("standard stdio reads UTF-8 JSON lines and remembers the transport", {
   tmp <- tempfile()
   body <- jsonlite::toJSON(list(jsonrpc = "2.0", id = "中文", method = "ping"),
@@ -36,17 +64,7 @@ test_that("standard MCP client exchanges requests without closing stdin", {
     server$write_input(paste0(jsonlite::toJSON(msg, auto_unbox = TRUE), "\n"))
   }
   receive <- function() {
-    deadline <- Sys.time() + 15
-    logs <- character()
-    repeat {
-      ready <- server$poll_io(500)
-      if (identical(unname(ready["error"]), "ready"))
-        logs <- c(logs, server$read_error_lines())
-      if (identical(unname(ready["output"]), "ready")) break
-      if (!server$is_alive() || Sys.time() > deadline)
-        stop("server did not respond: ", paste(logs, collapse = "\n"))
-    }
-    lines <- server$read_output_lines(n = 1)
+    lines <- mcp_stdio_receive_line(server)
     expect_length(lines, 1L)
     expect_false(startsWith(lines, "Content-Length:"))
     jsonlite::fromJSON(lines, simplifyVector = FALSE)
