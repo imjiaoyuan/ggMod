@@ -47,13 +47,21 @@ mcp_write_frame <- function(msg, transport = "newline") {
 mcp_write_frame_to <- function(msg, con = stdout(), transport = "content_length") {
   body <- jsonlite::toJSON(msg, auto_unbox = TRUE, null = "null",
                            na = "null", digits = NA)
-  if (identical(transport, "newline")) {
-    cat(body, "\n", sep = "", file = con)
+  frame <- if (identical(transport, "newline")) {
+    paste0(body, "\n")
   } else {
-    cat(sprintf("Content-Length: %d\r\n\r\n%s", nchar(body, type = "bytes"),
-                body), file = con)
+    sprintf("Content-Length: %d\r\n\r\n%s", nchar(body, type = "bytes"), body)
   }
-  if (inherits(con, "connection")) flush(con)
+  # A file path must go through a binary connection: Windows text mode turns
+  # the frame's \n into \r\n and stdio frames end in exactly one \n
+  if (is.character(con)) {
+    f <- file(con, "wb")
+    on.exit(close(f), add = TRUE)
+    cat(frame, sep = "", file = f)
+  } else {
+    cat(frame, sep = "", file = con)
+    if (inherits(con, "connection")) flush(con)
+  }
   invisible(NULL)
 }
 
