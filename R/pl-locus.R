@@ -3216,7 +3216,7 @@ plot_locus <- function(
     if (show_mod_freq && nrow(freq_rows) > 0) {
       mods_u <- unique(as.character(freq_rows$mod_name))
       labs_drawn <- c(labs_drawn, as.vector(t(outer(
-        labels, mods_u, paste, sep = " · "))))
+        labels, mods_u, paste, sep = " / "))))
     }
     track_lab_pt <- max(graphics::strwidth(
       labs_drawn, units = "inches", cex = 7.5 / graphics::par("ps"))) *
@@ -4685,7 +4685,7 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
         lab_x <- locus_gutter_x(gutter[["name"]], frame_xlim, r_start, r_end)
         idx <- match(kd$sample[1], track_labels)
         sample_label <- track_labels[if (is.na(idx)) 1 else idx]
-        nm <- paste(sample_label, kd$mod_name[1], sep = " · ")
+        nm <- paste(sample_label, kd$mod_name[1], sep = " / ")
         if (!is.na(sample_label) && nzchar(sample_label)) {
           L[[length(L) + 1]] <- ggplot2::annotate("text",
             x = lab_x, y = (tb + kd_tb) / 2, label = nm,
