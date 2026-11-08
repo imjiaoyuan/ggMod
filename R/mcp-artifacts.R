@@ -74,7 +74,9 @@ mcp_manifest <- function(kind, data = NULL, artifacts = list(),
   list(kind = kind,
        data = if (is.null(data)) "" else data,
        artifacts = artifacts,
-       warnings = if (length(warnings)) as.character(warnings) else list(),
+       # as.list keeps JSON array semantics: auto_unbox would collapse a
+       # length-1 atomic vector into a bare string
+       warnings = as.list(as.character(warnings)),
        metadata = if (is.null(metadata)) list() else metadata)
 }
 

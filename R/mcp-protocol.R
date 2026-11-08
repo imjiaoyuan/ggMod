@@ -54,12 +54,21 @@ mcp_write_frame_to <- function(msg, con = stdout(), transport = "content_length"
   }
   # A file path must go through a binary connection: Windows text mode turns
   # the frame's \n into \r\n and stdio frames end in exactly one \n
+  write <- function(target) {
+    tryCatch(cat(frame, sep = "", file = target),
+             error = function(e) {
+               # client closed the pipe (SIGPIPE surfaces as this error):
+               # exit cleanly instead of spilling an R traceback to stderr
+               mcp_log("stdout closed; exiting")
+               quit(save = "no", status = 0)
+             })
+  }
   if (is.character(con)) {
     f <- file(con, "wb")
     on.exit(close(f), add = TRUE)
-    cat(frame, sep = "", file = f)
+    write(f)
   } else {
-    cat(frame, sep = "", file = con)
+    write(con)
     if (inherits(con, "connection")) flush(con)
   }
   invisible(NULL)
