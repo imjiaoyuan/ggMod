@@ -31,20 +31,30 @@ The fastest path is to hand the setup to your agent: copy the prompt from [agent
 | `ggmod_resolve_region` | exact gene symbol/ID → strand-aware region from a custom GTF or cached genome annotation |
 | `ggmod_inspect_inputs` | existence/type/index/chromosomes of input files (headers only) |
 | `ggmod_plan_analysis` | analysis plan + runnable R script; `ai: false` (default) is fully offline |
-| `ggmod_plot_locus` | per-read locus plot from BAM / `.modcalls` / modkit extract (+ bedMethyl) → PNG/PDF |
+| `ggmod_plot_locus` | per-read locus plot from BAM / `.modcalls` / modkit extract (+ bedMethyl) → PNG/PDF; supports reference-motif context filtering (`ref_fasta` + `motif`), a phased-VCF variant strip (`vcf_file`/`variant_type`/`variant_split`), haplotype blocks (`show_phased`), strand splitting, panel toggles and gene-model filters |
 | `ggmod_plot_bigwig` | multi-track genome browser from bigWigs (+ GTF/BED/link/motif) → PNG/PDF |
+| `ggmod_plot_bigwig_grid` | small-multiples bigWig grid over several regions or genes |
+| `ggmod_plot_circos` | circos rings: `mode = "bigwig"` (signal + gene + BED motif rings) or `mode = "reads"` (per-read methylation arcs) |
+| `ggmod_plot_track` | standalone linear track: motif site markers / BED intervals / paired-BED link arcs |
 | `ggmod_read_modifications` | parse calls over a region (BAM / `.modcalls` / modkit extract / bedMethyl), cache as `.modcalls` / `.modpos` artifact, return summary |
 | `ggmod_summarize_modifications` | per-position / per-read / entropy summaries → TSV |
 | `ggmod_annotate_regions` | region-annotation region annotation vs GTF → TSV |
 | `ggmod_enrich_features` | hypergeometric feature enrichment vs annotated background → TSV |
+| `ggmod_enrich_ontology` | GO / KEGGG gene-set enrichment via clusterProfiler (UNSUPPORTED when the optional deps are missing) |
+| `ggmod_enrich_great` | GREAT-style region enrichment via rGREAT |
+| `ggmod_plot_enrichment` | one-call region enrichment figure (dotplot/barplot/lollipop) |
 | `ggmod_interpret_enrichment` | AI narrative of results (needs an API key; fails loudly without one) |
 | `ggmod_run_segmeth` | per-interval methylation aggregation over BAMs (+ DMR prediction) → TSV |
 | `ggmod_write_wgmeth` | windowed genome/region-wide methylation (bedMethyl/DSS) → TSV |
+| `ggmod_test_ks` | two-sample KS test on methylation (segmeth TSV or raw fractions) |
+| `ggmod_test_dmr` | per-interval DMR test (BH-adjusted) + optional volcano plot |
 | `ggmod_plot_metagene` | per-gene per-gene gene-body heatmap from `.modcalls` + GTF → PNG/PDF |
 | `ggmod_plot_qc` | QC composite (composition / genomic) from a BAM region or `.modcalls` → PNG |
 | `ggmod_save_plot` | copy a plot artifact of this session to a user path (same format) |
+| `ggmod_list_annotations` | built-in genome annotation catalogue + install status |
+| `ggmod_install_annotation` | download a catalogue annotation into the user cache for `ggmod_resolve_region(genome = ...)` |
 
-Typical agent flow: `ggmod_find_inputs` → `ggmod_resolve_region` → `ggmod_inspect_inputs` → `ggmod_plan_analysis` (`ai: false`) → `ggmod_plot_locus` / `ggmod_read_modifications` + `ggmod_summarize_modifications` → `ggmod_annotate_regions` → `ggmod_enrich_features` → `ggmod_interpret_enrichment`; QC and gene-body views via `ggmod_plot_qc` / `ggmod_plot_metagene`, figures kept via `ggmod_save_plot`.
+Typical agent flow: `ggmod_find_inputs` → `ggmod_resolve_region` → `ggmod_inspect_inputs` → `ggmod_plan_analysis` (`ai: false`) → `ggmod_plot_locus` / `ggmod_read_modifications` + `ggmod_summarize_modifications` → `ggmod_annotate_regions` → `ggmod_enrich_features` → `ggmod_interpret_enrichment`; QC and gene-body views via `ggmod_plot_qc` / `ggmod_plot_metagene`, genome-wide views via `ggmod_plot_circos` / `ggmod_plot_bigwig_grid`, standalone tracks via `ggmod_plot_track`, two-sample statistics via `ggmod_run_segmeth` → `ggmod_test_ks` / `ggmod_test_dmr`, gene-set analysis via `ggmod_enrich_ontology` / `ggmod_enrich_great` / `ggmod_plot_enrichment`, figures kept via `ggmod_save_plot`.
 
 ## Find files and resolve genes
 

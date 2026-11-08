@@ -238,6 +238,32 @@ mcp_tool_plot_locus <- function() {
         rna = mcp_schema_bool("RNA mode (m6A/m5C naming, exon-focused)", FALSE),
         show_canonical = mcp_schema_bool("draw hollow canonical marks", TRUE),
         smooth_func = mcp_schema_str("smoothing window", c("hanning", "hamming", "bartlett", "blackman", "flat")),
+        ref_fasta = mcp_schema_str("reference FASTA for motif context filtering"),
+        motif = mcp_schema_str("motif sequence to filter calls by reference context (e.g. CG; needs ref_fasta)"),
+        motif_size = mcp_schema_int("motif length", 1, 64),
+        nomask = mcp_schema_bool("disable motif masking", FALSE),
+        vcf_file = mcp_schema_str("phased VCF for the variant strip (single or comma-free array)"),
+        variant_type = mcp_schema_str_array("variant types to keep (SNV, INDEL, ...)"),
+        variant_split = mcp_schema_str("VID column to split variant rows on"),
+        show_phased = mcp_schema_bool("draw HP1/HP2 phased read blocks", FALSE),
+        show_unphased = mcp_schema_bool("draw unphased reads in phased mode", FALSE),
+        split_strand = mcp_schema_bool("split the reads panel into +/- strands", FALSE),
+        strand_show = mcp_schema_str("which strands to draw when split_strand is on", c("both", "positive", "negative")),
+        highlight_regions = mcp_schema_str_array("sub-regions to highlight (chr:start-end strings)"),
+        min_mapq = mcp_schema_int("minimum mapping quality", 0, 255),
+        read_flags = mcp_schema_str("read flag class", c("primary", "all", "primary_non supplementary")),
+        show_coverage = mcp_schema_bool("draw the coverage panel", TRUE),
+        show_mod_freq = mcp_schema_bool("draw the per-site frequency panel", TRUE),
+        show_meth_smooth = mcp_schema_bool("draw the smoothed methylation curve", NULL),
+        show_mod_link = mcp_schema_bool("draw the mod-link fan", TRUE),
+        show_mod_prob = mcp_schema_bool("draw the raw probability panel", FALSE),
+        show_gene_panel = mcp_schema_bool("draw the gene model panel", TRUE),
+        gene_label = mcp_schema_str("gene label GTF tag, or 'none' to hide gene and isoform labels"),
+        gene_biotype = mcp_schema_str_array("gene biotype keep-list (e.g. protein_coding)"),
+        exclude_genes = mcp_schema_str("regex of gene names/IDs to drop from the gene model (e.g. ^Gm[0-9]+$)"),
+        transcript_style = mcp_schema_str("multi-transcript display", c("collapse", "expand")),
+        freq_style = mcp_schema_str("frequency band style", c("bar", "spike", "heatmap")),
+        theme = mcp_schema_str("ggplot theme", c("classic", "bw", "minimal", "gray", "dark", "light", "void", "nanopre", "track", "chrom")),
         format = mcp_schema_str("artifact format", c("png", "pdf"))),
       list("region")),
     handler = function(args, session) {
@@ -255,6 +281,13 @@ mcp_tool_plot_locus <- function() {
       mods <- mcp_arg_mods(args, "mods", rna = isTRUE(mcp_arg_bool_opt(args, "rna")))
       max_reads <- mcp_arg_int_opt(args, "max_reads", 1, mcp_limits()$max_reads)
       fmt <- mcp_arg_enum_opt(args, "format", c("png", "pdf")) %||% "png"
+      motif <- mcp_arg_str_opt(args, "motif")
+      ref_fasta <- mcp_opt_path(args, "ref_fasta", "reference FASTA")
+      if (!is.null(motif) && is.null(ref_fasta))
+        mcp_bad("motif filtering needs ref_fasta")
+      vcfs <- mcp_arg_str_vec(args, "vcf_file")
+      if (length(vcfs) > 1L) mcp_bad("vcf_file takes one path")
+      vcf <- if (length(vcfs) == 1L) mcp_check_input_path(vcfs, "VCF") else NULL
       pw <- mcp_with_captured_warnings(function() {
         all_bams <- c(bams, ctbams, agbams)
         p <- plot_locus(
@@ -273,7 +306,39 @@ mcp_tool_plot_locus <- function() {
           rna_mode = isTRUE(mcp_arg_bool_opt(args, "rna")),
           show_canonical = mcp_arg_bool_opt(args, "show_canonical") %||% TRUE,
           smooth_func = mcp_arg_enum_opt(args, "smooth_func",
-            c("hanning", "hamming", "bartlett", "blackman", "flat")) %||% "hanning")
+            c("hanning", "hamming", "bartlett", "blackman", "flat")) %||% "hanning",
+          ref_fasta = ref_fasta,
+          motif = motif,
+          motif_size = mcp_arg_int_opt(args, "motif_size", 1, 64),
+          nomask = isTRUE(mcp_arg_bool_opt(args, "nomask")),
+          vcf_file = vcf,
+          variant_type = mcp_arg_str_vec(args, "variant_type"),
+          variant_split = mcp_arg_str_opt(args, "variant_split"),
+          show_phased = isTRUE(mcp_arg_bool_opt(args, "show_phased")),
+          show_unphased = isTRUE(mcp_arg_bool_opt(args, "show_unphased")),
+          split_strand = isTRUE(mcp_arg_bool_opt(args, "split_strand")),
+          strand_show = mcp_arg_enum_opt(args, "strand_show",
+            c("both", "positive", "negative")) %||% "both",
+          highlight_regions = mcp_arg_str_vec(args, "highlight_regions"),
+          min_mapq = mcp_arg_int_opt(args, "min_mapq", 0, 255) %||% 0L,
+          read_flags = mcp_arg_enum_opt(args, "read_flags",
+            c("primary", "all", "primary_non supplementary")) %||% "primary",
+          show_coverage = mcp_arg_bool_opt(args, "show_coverage") %||% TRUE,
+          show_mod_freq = mcp_arg_bool_opt(args, "show_mod_freq") %||% TRUE,
+          show_meth_smooth = mcp_arg_bool_opt(args, "show_meth_smooth"),
+          show_mod_link = mcp_arg_bool_opt(args, "show_mod_link") %||% TRUE,
+          show_mod_prob = isTRUE(mcp_arg_bool_opt(args, "show_mod_prob")),
+          show_gene_panel = mcp_arg_bool_opt(args, "show_gene_panel") %||% TRUE,
+          gene_label = mcp_arg_str_opt(args, "gene_label"),
+          gene_biotype = mcp_arg_str_vec(args, "gene_biotype"),
+          exclude_genes = mcp_arg_str_opt(args, "exclude_genes"),
+          transcript_style = mcp_arg_enum_opt(args, "transcript_style",
+            c("collapse", "expand")),
+          freq_style = mcp_arg_enum_opt(args, "freq_style",
+            c("bar", "spike", "heatmap")),
+          theme = mcp_arg_enum_opt(args, "theme",
+            c("classic", "bw", "minimal", "gray", "dark", "light", "void",
+              "nanopre", "track", "chrom")))
         p
       })
       art <- mcp_save_plot_artifact(session, pw$value, "locus", fmt,
@@ -1003,5 +1068,600 @@ mcp_tool_write_wgmeth <- function() {
                         output = out))
       mcp_result_ok(list(mcp_text_content(paste0("wgmeth output: ", out,
                                                  if (n) " (non-empty)" else " (empty!)"))), m)
+    })
+}
+
+# P2: circos -----------------------------------------------------------------
+
+mcp_tool_plot_circos <- function() {
+  list(
+    name = "ggmod_plot_circos",
+    description = paste0(
+      "Circos-style ring plot. mode = \"bigwig\" stacks signal bigWig rings ",
+      "(anchored at each ring's inner edge, growing outward) plus optional ",
+      "GTF gene ring and BED motif ring over one region; mode = \"reads\" ",
+      "draws per-read methylation arcs from MM/ML BAMs. Writes a PNG/PDF ",
+      "artifact and returns its path."),
+    inputSchema = mcp_schema_required(
+      list(
+        mode = mcp_schema_str("which circos variant", c("bigwig", "reads")),
+        region = mcp_schema_str("genomic window, chr:start-end"),
+        bw_files = mcp_schema_str_array("bigWig signal files (mode bigwig)"),
+        bams = mcp_schema_str_array("MM/ML BAM files (mode reads)"),
+        bed_files = mcp_schema_str_array("BED interval files drawn as the inner motif ring (mode bigwig)"),
+        gtf_file = mcp_schema_str("GTF gene model file"),
+        bw_labels = mcp_schema_str_array("track labels, same order as bw_files"),
+        bw_colors = mcp_schema_str_array("track fill colours (hex), same order"),
+        mods = mcp_schema_str_array("modification types (mode reads)"),
+        ylim = mcp_schema_num("signal cap (length-1) — the window is c(0, ylim)"),
+        y_scale = mcp_schema_str("per-ring y scaling", c("free", "fixed")),
+        binSize = mcp_schema_int("signal bin size in bp", 1, 1000000),
+        ring_type = mcp_schema_str("signal ring style", c("histogram", "line")),
+        show_ylim = mcp_schema_bool("print the [low-high] range label per ring", TRUE),
+        gene_ring_show = mcp_schema_bool("draw the gene ring", TRUE),
+        gene_name = mcp_schema_str_array("restrict the gene ring to these gene names"),
+        show_bed = mcp_schema_bool("draw the BED ring (mode bigwig)", TRUE),
+        meth_thresh = mcp_schema_num("modified-call probability threshold (mode reads)", 0, 1, 0.8),
+        theme = mcp_schema_str("ggplot theme", c("void", "bw", "minimal")),
+        base_size = mcp_schema_num("base font size", 4, 32, 10),
+        width = mcp_schema_num("figure width in inches", 2, 40, 8),
+        height = mcp_schema_num("figure height in inches", 2, 40, 8),
+        format = mcp_schema_str("artifact format", c("png", "pdf"))),
+      list("mode", "region")),
+    handler = function(args, session) {
+      reg <- mcp_arg_region(args, "region")
+      mode <- mcp_arg_enum_opt(args, "mode", c("bigwig", "reads")) %||% "bigwig"
+      fmt <- mcp_arg_enum_opt(args, "format", c("png", "pdf")) %||% "png"
+      bws <- mcp_check_input_paths(mcp_arg_str_vec(args, "bw_files") %||% character(0), "bigWig")
+      bams <- mcp_check_input_paths(mcp_arg_str_vec(args, "bams") %||% character(0), "BAM")
+      beds <- mcp_check_input_paths(mcp_arg_str_vec(args, "bed_files") %||% character(0), "BED")
+      if (identical(mode, "bigwig") && length(bws) == 0L)
+        mcp_bad("mode = bigwig needs bw_files")
+      if (identical(mode, "reads") && length(bams) == 0L)
+        mcp_bad("mode = reads needs bams")
+      if (identical(mode, "reads") && length(bams) > mcp_limits()$max_files)
+        mcp_bad(paste0("too many BAMs (limit ", mcp_limits()$max_files, ")"))
+      pw <- mcp_with_captured_warnings(function() {
+        common <- list(
+          region = reg$string,
+          gtf_file = mcp_opt_path(args, "gtf_file"),
+          bw_labels = mcp_arg_str_vec(args, "bw_labels"),
+          bw_colors = mcp_arg_str_vec(args, "bw_colors"),
+          ylim = mcp_arg_num_opt(args, "ylim", 0),
+          y_scale = mcp_arg_enum_opt(args, "y_scale", c("free", "fixed")),
+          binSize = mcp_arg_int_opt(args, "binSize", 1, 1000000),
+          show_ylim = mcp_arg_bool_opt(args, "show_ylim") %||% TRUE,
+          gene_ring_show = mcp_arg_bool_opt(args, "gene_ring_show") %||% TRUE,
+          theme = mcp_arg_enum_opt(args, "theme", c("void", "bw", "minimal")) %||%
+            (if (identical(mode, "bigwig")) "void" else "bw"),
+          base_size = mcp_arg_num_opt(args, "base_size", 4, 32) %||% 10,
+          width = mcp_arg_num_opt(args, "width", 2, 40) %||% 8,
+          height = mcp_arg_num_opt(args, "height", 2, 40) %||% 8)
+        if (identical(mode, "bigwig")) {
+          do.call(plot_circos_bigwig, c(common, list(
+            bw_files = bws,
+            bed_files = if (length(beds)) beds else NULL,
+            bed_labels = mcp_arg_str_vec(args, "bed_labels"),
+            bed_colors = mcp_arg_str_vec(args, "bed_colors"),
+            ring_type = mcp_arg_enum_opt(args, "ring_type", c("histogram", "line")),
+            gene_name = mcp_arg_str_vec(args, "gene_name"),
+            show_bed = mcp_arg_bool_opt(args, "show_bed") %||% TRUE)))
+        } else {
+          do.call(plot_circos, c(common, list(
+            bam_files = bams,
+            mods = mcp_arg_mods(args, "mods", rna = FALSE),
+            meth_thresh = mcp_arg_num_opt(args, "meth_thresh", 0, 1) %||% 0.8)))
+        }
+      })
+      art <- mcp_save_plot_artifact(session, pw$value, "circos", fmt,
+                                    paste0("circos (", mode, ") ", reg$string))
+      m <- mcp_manifest("plot",
+        data = paste0("circos ", mode, " plot of ", reg$string, " -> ", art$entry$path),
+        artifacts = list(art$entry),
+        warnings = pw$warnings,
+        metadata = list(mode = mode, region = reg$string, format = fmt,
+                        width_in = art$dims[["width"]], height_in = art$dims[["height"]]))
+      mcp_result_ok(art$content, m)
+    })
+}
+
+# P2: bigwig grid ------------------------------------------------------------
+
+mcp_tool_plot_bigwig_grid <- function() {
+  list(
+    name = "ggmod_plot_bigwig_grid",
+    description = paste0(
+      "Small-multiples grid of bigWig browser panels over several regions ",
+      "or genes (panel styling follows ggmod_plot_bigwig; the grid resolves ",
+      "gene names to windows via the GTF). Writes a PNG/PDF artifact."),
+    inputSchema = mcp_schema_required(
+      list(
+        regions = mcp_schema_str_array("genomic windows, chr:start-end strings"),
+        genes = mcp_schema_str_array("gene names — resolved against gtf_file with upstream/downstream flanks"),
+        bw_files = mcp_schema_str_array("bigWig signal files"),
+        bw_labels = mcp_schema_str_array("track labels, same order as bw_files"),
+        bw_colors = mcp_schema_str_array("track fill colours (hex), same order"),
+        gtf_file = mcp_schema_str("GTF gene model file"),
+        ncol = mcp_schema_int("grid columns", 1, 12, 1),
+        upstream = mcp_schema_int("upstream flank in bp for gene windows", 0, 1000000, 1000),
+        downstream = mcp_schema_int("downstream flank in bp for gene windows", 0, 1000000, 1000),
+        facet_yscale = mcp_schema_str("facet y scaling", c("free", "fixed")),
+        heatmap = mcp_schema_bool("heatmap mode instead of ribbons", FALSE),
+        bin_size = mcp_schema_int("aggregation bin size in bp", 1, 1000000),
+        ylim = mcp_schema_num_array("shared y limits [min, max]"),
+        y_scale = mcp_schema_str("per-track y scaling", c("free", "fixed")),
+        width = mcp_schema_num("figure width in inches", 2, 60),
+        height = mcp_schema_num("figure height in inches", 2, 60),
+        format = mcp_schema_str("artifact format", c("png", "pdf"))),
+      list("bw_files")),
+    handler = function(args, session) {
+      regions <- mcp_arg_str_vec(args, "regions")
+      genes <- mcp_arg_str_vec(args, "genes")
+      if (is.null(regions) && is.null(genes))
+        mcp_bad("provide regions or genes (at least one)")
+      lapply(regions %||% character(0), function(r)
+        invisible(mcp_arg_region(list(region = r), "region")))
+      bws <- mcp_check_input_paths(mcp_arg_str_vec(args, "bw_files"), "bigWig")
+      fmt <- mcp_arg_enum_opt(args, "format", c("png", "pdf")) %||% "png"
+      pw <- mcp_with_captured_warnings(function() {
+        plot_bigwig_grid(
+          regions = regions, genes = genes,
+          gtf_file = mcp_opt_path(args, "gtf_file"),
+          ncol = mcp_arg_int_opt(args, "ncol", 1, 12) %||% 1L,
+          upstream = mcp_arg_int_opt(args, "upstream", 0, 1000000) %||% 1000L,
+          downstream = mcp_arg_int_opt(args, "downstream", 0, 1000000) %||% 1000L,
+          facet_yscale = mcp_arg_enum_opt(args, "facet_yscale", c("free", "fixed")),
+          bw_files = bws,
+          bw_labels = mcp_arg_str_vec(args, "bw_labels"),
+          bw_colors = mcp_arg_str_vec(args, "bw_colors"),
+          heatmap = mcp_arg_bool_opt(args, "heatmap") %||% FALSE,
+          bin_size = mcp_arg_int_opt(args, "bin_size", 1, 1000000),
+          ylim = mcp_arg_num_opt_vec(args, "ylim"),
+          y_scale = mcp_arg_enum_opt(args, "y_scale", c("free", "fixed")),
+          width = mcp_arg_num_opt(args, "width", 2, 60),
+          height = mcp_arg_num_opt(args, "height", 2, 60))
+      })
+      what <- paste0(if (!is.null(regions)) paste(length(regions), "region(s)"),
+                     if (!is.null(genes)) paste0(if (!is.null(regions)) " + ", length(genes), " gene(s)"))
+      art <- mcp_save_plot_artifact(session, pw$value, "bigwig-grid", fmt,
+                                    paste0("bigwig grid: ", what))
+      m <- mcp_manifest("plot",
+        data = paste0("bigwig grid of ", what, " -> ", art$entry$path),
+        artifacts = list(art$entry),
+        warnings = pw$warnings,
+        metadata = list(regions = regions %||% list(), genes = genes %||% list(),
+                        format = fmt,
+                        width_in = art$dims[["width"]], height_in = art$dims[["height"]]))
+      mcp_result_ok(art$content, m)
+    })
+}
+
+# P2: standalone tracks ------------------------------------------------------
+
+mcp_tool_plot_track <- function() {
+  list(
+    name = "ggmod_plot_track",
+    description = paste0(
+      "Standalone linear track figure: track_type = \"motif\" draws ",
+      "directional motif site markers (arrow/rect, optional +/- strand ",
+      "split) from coordinate tables; \"bed\" draws BED intervals; ",
+      "\"link\" draws paired-BED arcs. Writes a PNG/PDF artifact."),
+    inputSchema = mcp_schema_required(
+      list(
+        track_type = mcp_schema_str("which track figure", c("motif", "bed", "link")),
+        files = mcp_schema_str_array("input BED/motif coordinate-table paths"),
+        labels = mcp_schema_str_array("track labels, same order as files"),
+        colors = mcp_schema_str_array("track colours (hex), same order"),
+        region = mcp_schema_str("genomic window, chr:start-end (required for link tracks)"),
+        motif_style = mcp_schema_str("motif marker style", c("arrow", "rect")),
+        motif_strand = mcp_schema_str("draw both strands as separate rows", c("both", "+", "-")),
+        link_color_col = mcp_schema_str("BED column name driving the arc colour gradient"),
+        link_linetype = mcp_schema_str("arc line type (non-solid needs link_color_col = NULL)"),
+        link_arc_height = mcp_schema_num("normalized arc apex height", 0.1, 1, 0.5),
+        format = mcp_schema_str("artifact format", c("png", "pdf"))),
+      list("track_type", "files")),
+    handler = function(args, session) {
+      type <- mcp_arg_enum_opt(args, "track_type", c("motif", "bed", "link"))
+      if (is.null(type)) mcp_bad("track_type must be one of: motif, bed, link")
+      files <- mcp_check_input_paths(mcp_arg_str_vec(args, "files"), paste(type, "file"))
+      labels <- mcp_arg_str_vec(args, "labels")
+      colors <- mcp_arg_str_vec(args, "colors")
+      reg <- if (is.null(mcp_arg_str_opt(args, "region"))) NULL
+             else mcp_arg_region(args, "region")
+      if (identical(type, "link") && is.null(reg))
+        mcp_bad("link tracks need region (arcs are drawn over a window)")
+      fmt <- mcp_arg_enum_opt(args, "format", c("png", "pdf")) %||% "png"
+      pw <- mcp_with_captured_warnings(function() {
+        if (identical(type, "motif")) {
+          plot_motif(motif_files = files, motif_labels = labels,
+                     motif_colors = colors,
+                     motif_style = mcp_arg_enum_opt(args, "motif_style", c("arrow", "rect")),
+                     motif_strand = mcp_arg_enum_opt(args, "motif_strand", c("both", "+", "-")),
+                     region = reg$string)
+        } else if (identical(type, "bed")) {
+          plot_bed(bed_files = files, bed_labels = labels, bed_colors = colors,
+                   region = reg$string)
+        } else {
+          plot_link(link_files = files, link_labels = labels, link_colors = colors,
+                    link_color_col = mcp_arg_str_opt(args, "link_color_col"),
+                    link_linetype = mcp_arg_str_opt(args, "link_linetype"),
+                    link_arc_height = mcp_arg_num_opt(args, "link_arc_height", 0.1, 1) %||% 0.5,
+                    region = reg$string)
+        }
+      })
+      art <- mcp_save_plot_artifact(session, pw$value, paste0(type, "-track"), fmt,
+                                    paste(type, "track"))
+      m <- mcp_manifest("plot",
+        data = paste0(type, " track over ", length(files), " file(s) -> ", art$entry$path),
+        artifacts = list(art$entry),
+        warnings = pw$warnings,
+        metadata = list(track_type = type, region = reg$string, format = fmt,
+                        width_in = art$dims[["width"]], height_in = art$dims[["height"]]))
+      mcp_result_ok(art$content, m)
+    })
+}
+
+# P2: statistics (KS / DMR) --------------------------------------------------
+
+# Read a segmeth TSV back as the data.frame ks_test_segmeth()/dmr_test()
+# expect (first column = interval id/name, remaining columns numeric)
+mcp_read_segmeth_tsv <- function(path) {
+  d <- utils::read.delim(path, check.names = FALSE)
+  if (nrow(d) == 0L) mcp_bad("segmeth TSV has no rows")
+  d
+}
+
+mcp_tool_test_ks <- function() {
+  list(
+    name = "ggmod_test_ks",
+    description = paste0(
+      "Two-sample Kolmogorov-Smirnov test on methylation. Give segmeth_tsv ",
+      "(a TSV from ggmod_run_segmeth) plus sample1/sample2 column names, or ",
+      "raw per-interval fractions via values1/values2. Returns the statistic ",
+      "and p-value."),
+    inputSchema = mcp_schema_required(
+      list(
+        segmeth_tsv = mcp_schema_str("TSV written by ggmod_run_segmeth (or write_segmeth)"),
+        sample1 = mcp_schema_str("first sample column name (or group prefix with sample_sep)"),
+        sample2 = mcp_schema_str("second sample column name"),
+        values1 = mcp_schema_num_array("raw methylation fractions, sample 1 (alternative to segmeth_tsv)"),
+        values2 = mcp_schema_num_array("raw methylation fractions, sample 2"),
+        mods = mcp_schema_str_array("restrict the test to these modification types")),
+      list()),
+    handler = function(args, session) {
+      tsv <- mcp_opt_path(args, "segmeth_tsv", "segmeth TSV")
+      v1 <- mcp_arg_num_opt_vec(args, "values1")
+      v2 <- mcp_arg_num_opt_vec(args, "values2")
+      if (is.null(tsv) && (is.null(v1) || is.null(v2)))
+        mcp_bad("provide segmeth_tsv (with sample1/sample2) or values1 + values2")
+      pw <- mcp_with_captured_warnings(function() {
+        if (!is.null(tsv)) {
+          d <- mcp_read_segmeth_tsv(tsv)
+          ks_test_segmeth(d,
+                          mcp_arg_str(args, "sample1"),
+                          mcp_arg_str(args, "sample2"),
+                          mods = mcp_arg_str_vec(args, "mods"))
+        } else {
+          ks_test_meth(as.numeric(v1), as.numeric(v2))
+        }
+      })
+      r <- pw$value
+      stat <- if (is.data.frame(r)) r else as.data.frame(r)
+      art <- mcp_save_table_artifact(session, stat, "ks-test", "KS test result")
+      m <- mcp_manifest("table",
+        data = paste0("KS test -> ", art$entry$path),
+        artifacts = list(art$entry),
+        warnings = pw$warnings,
+        metadata = list(columns = as.character(names(stat)),
+                        preview = art$preview, output = art$entry$path))
+      mcp_result_ok(list(mcp_text_content(paste(
+        paste(utils::capture.output(print(utils::head(stat, 10))), collapse = "\n"),
+        "\nfull table: ", art$entry$path))), m)
+    })
+}
+
+mcp_tool_test_dmr <- function() {
+  list(
+    name = "ggmod_test_dmr",
+    description = paste0(
+      "Differentially-methylated-region test between two samples over BED ",
+      "intervals (two-sided KS per interval with BH adjustment). Input is a ",
+      "TSV from ggmod_run_segmeth. Returns a DMR table and, with ",
+      "volcano = true, a volcano plot artifact."),
+    inputSchema = mcp_schema_required(
+      list(
+        segmeth_tsv = mcp_schema_str("TSV written by ggmod_run_segmeth (or write_segmeth)"),
+        sample1 = mcp_schema_str("first sample column name"),
+        sample2 = mcp_schema_str("second sample column name"),
+        mods = mcp_schema_str_array("restrict to these modification types"),
+        min_calls = mcp_schema_int("minimum calls per interval", 1, 100000, 1),
+        padj_method = mcp_schema_str("p-value adjustment", c("BH", "holm", "hochberg", "hommel", "bonferroni", "BY", "none")),
+        alpha = mcp_schema_num("significance threshold", 0, 1, 0.05),
+        min_effect = mcp_schema_num("minimum |effect size|", 0, 1, 1),
+        volcano = mcp_schema_bool("also render a volcano plot", FALSE),
+        label_top = mcp_schema_int("label the top N volcano points", 0, 50, 0),
+        format = mcp_schema_str("artifact format", c("png", "pdf"))),
+      list("segmeth_tsv", "sample1", "sample2")),
+    handler = function(args, session) {
+      tsv <- mcp_opt_path(args, "segmeth_tsv", "segmeth TSV")
+      d <- mcp_read_segmeth_tsv(tsv)
+      fmt <- mcp_arg_enum_opt(args, "format", c("png", "pdf")) %||% "png"
+      pw <- mcp_with_captured_warnings(function() {
+        dmr_test(d,
+                 mcp_arg_str(args, "sample1"),
+                 mcp_arg_str(args, "sample2"),
+                 mods = mcp_arg_str_vec(args, "mods"),
+                 min_calls = mcp_arg_int_opt(args, "min_calls", 1, 100000) %||% 1L,
+                 padj_method = mcp_arg_enum_opt(args, "padj_method",
+                   c("BH", "holm", "hochberg", "hommel", "bonferroni", "BY", "none")) %||% "BH",
+                 alpha = mcp_arg_num_opt(args, "alpha", 0, 1) %||% 0.05,
+                 min_effect = mcp_arg_num_opt(args, "min_effect", 0, 1) %||% 1)
+      })
+      dmr <- as.data.frame(pw$value)
+      art <- mcp_save_table_artifact(session, dmr, "dmr", "DMR test result")
+      artifacts <- list(art$entry)
+      content <- list(mcp_text_content(paste(
+        paste(utils::capture.output(print(utils::head(dmr, 10))), collapse = "\n"),
+        "\nfull table: ", art$entry$path)))
+      if (isTRUE(mcp_arg_bool_opt(args, "volcano"))) {
+        pv <- mcp_with_captured_warnings(function()
+          plot_dmr_volcano(dmr,
+                           label_top = mcp_arg_int_opt(args, "label_top", 0, 50) %||% 0L))
+        vart <- mcp_save_plot_artifact(session, pv$value, "dmr-volcano", fmt,
+                                       "DMR volcano plot")
+        artifacts <- c(artifacts, list(vart$entry))
+        content <- c(content, vart$content)
+      }
+      m <- mcp_manifest("table",
+        data = paste0("DMR test -> ", art$entry$path,
+                      if (isTRUE(mcp_arg_bool_opt(args, "volcano"))) " + volcano plot"),
+        artifacts = artifacts,
+        warnings = pw$warnings,
+        metadata = list(n_intervals = nrow(dmr), columns = as.character(names(dmr)),
+                        preview = art$preview, output = art$entry$path))
+      mcp_result_ok(content, m)
+    })
+}
+
+# P2: GO / KEGG / GREAT enrichment -------------------------------------------
+
+mcp_tool_enrich_ontology <- function() {
+  list(
+    name = "ggmod_enrich_ontology",
+    description = paste0(
+      "Gene-set enrichment with clusterProfiler: method = \"go\" or ",
+      "\"kegg\" over a target gene list (vs an optional universe). Needs the ",
+      "clusterProfiler/org.* Suggests installed; fails with UNSUPPORTED, ",
+      "not a fake result, when they are missing. Returns a full TSV."),
+    inputSchema = mcp_schema_required(
+      list(
+        method = mcp_schema_str("enrichment backend", c("go", "kegg")),
+        targets = mcp_schema_str_array("target gene identifiers"),
+        universe = mcp_schema_str_array("background universe (defaults to the organism's)"),
+        species = mcp_schema_str("species name, e.g. mouse / human"),
+        key_type = mcp_schema_str("gene identifier type", c("auto", "ENSEMBL", "SYMBOL", "ENTREZID")),
+        ont = mcp_schema_str("GO ontology (method go only)", c("BP", "MF", "CC", "ALL")),
+        pvalue_cutoff = mcp_schema_num("p-value cutoff", 0, 1, 0.05),
+        simplify = mcp_schema_bool("redundancy reduction (GO)", TRUE)),
+      list("method", "targets")),
+    handler = function(args, session) {
+      method <- mcp_arg_enum_opt(args, "method", c("go", "kegg"))
+      if (is.null(method)) mcp_bad("method must be one of: go, kegg")
+      targets <- mcp_arg_str_vec(args, "targets")
+      # surface missing optional deps as UNSUPPORTED, not INTERNAL
+      if (!requireNamespace("clusterProfiler", quietly = TRUE) ||
+          (identical(method, "go") && !requireNamespace("org.Hs.eg.db", quietly = TRUE) &&
+           !requireNamespace("org.Mm.eg.db", quietly = TRUE)))
+        mcp_unsupported(paste0(
+          method, " enrichment needs the optional clusterProfiler + org.* packages: ",
+          "install with install.packages(c(\"BiocManager\",\"clusterProfiler\")) ",
+          "and the org.<species>.eg.db of your species"))
+      pw <- mcp_with_captured_warnings(function() {
+        if (identical(method, "go")) {
+          enrich_go(targets,
+                    universe = mcp_arg_str_vec(args, "universe"),
+                    species = mcp_arg_str_opt(args, "species"),
+                    key_type = mcp_arg_enum_opt(args, "key_type",
+                      c("auto", "ENSEMBL", "SYMBOL", "ENTREZID")) %||% "auto",
+                    ont = mcp_arg_enum_opt(args, "ont", c("BP", "MF", "CC", "ALL")) %||% "BP",
+                    pvalue_cutoff = mcp_arg_num_opt(args, "pvalue_cutoff", 0, 1) %||% 0.05,
+                    simplify = mcp_arg_bool_opt(args, "simplify") %||% TRUE)
+        } else {
+          enrich_kegg(targets,
+                      universe = mcp_arg_str_vec(args, "universe"),
+                      species = mcp_arg_str_opt(args, "species"),
+                      key_type = mcp_arg_enum_opt(args, "key_type",
+                        c("auto", "ENSEMBL", "SYMBOL", "ENTREZID")) %||% "auto",
+                      pvalue_cutoff = mcp_arg_num_opt(args, "pvalue_cutoff", 0, 1) %||% 0.05)
+        }
+      })
+      d <- as.data.frame(pw$value)
+      art <- mcp_save_table_artifact(session, d, paste0("enrich-", method),
+                                     paste(method, "enrichment"))
+      m <- mcp_manifest("table",
+        data = paste0(method, " enrichment: ", nrow(d), " term(s) -> ", art$entry$path),
+        artifacts = list(art$entry),
+        warnings = pw$warnings,
+        metadata = list(method = method, n_terms = nrow(d),
+                        columns = as.character(names(d)),
+                        preview = art$preview, output = art$entry$path))
+      mcp_result_ok(list(mcp_text_content(paste(
+        paste(utils::capture.output(print(utils::head(d, 10))), collapse = "\n"),
+        "\nfull table: ", art$entry$path))), m)
+    })
+}
+
+mcp_tool_enrich_great <- function() {
+  list(
+    name = "ggmod_enrich_great",
+    description = paste0(
+      "GREAT-style region enrichment: assign genomic regions (BED) to genes ",
+      "by regulatory distance and test gene-set enrichment. Needs the ",
+      "rGREAT Suggests installed; set GG_MOD_GREAT_TEST=1 only in tests. ",
+      "Returns a full TSV."),
+    inputSchema = mcp_schema_required(
+      list(
+        regions_bed = mcp_schema_str("BED file of query regions"),
+        species = mcp_schema_str("genome build, e.g. mm10 / hg38", NULL),
+        rule = mcp_schema_str("gene-association rule", c("basalPlusExt", "twoNearest", "oneNearest"))),
+      list("regions_bed", "species")),
+    handler = function(args, session) {
+      bed <- mcp_check_input_path(mcp_arg_str(args, "regions_bed"), "regions BED")
+      if (!requireNamespace("rGREAT", quietly = TRUE))
+        mcp_unsupported("GREAT enrichment needs the optional rGREAT package: ",
+                        "install with BiocManager::install(\"rGREAT\")")
+      pw <- mcp_with_captured_warnings(function()
+        enrich_great(bed,
+                     species = mcp_arg_str(args, "species"),
+                     rule = mcp_arg_enum_opt(args, "rule",
+                       c("basalPlusExt", "twoNearest", "oneNearest")) %||% "basalPlusExt",
+                     verbose = FALSE))
+      d <- as.data.frame(pw$value)
+      art <- mcp_save_table_artifact(session, d, "enrich-great", "GREAT enrichment")
+      m <- mcp_manifest("table",
+        data = paste0("GREAT enrichment: ", nrow(d), " term(s) -> ", art$entry$path),
+        artifacts = list(art$entry),
+        warnings = pw$warnings,
+        metadata = list(species = mcp_arg_str(args, "species"), n_terms = nrow(d),
+                        columns = as.character(names(d)),
+                        preview = art$preview, output = art$entry$path))
+      mcp_result_ok(list(mcp_text_content(paste(
+        paste(utils::capture.output(print(utils::head(d, 10))), collapse = "\n"),
+        "\nfull table: ", art$entry$path))), m)
+    })
+}
+
+mcp_tool_plot_enrichment <- function() {
+  list(
+    name = "ggmod_plot_enrichment",
+    description = paste0(
+      "One-call region enrichment figure: assign regions (BED) to genes, ",
+      "run GO / KEGG / GREAT enrichment and render dotplot / barplot / ",
+      "lollipop. Optional background BED switches the test from rank to ",
+      "hypergeometric. Needs the clusterProfiler/rGREAT Suggests for ",
+      "go/kegg/great. Writes a PNG/PDF artifact."),
+    inputSchema = mcp_schema_required(
+      list(
+        regions_bed = mcp_schema_str("BED file of query regions"),
+        background_bed = mcp_schema_str("optional BED of assayed background regions"),
+        gtf_file = mcp_schema_str("GTF gene model file (region -> gene assignment fallback)"),
+        method = mcp_schema_str("enrichment backend", c("go", "kegg", "great")),
+        species = mcp_schema_str("species / genome build"),
+        style = mcp_schema_str("figure style", c("dotplot", "barplot", "lollipop", "enrichplot")),
+        ont = mcp_schema_str("GO ontology (method go)", c("BP", "MF", "CC", "ALL")),
+        show_category = mcp_schema_int("top terms to show", 1, 50, 10),
+        pvalue_cutoff = mcp_schema_num("p-value cutoff", 0, 1, 0.05),
+        width = mcp_schema_num("figure width in inches", 2, 40),
+        height = mcp_schema_num("figure height in inches", 2, 40),
+        format = mcp_schema_str("artifact format", c("png", "pdf"))),
+      list("regions_bed")),
+    handler = function(args, session) {
+      bed <- mcp_check_input_path(mcp_arg_str(args, "regions_bed"), "regions BED")
+      bg <- mcp_opt_path(args, "background_bed", "background BED")
+      fmt <- mcp_arg_enum_opt(args, "format", c("png", "pdf")) %||% "png"
+      method <- mcp_arg_enum_opt(args, "method",
+        c("go", "kegg", "great")) %||% "go"
+      if (identical(method, "great") && !requireNamespace("rGREAT", quietly = TRUE))
+        mcp_unsupported("method = great needs the optional rGREAT package")
+      if (identical(method, "go") && !requireNamespace("clusterProfiler", quietly = TRUE))
+        mcp_unsupported("method = go needs the optional clusterProfiler package")
+      if (identical(method, "kegg") && !requireNamespace("clusterProfiler", quietly = TRUE))
+        mcp_unsupported("method = kegg needs the optional clusterProfiler package")
+      pw <- mcp_with_captured_warnings(function() {
+        plot_enrichment(bed,
+                        background = bg,
+                        gtf_file = mcp_opt_path(args, "gtf_file"),
+                        method = method,
+                        species = mcp_arg_str_opt(args, "species"),
+                        style = mcp_arg_enum_opt(args, "style",
+                          c("dotplot", "barplot", "lollipop", "enrichplot")) %||% "dotplot",
+                        ont = mcp_arg_enum_opt(args, "ont", c("BP", "MF", "CC", "ALL")) %||% "BP",
+                        show_category = mcp_arg_int_opt(args, "show_category", 1, 50) %||% 10L,
+                        pvalue_cutoff = mcp_arg_num_opt(args, "pvalue_cutoff", 0, 1) %||% 0.05,
+                        plot = TRUE,
+                        width = mcp_arg_num_opt(args, "width", 2, 40),
+                        height = mcp_arg_num_opt(args, "height", 2, 40))
+      })
+      p <- pw$value
+      art <- mcp_save_plot_artifact(session, p, "enrichment", fmt,
+                                    paste0(method, " enrichment plot"))
+      m <- mcp_manifest("plot",
+        data = paste0(method, " enrichment plot -> ", art$entry$path),
+        artifacts = list(art$entry),
+        warnings = pw$warnings,
+        metadata = list(method = method, style = mcp_arg_str_opt(args, "style") %||% "dotplot",
+                        format = fmt,
+                        width_in = art$dims[["width"]], height_in = art$dims[["height"]]))
+      mcp_result_ok(art$content, m)
+    })
+}
+
+# P2: genome annotation catalogue -------------------------------------------
+
+mcp_tool_list_annotations <- function() {
+  list(
+    name = "ggmod_list_annotations",
+    description = paste0(
+      "List the built-in genome annotation catalogue: what is available, ",
+      "which entries are already installed in the user cache (usable by ",
+      "ggmod_resolve_region via genome = ...), source, version and size."),
+    inputSchema = mcp_schema_required(
+      list(
+        genome = mcp_schema_str("restrict to one genome build, e.g. mm10 / hg38"),
+        installed_only = mcp_schema_bool("only entries already downloaded", FALSE)),
+      list()),
+    handler = function(args, session) {
+      pw <- mcp_with_captured_warnings(function()
+        list_annotations(genome = mcp_arg_str_opt(args, "genome"),
+                         installed_only = isTRUE(mcp_arg_bool_opt(args, "installed_only"))))
+      d <- as.data.frame(pw$value)
+      art <- mcp_save_table_artifact(session, d, "annotations", "annotation catalogue")
+      m <- mcp_manifest("table",
+        data = paste0(nrow(d), " catalogue entr(ies) -> ", art$entry$path),
+        artifacts = list(art$entry),
+        warnings = pw$warnings,
+        metadata = list(n = nrow(d), columns = as.character(names(d)),
+                        preview = art$preview, output = art$entry$path))
+      mcp_result_ok(list(mcp_text_content(paste(
+        paste(utils::capture.output(print(utils::head(d, 10))), collapse = "\n"),
+        "\nfull table: ", art$entry$path))), m)
+    })
+}
+
+mcp_tool_install_annotation <- function() {
+  list(
+    name = "ggmod_install_annotation",
+    description = paste0(
+      "Install a built-in genome annotation (GTF + optional cytoband) into ",
+      "the user cache so ggmod_resolve_region can use genome = \"<build>\" ",
+      "without a custom GTF. This downloads from the annotation source and ",
+      "writes OUTSIDE GG_MOD_MCP_ROOTS (the cache is a user-level path)."),
+    inputSchema = mcp_schema_required(
+      list(
+        genome = mcp_schema_str("genome build to install, e.g. mm10 / hg38"),
+        source = mcp_schema_str("catalogue source id (defaults to the entry's primary source)"),
+        version = mcp_schema_str("catalogue version (defaults to the entry's latest)"),
+        force = mcp_schema_bool("re-download even when cached", FALSE)),
+      list("genome")),
+    handler = function(args, session) {
+      genome <- mcp_arg_str(args, "genome")
+      pw <- mcp_with_captured_warnings(function()
+        install_annotation(genome,
+                           source = mcp_arg_str_opt(args, "source"),
+                           version = mcp_arg_str_opt(args, "version"),
+                           force = isTRUE(mcp_arg_bool_opt(args, "force")),
+                           quiet = TRUE))
+      res <- pw$value
+      info <- if (is.data.frame(res)) res else as.data.frame(res)
+      txt <- paste0("installed annotation for ", genome, ": ",
+                    paste(capture.output(print(info)), collapse = "\n"))
+      m <- mcp_manifest("summary",
+        data = txt,
+        artifacts = list(),
+        warnings = pw$warnings,
+        metadata = list(genome = genome,
+                        path = if (!is.null(res) && !is.data.frame(res) &&
+                                   is.character(res) && length(res) == 1L) res else NULL))
+      mcp_result_ok(list(mcp_text_content(txt)), m)
     })
 }

@@ -14,16 +14,26 @@ mcp_registry <- function() {
     mcp_tool_plan_analysis(),
     mcp_tool_plot_locus(),
     mcp_tool_plot_bigwig(),
+    mcp_tool_plot_bigwig_grid(),
+    mcp_tool_plot_circos(),
+    mcp_tool_plot_track(),
     mcp_tool_read_modifications(),
     mcp_tool_summarize_modifications(),
     mcp_tool_annotate_regions(),
     mcp_tool_enrich_features(),
+    mcp_tool_enrich_ontology(),
+    mcp_tool_enrich_great(),
+    mcp_tool_plot_enrichment(),
     mcp_tool_interpret_enrichment(),
     mcp_tool_run_segmeth(),
     mcp_tool_write_wgmeth(),
+    mcp_tool_test_ks(),
+    mcp_tool_test_dmr(),
     mcp_tool_plot_metagene(),
     mcp_tool_plot_qc(),
-    mcp_tool_save_plot()
+    mcp_tool_save_plot(),
+    mcp_tool_list_annotations(),
+    mcp_tool_install_annotation()
   )
 }
 

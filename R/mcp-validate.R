@@ -174,6 +174,15 @@ mcp_arg_str_vec <- function(args, name) {
   if (length(out) == 0L) NULL else out
 }
 
+# Optional numeric-vector argument (JSON array of numbers)
+mcp_arg_num_opt_vec <- function(args, name) {
+  v <- args[[name]]
+  if (is.null(v) || length(v) == 0L) return(NULL)
+  out <- suppressWarnings(as.numeric(v))
+  if (any(is.na(out))) mcp_bad(paste0("argument ", name, " must be an array of numbers"))
+  out
+}
+
 # Optional number with range check
 mcp_arg_num_opt <- function(args, name, min = -Inf, max = Inf) {
   v <- args[[name]]
