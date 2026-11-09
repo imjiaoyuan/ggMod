@@ -379,15 +379,8 @@ SEXP C_scan_extract_file(
     int nf = split_fields(s, f, flen, 40, "\t", 0);
     if (nf <= scan_max_xi) continue;
 
-    // Early termination: reads are coordinate-sorted within a chromosome
-    // block, so once a same-chrom read starts past the region end nothing
-    // later can match. A chrom mismatch must NOT stop (blocks appear in
-    // whatever order the BAM was sorted, e.g. lexicographic).
-    if (fl.has_region && ext_chrom_match(&fl, f[xi[XI_CHROM]], flen[xi[XI_CHROM]])) {
-      int astart = atoi(f[xi[XI_ALN_START]]);
-      if (astart + 1 > fl.r_end) break;
-    }
-
+    // Extract rows can arrive in out-of-order blocks, even from a sorted
+    // BAM. Later rows may still overlap the region, so scan through EOF.
     if (!ext_row_keep(&fl, f, flen, xi)) continue;
     ext_out_push(&out, f, flen, xi);
   }

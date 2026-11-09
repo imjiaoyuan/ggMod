@@ -36,9 +36,8 @@ extract_col_idx <- function(header_line) {
 #' modification calls filtered to a chromosome/region and modification
 #' type(s). Parsing happens in C (`C_parse_extract_calls_lines`) with column
 #' positions resolved from the header by name, so column-order changes across
-#' modkit versions are tolerated. R streams the `.gz` in chunks and stops
-#' early once past the region (reads are coordinate-sorted within a
-#' chromosome block), so memory stays bounded on multi-GB files.
+#' modkit versions are tolerated. C streams the entire file and retains only
+#' rows in the requested region; extract rows need not be coordinate-sorted.
 #'
 #' Each output row of the extract file is the TOP call for a (read, position):
 #' `call_code` is the winning mod code (`m`/`h`/`a`, numeric ChEBI, ...) or

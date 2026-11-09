@@ -165,7 +165,7 @@ test_that("scan_extract_file streams from disk and matches the line parser", {
     mk("r1", 999L, "m", 0.9, "C"),
     mk("r1", 1499L, "-", 0.95, "C"),
     mk("r2", 1200L, "a", 0.85, "A"),
-    mk("r2", 9000L, "m", 0.9, "C")   # past region (early-stop safe)
+    mk("r2", 9000L, "m", 0.9, "C")   # past region
   ), header = hdr)
   on.exit(unlink(tf), add = TRUE)
 
@@ -177,6 +177,28 @@ test_that("scan_extract_file streams from disk and matches the line parser", {
   expect_equal(a$pos, b$pos)
   expect_equal(a$call_code, b$call_code)
   expect_equal(a$call_prob, b$call_prob)
+})
+
+test_that("extract scans retain later region rows in out-of-order blocks", {
+  tf <- tempfile(fileext = ".txt.gz")
+  on.exit(unlink(tf), add = TRUE)
+  rows <- c(
+    ex_row("past", 9000L, "m", 0.9, "C", aln = c(8999L, 10000L)),
+    ex_row("inside1", 1200L, "m", 0.9, "C"),
+    ex_row("past2", 8000L, "m", 0.9, "C", aln = c(7999L, 9000L)),
+    ex_row("other", 1300L, "m", 0.9, "C", chrom = "chr2"),
+    ex_row("inside2", 1400L, "m", 0.9, "C", chrom = "1")
+  )
+  write_extract(tf, rows)
+  expected <- parse_extract_calls_lines(rows, ex_col_idx(), "chr1", 1000L,
+                                        2000L, NULL, NULL)
+  scanned <- scan_extract_file(tf, EXTRACT_FIELDS, "chr1", 1000L, 2000L,
+                               NULL, NULL)
+  expect_equal(scanned, expected)
+  x <- read_modkit_extract(tf, "chr1", 1000L, 2000L, mods = "5mC", cache = FALSE)
+  expect_equal(x$n_reads, 2L)
+  expect_equal(x$meth$id, c("inside1", "inside2"))
+  expect_equal(x$meth$pos, c(1201L, 1401L))
 })
 
 test_that("read_modkit_extract caches per file+region and clears", {
