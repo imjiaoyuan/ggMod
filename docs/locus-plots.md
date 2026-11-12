@@ -254,7 +254,8 @@ Sample labels are not drawn: the `sample_box`/`sample_label_*` arguments are gon
 | `show_meth_smooth` | `TRUE` | Draw the smoothed fraction panel |
 | `show_meth_heatmap` | `FALSE` | Tile heatmap instead of lines |
 | `meth_ht_color`, `meth_ht_range` | `NULL`, `c(0, 1)` | Heatmap ramp colours and the value range it spans; `meth_ht_range = c(0, 0.2)` is the fix for a low-methylation track whose differences the default 0-1 range flattens away |
-| `smooth_window_size` | `NULL` (auto) | Main smoothing-strength knob: window in mod-space positions (bp bin width on the bedMethyl path); `NULL` = `auto_smooth_window_size()` = `0.0167 * sites + 18` (forced even), so the window is a fixed fraction of the called sites rather than a fixed genomic span; smoothing skips when the window reaches the data length. Jittery curve: double this first; sparse mods (6mA) want 200-500, dense CpG tracks ~30-60 |
+| `smooth_window_size` | `NULL` (auto) | Kernel length in called sites on BAM, extract and bedMethyl paths; `NULL` = `auto_smooth_window_size()` = `0.0167 * sites + 18` (forced even). Smoothing skips when the window reaches the data length. Jittery curve: double this first |
+| `smooth_bin_size` | `1` | Optional bedMethyl genomic bin width in bp before smoothing. Default keeps each position. Counts are summed within bins; the kernel length then counts bins. This replaces the old use of `smooth_window_size` as a bp bin width for bedMethyl |
 | `smooth_window_step` | `1` | Spacing of window centres (point density only, never smoothing strength); `size/2` = 50% overlap, `size` = non-overlapping |
 | `smooth_func` | `"hanning"` | Kernel convolved over the per-window `mod/(mod+can)` fractions: `hamming`/`bartlett`/`blackman`/`flat` (plain equal-weight moving average) |
 | `smooth_line_alpha`, `smooth_linewidth` | `1`, `1` | Line style |
@@ -264,6 +265,15 @@ Sample labels are not drawn: the `sample_box`/`sample_label_*` arguments are gon
 | `max_mask_frac` | `NULL` | Reject a sample window whose masked fraction exceeds this |
 | `meth_ylim` | `NULL` | Frequency panel y-range `c(min, max)` like `plot_bigwig`; `NULL` = 0 to data max, negatives buy headroom. Ticks + labels span the full window including both endpoints (`c(0, 0.6)` prints 0.00 and 0.60); `NULL` rounds the top to 0.1 |
 | `meth_smooth_csv` | `NULL` | Export the smoothed data as CSV |
+
+All inputs use the selected `smooth_func` kernel. bedMethyl uses
+`n_modified / n_total` from stored counts, including other modifications in
+valid coverage; it does not reapply `meth_thresh`/`can_thresh` or MAPQ filters.
+Generating pileup with `--filter-threshold 0.8` matches a 0.8 winning-call
+threshold, while `--no-filtering` disables filtering (it is not the default
+estimated threshold). Pileup includes implicit canonical bases, whereas BAM
+and extract plots use explicit calls. Shared smoothing parameters therefore
+do not guarantee equal frequencies between these sources.
 
 **Panels**
 

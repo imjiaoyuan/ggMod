@@ -483,7 +483,7 @@ test_that("plot_locus argument order follows the 27-9-18 final list", {
     # `.return_panels` is the composer hook: it sits AFTER `...` (naming-only
     # argument) exactly as in plot_bigwig(), so a caller can never shift it by
     # position (gxh 26-9-28).
-    ".return_panels"
+    "smooth_bin_size", ".return_panels"
   )
   nm <- names(formals(plot_locus))
   expect_identical(nm, expected_head)

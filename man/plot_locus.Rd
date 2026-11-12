@@ -173,6 +173,7 @@ plot_locus(
   width = NULL,
   height = NULL,
   ...,
+  smooth_bin_size = 1L,
   .return_panels = FALSE
 )
 }
@@ -447,9 +448,10 @@ average of the per-site fractions.}
 \item{smooth_window_size}{Smoothing window size: the main
 smoothing-strength knob, counted in **called sites** (mod-space
 positions) on the BAM/extract paths - a window of 500 therefore averages
-500 called positions whether they are 200 bp or 20 kb apart. On the bedMethyl path it
-is a bp bin width instead. `NULL` (default) auto-scales with the data on
-both paths ([auto_smooth_window_size()]: `0.0167 * sites + 18`, forced
+500 called positions whether they are 200 bp or 20 kb apart. bedMethyl
+uses the same site-rank smoothing; optional genomic binning is controlled
+separately by `smooth_bin_size`. `NULL` auto-scales with the data on
+all paths ([auto_smooth_window_size()]: `0.0167 * sites + 18`, forced
 even), which keeps the window a fixed fraction of the called sites
 instead of a fixed genomic span. Smoothing is skipped when the window
 reaches the data length. If the curve looks jittery, double this before
@@ -878,6 +880,11 @@ left gutter stretches, and would overhang the frames.}
 
 \item{...}{Deprecated parameter aliases, resolved with a warning; any
 other name is an error.}
+
+\item{smooth_bin_size}{Optional bedMethyl bin width in bp before site-rank
+smoothing. Default 1 retains each position. Counts are summed within
+each bin before calculating frequencies; `smooth_window_size` remains
+the kernel length in sites (or bins when this value exceeds 1).}
 
 \item{.return_panels}{Internal composer hook: return one sub-plot per
 track band instead of a single figure (used by [plot_multiomics()] so

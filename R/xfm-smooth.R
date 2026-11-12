@@ -47,6 +47,40 @@ smooth_np <- function(x, window_len, window = c(
   smooth_np_cpp(x, window_len, window)
 }
 
+# Smooth aggregated counts with the same site-rank windows as slide_window().
+# Pool counts before division: averaging percentages loses coverage weights,
+# and a second strand at the same coordinate must not become another site.
+smooth_position_counts <- function(counts, window_size = NULL, step = 1L,
+                                   window = "hanning", bin_size = 1L) {
+  if (nrow(counts) == 0L) return(NULL)
+  if (bin_size > 1L)
+    counts$genomic_pos <- ((counts$genomic_pos - 1) %/% bin_size) * bin_size +
+      (bin_size - 1) %/% 2L + 1L
+  sites <- sort(unique(counts$genomic_pos))
+  counts$rank <- match(counts$genomic_pos, sites)
+  w <- if (is.null(window_size)) auto_smooth_window_size(length(sites)) else window_size
+  if (w %% 2L != 0L) w <- w + 1L
+  groups <- split(counts, counts[, c("sample", "mod_name")], drop = TRUE)
+  result <- lapply(groups, function(d) {
+    d <- d[order(d$rank), , drop = FALSE]
+    centers <- seq.int(min(d$rank), max(d$rank))
+    left <- findInterval(centers - 2L, d$rank)
+    right <- findInterval(centers + 1L, d$rank)
+    mod_cum <- c(0, cumsum(d$n_modified))
+    total_cum <- c(0, cumsum(d$n_total))
+    n <- total_cum[right + 1L] - total_cum[left + 1L]
+    freq <- (mod_cum[right + 1L] - mod_cum[left + 1L]) / n
+    if (w >= 3L && w < length(sites) && w < length(freq))
+      freq <- smooth_np(freq, w, window)
+    keep <- seq.int(1L, length(centers), by = step)
+    data.frame(genomic_pos = sites[centers[keep]], meth_frac = freq[keep],
+      sample = d$sample[1L], mod_name = d$mod_name[1L], stringsAsFactors = FALSE)
+  })
+  out <- do.call(rbind, unname(result))
+  rownames(out) <- NULL
+  out
+}
+
 
 #' Compute sliding window methylation fraction
 #'

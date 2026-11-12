@@ -41,3 +41,16 @@ run_webui_server_body <- function() {
 test_that("the webui server body starts outside a reactive consumer", {
   expect_no_error(run_webui_server_body())
 })
+
+test_that("locus genomic bin size survives defaults and code generation", {
+  env <- new.env(parent = globalenv())
+  sys.source(system.file("webui", "global.R", package = "ggMod"), envir = env)
+  state <- env$default_state()$locus
+  expect_equal(state$smooth_bin_size, 1L)
+  state$region <- "chr1:1000-2000"
+  state$bam_files <- "sample.bam"
+  state$smooth_bin_size <- 200L
+  code <- env$build_locus_code(state)
+  expect_match(code, "smooth_bin_size = 200", fixed = TRUE)
+  expect_error(parse(text = code), NA)
+})

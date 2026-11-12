@@ -44,13 +44,16 @@ extract_col_idx <- function(header_line) {
 #' `"-"` for canonical, and `call_prob` is the probability of that call —
 #' P(mod) for code rows, P(canonical) for `"-"` rows. Classification follows
 #' the BAM path: code rows with `call_prob >= meth_thresh` become `"modified"`,
-#' `<= 1 - can_thresh` become `"canonical"`; canonical rows become
-#' `"canonical"` when `call_prob >= can_thresh` and are expanded to the first
-#' in-file mod matching their `canonical_base` (e.g. a C position yields a
-#' 5mC canonical mark), else the call is dropped. Ambiguous calls (probability
+#' `<= 1 - can_thresh` become `"canonical"`. A confident canonical row is
+#' expanded to every requested modification of its `canonical_base`. A
+#' confident competing modification of that base is also a negative call for
+#' the target modification. Thus 5mC and 5hmC each have their own denominator;
+#' requesting another modification does not change an existing mod's counts.
+#' Ambiguous calls (probability
 #' between `1 - can_thresh` and `meth_thresh`) are dropped by default to mirror
-#' BAM's `keep_ambiguous = FALSE` path, and each `"-"` row yields at
-#' most ONE canonical mark per (read, position).
+#' BAM's `keep_ambiguous = FALSE` path. Each (read, position, modification)
+#' occurs at most once. Implicit canonical rows (`inferred = true`) are
+#' excluded, matching the explicit MM/ML calls used by the BAM reader.
 #'
 #' Read backbones come from the file's own `alignment_start`/`alignment_end`
 #' (0-based, half-open end), so unlike a `.modcalls` directory the spans are
@@ -69,10 +72,11 @@ extract_col_idx <- function(header_line) {
 #'   (`"5mC"`, `"5hmC"`, `"6mA"`, ... or `"m"`, `"h"`, `"a"`). NULL = all mods
 #'   present in the file.
 #' @param meth_thresh Probability at or above which a mod-code call counts as
-#'   modified. Forwarded from [plot_locus()].
+#'   modified. A scalar or a named vector keyed by modification name.
 #' @param can_thresh Probability at or above which the complementary call
 #'   counts as canonical (code rows: `call_prob <= 1 - can_thresh`; canonical
-#'   rows: `call_prob >= can_thresh`). Forwarded from [plot_locus()].
+#'   rows and competing modifications: `call_prob >= can_thresh`). A scalar
+#'   or a named vector keyed by modification name.
 #' @param cache If `TRUE` (default), memoise the broad read per file+region.
 #' @param rna_mode If TRUE, the DNA/RNA-ambiguous codes `a`/`m` display as
 #'   their RNA names (`m6A`/`m5C`). Forwarded from [plot_locus()].
@@ -84,8 +88,8 @@ extract_col_idx <- function(header_line) {
 #'   `id, pos, call, mod_name, probability, mod_code`, the same shape
 #'   [read_modcalls_region()] returns) and `n_reads` (integer). `probability`
 #'   is on the modification scale (0-1): code rows retain `call_prob`, while
-#'   canonical `"-"` rows use `1 - call_prob`. For canonical rows this is the
-#'   total noncanonical probability, not a recovered per-mod probability.
+#'   canonical and competing-code rows use `1 - call_prob`, an upper bound
+#'   on the target modification probability, not a recovered probability.
 #' @export
 #' @examples
 #' \dontrun{
@@ -122,33 +126,30 @@ read_modkit_extract <- function(path, chrom, start, end, mods = NULL,
     return(list(reads = empty_reads, meth = empty_meth, n_reads = 0L))
   }
 
-  # Implicit-canonical rows (MM tag "." -> every other base of this type is
-  # canonical) are PLACEHOLDERS, not real calls - they make up the dense
-  # background of hollow marks. modkit pileup excludes them, and excluding
-  # them here collapses the extract track to the BAM-like density. Read
-  # BACKBONES still come from ALL rows so an unmethylated read still appears,
-  # but marks are built from real calls only. (`fail` rows are kept: they are
-  # real calls that merely fell below a threshold, and dropping them distorts
-  # the modified/(modified+canonical) ratio against pileup.)
+  # Match BAM's explicitly encoded MM/ML positions. Pileup also counts
+  # implicit canonical bases; those cannot be removed from aggregated input.
+  # Backbones still come from all rows, including reads without explicit calls.
   real <- rep(TRUE, nrow(raw))
   if ("inferred" %in% names(raw)) real <- real & raw$inferred != "true"
   rm <- raw[real, , drop = FALSE]
 
-  codes <- bedmethyl_mod_codes(mods)
+  bedmethyl_mod_codes(mods) # Validate names/codes, including ChEBI aliases.
+  normal_codes <- unname(mod_name_to_code(rm$call_code))
+  known <- !is.na(normal_codes)
+  rm$call_code[known] <- normal_codes[known]
+  file_names <- mod_code_to_name(rm$call_code, rna_mode)
   dash <- rm$call_code == "-"
-  # Mods actually measured in this file, optionally restricted by `mods`.
-  present <- setdiff(unique(rm$call_code), "-")
-  if (!is.null(codes)) present <- intersect(present, codes)
-  if (length(present) == 0L) {
-    return(list(reads = empty_reads, meth = empty_meth, n_reads = 0L))
-  }
+  present <- if (is.null(mods)) setdiff(unique(rm$call_code), "-") else
+    unique(unname(mod_name_to_code(mods)))
 
   # Per-mod classification of code rows. The ambiguous band is dropped by
   # default to mirror the BAM path (keep_ambiguous = FALSE); callers that
   # draw ambiguous marks opt in.
   code_rows <- !dash & rm$call_code %in% present
-  cc <- ifelse(rm$call_prob >= meth_thresh, "modified",
-               ifelse(rm$call_prob <= 1 - can_thresh, "canonical",
+  mt <- thresh_for(meth_thresh, file_names)
+  ct <- thresh_for(can_thresh, file_names)
+  cc <- ifelse(rm$call_prob >= mt, "modified",
+               ifelse(rm$call_prob <= 1 - ct, "canonical",
                       "ambiguous"))
   ci <- which(code_rows & (cc != "ambiguous" | keep_ambiguous))
   parts <- list(data.frame(
@@ -156,16 +157,15 @@ read_modkit_extract <- function(path, chrom, start, end, mods = NULL,
     call = cc[ci], mod_code = rm$call_code[ci],
     probability = rm$call_prob[ci], stringsAsFactors = FALSE))
 
-  # Canonical "-" rows carry no mod identity. Each is a single, unmodified
-  # top call at (read, position), so it becomes ONE canonical mark, assigned
-  # to the first present mod whose base matches (C -> 5mC, not 5mC AND 5hmC).
-  # Emitting one mark per matching mod double-counted a single position and
-  # flooded the track ~2x; BAM's MM/ML only ever records one state per site.
+  # A negative call is specific to a modification, not just its base. Include
+  # confident competing winners so a 5mC call contributes to 5hmC's denominator.
+  # Their complement bounds P(target); it must never be reclassified as an
+  # exact target probability under a later, lower modification threshold.
   base_of <- MOD_CONSTANTS$MOD_BASE[present]
   for (cd in present[!is.na(base_of[present])]) {
-    mi <- which(dash & rm$canonical_base == base_of[[cd]])
+    mi <- which(rm$canonical_base == base_of[[cd]] & rm$call_code != cd)
     if (!length(mi)) next
-    keep <- rm$call_prob[mi] >= can_thresh
+    keep <- rm$call_prob[mi] >= thresh_for(can_thresh, mod_code_to_name(cd, rna_mode))
     mi <- mi[keep]
     if (!length(mi)) next
     parts[[length(parts) + 1L]] <- data.frame(
@@ -176,10 +176,7 @@ read_modkit_extract <- function(path, chrom, start, end, mods = NULL,
   }
   meth <- do.call(rbind, parts)
   if (nrow(meth) > 0L) {
-    # A single "-" row must not become a canonical mark for every present mod
-    # sharing its base (e.g. one unmodified C -> 5mC AND 5hmC). Collapse to
-    # the first: one state per (read, position), as in BAM.
-    meth <- meth[!duplicated(meth[, c("id", "pos")]), , drop = FALSE]
+    meth <- meth[!duplicated(meth[, c("id", "pos", "mod_code")]), , drop = FALSE]
   }
 
   meth$mod_name <- mod_code_to_name(meth$mod_code, rna_mode)

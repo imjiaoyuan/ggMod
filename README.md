@@ -62,6 +62,14 @@ Rscript ggMod.R sample.bam chr17:31278000-31338000 --gtf genes.gtf.gz \
   --mods 5mC --smooth-func hanning --output locus.pdf
 ```
 
+For modkit pileup input, `smooth_window_size` also counts sites and
+`smooth_func` applies the selected kernel. Optional bp binning uses
+`smooth_bin_size` (`--smooth-bin-size`, default 1). Pileup retains the file's
+valid-coverage denominator; its implicit canonical calls and read-level
+filters cannot be reconstructed from aggregated counts. See
+[input semantics](docs/input-data.md#modkit-bedmethyl-pileup) before comparing
+frequencies across BAM, extract and pileup inputs.
+
 And the same plot from the bundled web interface:
 
 ```sh

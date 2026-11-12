@@ -177,6 +177,36 @@ test_that("plot_locus bedMethyl multi-file comparison builds", {
   expect_s3_class(p, "ggplot")
 })
 
+test_that("bedMethyl plots apply the kernel and export the plotted fractions", {
+  tf <- tempfile(fileext = ".bedMethyl.gz")
+  csv <- tempfile(fileext = ".csv")
+  on.exit(unlink(c(tf, csv)), add = TRUE)
+  n_mod <- c(rep(0L, 8L), 5L, 10L, 9L, 7L, 2L, rep(0L, 12L))
+  positions <- seq_along(n_mod) * 10L + 1000L
+  write_bedmethyl(tf, vapply(seq_along(n_mod), function(i)
+    bm_row("chr1", positions[i] - 1L, "m", 10L, n_mod[i] * 10,
+           n_mod[i], 10L - n_mod[i]), character(1)))
+  plot_csv <- function(kernel, step = 1L, bins = 1L) {
+    plot_locus(bedmethyl_files = tf, region = "chr1:1000-2000", mods = "5mC",
+      bam_labels = "s1", smooth_window_size = 6L, smooth_func = kernel,
+      smooth_window_step = step, smooth_bin_size = bins, meth_smooth_csv = csv)
+    read.csv(csv)
+  }
+  hanning <- plot_csv("hanning")
+  flat <- plot_csv("flat")
+  expect_false(isTRUE(all.equal(hanning$meth_frac, flat$meth_frac)))
+  counts <- data.frame(genomic_pos = positions, n_modified = n_mod,
+    n_total = 10L, sample = "s1", mod_name = "5mC")
+  expect_equal(hanning, smooth_position_counts(counts, 6L))
+  expect_equal(plot_csv("hanning", step = 2L), smooth_position_counts(counts, 6L, 2L))
+  expect_equal(plot_csv("hanning", bins = 20L),
+               smooth_position_counts(counts, 6L, bin_size = 20L))
+  args <- parse_flag_args(c("--smooth-bin-size", "20"), locus_specs())
+  expect_equal(args$smooth_bin_size, 20L)
+  expect_error(plot_locus(bedmethyl_files = tf, region = "chr1:1000-2000",
+    smooth_bin_size = 0), "positive integer")
+})
+
 test_that("plot_locus rejects bedMethyl combined with BAM input", {
   tmp <- tempfile(fileext = ".bedMethyl.gz")
   write_bedmethyl(tmp, bm_row("chr1", 999L, "m", 10, 80, 8, 2))

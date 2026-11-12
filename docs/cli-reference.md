@@ -80,6 +80,7 @@ otherwise               → "ambiguous"  (gray dots; --no-ambiguous drops them;
 | `--bam-colors` | str_list | auto | Sample colours |
 | `--smooth-func` | str | hanning | `hanning`/`hamming`/`bartlett`/`blackman`/`flat` |
 | `--smooth-window-size` | int | auto | Smoothing window in **called sites** (mod-space positions; 2-10000). Omitted = `auto_smooth_window_size()` (0.0167 × sites + 18, forced even) |
+| `--smooth-bin-size` | int | 1 | Optional bedMethyl genomic bin width in bp before site-rank smoothing; 1 retains each position |
 | `--smooth-window-step` | int | 1 | Window-centre spacing (`size/2` = 50% overlap) |
 | `--show-mod-prob` / `--no-show-mod-prob` | flag | off | Per-read probability panel (`--raw-stat` / `--no-raw-stat` still accepted) |
 | `--no-canonical` | neg_flag | (none) | Hide canonical marks |

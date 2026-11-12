@@ -397,6 +397,10 @@ locus_specs <- function() {
       "Smoothing window size in called sites (default: auto)",
       validate = c(2, 10000), category = "Smoothing"
     ),
+    flag_spec("--smooth-bin-size", "smooth_bin_size", "int", 1L,
+      "Optional bedMethyl genomic bin width in bp before smoothing (default: 1)",
+      validate = c(1, 10000000), category = "Smoothing"
+    ),
     flag_spec("--smooth-window-step", "smooth_window_step", "int", 1L,
       "Sliding window step",
       validate = c(1, 1000), category = "Smoothing"

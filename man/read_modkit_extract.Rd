@@ -31,11 +31,12 @@ read_modkit_extract(
 present in the file.}
 
 \item{meth_thresh}{Probability at or above which a mod-code call counts as
-modified. Forwarded from [plot_locus()].}
+modified. A scalar or a named vector keyed by modification name.}
 
 \item{can_thresh}{Probability at or above which the complementary call
 counts as canonical (code rows: `call_prob <= 1 - can_thresh`; canonical
-rows: `call_prob >= can_thresh`). Forwarded from [plot_locus()].}
+rows and competing modifications: `call_prob >= can_thresh`). A scalar
+or a named vector keyed by modification name.}
 
 \item{cache}{If `TRUE` (default), memoise the broad read per file+region.}
 
@@ -52,8 +53,8 @@ A list with `reads` (data.frame: `id, start, end, n_mods, flag`,
   `id, pos, call, mod_name, probability, mod_code`, the same shape
   [read_modcalls_region()] returns) and `n_reads` (integer). `probability`
   is on the modification scale (0-1): code rows retain `call_prob`, while
-  canonical `"-"` rows use `1 - call_prob`. For canonical rows this is the
-  total noncanonical probability, not a recovered per-mod probability.
+  canonical and competing-code rows use `1 - call_prob`, an upper bound
+  on the target modification probability, not a recovered probability.
 }
 \description{
 Streams a (plain-gzip) `modkit extract calls` file and returns per-read
@@ -69,13 +70,16 @@ Each output row of the extract file is the TOP call for a (read, position):
 `"-"` for canonical, and `call_prob` is the probability of that call —
 P(mod) for code rows, P(canonical) for `"-"` rows. Classification follows
 the BAM path: code rows with `call_prob >= meth_thresh` become `"modified"`,
-`<= 1 - can_thresh` become `"canonical"`; canonical rows become
-`"canonical"` when `call_prob >= can_thresh` and are expanded to the first
-in-file mod matching their `canonical_base` (e.g. a C position yields a
-5mC canonical mark), else the call is dropped. Ambiguous calls (probability
+`<= 1 - can_thresh` become `"canonical"`. A confident canonical row is
+expanded to every requested modification of its `canonical_base`. A
+confident competing modification of that base is also a negative call for
+the target modification. Thus 5mC and 5hmC each have their own denominator;
+requesting another modification does not change an existing mod's counts.
+Ambiguous calls (probability
 between `1 - can_thresh` and `meth_thresh`) are dropped by default to mirror
-BAM's `keep_ambiguous = FALSE` path, and each `"-"` row yields at
-most ONE canonical mark per (read, position).
+BAM's `keep_ambiguous = FALSE` path. Each (read, position, modification)
+occurs at most once. Implicit canonical rows (`inferred = true`) are
+excluded, matching the explicit MM/ML calls used by the BAM reader.
 
 Read backbones come from the file's own `alignment_start`/`alignment_end`
 (0-based, half-open end), so unlike a `.modcalls` directory the spans are

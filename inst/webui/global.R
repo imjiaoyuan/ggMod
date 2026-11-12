@@ -1059,6 +1059,7 @@ run_locus <- function(s, cache) {
         meth_thresh = s$meth_thresh, can_thresh = s$can_thresh,
         smooth_func = s$smooth_func,
         smooth_window_size = sw_size,
+        smooth_bin_size = s$smooth_bin_size %||% 1L,
         utr_height_ratio = s$utr_height_ratio %||% 0.5,
         theme = s$theme,
         chr_axis = s$chr_axis %||% "default",
@@ -1112,6 +1113,7 @@ run_locus <- function(s, cache) {
         meth_thresh = s$meth_thresh, can_thresh = s$can_thresh,
         smooth_func = s$smooth_func,
         smooth_window_size = sw_size,
+        smooth_bin_size = s$smooth_bin_size %||% 1L,
         utr_height_ratio = s$utr_height_ratio %||% 0.5,
         theme = s$theme,
         chr_axis = s$chr_axis %||% "default",
@@ -1838,6 +1840,7 @@ build_locus_code <- function(s) {
     if (is.null(s$smooth_window_size) || is.na(s$smooth_window_size))
       "smooth_window_size = NULL" else
       paste0("smooth_window_size = ", s$smooth_window_size),
+    paste0("smooth_bin_size = ", s$smooth_bin_size %||% 1L),
     if (!identical(s$utr_height_ratio %||% 0.5, 0.5))
       paste0("utr_height_ratio = ", s$utr_height_ratio),
     paste0("theme = ", qq(s$theme)),
@@ -2298,6 +2301,7 @@ default_state <- function() {
       mods = "5mC", rna_mode = FALSE,
       meth_thresh = 0.8, can_thresh = 0.8, min_mapq = 0L,
       smooth_func = "hanning", smooth_window_size = NA_real_,
+      smooth_bin_size = 1L,
       utr_height_ratio = 0.5,
       theme = "classic", color_preset = "default",
       show_gene = TRUE, show_smoothed = TRUE, show_read = TRUE,

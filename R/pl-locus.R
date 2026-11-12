@@ -183,9 +183,10 @@
 #' @param smooth_window_size Smoothing window size: the main
 #'   smoothing-strength knob, counted in **called sites** (mod-space
 #'   positions) on the BAM/extract paths - a window of 500 therefore averages
-#'   500 called positions whether they are 200 bp or 20 kb apart. On the bedMethyl path it
-#'   is a bp bin width instead. `NULL` (default) auto-scales with the data on
-#'   both paths ([auto_smooth_window_size()]: `0.0167 * sites + 18`, forced
+#'   500 called positions whether they are 200 bp or 20 kb apart. bedMethyl
+#'   uses the same site-rank smoothing; optional genomic binning is controlled
+#'   separately by `smooth_bin_size`. `NULL` auto-scales with the data on
+#'   all paths ([auto_smooth_window_size()]: `0.0167 * sites + 18`, forced
 #'   even), which keeps the window a fixed fraction of the called sites
 #'   instead of a fixed genomic span. Smoothing is skipped when the window
 #'   reaches the data length. If the curve looks jittery, double this before
@@ -194,6 +195,10 @@
 #'   per-site methylation fractions, and the coverage track is convolved with
 #'   the same window, so the curve and the coverage panel carry the same
 #'   features.
+#' @param smooth_bin_size Optional bedMethyl bin width in bp before site-rank
+#'   smoothing. Default 1 retains each position. Counts are summed within
+#'   each bin before calculating frequencies; `smooth_window_size` remains
+#'   the kernel length in sites (or bins when this value exceeds 1).
 #' @param smooth_window_step Sliding window step: spacing of window centres in
 #'   called sites. Only affects point density (and cost), never smoothing
 #'   strength. 1 (default) evaluates every called site; `size/2` gives 50%
@@ -804,10 +809,23 @@ plot_locus <- function(
   width = NULL,
   height = NULL,
   ...,
+  smooth_bin_size = 1L,
   .return_panels = FALSE
 ) {
   read_marker_shape <- match.arg(read_marker_shape)
   smooth_func <- match.arg(smooth_func)
+  if (!is.numeric(smooth_bin_size) || length(smooth_bin_size) != 1L ||
+      !is.finite(smooth_bin_size) || smooth_bin_size < 1 ||
+      smooth_bin_size != floor(smooth_bin_size) || smooth_bin_size > .Machine$integer.max)
+    stop("smooth_bin_size must be a positive integer", call. = FALSE)
+  smooth_bin_size <- as.integer(smooth_bin_size)
+  for (param in c("smooth_window_size", "smooth_window_step")) {
+    value <- get(param)
+    if (is.null(value) && param == "smooth_window_size") next
+    if (!is.numeric(value) || length(value) != 1L || !is.finite(value) ||
+        value < 1 || value != floor(value) || value > .Machine$integer.max)
+      stop(param, " must be a positive integer", call. = FALSE)
+  }
   theme <- match.arg(theme)
   x_axis_pos <- match.arg(x_axis_pos)
   chr_axis <- match.arg(chr_axis)
@@ -1702,8 +1720,8 @@ plot_locus <- function(
         paste(unique(bdf$mod_name), collapse = ",")))
       sd_list[[length(sd_list) + 1L]] <- data.frame(
         genomic_pos = bdf$pos,
-        meth_frac   = bdf$meth_frac,
-        cov         = bdf$coverage,
+        n_modified  = bdf$n_modified,
+        n_total     = bdf$n_total,
         sample      = labels[s],
         mod_name    = bdf$mod_name,
         stringsAsFactors = FALSE, row.names = NULL)
@@ -1711,39 +1729,18 @@ plot_locus <- function(
         pos = bdf$pos, count = bdf$coverage, sample = labels[s],
         stringsAsFactors = FALSE, row.names = NULL)
     }
-    # Bin per-position meth_frac into genomic windows for a clean track.
-    # Dense modkit bedMethyl data (all C/A positions) renders as noise unless
-    # aggregated; this mirrors how genome browsers render it.
-    # smooth_window_size = bin width in bp (default scales with the region);
-    # set to 1 for raw per-position values.
-    bin_w <- if (is.null(smooth_window_size))
-      as.integer(max(10, round((r_end - r_start + 1) / 400))) else
-      as.integer(smooth_window_size)
-    if (is.na(bin_w) || bin_w < 1L) bin_w <- 1L
-
+    # Keep the source's valid-coverage denominator, including other mods and
+    # implicit canonical bases. Aggregates cannot reconstruct read-level
+    # thresholds or identify which canonical counts were implicit.
+    bin_w <- smooth_bin_size
     if (length(sd_list) > 0L) {
-      smooth_data <- do.call(rbind, sd_list)
-      multi_mod <- length(unique(smooth_data$mod_name)) > 1L
-      if (bin_w >= 2L && nrow(smooth_data) > 1L) {
-        smooth_data$bin <- smooth_data$genomic_pos %/% bin_w
-        # Coverage-weighted mean per (bin, sample, mod) in one rowsum pass -
-        # one data.frame per cell via split/lapply is 10^5-10^6 allocations
-        # on dense all-C bedMethyl input
-        key <- paste(smooth_data$bin, smooth_data$sample,
-                     smooth_data$mod_name, sep = "\r")
-        sum_cov <- rowsum(smooth_data$cov, key)
-        sum_wf  <- rowsum(smooth_data$meth_frac * smooth_data$cov, key)
-        # rowsum emits sorted-key rows: map back to first occurrence per group
-        ord <- match(rownames(sum_cov), key)
-        smooth_data <- data.frame(
-          genomic_pos = smooth_data$bin[ord] * bin_w + bin_w %/% 2L,
-          meth_frac   = sum_wf / sum_cov,
-          sample      = smooth_data$sample[ord],
-          mod_name    = smooth_data$mod_name[ord],
-          stringsAsFactors = FALSE)
-      } else {
-        smooth_data$cov <- NULL
-      }
+      position_counts <- do.call(rbind, sd_list)
+      multi_mod <- length(unique(position_counts$mod_name)) > 1L
+      smooth_data <- smooth_position_counts(position_counts,
+        window_size = smooth_window_size, step = smooth_window_step,
+        window = smooth_func, bin_size = bin_w)
+      message("  bedMethyl: using stored valid-coverage counts; read-level ",
+              "probability/MAPQ filters cannot be reapplied to aggregate input.")
       # Methylation fraction is definitionally 0-1, and the axis is
       # pinned at 0-1 by default. That default hides the whole point of the
       # panel on sparse
@@ -1755,11 +1752,11 @@ plot_locus <- function(
     if (length(cov_list) > 0L) {
       coverage_data <- do.call(rbind, cov_list)
       if (bin_w >= 2L && nrow(coverage_data) > 1L) {
-        coverage_data$bin <- coverage_data$pos %/% bin_w
+        coverage_data$bin <- (coverage_data$pos - 1L) %/% bin_w
         coverage_data <- do.call(rbind, lapply(
-          split(coverage_data, list(coverage_data$bin, coverage_data$sample)),
+          split(coverage_data, list(coverage_data$bin, coverage_data$sample), drop = TRUE),
           function(d)
-            data.frame(pos = d$bin[1L] * bin_w + bin_w %/% 2L,
+            data.frame(pos = d$bin[1L] * bin_w + (bin_w - 1L) %/% 2L + 1L,
                        count = mean(d$count), sample = d$sample[1L],
                        stringsAsFactors = FALSE)))
       }
@@ -1782,12 +1779,9 @@ plot_locus <- function(
     # skip scanBam + MM/ML parsing
     if (use_extract) {
       message(sprintf("[%d/%d] %s", s, n_samples, labels[s]))
-      # Dash rows are filtered by P(canonical) in the extract reader. Keep
-      # the union allowed by any mod before finalize_meth applies each rule.
-      extract_can_thresh <- if (length(can_thresh) > 1L) min(can_thresh) else can_thresh_c
       ed <- read_modkit_extract(extract_files[s], chrom, r_start, r_end,
-        mods = mods, meth_thresh = meth_thresh_c, can_thresh = extract_can_thresh,
-        rna_mode = rna_mode, keep_ambiguous = show_ambiguous_c)
+        mods = mods, meth_thresh = meth_thresh, can_thresh = can_thresh,
+        rna_mode = rna_mode, keep_ambiguous = show_ambiguous)
       reads <- ed$reads
       meth_df <- ed$meth[, c("id", "pos", "call", "mod_name", "probability")]
       if (split_strand && nrow(reads) > 0L) {
@@ -2107,7 +2101,9 @@ plot_locus <- function(
         # kept every call, so re-derive each row's call from its probability.
         # Ambiguous rows stay in the frame (statistics exclude them, the reads
         # panel draws them only when show_ambiguous is TRUE).
-        if (per_mod_thresh)
+        # Extract already applied per-mod rules to winning-call evidence.
+        # Its negative-call probabilities can be bounds, not exact P(mod).
+        if (per_mod_thresh && !use_extract)
           md <- recode_calls_by_mod(md, meth_thresh, can_thresh, show_ambiguous)
         code_map <- c("modified" = 1L, "canonical" = -1L, "ambiguous" = 0L)
         md$call_code <- code_map[as.character(md$call)]
@@ -2494,7 +2490,7 @@ plot_locus <- function(
           mod_col <- mod_color(mn)
           for (s in seq_len(n_samples)) {
             sm <- slide_window(cm_mod, labels[s],
-              width = slide_w, step = as.integer(smooth_window_step),
+              width = slide_w, step = 1L,
               loc_col = "mod_space"
             )
             if (length(sm) > 0) {
@@ -2512,7 +2508,7 @@ plot_locus <- function(
       } else {
         for (s in seq_len(n_samples)) {
           sm <- slide_window(stats_meth, labels[s],
-            width = slide_w, step = as.integer(smooth_window_step),
+            width = slide_w, step = 1L,
             loc_col = "mod_space"
           )
           if (length(sm) > 0) {
@@ -2551,6 +2547,9 @@ plot_locus <- function(
               sd$meth_frac[pos_cov < mask_cutoff] <- NA_real_
             }
           }
+          # Sample after convolution so step changes point density, not the
+          # genomic/site span of the smoothing kernel.
+          sd <- sd[seq.int(1L, nrow(sd), by = smooth_window_step), , drop = FALSE]
           sd
         })
         smooth_data <- do.call(rbind, unname(sd_split))
@@ -2615,17 +2614,17 @@ plot_locus <- function(
         if (length(pd_rows) > 0) diff_data <- do.call(rbind, pd_rows)
       }
 
-      # Output CSV if requested
-      if (!is.null(meth_smooth_csv) && !is.null(smooth_data) && nrow(smooth_data) > 0) {
-        csv_path <- if (identical(meth_smooth_csv, "auto")) {
-          paste0("ggmod_smoothed_", chrom, "_", r_start, "_", r_end, ".csv")
-        } else {
-          meth_smooth_csv
-        }
-        write.csv(smooth_data, csv_path, row.names = FALSE)
-        message("Smoothed data written to: ", csv_path)
-      }
     }
+  }
+
+  if (!is.null(meth_smooth_csv) && !is.null(smooth_data) && nrow(smooth_data) > 0) {
+    csv_path <- if (identical(meth_smooth_csv, "auto")) {
+      paste0("ggmod_smoothed_", chrom, "_", r_start, "_", r_end, ".csv")
+    } else {
+      meth_smooth_csv
+    }
+    write.csv(smooth_data, csv_path, row.names = FALSE)
+    message("Smoothed data written to: ", csv_path)
   }
 
   gene_model <- NULL

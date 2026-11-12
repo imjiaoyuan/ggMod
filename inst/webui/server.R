@@ -299,10 +299,14 @@ build_inspector <- function(mode, s) {
                 selected = as.character(s$merge_mates %||% d$merge_mates),
                 width = "160px"))),
           shiny::div(class = "dual",
-            shiny::tags$span("smooth span (blank = auto)",
+            shiny::tags$span("smooth sites (blank = auto)",
               shiny::numericInput("smooth_window_size", NULL,
                 value = s$smooth_window_size %||% d$smooth_window_size,
-                min = 1, step = 50, width = "90px"))),
+                min = 1, step = 50, width = "90px")),
+            shiny::tags$span("pileup bin (bp)",
+              shiny::numericInput("smooth_bin_size", NULL,
+                value = s$smooth_bin_size %||% d$smooth_bin_size,
+                min = 1, step = 1, width = "90px"))),
           shiny::div(class = "dual",
             shiny::tags$span("prob dot size (blank = 0.6)",
               shiny::numericInput("mod_prob_size", NULL,
@@ -1595,6 +1599,7 @@ server <- function(input, output, session) {
         ag_files    = pick("ag_files", s$ag_files %||% ""),
         smooth_func = pick("smooth_func", s$smooth_func %||% d$smooth_func),
         smooth_window_size = num("smooth_window_size", s$smooth_window_size %||% d$smooth_window_size),
+        smooth_bin_size = num("smooth_bin_size", s$smooth_bin_size %||% d$smooth_bin_size),
         utr_height_ratio = num("utr_ratio", s$utr_height_ratio %||% d$utr_height_ratio),
         theme = pick("theme", s$theme %||% d$theme),
         color_preset = pick("color_preset", s$color_preset %||% d$color_preset),
@@ -1985,6 +1990,7 @@ server <- function(input, output, session) {
       shiny::updateNumericInput(session, "motif_size", value = NA)
       shiny::updateSelectInput(session, "smooth_func", selected = d$smooth_func)
       shiny::updateNumericInput(session, "smooth_window_size", value = d$smooth_window_size)
+      shiny::updateNumericInput(session, "smooth_bin_size", value = d$smooth_bin_size)
       shiny::updateNumericInput(session, "mod_prob_size", value = d$mod_prob_size)
       shiny::updateNumericInput(session, "mod_prob_alpha", value = d$mod_prob_alpha)
       shiny::updateTextInput(session, "mod_prob_color", value = "")

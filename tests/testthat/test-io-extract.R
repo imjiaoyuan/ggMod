@@ -95,16 +95,14 @@ test_that("read_modkit_extract builds reads/meth with BAM-path semantics", {
   expect_equal(x$reads$id, c("r1", "r2", "r3", "r4"))
   expect_true(all(x$reads$start == 1000L & x$reads$end == 2000L))
 
-  # r1: m-call (0.9 -> modified) + canonical C row (0.95) expanded to the
-  # first present C-mod (5mC). ONE canonical per (read, position) - even
-  # though 5hmC is also in-file, the single "-" top call yields one mark.
+  # Canonical C supports each C modification's denominator independently.
   expect_setequal(as.character(x$meth$call[x$meth$id == "r1"]),
                   c("modified", "canonical"))
   # ambiguous band (h 0.5, canonical C 0.6) is dropped, mirroring BAM
   expect_equal(as.character(x$meth$call[x$meth$id == "r2"]), character(0))
   expect_equal(as.character(x$meth$call[x$meth$id == "r3"]), character(0))
   expect_equal(as.character(x$meth$call[x$meth$id == "r4"]), "modified")
-  expect_equal(x$reads$n_mods[x$reads$id == "r1"], 2L)
+  expect_equal(x$reads$n_mods[x$reads$id == "r1"], 4L)
 })
 
 test_that("read_modkit_extract keep_ambiguous keeps the band rows", {
@@ -142,7 +140,8 @@ test_that("extract canonical probabilities survive per-mod reclassification", {
     ex_row("r1", 1400L, "h", 0.9, "C")
   ))
   x <- read_modkit_extract(tf, "chr1", 1000L, 2000L, cache = FALSE)
-  expect_equal(x$meth$probability[x$meth$call == "canonical"], c(0.01, 0.05))
+  expect_equal(x$meth$probability[x$meth$call == "canonical"],
+               c(0.01, 0.05, 0.1, 0.1, 0.05))
   thresholds <- c("6mA" = 0.8, "5hmC" = 0.8, "5mC" = 0.8)
   recoded <- recode_calls_by_mod(x$meth, thresholds, thresholds, FALSE)
   expect_equal(recoded$call, x$meth$call)
@@ -175,12 +174,12 @@ test_that("extract canonical probabilities survive per-mod reclassification", {
   expect_true(any(grepl("0 5mC canonical marks", counts, fixed = TRUE)))
 })
 
-test_that("canonical rows expand to the first matching in-file mod", {
+test_that("canonical and competing rows support every matching mod independently", {
   tf <- file.path(tempdir(), "mini_extract2.txt.gz")
   write_extract(tf, c(
     ex_row("r1", 999L, "m", 0.9, "C"),
     ex_row("r1", 1200L, "h", 0.9, "C"),
-    ex_row("r1", 1499L, "-", 0.99, "C"),  # canonical C -> ONE mark (5mC)
+    ex_row("r1", 1499L, "-", 0.99, "C"),
     ex_row("r2", 1000L, "a", 0.9, "A"),
     ex_row("r2", 1300L, "-", 0.99, "A")   # canonical A -> 6mA only
   ))
@@ -189,8 +188,7 @@ test_that("canonical rows expand to the first matching in-file mod", {
 
   x <- read_modkit_extract(tf, "chr1", 1000L, 2000L)
   can <- x$meth[x$meth$call == "canonical", ]
-  # the "-" C row yields 5mC (first present C-mod), not 5mC + 5hmC
-  expect_equal(can$mod_name[can$pos == 1500L], "5mC")
+  expect_setequal(can$mod_name[can$pos == 1500L], c("5mC", "5hmC"))
   expect_equal(can$mod_name[can$pos == 1301L], "6mA")
 
   # mods filter restricts both the code rows and the canonical expansion
@@ -198,6 +196,42 @@ test_that("canonical rows expand to the first matching in-file mod", {
   cany <- y$meth[y$meth$call == "canonical" & y$meth$pos == 1500L, ]
   expect_equal(cany$mod_name, "5mC")
   expect_false("6mA" %in% y$meth$mod_name)
+  subset <- x$meth[x$meth$mod_name == "5mC", ]
+  rownames(subset) <- NULL
+  expect_equal(y$meth, subset)
+  expect_true(any(can$pos == 1000L & can$mod_name == "5hmC"))
+  expect_true(any(can$pos == 1201L & can$mod_name == "5mC"))
+  expect_false(anyDuplicated(x$meth[, c("id", "pos", "mod_name")]) > 0L)
+})
+
+test_that("mods with no winning calls retain their negative evidence", {
+  tf <- tempfile(fileext = ".txt.gz")
+  on.exit(unlink(tf), add = TRUE)
+  write_extract(tf, c(ex_row("r1", 1000L, "m", 0.95, "C"),
+                      ex_row("r1", 1100L, "-", 0.99, "C")))
+  x <- read_modkit_extract(tf, "chr1", 1000L, 2000L, mods = "5hmC", cache = FALSE)
+  expect_equal(x$meth$mod_name, rep("5hmC", 2L))
+  expect_true(all(x$meth$call == "canonical"))
+  expect_equal(x$meth$probability, c(0.05, 0.01))
+  y <- read_modkit_extract(tf, "chr1", 1000L, 2000L, mods = c("5hmC", "5mC"),
+    meth_thresh = c("5hmC" = 0.01, "5mC" = 0.8),
+    can_thresh = c("5hmC" = 0.8, "5mC" = 0.8), cache = FALSE)
+  expect_true(all(y$meth$call[y$meth$mod_name == "5hmC"] == "canonical"))
+  expect_message(plot_locus(extract_files = tf, region = "chr1:1000-2000",
+    mods = c("5hmC", "5mC"), meth_thresh = c("5hmC" = 0.01, "5mC" = 0.8),
+    can_thresh = c("5hmC" = 0.8, "5mC" = 0.8)),
+    "0 5hmC modified marks, 2 5hmC canonical marks")
+})
+
+test_that("extract ChEBI aliases share the same modification denominator", {
+  tf <- tempfile(fileext = ".txt.gz")
+  on.exit(unlink(tf), add = TRUE)
+  write_extract(tf, c(ex_row("r1", 1000L, "27551", 0.95, "C"),
+                      ex_row("r1", 1100L, "m", 0.95, "C"),
+                      ex_row("r1", 1200L, "-", 0.99, "C")))
+  x <- read_modkit_extract(tf, "chr1", 1000L, 2000L, mods = "5mC", cache = FALSE)
+  expect_equal(x$meth$call, c("modified", "modified", "canonical"))
+  expect_true(all(x$meth$mod_code == "m"))
 })
 
 test_that("scan_extract_file streams from disk and matches the line parser", {

@@ -35,9 +35,28 @@ A-to-G conversion libraries (e.g. `hisat2 --base-change A,G`) read 6mA the way b
 
 `ont-modkit pileup` output, `.bedMethyl.gz`: per-position aggregate counts. Reads/mod-link/raw-probability panels are impossible (no per-read data), smooth, coverage and gene panels render normally. `read_bedmethyl()` streams the file in C and caches region queries.
 
+`plot_locus()` sums counts for the same site before applying its site-rank
+smoother. `smooth_window_size` is a kernel length in sites on every input
+path, and `smooth_func` selects the kernel. For optional genomic binning use
+`smooth_bin_size` (bp, default 1); counts are pooled before calculating the
+fraction. Both the line and `meth_smooth_csv` use these smoothed values.
+Pileup's valid coverage includes other modifications and implicit canonical
+bases. Its probabilities, implicit-call flags and read MAPQ values are no
+longer available, so ggMod cannot reapply read-level filters to the aggregate.
+
 ### modkit extract calls
 
 `ont-modkit extract` per-read output, `.txt.gz` (~300 MB per sample uncompressed): true alignment spans plus per-read calls. A complete read-level source on its own, or paired 1:1 with `--bedMethyl` files so the reads panel comes from extract while smooth/coverage tracks stay on pileup coordinates. Streamed in C (`C_scan_extract_file`), never `readLines()`.
+
+`extract calls` records the winning state and its probability, not every
+modification's probability. A confident canonical C supports both 5mC and
+5hmC as negative calls; a confident 5mC winner is also negative evidence for
+5hmC, and vice versa. Counts for a modification therefore do not depend on
+which other modifications were requested. Negative calls carry `1 - call_prob`
+as a probability upper bound and are not reclassified as exact probabilities.
+Explicit-call plots exclude `inferred = true` rows, matching the BAM path;
+pileup retains those implicit canonical counts. Exact BAM probabilities and
+read-level filters cannot all be recovered from winning-call extract output.
 
 ### Annotation inputs
 

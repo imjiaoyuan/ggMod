@@ -11,6 +11,43 @@ test_that("generate_window creates correct window types", {
   expect_equal(sum(w_hamming), 1.0, tolerance = 1e-10)
 })
 
+test_that("count smoothing matches the per-read site-rank algorithm", {
+  positions <- c(101L, 111L, 131L, 181L, 201L, 301L, 501L, 511L, 701L, 901L)
+  n_mod <- c(0L, 0L, 1L, 7L, 9L, 8L, 2L, 1L, 0L, 0L)
+  counts <- data.frame(genomic_pos = positions, n_modified = n_mod,
+    n_total = 10L, sample = "s1", mod_name = "5mC")
+  calls <- data.frame(sample = "s1", mod_space = rep(seq_along(positions), each = 10L),
+    call_code = unlist(lapply(n_mod, function(k) c(rep(1L, k), rep(-1L, 10L - k)))))
+  for (step in c(1L, 2L)) {
+    for (kernel in c("hanning", "flat", "hamming")) {
+      expected <- slide_window(calls, "s1", width = 2L, step = 1L,
+                               loc_col = "mod_space")
+      expected <- smooth_np(as.numeric(expected), 4L, kernel)
+      expected <- expected[seq.int(1L, length(expected), by = step)]
+      actual <- smooth_position_counts(counts, 4L, step, kernel)
+      expect_equal(actual$meth_frac, expected)
+      expect_equal(actual$genomic_pos, positions[seq.int(1L, 10L, by = step)])
+    }
+  }
+  expect_false(isTRUE(all.equal(smooth_position_counts(counts, 4L, window = "flat")$meth_frac,
+    smooth_position_counts(counts, 4L, window = "hanning")$meth_frac)))
+  # Input order and separate rows for the same position cannot change weights.
+  halves <- rbind(transform(counts, n_modified = n_modified / 2, n_total = 5),
+                  transform(counts, n_modified = n_modified / 2, n_total = 5))
+  expect_equal(smooth_position_counts(halves[nrow(halves):1L, ], 4L),
+               smooth_position_counts(counts, 4L))
+})
+
+test_that("genomic bins sum counts and respect one-based boundaries", {
+  counts <- data.frame(genomic_pos = c(1L, 10L, 11L, 20L),
+    n_modified = c(1L, 0L, 9L, 0L), n_total = c(1L, 9L, 9L, 1L),
+    sample = "s1", mod_name = "5mC")
+  # A one-site neighbourhood includes both bins, so the result is 10 / 20.
+  actual <- smooth_position_counts(counts, 1L, bin_size = 10L)
+  expect_equal(actual$genomic_pos, c(5L, 15L))
+  expect_equal(actual$meth_frac, c(0.5, 0.5))
+})
+
 test_that("generate_window normalizes to sum 1", {
   for (wtype in c("flat", "hanning", "hamming", "bartlett", "blackman")) {
     w <- generate_window(10, wtype)

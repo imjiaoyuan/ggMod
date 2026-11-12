@@ -17,6 +17,16 @@
 - **Mod-space.** Genomic coordinates compress to the dense rank of called   positions; the link panel maps between the two axes. Mod-space positions   beyond `max_ticks` are thinned by a constant stride   (`auto_mod_space` → `subsample_mod_space`).
 - **Read packing.** Reads are interval-packed in C: a read lands on the   first row whose last read ends before it starts; row count drives the   auto plot height.
 - **Smoothing.** Windowed mean of ±1 call codes over mod-space positions,   five window functions, auto window size; positions below `mask_cutoff`   reads are masked to `NA` (not zero) unless `nomask = TRUE`.
+- **Pileup smoothing and denominators.** bedMethyl pools counts before division
+  and uses the same site-rank neighbourhood and kernel as per-read inputs.
+  `smooth_window_size` counts sites; optional `smooth_bin_size` bins in bp
+  first. The denominator is the file's valid coverage, including other mods
+  and implicit canonical calls. Read-level probability/MAPQ filters cannot be
+  reapplied to an aggregate, so input-dependent frequency differences remain.
+- **Extract negative calls.** Canonical and confident competing winners
+  support every requested modification sharing the base. Deduplication is per
+  (read, position, modification). Complementary probabilities are upper bounds;
+  only each mod's original winning-call evidence is used for classification.
 - **Segmeth counting is per-call, not per-read.** Each modification call   counts only in the interval containing its genomic position; reads still   overlap-assign to every interval they span. Breaking this inflates   counts ~N×.
 - **Coordinates are genomic everywhere.** Layers that draw in   region-relative coordinates are converted back before plotting; mixing   the two once expanded a locus x-scale to full-chromosome length.
 - **Gene models.** browser-style, continuous backbone, directional arrows,   thick CDS rectangles, thin UTRs (UTR = exon \ CDS). Spans come from the   GTF `gene`/`transcript` records, not from the exons visible in the   window: a gene clipped at a view edge keeps its backbone running to the   edge and its label clamped inside, exactly like a genome browser.   `arrow_size` scales the strand chevrons overall (height, depth and,   for the hollow default, stroke width), and `plot_locus()` and   `plot_bigwig()` expose the same gene-model styling parameters.
