@@ -50,7 +50,10 @@ their RNA names (`m6A`/`m5C`). Forwarded from [plot_locus()].}
 A list with `reads` (data.frame: `id, start, end, n_mods, flag`,
   spans in 1-based genomic coordinates), `meth` (data.frame:
   `id, pos, call, mod_name, probability, mod_code`, the same shape
-  [read_modcalls_region()] returns) and `n_reads` (integer).
+  [read_modcalls_region()] returns) and `n_reads` (integer). `probability`
+  is on the modification scale (0-1): code rows retain `call_prob`, while
+  canonical `"-"` rows use `1 - call_prob`. For canonical rows this is the
+  total noncanonical probability, not a recovered per-mod probability.
 }
 \description{
 Streams a (plain-gzip) `modkit extract calls` file and returns per-read

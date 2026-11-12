@@ -131,6 +131,50 @@ test_that("read_modkit_extract keep_ambiguous keeps the band rows", {
   expect_equal(as.character(x$meth$call[x$meth$id == "r4"]), "modified")
 })
 
+test_that("extract canonical probabilities survive per-mod reclassification", {
+  tf <- tempfile(fileext = ".txt.gz")
+  on.exit(unlink(tf), add = TRUE)
+  write_extract(tf, c(
+    ex_row("r1", 1000L, "a", 0.9, "A"),
+    ex_row("r1", 1100L, "-", 0.99, "A"),
+    ex_row("r1", 1200L, "m", 0.9, "C"),
+    ex_row("r1", 1300L, "-", 0.95, "C"),
+    ex_row("r1", 1400L, "h", 0.9, "C")
+  ))
+  x <- read_modkit_extract(tf, "chr1", 1000L, 2000L, cache = FALSE)
+  expect_equal(x$meth$probability[x$meth$call == "canonical"], c(0.01, 0.05))
+  thresholds <- c("6mA" = 0.8, "5hmC" = 0.8, "5mC" = 0.8)
+  recoded <- recode_calls_by_mod(x$meth, thresholds, thresholds, FALSE)
+  expect_equal(recoded$call, x$meth$call)
+
+  # Exercise plot_locus's reader and finalizer together, including smooth
+  # aggregates. Equal named thresholds must agree with scalar thresholds.
+  plot_counts <- function(mt, ct) {
+    messages <- character()
+    p <- withCallingHandlers(
+      plot_locus(extract_files = tf, region = "chr1:1000-2000",
+        mods = names(thresholds), meth_thresh = mt, can_thresh = ct,
+        show_canonical = FALSE, show_gene_panel = FALSE),
+      message = function(m) {
+        messages <<- c(messages, conditionMessage(m))
+        invokeRestart("muffleMessage")
+      })
+    expect_s3_class(p, "ggplot")
+    messages <- unlist(strsplit(messages, "\n", fixed = TRUE))
+    messages[grepl("modified marks", messages, fixed = TRUE)]
+  }
+  scalar <- plot_counts(0.8, 0.8)
+  expect_length(scalar, 3L)
+  expect_equal(plot_counts(thresholds, thresholds), scalar)
+
+  # A stricter C threshold must not discard an A canonical row accepted by
+  # its own threshold during the initial broad read.
+  strict_c <- c("6mA" = 0.8, "5hmC" = 0.99, "5mC" = 0.99)
+  counts <- plot_counts(thresholds, strict_c)
+  expect_true(any(grepl("1 6mA canonical marks", counts, fixed = TRUE)))
+  expect_true(any(grepl("0 5mC canonical marks", counts, fixed = TRUE)))
+})
+
 test_that("canonical rows expand to the first matching in-file mod", {
   tf <- file.path(tempdir(), "mini_extract2.txt.gz")
   write_extract(tf, c(

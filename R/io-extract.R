@@ -82,7 +82,10 @@ extract_col_idx <- function(header_line) {
 #' @return A list with `reads` (data.frame: `id, start, end, n_mods, flag`,
 #'   spans in 1-based genomic coordinates), `meth` (data.frame:
 #'   `id, pos, call, mod_name, probability, mod_code`, the same shape
-#'   [read_modcalls_region()] returns) and `n_reads` (integer).
+#'   [read_modcalls_region()] returns) and `n_reads` (integer). `probability`
+#'   is on the modification scale (0-1): code rows retain `call_prob`, while
+#'   canonical `"-"` rows use `1 - call_prob`. For canonical rows this is the
+#'   total noncanonical probability, not a recovered per-mod probability.
 #' @export
 #' @examples
 #' \dontrun{
@@ -168,7 +171,8 @@ read_modkit_extract <- function(path, chrom, start, end, mods = NULL,
     parts[[length(parts) + 1L]] <- data.frame(
       id = rm$read_id[mi], pos = rm$pos[mi],
       call = rep("canonical", length(mi)), mod_code = cd,
-      probability = rm$call_prob[mi], stringsAsFactors = FALSE)
+      # Downstream thresholds and probability panels expect the mod scale.
+      probability = 1 - rm$call_prob[mi], stringsAsFactors = FALSE)
   }
   meth <- do.call(rbind, parts)
   if (nrow(meth) > 0L) {

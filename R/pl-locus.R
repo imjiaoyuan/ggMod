@@ -1782,8 +1782,11 @@ plot_locus <- function(
     # skip scanBam + MM/ML parsing
     if (use_extract) {
       message(sprintf("[%d/%d] %s", s, n_samples, labels[s]))
+      # Dash rows are filtered by P(canonical) in the extract reader. Keep
+      # the union allowed by any mod before finalize_meth applies each rule.
+      extract_can_thresh <- if (length(can_thresh) > 1L) min(can_thresh) else can_thresh_c
       ed <- read_modkit_extract(extract_files[s], chrom, r_start, r_end,
-        mods = mods, meth_thresh = meth_thresh_c, can_thresh = can_thresh_c,
+        mods = mods, meth_thresh = meth_thresh_c, can_thresh = extract_can_thresh,
         rna_mode = rna_mode, keep_ambiguous = show_ambiguous_c)
       reads <- ed$reads
       meth_df <- ed$meth[, c("id", "pos", "call", "mod_name", "probability")]
