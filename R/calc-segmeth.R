@@ -443,6 +443,45 @@ run_segmeth <- function(
       pos_list    <- lapply(all_chunks, `[[`, "pos")
     }
 
+    # Normalize unscoreable intervals BEFORE the C batch: a chunk whose reads
+    # carry no MM/ML tag at all arrives as NULL, and passing NULL straight
+    # through crashes in C with the opaque "STRING_ELT() can only be applied
+    # to a character vector, not a NULL". Low-coverage intervals where no
+    # read is scorable are not an error -- drop their reads, the interval
+    # reports all-zero counts, and one aggregate warning names what happened.
+    skipped <- character(0)
+    for (i in seq_len(n_intervals)) {
+      if (is.null(mm_list[[i]]) || is.null(ml_list[[i]]) ||
+          length(seqs_list[[i]]) == 0L && is.null(seqs_list[[i]])) {
+        n_reads_i <- length(seqs_list[[i]] %||% character(0))
+        if (n_reads_i > 0L) {
+          skipped <- c(skipped, sprintf("%s:%d-%d (%d read(s) without MM/ML)",
+            result$seg_chrom[i], result$seg_start[i], result$seg_end[i],
+            n_reads_i))
+        }
+        seqs_list[[i]]   <- character(0)
+        flags_list[[i]]  <- integer(0)
+        mm_list[[i]]     <- character(0)
+        ml_list[[i]]     <- list()
+        cigars_list[[i]] <- character(0)
+        pos_list[[i]]    <- integer(0)
+      } else if (is.null(seqs_list[[i]])) {
+        # no reads overlap the interval: already all-zero, just normalize
+        seqs_list[[i]]   <- character(0)
+        flags_list[[i]]  <- integer(0)
+        mm_list[[i]]     <- character(0)
+        ml_list[[i]]     <- list()
+        cigars_list[[i]] <- character(0)
+        pos_list[[i]]    <- integer(0)
+      }
+    }
+    if (length(skipped)) {
+      warning(length(skipped), " interval(s) had reads but no MM/ML tags and ",
+              "were skipped (counts left at zero): ",
+              paste(utils::head(skipped, 3), collapse = "; "),
+              if (length(skipped) > 3) "; ...", call. = FALSE)
+    }
+
     # Apply max_reads per interval
     if (!is.null(max_reads)) {
       for (i in seq_along(seqs_list)) {
