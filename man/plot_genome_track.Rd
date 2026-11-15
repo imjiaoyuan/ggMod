@@ -15,7 +15,8 @@ plot_genome_track(
   sample_labels = NULL,
   sample_colors = NULL,
   sample_alpha = 1,
-  theme = "classic"
+  theme = "classic",
+  rna_mode = FALSE
 )
 }
 \arguments{
@@ -47,6 +48,9 @@ every layer multiplies its designed default by it.}
 
 \item{theme}{Theme name: classic (default, framed), bw, minimal, gray,
 dark, light, void, nanopre, track, chrom}
+
+\item{rna_mode}{If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display
+under their RNA names (`m6A`/`m5C`); unambiguous names are unchanged}
 }
 \value{
 A ggplot object

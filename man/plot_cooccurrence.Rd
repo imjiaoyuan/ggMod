@@ -10,7 +10,8 @@ plot_cooccurrence(
   sample_colors = NULL,
   sample_alpha = 1,
   theme = "classic",
-  max_sets = 12
+  max_sets = 12,
+  rna_mode = FALSE
 )
 }
 \arguments{
@@ -32,14 +33,19 @@ dark, light, void, nanopre, track, chrom}
 
 \item{max_sets}{Number of combination bars kept before the rest fold into
 "Other" (default 12)}
+
+\item{rna_mode}{If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display
+under their RNA names (`m6A`/`m5C`); unambiguous names are unchanged}
 }
 \value{
 A ggplot object
 }
 \description{
-One bar per distinct modification COMBINATION carried by a read (the bar
-label prints the mod names, e.g. "5mC+6mA", with the read count and its
-share of all reads); combinations beyond `max_sets` by read count fold
-into a trailing "Other" bar whose label reports how many combination
-sets were folded.
+One bar per distinct modification COMBINATION carried by a read.
+}
+\details{
+The bar label prints the mod names, e.g. "5mC+6mA", together with the
+read count and its share of all reads. Combinations beyond `max_sets`
+by read count fold into a trailing "Other" bar whose label reports how
+many combination sets were folded.
 }

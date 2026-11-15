@@ -8,11 +8,14 @@ plot_mod_frequency(
   mod_data,
   calls_show = "modified",
   top_n = NULL,
+  group_by = c("chrom", "region"),
+  regions = NULL,
   sample = c("dodge", "stack", "facet", NULL),
   sample_labels = NULL,
   sample_colors = NULL,
   sample_alpha = 1,
-  theme = "classic"
+  theme = "classic",
+  rna_mode = FALSE
 )
 }
 \arguments{
@@ -28,7 +31,19 @@ dropped warns (ambiguous needs `read_mod_bam(keep_ambiguous = TRUE)`);
 selecting exactly one keeps the per-mod figure, two or more switch to
 per-class dodged bars}
 
-\item{top_n}{Number of top chromosomes to show}
+\item{top_n}{Number of top chromosomes (or regions under
+`group_by = "region"`) to show}
+
+\item{group_by}{What the x axis groups: `"chrom"` (default -- one bar
+group per chromosome) or `"region"` (one bar group per named genomic
+region; the only way two regions on the same chromosome stay comparable,
+a chromosome merge silently pools them)}
+
+\item{regions}{Named region strings used when `group_by = "region"`, e.g.
+`c(gapdh = "chr7:73600000-73760000", tubulin = "chr12:53000000-53200000")`;
+labels may also come from a `region` column already present in
+`mod_data` (then `regions` stays NULL). Calls outside every region are
+dropped with a warning}
 
 \item{sample}{When the data carries multiple samples (`sample` column):
 `"dodge"` groups bars side by side, `"stack"` stacks them, `"facet"`
@@ -47,6 +62,9 @@ shared by every QC plot}
 
 \item{theme}{Theme name: classic (default, framed), bw, minimal, gray,
 dark, light, void, nanopre, track, chrom}
+
+\item{rna_mode}{If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display
+under their RNA names (`m6A`/`m5C`); unambiguous names are unchanged}
 }
 \value{
 A ggplot object

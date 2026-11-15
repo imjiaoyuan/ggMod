@@ -234,6 +234,68 @@ qc_check_alpha <- function(sample_alpha) {
   sample_alpha
 }
 
+# RNA/DNA display names. read_rna_bam() already names ambiguous letter codes
+# m6A/m5C, but RNA data read through read_mod_bam() (or older frames) carries
+# the DNA names 6mA/5mC -- rna_mode = TRUE renames them so RNA figures never
+# label a modification with the DNA convention. Unambiguous names pass through.
+qc_rename_mods <- function(mods, rna_mode = FALSE) {
+  if (!isTRUE(rna_mode)) return(mods)
+  rename <- c(`6mA` = "m6A", `5mC` = "m5C")
+  hit <- rename[as.character(mods)]
+  ifelse(is.na(hit), as.character(mods), unname(hit))
+}
+
+# Mod colour palette including the RNA aliases (m6A/m5C share their DNA
+# counterparts' colours): MOD_COLORS alone has no m6A/m5C entries, so
+# RNA-named factors would all fall back to grey.
+qc_mod_palette <- function() {
+  c(MOD_COLORS,
+    `m6A` = MOD_COLORS[["6mA"]],
+    `m5C` = MOD_COLORS[["5mC"]])
+}
+
+# Per-mod colours for the composition donut: mod_colors overrides the
+# registry palette, unmapped mods fall back to grey.
+qc_mod_colors <- function(mods, mod_colors = NULL) {
+  cols <- (qc_check_mod_colors(mod_colors) %||% qc_mod_palette())[mods]
+  cols[is.na(cols)] <- "#999999"
+  unname(cols)
+}
+
+# Assign every call to one of the named genomic regions ("chr:start-end",
+# names become the display labels). Grouping the frequency bars by REGION
+# instead of chromosome is the only way two regions on one chromosome stay
+# comparable -- a chromosome merge silently pools them. Calls outside every
+# region are dropped with a warning rather than silently inflating nothing.
+qc_region_assign <- function(df, regions) {
+  if (is.null(regions) || !length(regions)) {
+    if (!("region" %in% names(df))) {
+      stop("group_by = \"region\" needs named regions (regions = c(Label = ",
+           "\"chr:start-end\", ...)) or a `region` column in mod_data")
+    }
+    return(as.character(df$region))
+  }
+  bounds <- parse_region_bounds(as.character(regions))
+  labels <- if (!is.null(names(regions)) && all(nzchar(names(regions)))) {
+    as.character(names(regions))
+  } else {
+    sprintf("Region%d", seq_len(nrow(bounds)))
+  }
+  if (length(labels) != nrow(bounds)) {
+    stop("regions labels (", length(labels), ") != regions (",
+         nrow(bounds), ")")
+  }
+  out <- rep(NA_character_, nrow(df))
+  chr <- as.character(df$chr)
+  pos <- as.numeric(df$pos)
+  for (i in seq_len(nrow(bounds))) {
+    hit <- is.na(out) & chr == bounds$chr[i] &
+      pos >= bounds$start[i] & pos <= bounds$end[i]
+    out[hit] <- labels[i]
+  }
+  out
+}
+
 # Validate a named mod -> colour vector for the composition donut: names are
 # mod names, values must parse as R colours. NULL/empty keeps the registry
 # palette (MOD_COLORS).
@@ -250,14 +312,6 @@ qc_check_mod_colors <- function(mod_colors) {
          paste(unique(mod_colors[bad]), collapse = ", "))
   }
   mod_colors
-}
-
-# Per-mod colours for the composition donut: mod_colors overrides the
-# registry palette, unmapped mods fall back to grey.
-qc_mod_colors <- function(mods, mod_colors = NULL) {
-  cols <- (qc_check_mod_colors(mod_colors) %||% MOD_COLORS)[mods]
-  cols[is.na(cols)] <- "#999999"
-  unname(cols)
 }
 
 # Mod display order for the composition donuts: an explicit mod_colors names
@@ -364,40 +418,70 @@ qc_comp_xlim <- function(chart_type) {
 #' @param sample_colors Named colour vector for the `sample` levels (default:
 #'   `palette_colors("Set1", n)`; matched against the RENAMED levels when
 #'   `sample_labels` is given); single-sample data ignores it
-#' @param top_n Number of top chromosomes to show
+#' @param top_n Number of top chromosomes (or regions under
+#'   `group_by = "region"`) to show
+#' @param group_by What the x axis groups: `"chrom"` (default -- one bar
+#'   group per chromosome) or `"region"` (one bar group per named genomic
+#'   region; the only way two regions on the same chromosome stay comparable,
+#'   a chromosome merge silently pools them)
+#' @param regions Named region strings used when `group_by = "region"`, e.g.
+#'   `c(gapdh = "chr7:73600000-73760000", tubulin = "chr12:53000000-53200000")`;
+#'   labels may also come from a `region` column already present in
+#'   `mod_data` (then `regions` stays NULL). Calls outside every region are
+#'   dropped with a warning
 #' @param sample When the data carries multiple samples (`sample` column):
 #'   `"dodge"` groups bars side by side, `"stack"` stacks them, `"facet"`
 #'   facets one panel per sample, `NULL` (single-sample data) ignores it
+#' @param rna_mode If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display
+#'   under their RNA names (`m6A`/`m5C`); unambiguous names are unchanged
 #' @param theme Theme name: classic (default, framed), bw, minimal, gray,
 #'   dark, light, void, nanopre, track, chrom
 #' @return A ggplot object
 #' @export
 plot_mod_frequency <- function(mod_data, calls_show = "modified",
                                top_n = NULL,
+                               group_by = c("chrom", "region"),
+                               regions = NULL,
                                sample = c("dodge", "stack", "facet", NULL),
                                sample_labels = NULL, sample_colors = NULL,
-                               sample_alpha = 1, theme = "classic") {
+                               sample_alpha = 1, theme = "classic",
+                               rna_mode = FALSE) {
+  group_by <- match.arg(group_by)
   sample <- match.arg(sample)
   alpha <- qc_check_alpha(sample_alpha)
   df <- as.data.frame(mod_data)
   df <- qc_apply_sample_labels(df, sample_labels)
+  df$mod_name <- qc_rename_mods(df$mod_name, rna_mode)
 
   keep <- qc_resolve_calls(calls_show, unique(as.character(df$call)))
   df <- df[df$call %in% keep, , drop = FALSE]
 
-  if (!is.null(top_n)) {
-    chr_counts <- sort(table(df$chr), decreasing = TRUE)
-    top_chrs <- names(chr_counts)[seq_len(min(top_n, length(chr_counts)))]
-    df <- df[df$chr %in% top_chrs, ]
+  if (group_by == "region") {
+    # one pass: assignment and the filter that drops out-of-region calls
+    # must use the same vector, or the factor and the bars desync
+    reg <- qc_region_assign(df, regions)
+    if (anyNA(reg)) {
+      warning("dropped ", sum(is.na(reg)),
+              " call(s) outside every region")
+    }
+    df <- df[!is.na(reg), , drop = FALSE]
+    df$chr <- factor(reg[!is.na(reg)], levels = unique(reg[!is.na(reg)]))
+    x_lab <- "Region"
+  } else {
+    if (!is.null(top_n)) {
+      chr_counts <- sort(table(df$chr), decreasing = TRUE)
+      top_chrs <- names(chr_counts)[seq_len(min(top_n, length(chr_counts)))]
+      df <- df[df$chr %in% top_chrs, ]
+    }
+    df$chr <- chrom_factor(df$chr)
+    x_lab <- "Chromosome"
   }
-
-  df$chr <- chrom_factor(df$chr)
   df$mod_name <- factor(df$mod_name,
-    levels = intersect(names(MOD_COLORS), unique(df$mod_name))
+    levels = intersect(names(qc_mod_palette()), unique(df$mod_name))
   )
 
   by_call <- length(keep) > 1L
-  mod_colors <- MOD_COLORS[levels(df$mod_name)]
+  mod_colors <- qc_mod_palette()[levels(df$mod_name)]
   has_sample <- "sample" %in% names(df) && length(unique(df$sample)) > 1
   if (!has_sample) sample <- NULL
   sample_cols <- qc_sample_colors(df, sample_colors)
@@ -437,7 +521,7 @@ plot_mod_frequency <- function(mod_data, calls_show = "modified",
       scale_fill_manual(values = mod_colors, name = "Modification")
   }
 
-  p <- p + labs(x = "Chromosome", y = qc_calls_ylabel(keep)) +
+  p <- p + labs(x = x_lab, y = qc_calls_ylabel(keep)) +
     scale_y_continuous(labels = function(x) format(x, big.mark = ",",
                                                    scientific = FALSE)) +
     qc_theme(theme) + ggplot2::theme(legend.position = "bottom")
@@ -474,6 +558,8 @@ plot_mod_frequency <- function(mod_data, calls_show = "modified",
 #' @param can_thresh Canonical base probability threshold used when the data
 #'   was read (default: 0.8, matching read_mod_bam()); marks the canonical
 #'   cutoff at `1 - can_thresh` with a dashed line
+#' @param rna_mode If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display
+#'   under their RNA names (`m6A`/`m5C`); unambiguous names are unchanged
 #' @param theme Theme name: classic (default, framed), bw, minimal, gray,
 #'   dark, light, void, nanopre, track, chrom
 #' @return A ggplot object
@@ -482,15 +568,16 @@ plot_mod_density <- function(mod_data, separate = TRUE,
                              sample_labels = NULL, sample_colors = NULL,
                              sample_alpha = 1, prob_binwidth = 0.02,
                              meth_thresh = 0.8, can_thresh = 0.8,
-                             theme = "classic") {
+                             theme = "classic", rna_mode = FALSE) {
   alpha <- qc_check_alpha(sample_alpha)
   df <- as.data.frame(mod_data)
   df <- qc_apply_sample_labels(df, sample_labels)
+  df$mod_name <- qc_rename_mods(df$mod_name, rna_mode)
   df$mod_name <- factor(df$mod_name,
-    levels = intersect(names(MOD_COLORS), unique(df$mod_name))
+    levels = intersect(names(qc_mod_palette()), unique(df$mod_name))
   )
 
-  mod_colors <- MOD_COLORS[levels(df$mod_name)]
+  mod_colors <- qc_mod_palette()[levels(df$mod_name)]
   sample_cols <- qc_sample_colors(df, sample_colors)
   by_sample <- !is.null(sample_cols)
 
@@ -616,7 +703,8 @@ plot_mod_density <- function(mod_data, separate = TRUE,
 plot_mod_composition <- function(mod_data, calls_show = "modified",
                                  chart_type = c("donut", "pie"),
                                  sample_labels = NULL, mod_colors = NULL,
-                                 sample_alpha = 1, label_min = 0.05) {
+                                 sample_alpha = 1, label_min = 0.05,
+                                 rna_mode = FALSE) {
   chart_type <- match.arg(chart_type)
   alpha <- qc_check_alpha(sample_alpha)
   if (!is.numeric(label_min) || length(label_min) != 1L ||
@@ -625,6 +713,7 @@ plot_mod_composition <- function(mod_data, calls_show = "modified",
   }
   df <- as.data.frame(mod_data)
   df <- qc_apply_sample_labels(df, sample_labels)
+  df$mod_name <- qc_rename_mods(df$mod_name, rna_mode)
 
   keep <- qc_resolve_calls(calls_show, unique(as.character(df$call)))
   df <- df[df$call %in% keep, , drop = FALSE]
@@ -806,23 +895,27 @@ plot_mod_composition <- function(mod_data, calls_show = "modified",
 #'   `sample_labels` is given); single-sample data keeps the mod colours
 #' @param sample_alpha Overall layer opacity in [0, 1] (default 1 = opaque);
 #'   scales the line/point transparency
+#' @param rna_mode If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display
+#'   under their RNA names (`m6A`/`m5C`); unambiguous names are unchanged
 #' @param theme Theme name: classic (default, framed), bw, minimal, gray,
 #'   dark, light, void, nanopre, track, chrom
 #' @return A ggplot object
 #' @export
 plot_mod_landscape <- function(mod_data, bin_width = 1e5, chroms = NULL,
                                sample_labels = NULL, sample_colors = NULL,
-                               sample_alpha = 1, theme = "classic") {
+                               sample_alpha = 1, theme = "classic",
+                               rna_mode = FALSE) {
   alpha <- qc_check_alpha(sample_alpha)
   df <- as.data.frame(mod_data)
   df <- qc_apply_sample_labels(df, sample_labels)
+  df$mod_name <- qc_rename_mods(df$mod_name, rna_mode)
 
   if (!is.null(chroms)) {
     df <- df[df$chr %in% chroms, ]
   }
 
   df$mod_name <- factor(df$mod_name,
-    levels = intersect(names(MOD_COLORS), unique(df$mod_name))
+    levels = intersect(names(qc_mod_palette()), unique(df$mod_name))
   )
 
   # one aggregate per sample keeps the C batch key sample-free; the QC
@@ -853,7 +946,7 @@ plot_mod_landscape <- function(mod_data, bin_width = 1e5, chroms = NULL,
   counts$pos_mb <- counts$pos / 1e6
   names(counts)[names(counts) == "n_calls"] <- "count"
 
-  mod_colors <- MOD_COLORS[levels(df$mod_name)]
+  mod_colors <- qc_mod_palette()[levels(df$mod_name)]
 
   if (by_sample) {
     # colour identifies the sample; the mod type already labels the row facet
@@ -904,6 +997,8 @@ plot_mod_landscape <- function(mod_data, bin_width = 1e5, chroms = NULL,
 #'   `sample_labels` is given); single-sample data keeps the mod colours
 #' @param sample_alpha Overall layer opacity in [0, 1] (default 1 = opaque);
 #'   every layer multiplies its designed default by it.
+#' @param rna_mode If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display
+#'   under their RNA names (`m6A`/`m5C`); unambiguous names are unchanged
 #' @param theme Theme name: classic (default, framed), bw, minimal, gray,
 #'   dark, light, void, nanopre, track, chrom
 #' @return A ggplot object
@@ -912,12 +1007,13 @@ plot_genome_track <- function(mod_data, chrom, start = NULL, end = NULL,
                               bin_width = 200, smooth_method = c("loess", "none"),
                               smooth_span = 0.1, sample_labels = NULL,
                               sample_colors = NULL, sample_alpha = 1,
-                              theme = "classic") {
+                              theme = "classic", rna_mode = FALSE) {
   smooth_method <- match.arg(smooth_method)
   alpha <- qc_check_alpha(sample_alpha)
 
   df <- as.data.frame(mod_data)
   df <- qc_apply_sample_labels(df, sample_labels)
+  df$mod_name <- qc_rename_mods(df$mod_name, rna_mode)
   if (nrow(df) == 0) stop("No data for chromosome: ", chrom)
 
   if (is.null(start) || is.na(start)) start <- min(df$pos, na.rm = TRUE)
@@ -929,7 +1025,7 @@ plot_genome_track <- function(mod_data, chrom, start = NULL, end = NULL,
   # unmapped codes arrive as junk tokens (numbered names); they carry no real
   # mod identity and would inflate the frequency denominator
   n_all <- nrow(df)
-  df <- df[df$mod_name %in% names(MOD_COLORS), ]
+  df <- df[df$mod_name %in% names(qc_mod_palette()), ]
   if (nrow(df) == 0) stop("No modification calls with known mod names in region")
   if (nrow(df) < n_all) {
     warning("plot_genome_track(): dropped ", n_all - nrow(df),
@@ -937,7 +1033,7 @@ plot_genome_track <- function(mod_data, chrom, start = NULL, end = NULL,
   }
 
   df$mod_name <- factor(df$mod_name,
-    levels = intersect(names(MOD_COLORS), unique(df$mod_name))
+    levels = intersect(names(qc_mod_palette()), unique(df$mod_name))
   )
 
   by_sample <- "sample" %in% names(df) && length(unique(df$sample)) > 1
@@ -966,7 +1062,7 @@ plot_genome_track <- function(mod_data, chrom, start = NULL, end = NULL,
   counts$freq <- counts$n_mod / counts$total
   counts <- counts[counts$n_mod > 0, ]
 
-  mod_colors <- MOD_COLORS[levels(df$mod_name)]
+  mod_colors <- qc_mod_palette()[levels(df$mod_name)]
 
   if (by_sample) {
     # multi-sample data overlays one coloured line per sample; single-sample
@@ -1017,18 +1113,21 @@ plot_genome_track <- function(mod_data, chrom, start = NULL, end = NULL,
 #'   `sample_labels` is given); single-sample data ignores it
 #' @param sample_alpha Overall layer opacity in [0, 1] (default 1 = opaque);
 #'   scales the line/point/ribbon transparency
+#' @param rna_mode If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display
+#'   under their RNA names (`m6A`/`m5C`); unambiguous names are unchanged
 #' @param theme Theme name: classic (default, framed), bw, minimal, gray,
 #'   dark, light, void, nanopre, track, chrom
 #' @return A ggplot object
 #' @export
 plot_metagene <- function(mod_data, n_bins = 50, sample_labels = NULL,
                           sample_colors = NULL, sample_alpha = 1,
-                          theme = "classic") {
+                          theme = "classic", rna_mode = FALSE) {
   alpha <- qc_check_alpha(sample_alpha)
   df <- as.data.frame(mod_data)
   df <- qc_apply_sample_labels(df, sample_labels)
+  df$mod_name <- qc_rename_mods(df$mod_name, rna_mode)
   df$mod_name <- factor(df$mod_name,
-    levels = intersect(names(MOD_COLORS), unique(df$mod_name))
+    levels = intersect(names(qc_mod_palette()), unique(df$mod_name))
   )
 
   read_ends <- stats::aggregate(read_pos ~ read_id, data = df, max)
@@ -1056,7 +1155,7 @@ plot_metagene <- function(mod_data, n_bins = 50, sample_labels = NULL,
   names(meta)[names(meta) == "probability.mean"] <- "probability"
   names(meta)[names(meta) == "probability.se"] <- "se"
 
-  mod_colors <- MOD_COLORS[levels(df$mod_name)]
+  mod_colors <- qc_mod_palette()[levels(df$mod_name)]
 
   if (by_sample) {
     sample_cols <- qc_sample_colors(df, sample_colors)
@@ -1098,11 +1197,12 @@ plot_metagene <- function(mod_data, n_bins = 50, sample_labels = NULL,
 
 #' Plot modification co-occurrence per read
 #'
-#' One bar per distinct modification COMBINATION carried by a read (the bar
-#' label prints the mod names, e.g. "5mC+6mA", with the read count and its
-#' share of all reads); combinations beyond `max_sets` by read count fold
-#' into a trailing "Other" bar whose label reports how many combination
-#' sets were folded.
+#' One bar per distinct modification COMBINATION carried by a read.
+#'
+#' The bar label prints the mod names, e.g. "5mC+6mA", together with the
+#' read count and its share of all reads. Combinations beyond `max_sets`
+#' by read count fold into a trailing "Other" bar whose label reports how
+#' many combination sets were folded.
 #'
 #' @param mod_data data.frame from read_mod_bam()
 #' @param sample_labels Sample display names, replacing the `sample` factor
@@ -1113,6 +1213,8 @@ plot_metagene <- function(mod_data, n_bins = 50, sample_labels = NULL,
 #'   `sample_labels` is given); single-sample data ignores it
 #' @param sample_alpha Bar opacity in [0, 1] (default 1 = opaque; the bar
 #'   design value is 0.85)
+#' @param rna_mode If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display
+#'   under their RNA names (`m6A`/`m5C`); unambiguous names are unchanged
 #' @param theme Theme name: classic (default, framed), bw, minimal, gray,
 #'   dark, light, void, nanopre, track, chrom
 #' @param max_sets Number of combination bars kept before the rest fold into
@@ -1121,10 +1223,12 @@ plot_metagene <- function(mod_data, n_bins = 50, sample_labels = NULL,
 #' @export
 plot_cooccurrence <- function(mod_data, sample_labels = NULL,
                               sample_colors = NULL, sample_alpha = 1,
-                              theme = "classic", max_sets = 12) {
+                              theme = "classic", max_sets = 12,
+                              rna_mode = FALSE) {
   alpha <- qc_check_alpha(sample_alpha)
   df <- as.data.frame(mod_data)
   df <- qc_apply_sample_labels(df, sample_labels)
+  df$mod_name <- qc_rename_mods(df$mod_name, rna_mode)
 
   by_sample <- "sample" %in% names(df) && length(unique(df$sample)) > 1
   if (by_sample) {
@@ -1447,6 +1551,8 @@ arrange_plots <- function(plots, ncol = 2, nrow = NULL, design = NULL,
 #'   (see [plot_mod_composition()]).
 #' @param chart_type "donut" (default) or "pie" for the composition panel
 #'   (see [plot_mod_composition()]).
+#' @param rna_mode If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display
+#'   under their RNA names (`m6A`/`m5C`) in every panel.
 #' @param theme Theme name passed to every panel: classic (default, framed),
 #'   bw, minimal, gray, dark, light, void, nanopre, track, chrom
 #' @param output_dir Output directory for PDFs. If NULL, returns grob without saving.
@@ -1458,7 +1564,7 @@ plot_summary_composite <- function(
   chrom = NULL, bin_width = 1e5,
   sample_labels = NULL, sample_colors = NULL, sample_alpha = 1,
   mod_colors = NULL, chart_type = "donut", prob_binwidth = 0.02,
-  theme = "classic",
+  theme = "classic", rna_mode = FALSE,
   output_dir = NULL
 ) {
   type <- match.arg(type)
@@ -1471,16 +1577,16 @@ plot_summary_composite <- function(
   if (type == "composition") {
     p1 <- plot_mod_composition(mod_data, chart_type = chart_type,
                                sample_labels = sample_labels,
-                               mod_colors = mod_colors, sample_alpha = alpha)
+                               mod_colors = mod_colors, sample_alpha = alpha, rna_mode = rna_mode)
     p2 <- plot_mod_density(mod_data, sample_labels = sample_labels,
                            sample_colors = sample_colors, sample_alpha = alpha,
-                           prob_binwidth = prob_binwidth, theme = theme)
+                           prob_binwidth = prob_binwidth, theme = theme, rna_mode = rna_mode)
     p3 <- plot_cooccurrence(mod_data, sample_labels = sample_labels,
                             sample_colors = sample_colors, sample_alpha = alpha,
-                            theme = theme)
+                            theme = theme, rna_mode = rna_mode)
     p4 <- plot_metagene(mod_data, sample_labels = sample_labels,
                         sample_colors = sample_colors, sample_alpha = alpha,
-                        theme = theme)
+                        theme = theme, rna_mode = rna_mode)
     grob <- arrange_plots(list(p1, p2, p3, p4),
       design = c("AB", "CD")
     )

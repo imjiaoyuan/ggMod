@@ -11,7 +11,8 @@ plot_mod_composition(
   sample_labels = NULL,
   mod_colors = NULL,
   sample_alpha = 1,
-  label_min = 0.05
+  label_min = 0.05,
+  rna_mode = FALSE
 )
 }
 \arguments{

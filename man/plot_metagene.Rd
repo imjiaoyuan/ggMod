@@ -10,7 +10,8 @@ plot_metagene(
   sample_labels = NULL,
   sample_colors = NULL,
   sample_alpha = 1,
-  theme = "classic"
+  theme = "classic",
+  rna_mode = FALSE
 )
 }
 \arguments{
@@ -31,6 +32,9 @@ scales the line/point/ribbon transparency}
 
 \item{theme}{Theme name: classic (default, framed), bw, minimal, gray,
 dark, light, void, nanopre, track, chrom}
+
+\item{rna_mode}{If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display
+under their RNA names (`m6A`/`m5C`); unambiguous names are unchanged}
 }
 \value{
 A ggplot object

@@ -13,7 +13,8 @@ plot_mod_density(
   prob_binwidth = 0.02,
   meth_thresh = 0.8,
   can_thresh = 0.8,
-  theme = "classic"
+  theme = "classic",
+  rna_mode = FALSE
 )
 }
 \arguments{
@@ -47,6 +48,9 @@ cutoff at `1 - can_thresh` with a dashed line}
 
 \item{theme}{Theme name: classic (default, framed), bw, minimal, gray,
 dark, light, void, nanopre, track, chrom}
+
+\item{rna_mode}{If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display
+under their RNA names (`m6A`/`m5C`); unambiguous names are unchanged}
 }
 \value{
 A ggplot object
