@@ -245,6 +245,17 @@ qc_rename_mods <- function(mods, rna_mode = FALSE) {
   ifelse(is.na(hit), as.character(mods), unname(hit))
 }
 
+# QC entry validation: fail at the boundary with a named list of what is
+# missing instead of an obscure stats::aggregate() error two layers deep.
+qc_check_columns <- function(df, needed, what = "mod_data") {
+  miss <- setdiff(needed, names(df))
+  if (length(miss)) {
+    stop(what, " is missing required column(s): ",
+         paste(miss, collapse = ", "))
+  }
+  invisible(TRUE)
+}
+
 # Mod colour palette including the RNA aliases (m6A/m5C share their DNA
 # counterparts' colours): MOD_COLORS alone has no m6A/m5C entries, so
 # RNA-named factors would all fall back to grey.
@@ -452,6 +463,7 @@ plot_mod_frequency <- function(mod_data, calls_show = "modified",
   df <- as.data.frame(mod_data)
   df <- qc_apply_sample_labels(df, sample_labels)
   df$mod_name <- qc_rename_mods(df$mod_name, rna_mode)
+  qc_check_columns(df, c("chr", "call", "mod_name"))
 
   keep <- qc_resolve_calls(calls_show, unique(as.character(df$call)))
   df <- df[df$call %in% keep, , drop = FALSE]
@@ -573,6 +585,7 @@ plot_mod_density <- function(mod_data, separate = TRUE,
   df <- as.data.frame(mod_data)
   df <- qc_apply_sample_labels(df, sample_labels)
   df$mod_name <- qc_rename_mods(df$mod_name, rna_mode)
+  qc_check_columns(df, c("probability", "mod_name"))
   df$mod_name <- factor(df$mod_name,
     levels = intersect(names(qc_mod_palette()), unique(df$mod_name))
   )
@@ -714,6 +727,7 @@ plot_mod_composition <- function(mod_data, calls_show = "modified",
   df <- as.data.frame(mod_data)
   df <- qc_apply_sample_labels(df, sample_labels)
   df$mod_name <- qc_rename_mods(df$mod_name, rna_mode)
+  qc_check_columns(df, c("call", "mod_name"))
 
   keep <- qc_resolve_calls(calls_show, unique(as.character(df$call)))
   df <- df[df$call %in% keep, , drop = FALSE]
@@ -909,6 +923,7 @@ plot_mod_landscape <- function(mod_data, bin_width = 1e5, chroms = NULL,
   df <- as.data.frame(mod_data)
   df <- qc_apply_sample_labels(df, sample_labels)
   df$mod_name <- qc_rename_mods(df$mod_name, rna_mode)
+  qc_check_columns(df, c("chr", "pos", "mod_name"))
 
   if (!is.null(chroms)) {
     df <- df[df$chr %in% chroms, ]
@@ -1014,6 +1029,7 @@ plot_genome_track <- function(mod_data, chrom, start = NULL, end = NULL,
   df <- as.data.frame(mod_data)
   df <- qc_apply_sample_labels(df, sample_labels)
   df$mod_name <- qc_rename_mods(df$mod_name, rna_mode)
+  qc_check_columns(df, c("chr", "pos", "mod_name"))
   if (nrow(df) == 0) stop("No data for chromosome: ", chrom)
 
   if (is.null(start) || is.na(start)) start <- min(df$pos, na.rm = TRUE)
@@ -1126,6 +1142,7 @@ plot_metagene <- function(mod_data, n_bins = 50, sample_labels = NULL,
   df <- as.data.frame(mod_data)
   df <- qc_apply_sample_labels(df, sample_labels)
   df$mod_name <- qc_rename_mods(df$mod_name, rna_mode)
+  qc_check_columns(df, c("read_id", "read_pos", "mod_name"))
   df$mod_name <- factor(df$mod_name,
     levels = intersect(names(qc_mod_palette()), unique(df$mod_name))
   )
@@ -1229,6 +1246,7 @@ plot_cooccurrence <- function(mod_data, sample_labels = NULL,
   df <- as.data.frame(mod_data)
   df <- qc_apply_sample_labels(df, sample_labels)
   df$mod_name <- qc_rename_mods(df$mod_name, rna_mode)
+  qc_check_columns(df, c("read_id", "mod_name"))
 
   by_sample <- "sample" %in% names(df) && length(unique(df$sample)) > 1
   if (by_sample) {
@@ -1601,6 +1619,10 @@ plot_summary_composite <- function(
     if (is.null(chrom)) {
       chr_counts <- sort(table(df$chr), decreasing = TRUE)
       chrom <- names(chr_counts)[1]
+      if (!is.na(chrom)) {
+        message("plot_summary_composite(): chrom not given, using the most ",
+                "abundant chromosome \"", chrom, "\"")
+      }
     }
     pos <- df$pos[df$chr == chrom]
     pos <- pos[!is.na(pos)]
@@ -1608,23 +1630,27 @@ plot_summary_composite <- function(
       reg_start <- max(1, min(pos) - 5000)
       reg_end <- max(pos) + 5000
     } else {
-      reg_start <- 1
-      reg_end <- 100000
+      # an empty frame cannot locate a window: fail loudly instead of
+      # plotting a fabricated chr...:1-100000 rectangle
+      stop("plot_summary_composite(): no positioned calls for chromosome \"",
+           chrom, "\" -- cannot derive a genomic window")
     }
 
     p1 <- plot_genome_track(mod_data,
       chrom = chrom,
       start = reg_start, end = reg_end,
       sample_labels = sample_labels, sample_colors = sample_colors,
-      sample_alpha = alpha, theme = theme
+      sample_alpha = alpha, theme = theme, rna_mode = rna_mode
     )
     p2 <- plot_mod_landscape(mod_data, bin_width = bin_width,
                              sample_labels = sample_labels,
                              sample_colors = sample_colors,
-                             sample_alpha = alpha, theme = theme)
+                             sample_alpha = alpha, theme = theme,
+                             rna_mode = rna_mode)
     p3 <- plot_mod_frequency(mod_data, sample_labels = sample_labels,
                              sample_colors = sample_colors,
-                             sample_alpha = alpha, theme = theme)
+                             sample_alpha = alpha, theme = theme,
+                             rna_mode = rna_mode)
 
     grob <- arrange_plots(list(p1, p2, p3),
       design = c("AC", "BB")

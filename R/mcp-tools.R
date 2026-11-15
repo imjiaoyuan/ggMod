@@ -131,6 +131,16 @@ mcp_header_chroms <- function(p) {
   }, error = function(e) NULL)
 }
 
+# Stat a freshly produced artifact. An unreadable file is disclosed to the
+# agent (warning + NA) rather than silently reported as a 0-byte file.
+mcp_file_size <- function(path) {
+  tryCatch(file.size(path), error = function(e) {
+    warning("cannot stat artifact ", path, ": ", conditionMessage(e),
+            call. = FALSE)
+    NA_real_
+  })
+}
+
 # P0: plan analysis ---------------------------------------------------------
 
 mcp_tool_plan_analysis <- function() {
@@ -234,7 +244,7 @@ mcp_tool_plot_locus <- function() {
         gtf_file = mcp_schema_str("GTF gene model file"),
         bam_labels = mcp_schema_str_array("sample labels, same order as bams"),
         meth_thresh = mcp_schema_num("modified-call probability threshold [0,1]", 0, 1, 0.8),
-        max_reads = mcp_schema_int("cap on reads drawn per sample", 1, 100000),
+        max_reads = mcp_schema_int("cap on reads drawn per sample", 1, mcp_limits()$max_reads),
         rna = mcp_schema_bool("RNA mode (m6A/m5C naming, exon-focused)", FALSE),
         show_canonical = mcp_schema_bool("draw hollow canonical marks", TRUE),
         smooth_func = mcp_schema_str("smoothing window", c("hanning", "hamming", "bartlett", "blackman", "flat")),
@@ -450,7 +460,7 @@ mcp_tool_read_modifications <- function() {
         mods = mcp_schema_str_array("modification types to keep"),
         meth_thresh = mcp_schema_num("modified-call probability threshold [0,1]", 0, 1, 0.8),
         min_coverage = mcp_schema_int("bedMethyl: minimum coverage per position", 1, 100000, 1),
-        max_reads = mcp_schema_int("cap on reads parsed", 1, 100000),
+        max_reads = mcp_schema_int("cap on reads parsed", 1, mcp_limits()$max_reads),
         rna = mcp_schema_bool("RNA mode (m6A/m5C naming)", FALSE)),
       list("region")),
     handler = function(args, session) {
@@ -774,7 +784,7 @@ mcp_tool_run_segmeth <- function() {
         labels = mcp_schema_str_array("sample labels, same order as bams"),
         mods = mcp_schema_str_array("modification types"),
         meth_thresh = mcp_schema_num("modified-call threshold [0,1]", 0, 1, 0.8),
-        max_reads = mcp_schema_int("cap on reads parsed per BAM", 1, 100000),
+        max_reads = mcp_schema_int("cap on reads parsed per BAM", 1, mcp_limits()$max_reads),
         predict_dmr = mcp_schema_bool("run two-sample DMR prediction", FALSE),
         rna = mcp_schema_bool("RNA mode", FALSE)),
       list("bams", "intervals_bed")),
@@ -900,7 +910,7 @@ mcp_tool_plot_qc <- function() {
         type = mcp_schema_str("which composite to draw", c("composition", "genomic")),
         mods = mcp_schema_str_array("modification types to keep"),
         meth_thresh = mcp_schema_num("modified-call probability threshold [0,1]", 0, 1, 0.8),
-        max_reads = mcp_schema_int("cap on reads parsed", 1, 100000),
+        max_reads = mcp_schema_int("cap on reads parsed", 1, mcp_limits()$max_reads),
         chrom = mcp_schema_str("chromosome for the genomic track (default: busiest)"),
         bin_width = mcp_schema_int("landscape bin width in bp", 1000, 10000000, 100000),
         rna = mcp_schema_bool("RNA mode (m6A/m5C naming)", FALSE)),
@@ -956,7 +966,7 @@ mcp_tool_plot_qc <- function() {
       })
       entry <- mcp_artifact_entry(path, paste0("QC ", typ))
       content <- list(mcp_text_content(paste0("QC composite saved: ", path)))
-      sz <- tryCatch(file.size(path), error = function(e) 0)
+      sz <- mcp_file_size(path)
       if (!is.na(sz) && sz > 0 && sz <= 5 * 1024 * 1024)
         content <- c(content, list(mcp_image_content(path)))
       m <- mcp_manifest("plot",
@@ -1034,6 +1044,7 @@ mcp_tool_write_wgmeth <- function() {
         bam = mcp_schema_str("MM/ML-tagged BAM file"),
         region = mcp_schema_str("bound the scan, chr:start-end (strongly recommended on large BAMs)"),
         mods = mcp_schema_str_array("modification types"),
+        meth_thresh = mcp_schema_int("modified-class probability threshold", 0, 1, 0.8),
         window = mcp_schema_int("window size in bp", 1, 1000000, 1),
         min_coverage = mcp_schema_int("minimum calls per window", 1, 1000, 1),
         format = mcp_schema_str("output format", c("bedmethyl", "dss")),
@@ -1052,14 +1063,16 @@ mcp_tool_write_wgmeth <- function() {
       pw <- mcp_with_captured_warnings(function()
         write_wgmeth(bam,
           mods = mcp_arg_mods(args, "mods", rna = isTRUE(mcp_arg_bool_opt(args, "rna"))),
-          meth_thresh = 0.8,
+          meth_thresh = mcp_arg_num_opt(args, "meth_thresh", 0, 1) %||% 0.8,
           window = mcp_arg_int_opt(args, "window", 1, 1000000) %||% 1L,
           min_coverage = mcp_arg_int_opt(args, "min_coverage", 1, 1000) %||% 1L,
           region = reg, format = fmt, output_path = out,
           rna_mode = isTRUE(mcp_arg_bool_opt(args, "rna"))))
       entry <- mcp_artifact_entry(out, paste0("wgmeth ", fmt))
       n <- 0
-      try(n <- length(readLines(out, n = 1L, warn = FALSE)), silent = TRUE)
+      # a failed stat is a real failure: let file.size errors propagate
+      # instead of an IO problem masquerading as an empty output
+      n <- file.size(out)
       m <- mcp_manifest("table",
         data = paste0("wgmeth written -> ", out),
         artifacts = list(entry),

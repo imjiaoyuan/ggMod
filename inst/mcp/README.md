@@ -40,7 +40,7 @@ The fastest path is to hand the setup to your agent: copy the prompt from [agent
 | `ggmod_summarize_modifications` | per-position / per-read / entropy summaries → TSV |
 | `ggmod_annotate_regions` | region-annotation region annotation vs GTF → TSV |
 | `ggmod_enrich_features` | hypergeometric feature enrichment vs annotated background → TSV |
-| `ggmod_enrich_ontology` | GO / KEGGG gene-set enrichment via clusterProfiler (UNSUPPORTED when the optional deps are missing) |
+| `ggmod_enrich_ontology` | GO / KEGG gene-set enrichment via clusterProfiler (UNSUPPORTED when the optional deps are missing) |
 | `ggmod_enrich_great` | GREAT-style region enrichment via rGREAT |
 | `ggmod_plot_enrichment` | one-call region enrichment figure (dotplot/barplot/lollipop) |
 | `ggmod_interpret_enrichment` | AI narrative of results (needs an API key; fails loudly without one) |

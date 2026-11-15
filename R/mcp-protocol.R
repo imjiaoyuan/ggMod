@@ -6,6 +6,16 @@
 # dispatched through tryCatch so one failing tool never kills the loop.
 
 MCP_PROTOCOL_VERSION <- "2025-06-18"
+# Versions this server can speak: the initialize reply echoes the CLIENT's
+# version when we support it (spec: an unsupported echoed version is a client
+# handshake failure), otherwise the server's latest.
+MCP_SUPPORTED_VERSIONS <- c("2024-11-05", "2025-03-26", MCP_PROTOCOL_VERSION)
+
+mcp_negotiate_version <- function(client) {
+  if (is.character(client) && length(client) == 1L &&
+      !is.na(client) && client %in% MCP_SUPPORTED_VERSIONS) client
+  else MCP_PROTOCOL_VERSION
+}
 MCP_MAX_HEADER_BYTES <- 65536L   # malformed stream guard: header line budget
 MCP_MAX_BODY_BYTES   <- 67108864L  # 64 MiB: largest sane tools/call payload
 
@@ -183,7 +193,7 @@ mcp_route <- function(method, params, id, session) {
   switch(method,
     "initialize" = {
       mcp_jsonrpc_result(id, list(
-        protocolVersion = MCP_PROTOCOL_VERSION,
+        protocolVersion = mcp_negotiate_version(params$protocolVersion),
         capabilities = list(tools = list(listChanged = FALSE)),
         serverInfo = list(name = "ggMod", version =
                             as.character(utils::packageVersion("ggMod"))),

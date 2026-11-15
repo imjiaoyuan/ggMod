@@ -50,6 +50,24 @@ mcp_call_tool <- function(name, args, session) {
   if (length(tool) == 0L)
     return(mcp_result_error("UNKNOWN_TOOL",
       paste0("unknown tool: ", name, "; call tools/list for the available tools")))
+  # the advertised inputSchema is the contract: an argument the schema does
+  # not define is a client typo and must be named, never silently ignored
+  known <- names(tool[[1]]$inputSchema$properties)
+  unknown <- setdiff(names(args), known)
+  if (length(unknown)) {
+    hint <- vapply(unknown, function(a) {
+      d <- utils::adist(a, known)
+      if (min(d) <= 2) known[which.min(d)] else NA_character_
+    }, character(1))
+    msg <- paste0("unknown argument(s): ",
+                  paste(unknown, collapse = ", "))
+    cand <- hint[!is.na(hint)]
+    if (length(cand)) {
+      msg <- paste0(msg, " (did you mean ",
+                    paste(cand, collapse = ", "), "?)")
+    }
+    return(mcp_result_error("INVALID_INPUT", msg))
+  }
   t0 <- proc.time()[["elapsed"]]
   res <- tryCatch(tool[[1]]$handler(args, session),
                   error = function(e) {

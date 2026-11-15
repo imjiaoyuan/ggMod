@@ -87,10 +87,12 @@ mcp_artifact_entry <- function(path, label, media_type = NULL) {
       tsv = "text/tab-separated-values", csv = "text/csv",
       md = "text/markdown", txt = "text/plain", "application/octet-stream")
   }
-  size <- 0
-  try(size <- file.size(path), silent = TRUE)
-  list(path = path, mediaType = media_type, label = label,
-       sizeBytes = if (is.na(size)) 0 else size)
+  size <- suppressWarnings(file.size(path))
+  if (is.na(size)) {
+    warning("cannot stat artifact ", path, call. = FALSE)
+    size <- 0
+  }
+  list(path = path, mediaType = media_type, label = label, sizeBytes = size)
 }
 
 # Save a ggplot via save_plot() semantics (width/height attributes) and
@@ -104,7 +106,11 @@ mcp_save_plot_artifact <- function(session, plot, stem, format = "png",
   if (embed && format == "png") {
     # PNGs under 5 MiB travel inline so the agent sees the figure without a
     # second round-trip; larger ones stay path-only
-    sz <- tryCatch(file.size(path), error = function(e) 0)
+    sz <- suppressWarnings(file.size(path))
+    if (is.na(sz)) {
+      warning("cannot stat artifact ", path, call. = FALSE)
+      sz <- 0
+    }
     if (!is.na(sz) && sz > 0 && sz <= 5 * 1024 * 1024)
       content <- list(content[[1]], mcp_image_content(path))
   }

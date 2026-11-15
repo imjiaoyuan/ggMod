@@ -1278,6 +1278,11 @@ server <- function(input, output, session) {
                         "genome landscape" = "landscape",
                         "metagene profile" = "metagene"),
             selected = s$qc_plot %||% "genomic", width = "100%")),
+        trk_group("Frequency regions", 1,
+          shiny::textInput("qc_groups", NULL,
+            value = s$qc_groups %||% "", width = "100%",
+            placeholder = "gapdh=chr7:73600000-73760000, tubulin=chr7:73900000-74200000"),
+          pane_hint("Group the frequency bars by named region instead of chromosome — the only way two regions on one chromosome stay comparable (Name=chr:start-end, comma-separated; empty = per-chromosome).")),
         trk_group("Frequency call classes", 1,
           shiny::textInput("qc_calls_show", NULL,
             value = s$qc_calls_show %||% "", width = "100%",
@@ -1751,6 +1756,7 @@ server <- function(input, output, session) {
         qc_chrom = pick("qc_chrom", s$qc_chrom %||% ""),
         qc_region = pick("qc_region", s$qc_region %||% ""),
         qc_calls_show = pick("qc_calls_show", s$qc_calls_show %||% ""),
+        qc_groups = pick("qc_groups", s$qc_groups %||% ""),
         bin_width = num("qc_binwidth", s$bin_width %||% d$bin_width),
         rna_mode = isTRUE(pick("qc_rna", isTRUE(s$rna_mode))),
         qc_labels = pick("qc_labels", s$qc_labels %||% ""),
@@ -2057,6 +2063,7 @@ server <- function(input, output, session) {
       shiny::updateTextInput(session, "qc_chrom", value = "")
       shiny::updateTextInput(session, "qc_region", value = "")
       shiny::updateTextInput(session, "qc_calls_show", value = "")
+      shiny::updateTextInput(session, "qc_groups", value = "")
       shiny::updateNumericInput(session, "qc_binwidth", value = d$bin_width)
       shiny::updateCheckboxInput(session, "qc_rna", value = FALSE)
       shiny::updateTextInput(session, "qc_labels", value = "")

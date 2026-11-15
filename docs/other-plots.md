@@ -215,6 +215,29 @@ md <- read_mod_bam(c(NC = "nc.bam", Treat1 = "t1.bam", Treat2 = "t2.bam"),
 plot_summary_composite(md, type = "genomic", bin_width = 1e3)
 ```
 
+### Group the frequency bars by region instead of chromosome
+
+The frequency figure groups by chromosome by default, which MERGES two regions
+that sit on the same chromosome (two housekeeping genes on chr7 become one bar
+and cannot be compared). `group_by = "region"` switches the x axis to named
+genomic regions; labels come from the named `regions` vector or a `region`
+column in the data. Calls outside every region are dropped with a warning:
+
+```r
+plot_mod_frequency(md, sample = "facet",
+                   group_by = "region",
+                   regions = c(gapdh    = "chr7:73,600,000-73,760,000",
+                               tubulin  = "chr7:73,900,000-74,160,000",
+                               actin    = "chr12:53,000,000-53,200,000"))
+```
+
+### RNA naming
+
+Every QC plot function takes `rna_mode = TRUE` to display the RNA-ambiguous
+modifications under their RNA names (`m6A`/`m5C` instead of the DNA
+`6mA`/`5mC`); `read_rna_bam()` output already carries the RNA names, but frames
+read through `read_mod_bam()` need the flag to label RNA figures correctly.
+
 ### Multi-sample QC and themes
 
 `combine_mod_data()` stacks several per-call data.frames into one with a `sample` factor column (named arguments name the samples; positional frames become Sample1..SampleN). The BAM readers accept the vector directly too: `read_mod_bam(c(NC = "nc.bam", Treat1 = "t1.bam", Treat2 = "t2.bam"))` returns the same stacked frame (named paths name the samples; bare paths use the file basename), so `combine_mod_data()` is only needed to merge frames from different readers. Every QC plot function switches to per-sample comparison when that column carries more than one level: frequency bars dodge/stack/facet per sample, density overlays one density per sample, landscape/genome-track/metagene draw one coloured line per sample, and co-occurrence bars sit side by side with per-sample fractions. Sample colours map BY NAME via `sample_colors` (default `palette_colors("Set1", n)`), and every QC function takes `theme = "classic"` (framed panels) with `bw`, `minimal`, `dark`, `void`, … accepted as well:

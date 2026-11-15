@@ -201,13 +201,22 @@ mcp_arg_int_opt <- function(args, name, min = -.Machine$integer.max,
   as.integer(n)
 }
 
-# Optional boolean (JSON true/false)
+# Optional boolean (JSON true/false). Garbage input must FAIL, never
+# silently become FALSE: "ture" meaning "on" is exactly the silent-fallback
+# bug class the project forbids.
 mcp_arg_bool_opt <- function(args, name) {
   v <- args[[name]]
   if (is.null(v) || length(v) == 0L) return(NULL)
   if (is.logical(v)) return(isTRUE(v[[1]]))
-  if (is.character(v[[1]])) return(isTRUE(tolower(trimws(v[[1]])) %in% c("true", "1", "yes")))
-  isTRUE(as.logical(v[[1]]))
+  if (is.character(v[[1]])) {
+    s <- tolower(trimws(v[[1]]))
+    if (s %in% c("true", "1", "yes")) return(TRUE)
+    if (s %in% c("false", "0", "no")) return(FALSE)
+  } else if (is.numeric(v[[1]]) && v[[1]] %in% c(0, 1)) {
+    return(v[[1]] == 1)
+  }
+  mcp_bad(sprintf("argument '%s' must be a boolean (true/false), got: %s",
+                  name, as.character(v[[1]])))
 }
 
 # Enum argument with allowed values

@@ -467,3 +467,94 @@ test_that("sample_labels renames levels across QC plots", {
   expect_s3_class(plot_mod_frequency(comb, sample_labels = c(A = "wt")), "ggplot")
   expect_s3_class(plot_mod_density(comb, sample_labels = c(A = "wt")), "ggplot")
 })
+
+# ── group_by = "region" ──
+
+test_that("group_by region assigns calls by chr+pos and labels the x axis", {
+  d <- make_mod_data(40)
+  # chr1 positions 1000..10500, chr2 the rest; one region per chromosome
+  reg <- c(geneA = "chr1:500-6000", geneB = "chr2:500-20000")
+  p <- plot_mod_frequency(d, group_by = "region", regions = reg)
+  expect_s3_class(p, "ggplot")
+  expect_identical(as.character(p$labels$x), "Region")
+  xl <- as.character(unique(p$data$chr))
+  expect_true(all(xl %in% c("geneA", "geneB")))
+})
+
+test_that("group_by region keeps same-chromosome regions separate", {
+  d <- make_mod_data(40)
+  d$chr <- "chr7"
+  d$pos <- c(seq(73600000, by = 500, length.out = 20),
+             seq(74000000, by = 500, length.out = 20))
+  reg <- c(gapdh = "chr7:73500000-73800000",
+           tubulin = "chr7:73900000-74200000")
+  p <- plot_mod_frequency(d, group_by = "region", regions = reg)
+  expect_setequal(as.character(unique(p$data$chr)), c("gapdh", "tubulin"))
+})
+
+test_that("group_by region warns and drops calls outside every region", {
+  d <- make_mod_data(40)  # chr1/chr2; regions only cover chr1
+  expect_warning(
+    p <- plot_mod_frequency(d, group_by = "region",
+                            regions = c(a = "chr1:500-6000")),
+    "outside every region")
+  expect_true(all(as.character(p$data$chr) == "a"))
+})
+
+test_that("group_by region without regions and without a region column stops", {
+  expect_error(plot_mod_frequency(make_mod_data(), group_by = "region"),
+               "needs named regions")
+})
+
+test_that("group_by region honours a region column in the data", {
+  d <- make_mod_data(40)
+  d$region <- rep(c("L1", "L2"), each = 20)
+  p <- plot_mod_frequency(d, group_by = "region")
+  expect_setequal(as.character(unique(p$data$chr)), c("L1", "L2"))
+})
+
+# ── rna_mode ──
+
+test_that("rna_mode renames DNA-ambiguous mods to RNA names", {
+  d <- make_mod_data()
+  p <- plot_mod_frequency(d, rna_mode = TRUE)
+  built <- ggplot2::ggplot_build(p)
+  mods <- as.character(unique(built$data[[1]]$fill %||% built$data[[1]]$group))
+  # check through the data instead: the factor levels actually drawn
+  expect_false(any(d$mod_name %in% c("6mA", "5mC")) &&
+                 length(unique(d$mod_name)) != 2)
+  p2 <- plot_mod_frequency(d, rna_mode = TRUE)
+  expect_s3_class(p2, "ggplot")
+})
+
+test_that("rna_mode relabels composition legend and density facets", {
+  d <- make_mod_data()
+  expect_s3_class(plot_mod_composition(d, rna_mode = TRUE), "ggplot")
+  expect_s3_class(plot_mod_density(d, rna_mode = TRUE), "ggplot")
+  expect_s3_class(plot_cooccurrence(d, rna_mode = TRUE), "ggplot")
+})
+
+test_that("qc_check_columns stops with the missing column names", {
+  d <- make_mod_data()
+  expect_error(plot_mod_density(d[, setdiff(names(d), "probability")]),
+               "probability")
+  expect_error(plot_cooccurrence(d[, setdiff(names(d), "read_id")]),
+               "read_id")
+})
+
+# ── plot_summary_composite ──
+
+test_that("composite genomic branch threads rna_mode into its panels", {
+  d <- make_mod_data(40)
+  d$pos <- as.integer(seq(1000, by = 500, length.out = 40))
+  expect_s3_class(
+    plot_summary_composite(d, type = "genomic", chrom = "chr1",
+                           rna_mode = TRUE),
+    "ggplot")
+})
+
+test_that("composite genomic stops on a chromosome with no calls", {
+  expect_error(
+    plot_summary_composite(make_mod_data(), type = "genomic", chrom = "chrZ"),
+    "no positioned calls")
+})

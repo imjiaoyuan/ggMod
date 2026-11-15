@@ -1694,23 +1694,39 @@ run_qc <- function(s) {
     if (is.null(md) || nrow(md) == 0) {
       stop("No modification data found in BAM file")
     }
+    # figure labels must follow the assay: RNA data keeps m6A/m5C even when
+    # the frame was read in a DNA-named path
+    qc_rna <- isTRUE(s$rna_mode)
+    # named per-region grouping for the frequency figure
+    qc_grp <- .qc_group_pairs(s$qc_groups %||% "")
     plot <- switch(s$qc_plot,
       "composition" = ggMod::plot_summary_composite(md, type = "composition",
                        sample_colors = qc_sc, sample_alpha = qc_alpha,
-                       mod_colors = qc_mc),
+                       mod_colors = qc_mc, rna_mode = qc_rna),
       "genomic"     = ggMod::plot_summary_composite(md, type = "genomic",
                        chrom = if (nzchar(s$qc_chrom %||% "")) s$qc_chrom else NULL,
                        bin_width = s$bin_width, sample_colors = qc_sc,
-                       sample_alpha = qc_alpha),
-      "frequency"   = ggMod::plot_mod_frequency(md,
+                       sample_alpha = qc_alpha, rna_mode = qc_rna),
+      "frequency"   = if (!is.null(qc_grp)) {
+                ggMod::plot_mod_frequency(md,
                        calls_show = .qc_calls_tokens(s$qc_calls_show),
-                       sample_colors = qc_sc, sample_alpha = qc_alpha),
+                       group_by = "region", regions = qc_grp,
+                       sample_colors = qc_sc, sample_alpha = qc_alpha,
+                       rna_mode = qc_rna)
+              } else {
+                ggMod::plot_mod_frequency(md,
+                       calls_show = .qc_calls_tokens(s$qc_calls_show),
+                       sample_colors = qc_sc, sample_alpha = qc_alpha,
+                       rna_mode = qc_rna)
+              },
+
       "density"     = ggMod::plot_mod_density(md, sample_colors = qc_sc,
-                       sample_alpha = qc_alpha),
+                       sample_alpha = qc_alpha, rna_mode = qc_rna),
       "landscape"   = ggMod::plot_mod_landscape(md, bin_width = s$bin_width,
-                       sample_colors = qc_sc, sample_alpha = qc_alpha),
+                       sample_colors = qc_sc, sample_alpha = qc_alpha,
+                       rna_mode = qc_rna),
       "metagene"    = ggMod::plot_metagene(md, sample_colors = qc_sc,
-                       sample_alpha = qc_alpha),
+                       sample_alpha = qc_alpha, rna_mode = qc_rna),
       stop("Unknown QC plot type")
     )
     plot
@@ -1739,6 +1755,35 @@ run_qc <- function(s) {
 # Parse the qc_calls_show text field into a valid calls_show vector: comma
 # or space separated, "all" allowed; empty -> NULL (the function default).
 # Unknown tokens are dropped with a warning instead of erroring the run.
+# Named per-region grouping pairs for the frequency figure:
+# "gapdh=chr7:73600000-73760000, tubulin=chr7:..." -> named character vector.
+# NULL when unset (the per-chromosome default). Malformed pairs fail loudly —
+# a silently dropped region would silently merge back into a chromosome.
+.qc_group_pairs <- function(x) {
+  tok <- trimws(strsplit(x %||% "", ",\\s*")[[1]])
+  tok <- tok[nzchar(tok)]
+  if (!length(tok)) return(NULL)
+  parts <- strsplit(tok, "=", fixed = TRUE)
+  bad <- tok[vapply(parts, function(p) length(p) != 2L ||
+                      !grepl("^[^:]+:[0-9]+-[0-9]+$", trimws(p[2])), logical(1))]
+  if (length(bad)) {
+    stop("qc groups: malformed entry '", bad[1],
+         "' -- use Label=chr:start-end, comma-separated")
+  }
+  stats::setNames(
+    vapply(parts, function(p) trimws(p[2]), character(1)),
+    vapply(parts, function(p) trimws(p[1]), character(1)))
+}
+
+# Generated-code fragment for per-region grouping: nothing when unset
+.qc_groups_code <- function(x) {
+  pairs <- .qc_group_pairs(x)
+  if (is.null(pairs)) return("")
+  paste0(", group_by = \"region\", regions = c(",
+         paste(paste0("\"", names(pairs), "\" = \"", unname(pairs), "\""),
+               collapse = ", "), ")")
+}
+
 .qc_calls_tokens <- function(x) {
   tok <- trimws(strsplit(x %||% "", ",\\s*|\\s+")[[1]])
   tok <- tolower(tok[nzchar(tok)])
@@ -2121,6 +2166,8 @@ build_qc_code <- function(s) {
     paste0("mod_colors = c(",
            paste(paste0('\"', names(mc), '\" = \"', unname(mc), '\"'), collapse = ", "), ")")
   } else ""
+  # generated code must reproduce what the session actually ran
+  rna_expr <- if (isTRUE(s$rna_mode)) "rna_mode = TRUE" else ""
   join_args <- function(...) {
     parts <- c(...)
     parts <- parts[nzchar(parts)]
@@ -2133,19 +2180,20 @@ build_qc_code <- function(s) {
                            if (nzchar(s$qc_chrom %||% ""))
                              paste0(", chrom = ", qq(s$qc_chrom)) else "",
                            ", bin_width = ", s$bin_width,
-                           join_args(sc_expr, al_expr), ")"),
+                           join_args(sc_expr, al_expr, rna_expr), ")"),
     "frequency"   = paste0("ggMod::plot_mod_frequency(md, sample = \"facet\"",
                            if (nzchar(s$qc_calls_show %||% "") &&
                              !identical(.qc_calls_tokens(s$qc_calls_show), "modified"))
                              paste0(", calls_show = ",
                                     .qc_calls_r(s$qc_calls_show)) else "",
-                           join_args(sc_expr, al_expr), ")"),
+                           .qc_groups_code(s$qc_groups),
+                           join_args(sc_expr, al_expr, rna_expr), ")"),
     "density"     = paste0("ggMod::plot_mod_density(md",
-                           join_args(sc_expr, al_expr), ")"),
+                           join_args(sc_expr, al_expr, rna_expr), ")"),
     "landscape"   = paste0("ggMod::plot_mod_landscape(md, bin_width = ",
-                           s$bin_width, join_args(sc_expr, al_expr), ")"),
+                           s$bin_width, join_args(sc_expr, al_expr, rna_expr), ")"),
     "metagene"    = paste0("ggMod::plot_metagene(md",
-                           join_args(sc_expr, al_expr), ")"),
+                           join_args(sc_expr, al_expr, rna_expr), ")"),
     stop("Unknown QC plot type")
   )
   combine <- if (multi) "md <- ggMod::combine_mod_data(mods)\n" else
@@ -2367,7 +2415,10 @@ default_state <- function() {
       qc_region = "",
       # which call classes the frequency figure counts: empty = modified (the
       # function default); all / modified / canonical / ambiguous
-      qc_calls_show = ""
+      qc_calls_show = "",
+      # named per-region grouping for the frequency figure: empty = the
+      # per-chromosome default; Label=chr:start-end pairs otherwise
+      qc_groups = ""
     ),
     circos = list(
       cir_bw_files = "", cir_labels = "", cir_colors = "",
