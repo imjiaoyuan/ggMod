@@ -48,6 +48,9 @@ mod_to_genomic <- function(mod_pos, mod_map) {
 #' @param mod_map data.frame from build_mod_space_map()
 #' @param genomic_start Start of the genomic region
 #' @param genomic_end End of the genomic region
+#' @details Initialises x/xend at the same genomic site and y=0/yend=1.
+#'   genomic_start/genomic_end are compatibility arguments here; this helper
+#'   does not apply the rank-to-frame transform. Use mod_frame_x() for that.
 #' @return data.frame with columns: x (genomic pos), xend, y, yend
 #' @export
 build_mod_space_link_data <- function(mod_map, genomic_start, genomic_end) {
@@ -70,8 +73,9 @@ build_mod_space_link_data <- function(mod_map, genomic_start, genomic_end) {
 #' Map mod-space ranks onto the drawn genome frame
 #'
 #' The panels below the mod-link fan (raw probability, smoothed frequency,
-#' coverage) are drawn in mod space: rank 1 sits at `r_start`, rank `max_rank`
-#' at `r_end`, linear in between. The fan draws its bottom edge with the same
+#' coverage) are drawn in mod space: x = r_start + rank/max_rank *
+#' (r_end-r_start). Rank 1 sits one rank pitch after r_start and rank max_rank
+#' at r_end. The fan draws its bottom edge with the same
 #' map, so a connector ends exactly on the curve point it describes instead of
 #' at the rank-proportional position (gxh 26-9-20).
 #'

@@ -3,7 +3,13 @@
 #'
 #' @param mod_data data.frame from read_mod_bam()
 #' @param bin_width Bin size in base pairs for aggregation (NULL = per-base)
-#' @return data.frame with columns: chr, pos, mod_name, n_calls, n_reads,
+#' @return A data.frame grouped by chromosome, position/bin and modification,
+#'   with \code{n_calls}, \code{n_mod}, \code{n_reads}, \code{mean_prob},
+#'   \code{total_calls} and \code{mod_fraction}. \code{total_calls} sums calls
+#'   across modification types at a position; \code{mod_fraction} is
+#'   \code{n_calls / total_calls}, not the methylated fraction. For calls
+#'   excluding ambiguous states, compute methylation as \code{n_mod / n_calls}.
+#'   Empty input returns an empty summary without the optional \code{n_mod} column.
 #' @export
 summarize_mod_positions <- function(mod_data, bin_width = NULL) {
   if (nrow(mod_data) == 0) {
@@ -47,8 +53,16 @@ summarize_mod_positions <- function(mod_data, bin_width = NULL) {
 
 #' Write per-position summary data to .modpos directory
 #'
-#' @param x A data.frame with columns: pos, mod_name, n_modified, n_canonical,
+#' @param x A per-position data.frame with chr, pos, mod_name and explicit
+#'   n_modified/n_canonical counts, or a summarize_mod_positions() result.
 #' @param path Output directory path (e.g., "Control.modpos")
+#' @details When passing a \code{summarize_mod_positions()} result, supply a
+#'   \code{meth_frac} column explicitly (\code{n_mod / n_calls} for calls with
+#'   ambiguous states excluded). The legacy fallback copies
+#'   \code{mod_fraction}, which represents the share of calls assigned to a
+#'   modification type, not its methylated fraction. Explicit
+#'   \code{n_modified}/\code{n_canonical} inputs should likewise include
+#'   \code{meth_frac = n_modified / (n_modified + n_canonical)}.
 #' @return Invisibly returns the path
 #' @export
 write_modpos <- function(x, path) {
@@ -119,7 +133,8 @@ write_modpos <- function(x, path) {
 #' @param chrom Chromosome name (NULL = all)
 #' @param start Genomic start position (1-based, NULL = all)
 #' @param end Genomic end position (1-based, NULL = all)
-#' @return A data.frame with modpos columns
+#' @return A data.frame with chr, pos, mod_name, n_modified, n_canonical,
+#'   n_total and meth_frac. Stored fractions are returned without recomputation.
 #' @export
 read_modpos <- function(path, chrom = NULL, start = NULL, end = NULL) {
   if (!is.null(chrom) && !is.null(start) && !is.null(end)) {

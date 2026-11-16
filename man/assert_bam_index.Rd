@@ -2,7 +2,7 @@
 % Please edit documentation in R/io-bam-core.R
 \name{assert_bam_index}
 \alias{assert_bam_index}
-\title{Shared BAM I/O utilities - used by both DNA and RNA modification pipelines.}
+\title{Assert that a BAM index (.bai or .csi) exists, with alternate-path fallback}
 \usage{
 assert_bam_index(bam_path)
 }
@@ -10,22 +10,9 @@ assert_bam_index(bam_path)
 \item{bam_path}{Path to BAM file}
 }
 \value{
-The resolved .bai path (invisible)
+The resolved .bai or .csi path (invisible)
 }
 \description{
-Core functions for MM/ML tag parsing, chunk processing, and coverage
-calculation.  DNA-specific logic lives in \code{io-dna-bam.R}; RNA-specific
-logic lives in \code{io-rna-bam.R}.
+Assert that a BAM index (.bai or .csi) exists, with alternate-path fallback
 }
-\keyword{(.bai)}
-\keyword{Assert}
-\keyword{BAM}
-\keyword{Windows}
-\keyword{a}
-\keyword{exists,}
-\keyword{fallback}
-\keyword{index}
 \keyword{internal}
-\keyword{path}
-\keyword{that}
-\keyword{with}

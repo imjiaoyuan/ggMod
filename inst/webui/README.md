@@ -22,7 +22,17 @@ Rscript inst/webui/app.R
 shiny::runApp("inst/webui")
 ```
 
-Requirements: `shiny`, `DT` (both already installed alongside the package).
+Requirements: `shiny` and `DT` are optional package dependencies. Install them
+explicitly if needed:
+
+```r
+install.packages(c("shiny", "DT"))
+```
+
+The launcher checks both and prints an install hint if either is missing.
+Repository Examples require the curated local `test/` directory; it is not
+bundled in an installed package. See [local test data](https://github.com/imjiaoyuan/ggMod/blob/main/docs/test-data.md)
+for paths and windows when working from a checkout.
 
 ## Layout
 
@@ -74,7 +84,7 @@ Requirements: `shiny`, `DT` (both already installed alongside the package).
    thresholds) parses the BAM with `read_mod_bam()` / `read_rna_bam()` and keeps
    the parsed calls in the R session.
 2. **Layer 2 (windowed tabix dir):** the current genomic window is written once
-   with `write_modcalls()` (bgzip+tabix) and replayed through `plot_locus(modcalls = <dir>)`,
+   with `write_modcalls()` (bgzip+tabix) and replayed through `plot_locus(modcalls_dir = <dir>)`,
    which reads the window via tabix random access — no BAM re-read.
 
 Aesthetic-only changes (smooth kernel, window size, theme, colors, track toggles,

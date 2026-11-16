@@ -14,11 +14,15 @@ window `chr17:31278000-31338000`) and the PacBio HG002 Revio movies
 (`m84009_250920_065744_s3...` = Use1, `pb_hg002_use2...` = Use2, window
 `chr19:56779437-56871371`). Other file names stand for your own data.
 
+Run from the repository root after `source("docs/example-data.R")` to define
+these local paths and shared variables (see [curated test data](test-data.md)).
+Generic `sample*.bam` and other unmatched filenames require your own data.
+
 ```r
-p <- plot_locus("barcode13_dorado_2.1.2_5mC_5hmC_6mA_hg38_chr2_13_17_sort.bam",
+p <- plot_locus("test/human/ont_dorado/barcode13_dorado_2.1.2_5mC_5hmC_6mA_hg38_chr2_13_17_sort.bam",
                 region = "chr17:31278000-31338000",
                 mods = "5mC", bam_labels = "barcode13",
-                gtf_file = "Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz")
+                gtf_file = "test/human/gtf/Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz")
 save_plot(p, "locus.pdf")
 ```
 
@@ -88,7 +92,7 @@ p <- plot_locus(bam, region = region, mods = "5mC", bam_labels = "barcode13", gt
 
 ```r
 p <- plot_locus(bam, region = region, mods = "5mC",
-                bam_labels = "barcode13", ref_fasta = "hg38_chr17.fa", motif = "CG")
+                bam_labels = "barcode13", ref_fasta = "test/human/ref/hg38_chr17.fa", motif = "CG")
 ```
 
 ![locus-motif](assets/locus-motif.webp)
@@ -110,12 +114,12 @@ samples; pass a vector to give every sample its own file:
 
 ```r
 p <- plot_locus(use1_bam, region = "chr19:56779437-56871371", mods = "5mC",
-                bam_labels = "Use1", gtf_file = gtf, vcf_file = "use1_small_variants.vcf.gz")
+                bam_labels = "Use1", gtf_file = gtf, vcf_file = use1_vcf)
 
 # one VCF per sample + type filter + named shapes/palette
 p <- plot_locus(c(use1_bam, use2_bam), region = "chr19:56779437-56871371",
                 mods = "5mC", bam_labels = c("Use1", "Use2"),
-                vcf_file = c("use1_small_variants.vcf.gz", "use2_small_variants.vcf.gz"),
+                vcf_file = c(use1_vcf, use2_vcf),
                 variant_type = c("SNV", "INDEL"),
                 variant_shape = c(SNV = 17, INDEL = "inverted-triangle"),
                 variant_palette = c(SNV = "#377EB8", INDEL = "#E41A1C"))
@@ -126,7 +130,7 @@ p <- plot_locus(c(use1_bam, use2_bam), region = "chr19:56779437-56871371",
 `variant_split = "<variant ID>"` splits reads into ref/alt virtual samples at one
 recorded variant; the sawfish calls in the test data carry `VID = "."`, so
 the per-sample VCF figure above is the multi-sample case. Structural-variant VCFs
-(DEL/INS/DUP) are not part of the shipped data; the strip renders them the same way
+(DEL/INS/DUP) are not part of the curated local data; the strip renders them the same way
 when you pass one (`variant_type = "DEL"` etc.).
 
 C/T substitution BAMs go through `ctbam_files` (EM-seq/WGBS, no MM/ML). The cytosines come from the reference (MD tag), and each read is scored on the cytosine its own strand carries, reference `C` for top-strand molecules (`C`/`T`), the complementary cytosine paired with the reference `G` for bottom-strand ones (`G`/`A`), so both strands contribute calls and an unmethylated CpG island is not read as half methylated. Scoring both strands from the reference keeps every molecule in the window: an unmethylated bottom-strand CpG contributes its own call instead of being read as permanently methylated the way a top-strand-only mapping would.
@@ -203,12 +207,17 @@ p <- plot_locus(extract_files = c("NC_extract.txt.gz", "Treat1_extract.txt.gz",
 
 ### `plot_locus()` parameter reference
 
-Read-level inputs are mutually exclusive: **one** of `bam_files` / `ctbam_files` / `agbam_files` / `modcalls` / `extract_files`, plus optional `bedmethyl_files` (pairs with `extract_files`, or alone for aggregate-only plots). `region = "chr:start-end"` (1-based, inclusive).
+Read-level inputs are mutually exclusive: **one** source family: BAMs (`bam_files`, with per-file `ctbam_files` / `agbam_files` conversion flags), `modcalls_dir`, or `extract_files`, plus optional `bedmethyl_files` (pairs with `extract_files`, or alone for aggregate-only plots). `region = "chr:start-end"` (1-based, inclusive).
 
 **Input and filtering**
 
 | Argument | Default | Meaning / implementation |
 |---|---|---|
+| `bam_files`, `region` | `NULL` | Indexed BAM path(s) and 1-based inclusive window; see the shared local setup above |
+| `ctbam_files`, `agbam_files` | `NULL` | Per-file chemistry flags within the BAM family; C/T and A/G flags cannot select the same file |
+| `modcalls_dir` | `NULL` | Cached per-read `.modcalls` directory; `modcalls` is an accepted compatibility alias |
+| `extract_files`, `bedmethyl_files` | `NULL` | modkit per-read extract / aggregate pileup files; extract can pair with pileup, and pileup can run alone |
+| `bam_labels`, `bam_colors` | `NULL` | Sample labels and backbone colours; defaults derive from paths and the sample palette |
 | `mods` | `NULL` | Mod types to display; `NULL` = all found |
 | `mod_colors` | `NULL` | Named per-modification colours, e.g. `c("5mC" = "#E69F00", "6mA" = "#0072B2")`; `NULL` = built-in palette (also colours the multi-mod read marks) |
 | `meth_thresh`, `can_thresh` | `0.8` | Dual-threshold classification; calls between them are ambiguous, drawn as gray reads-panel dots when `show_ambiguous = TRUE` and never counted in statistics. A single value applies to every mod; a case-insensitive **named** vector (`c("5mC" = 0.8, "6mA" = 0.3)`) gives each modification its own bar, the C classifier then runs at the loosest value and each call is re-labelled from its probability in R |
@@ -244,8 +253,27 @@ Read-level inputs are mutually exclusive: **one** of `bam_files` / `ctbam_files`
 | `reads_mask` | `NULL` | Comma intervals `"start-end,..."` to grey out |
 | `read_newstyle` | `FALSE` | Accessible two-colour mode (magenta/blue, colour-blind safe) |
 | `newstyle_mark_size`, `newstyle_mark_alpha`, `newstyle_meth_fill`, `newstyle_unmeth_fill`, `newstyle_meth_shape`, `newstyle_unmeth_shape` | see signature | Mark size/transparency, per-class fills and exact pch overrides for `read_newstyle` mode (the shapes otherwise follow `read_marker_shape`) |
+| `read_splice` | `NULL` | Spliced exon-block backbones; auto-enabled in RNA mode, off in DNA |
+| `raster_reads`, `raster_dpi` | `FALSE`, `300` | Rasterise read marks/backbones inside vector exports; other panels and labels stay vector |
 
 Sample labels are not drawn: the `sample_box`/`sample_label_*` arguments are gone (26-9-10), and the sample legend under the figure carries the names.
+
+**Per-site frequency panel**
+
+| Argument | Default | Meaning / implementation |
+|---|---|---|
+| `show_mod_freq` | `NULL` | Auto-on in RNA mode; opt in explicitly in DNA mode |
+| `freq_mincalls` | `5L` | Minimum modified + canonical calls per sample/mod/site; `0` or `NULL` keeps every site |
+| `freq_style` | `NULL` (bar) | `"bar"`, `"spike"` or `"heatmap"`; retired `"line"` warns and resolves to bars |
+| `freq_barwidth` | `NULL` (auto) | Bar thickness in points, independent of genomic span; `freq_linewidth` does not size rectangles |
+| `freq_linewidth`, `freq_alpha` | `0.4`, `0.85` | Stem stroke width and transparency |
+| `freq_color_by` | `NULL` | Auto sample colours for one mod, registry colours for multiple mods; override with `"sample"` or `"mod"` |
+| `freq_ylim` | `NULL` | Shared frequency y-window, falling back to the smooth band window (normally 0–1) |
+| `freq_ht_color`, `freq_ht_range` | `NULL`, `c(0, 1)` | Heatmap fill gradient and authoritative colour limits |
+
+Sites are independent measurements; no curve interpolates across missing sites.
+RNA mode stacks one lane per sample/mod with in-frame range labels. Its coverage
+lanes use the same exon-filtered window and a shared depth scale.
 
 **Smoothed panel**
 
@@ -305,7 +333,7 @@ do not guarantee equal frequencies between these sources.
 | `show_gene_panel`, `gtf_file` | `TRUE`, `NULL` | Gene panel; GTF auto-indexed on first use |
 | `gene_show` | `NULL` | Keep only these gene names (the filter list; not a switch) |
 | `transcript_style` | `"collapse"` | `"expand"` shows one labelled row per isoform |
-| `transcript_show` | `NULL` | Transcript names to keep in expand mode (all by default) |
+| `transcript_show` | `NULL` | Transcript names (or IDs when names are absent) to keep in expand mode (all by default) |
 | `gene_label` | `"gene_name"` | `gene_id`/`transcript_name`/`none` (`none` also hides the isoform labels expand mode draws) |
 | `gene_biotype` | `NULL` | Filter by GTF `gene_biotype` |
 | `exclude_genes` | `NULL` | Drop genes whose name/id matches these regex patterns (e.g. `"^Gm[0-9]+$"` hides mouse predicted genes, which biotype filtering can't remove, many are `protein_coding`) |
@@ -360,6 +388,10 @@ do not guarantee equal frequencies between these sources.
 | `width`, `height` | `NULL` | Inches; `NULL` = auto from the region size and panel count (width capped at 16 in so labels keep their size), attached as attributes for `save_plot()` |
 | `theme` | `"classic"` | `bw`/`minimal`/`dark`/`light`/`void`/`nanopre`/`track`/`chrom`; every band draws its own frame, and no axis line is drawn (a theme axis line runs along the panel edge, which the left gutter stretches, so it used to overhang the frames) |
 | `x_axis_label`, `x_axis_label_size`, `x_axis_text_size`, `x_axis_text_angle` | see signature | Axis title/tick styling; `x_axis_text_angle` rotates the tick labels |
+| `gutter_labels` | `TRUE` | Draw left-gutter panel names and numeric labels |
+| `chr_axis`, `cytoband_file`, `chr_ticklabels_pos` | `"default"`, `NULL`, `"below"` | Optional `"ideogram"` strip using assembly-matched cytobands; tick labels may be `"above"`, `"below"`, `"none"` |
 | `x_axis_breaks` | `NULL` | Tick positions |
 | `x_axis_pos` | `"top"` | Top axis |
 | `rna_mode` | `FALSE` | RNA naming + exon filtering |
+
+`.return_panels` is a composition hook used internally by `plot_multiomics()`; use the public composer for integrated figures.

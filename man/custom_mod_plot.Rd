@@ -22,7 +22,7 @@ A ggplot object.
 }
 \description{
 Layer-composable ggplot2 API for building custom methylation plots. Unlike
-\code{\link{plot_locus}()} (fixed 6-panel layout), this returns a bare plot
+\code{\link{plot_locus}()} (automatically composed locus layout), this returns a bare plot
 that you compose by adding layer and panel functions with \code{+}.
 }
 \details{

@@ -1034,34 +1034,34 @@ print_locus_help <- function() {
     specs = locus_specs(),
     footer = "Dual-threshold filtering:
   prob >= meth-thresh -> modified (colored marks)
-  prob <= 1-can-thresh -> canonical (gray marks)
+  prob <= 1-can-thresh -> canonical (hollow marks)
   Otherwise -> ambiguous (gray dots in the reads panel; --no-ambiguous
   drops them; never counted in statistics)
 
 Legacy backward-compat: --min-prob N sets meth_thresh=N, can_thresh=1.0
 
-Examples:
+Examples (sample paths are placeholders; actual local paths: docs/test-data.md):
   # Basic locus plot
-  Rscript ggMod.R chr8:105535000-105650000 \\
-      --bams test/NC.bam --mods 5mC
+  Rscript ggMod.R chr17:31278000-31338000 \\
+      --bams sample.bam --mods 5mC
 
   # Multi-sample
-  Rscript ggMod.R chr8:105535000-105650000 \\
-      --bams test/NC.bam,test/PTFE.bam \\
+  Rscript ggMod.R chr17:31278000-31338000 \\
+      --bams sample1.bam,sample2.bam \\
       --mods 5mC --smooth-window-size 38 --smooth-func hanning \\
-      --show-canonical --show-mod-prob \\
+      --show-mod-prob \\
       --bam-labels 'NC,PTFE 400' --bam-colors '#1F77B4,#FF7F0E'
 
   # Gene lookup
-  Rscript ggMod.R --bams test/NC.bam --gene Agrp --mods 5mC --gtf annot.gtf
+  Rscript ggMod.R --bams sample.bam --gene NF1 --mods 5mC --gtf genes.gtf.gz
 
   # Native + C/T substitution (WGBS/EM-seq)
-  Rscript ggMod.R chr8:105535000-105650000 \\
+  Rscript ggMod.R chr17:31278000-31338000 \\
       --bams native.bam --ctbams ct_data.bam --mods 5mC
 
   # Variant highlighting
-  Rscript ggMod.R chr8:105535000-105650000 \\
-      --bams test/NC.bam --mods 5mC --variants test/variants.vcf.gz
+  Rscript ggMod.R chr17:31278000-31338000 \\
+      --bams sample.bam --mods 5mC --variants sample.variants.vcf.gz
 
   # Structural variants (sawfish/sniffles VCF): type-filtered strip above reads
   Rscript ggMod.R chr19:56600000-57000000 \\

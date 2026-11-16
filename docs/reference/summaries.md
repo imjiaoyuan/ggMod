@@ -1,0 +1,1513 @@
+# QC, interval and metagene figures
+
+← [Function index](README.md) · [Shared contracts](../contracts.md)
+
+Generated from source signatures and R help, with curated examples/caveats.
+Run examples from the repository root after `source("docs/reference-data.R")`.
+That setup reads a bounded local BAM window, creates interval/cache inputs under
+`output/docs/reference/`, and defines the variables used below.
+Example labels describe prerequisites, not a claim that optional services were tested.
+
+## arrange_plots
+
+Uses base grid to build a composite grob - no extra package dependencies. Returns a gTree
+that `grid.draw()` can render, compatible with `ggplot2::ggsave()`.
+
+Source: [R/pl-qc.R](../../R/pl-qc.R#L1498) · R help: `?arrange_plots` · [Rd source](../../man/arrange_plots.Rd)
+
+```r
+arrange_plots(plots, ncol = 2, nrow = NULL, design = NULL, widths = NULL, heights = NULL)
+```
+
+### Parameters
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `plots` | `required` | List of ggplot objects. |
+| `ncol` | `2` | Number of columns. |
+| `nrow` | `NULL` | Number of rows (auto if NULL). |
+| `design` | `NULL` | Optional layout matrix, e.g. `c("AB", "CD")`. |
+| `widths` | `NULL` | Relative column widths (auto if NULL). |
+| `heights` | `NULL` | Relative row heights (auto if NULL). |
+
+### Return value
+
+A patchwork wrapped composition, suitable for plotting or saving.
+
+### Use and limits
+
+Combines plots through patchwork; returns a wrapped composition rather than a data.frame. A design string controls placement and # denotes an empty cell.
+
+### Example (local)
+
+```r
+arrange_plots(list(plot_mod_frequency(md), plot_mod_composition(md)), ncol = 2)
+```
+
+## combine_mod_data
+
+Stacks several mod-call data.frames (as returned by read_mod_bam() and friends) into one
+with a `sample` factor column; every QC plot function switches to per-sample comparison
+when that column carries more than one level.
+
+Source: [R/pl-qc.R](../../R/pl-qc.R#L30) · R help: `?combine_mod_data` · [Rd source](../../man/combine_mod_data.Rd)
+
+```r
+combine_mod_data(..., samples = NULL)
+```
+
+### Parameters
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `...` | `forwarded arguments` | One or more mod-call data.frames (named arguments give sample names); a single unnamed list may be passed instead |
+| `samples` | `NULL` | Optional character vector of sample names overriding the argument names |
+
+### Return value
+
+A single data.frame with an extra `sample` factor column; columns are unioned across
+inputs
+
+### Use and limits
+
+Stacks call tables with a sample factor. Shared setup duplicates a sample only to demonstrate rendering, not a replicate design.
+
+Direct checks in this function (literal message parts; values may be appended):
+
+- Error: combine_mod_data(): no input data.frames
+- Error: combine_mod_data(): all inputs must be data.frames
+- Error: combine_mod_data(): samples length ( ... ) != number of inputs ( ... )
+- Error: combine_mod_data(): duplicate sample names:
+
+Checks performed by called readers/helpers may produce additional diagnostics.
+
+### Example (local)
+
+```r
+combine_mod_data(md5, md5, samples = c("demo_A", "demo_B"))
+```
+
+## plot_annotation_bar
+
+Plots the category distribution of a `summarize_region_features()` table (or an
+`annotate_regions()` result, summarised first) as a horizontal bar chart, one facet per
+category column (feature / cpg_context / …).
+
+Source: [R/pl-dmr.R](../../R/pl-dmr.R#L254) · R help: `?plot_annotation_bar` · [Rd source](../../man/plot_annotation_bar.Rd)
+
+```r
+plot_annotation_bar(
+  summary,
+  palette = "Set1",
+  label_bars = TRUE,
+  title = NULL,
+  width = 7,
+  height = NULL
+)
+```
+
+### Parameters
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `summary` | `required` | A `summarize_region_features()` data.frame (category/term/n/percent), or an `annotate_regions()` result, which is summarised first with the default categories. |
+| `palette` | `"Set1"` | Colour palette for the bars. |
+| `label_bars` | `TRUE` | Print "n (percent)" at the bar ends (default TRUE). |
+| `title` | `NULL` | Plot title; NULL auto-builds one. |
+| `width` | `7` | Figure size in inches. |
+| `height` | `NULL` | Figure size in inches. |
+
+### Return value
+
+A ggplot object with attributes `width` and `height`.
+
+### Use and limits
+
+Displays category counts/fractions from annotation summaries; it is not a target/background enrichment test.
+
+Direct checks in this function (literal message parts; values may be appended):
+
+- Error: summary must be a non-empty summarize_region_features() table
+- Error: summary is missing column(s):
+
+Checks performed by called readers/helpers may produce additional diagnostics.
+
+### Example (local)
+
+```r
+plot_annotation_bar(summarize_region_features(annot))
+```
+
+## plot_composite
+
+Stretches per-element methylation profiles to a uniform TE consensus length via linear
+interpolation, then stacks and averages them. Produces a 3-panel figure: mean
+methylation, TE structure + motifs, wiggle profiles.
+
+Source: [R/pl-composite.R](../../R/pl-composite.R#L35) · R help: `?plot_composite` · [Rd source](../../man/plot_composite.Rd)
+
+```r
+plot_composite(
+  bam_paths,
+  segdata_bed,
+  ref_fasta,
+  teref_fasta,
+  motif = "CG",
+  mod = NULL,
+  meth_thresh = 0.8,
+  can_thresh = 0.8,
+  smooth_window_size = NULL,
+  smooth_func = "hanning",
+  lenfrac = 0.95,
+  palette = "tab10",
+  labels = NULL,
+  colors = NULL,
+  maxelts = 50,
+  minelts = 5,
+  linewidth = 0.8,
+  alpha = 0.25,
+  width = 16,
+  height = 6,
+  blocks_path = NULL
+)
+```
+
+### Parameters
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `bam_paths` | `required` | Character vector of BAM file paths |
+| `segdata_bed` | `required` | Path to BED3+ file with TE intervals |
+| `ref_fasta` | `required` | Path to indexed reference genome FASTA |
+| `teref_fasta` | `required` | Path to TE consensus FASTA (single sequence) |
+| `motif` | `"CG"` | Expected modification motif (e.g., "CG") |
+| `mod` | `NULL` | Modification type (e.g., "5mC"). Auto-detected if NULL. |
+| `meth_thresh` | `0.8` | Modified threshold (default: 0.8) |
+| `can_thresh` | `0.8` | Canonical threshold (default: 0.8) |
+| `smooth_window_size` | `NULL` | Window size for smoothing (auto if NULL) |
+| `smooth_func` | `"hanning"` | Window function (default: "hanning") |
+| `lenfrac` | `0.95` | Minimum fraction of TE length that must align (default: 0.95) |
+| `palette` | `"tab10"` | Color palette name (default: "tab10") |
+| `labels` | `NULL` | Sample labels (default: basename) |
+| `colors` | `NULL` | Sample colors (default: auto) |
+| `maxelts` | `50` | Max elements to plot per sample (default: 50) |
+| `minelts` | `5` | Min elements required per sample (default: 5) |
+| `linewidth` | `0.8` | Line width for wiggle plot (default: 0.8) |
+| `alpha` | `0.25` | Transparency for wiggle plot (default: 0.25) |
+| `width` | `16` | Plot width in inches (default: 16) |
+| `height` | `6` | Plot height in inches (default: 6) |
+| `blocks_path` | `NULL` | Optional BED file for block annotations on TE structure |
+
+### Return value
+
+A ggplot object with attributes `width` and `height`
+
+### Use and limits
+
+Requires TE-family intervals, genomic reference and matching consensus sequences. The curated dataset does not contain these assay-specific inputs.
+
+Direct checks in this function (literal message parts; values may be appended):
+
+- Error: TE consensus FASTA not found:
+- Error: No valid BED intervals found in:
+- Error: Could not detect modification type. Use --mod.
+
+Checks performed by called readers/helpers may produce additional diagnostics.
+
+### Example (external)
+
+```r
+plot_composite("sample.bam", "TE.intervals.bed", "genome.fa", "TE.consensus.fa")
+```
+
+## plot_cooccurrence
+
+One bar per distinct modification COMBINATION carried by a read.
+
+Source: [R/pl-qc.R](../../R/pl-qc.R#L1243) · R help: `?plot_cooccurrence` · [Rd source](../../man/plot_cooccurrence.Rd)
+
+```r
+plot_cooccurrence(
+  mod_data,
+  sample_labels = NULL,
+  sample_colors = NULL,
+  sample_alpha = 1,
+  theme = "classic",
+  max_sets = 12,
+  rna_mode = FALSE
+)
+```
+
+### Parameters
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `mod_data` | `required` | data.frame from read_mod_bam() |
+| `sample_labels` | `NULL` | Sample display names, replacing the `sample` factor levels in the legend: a named vector maps by level (partial renames safe), an unnamed vector must cover every sample in order |
+| `sample_colors` | `NULL` | Named colour vector for the `sample` levels (combine_mod_data() input; matched against the RENAMED levels when `sample_labels` is given); single-sample data ignores it |
+| `sample_alpha` | `1` | Bar opacity in [0, 1] (default 1 = opaque; the bar design value is 0.85) |
+| `theme` | `"classic"` | Theme name: classic (default, framed), bw, minimal, gray, dark, light, void, nanopre, track, chrom |
+| `max_sets` | `12` | Number of combination bars kept before the rest fold into "Other" (default 12) |
+| `rna_mode` | `FALSE` | If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display under their RNA names (`m6A`/`m5C`); unambiguous names are unchanged |
+
+### Return value
+
+A ggplot object
+
+### Use and limits
+
+Counts each distinct read once per observed modification combination. max_sets defaults to 12; rarer combinations collapse into Other. Co-occurrence does not establish interaction.
+
+Additional R help details:
+
+The bar label prints the mod names, e.g. "5mC+6mA", together with the read count and its
+share of all reads. Combinations beyond `max_sets` by read count fold into a trailing
+"Other" bar whose label reports how many combination sets were folded.
+
+### Example (local)
+
+```r
+plot_cooccurrence(md)
+```
+
+## plot_correlation
+
+Computes pairwise Pearson or Spearman correlations between samples using per-interval
+methylation fractions, then renders a correlation heatmap. Useful for QC: biological
+replicates should cluster together.
+
+Source: [R/pl-qc.R](../../R/pl-qc.R#L1403) · R help: `?plot_correlation` · [Rd source](../../man/plot_correlation.Rd)
+
+```r
+plot_correlation(
+  segmeth_data,
+  mod = NULL,
+  method = c("pearson", "spearman"),
+  min_calls = 10,
+  palette = "Blues",
+  show_values = NULL,
+  reorder = TRUE,
+  theme = "classic",
+  width = NULL,
+  height = NULL
+)
+```
+
+### Parameters
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `segmeth_data` | `required` | data.frame from `run_segmeth()`. |
+| `mod` | `NULL` | Mod type to use for correlation. `NULL` uses the first detected. |
+| `method` | `c("pearson", "spearman")` | Correlation method: `"pearson"` or `"spearman"`. |
+| `min_calls` | `10` | Minimum total calls per interval required in ALL samples. |
+| `palette` | `"Blues"` | Color palette name (default: `"Blues"`). |
+| `show_values` | `NULL` | Display correlation values in tiles. Auto if `NULL`. |
+| `reorder` | `TRUE` | Reorder samples by hierarchical clustering. |
+| `theme` | `"classic"` | Theme name: classic (default, framed), bw, minimal, gray, dark, light, void, nanopre, track, chrom |
+| `width` | `NULL` | Plot width in inches. Auto if `NULL`. |
+| `height` | `NULL` | Plot height in inches. Auto if `NULL`. |
+
+### Return value
+
+A ggplot object.
+
+### Use and limits
+
+Correlation is calculated across retained interval fractions, not raw sequencing reads. A constant profile or few shared intervals limits interpretation.
+
+Direct checks in this function (literal message parts; values may be appended):
+
+- Error: Empty segmeth data
+- Error: Need at least 2 samples for correlation
+- Error: Mod ' ... ' not found. Available:
+- Error: Fewer than 2 samples with valid data after filtering
+
+Checks performed by called readers/helpers may produce additional diagnostics.
+
+### Example (local)
+
+```r
+plot_correlation(segs, mod = "5mC")
+```
+
+## plot_dmr_volcano
+
+X axis is the effect size, Y axis the significance, one point per region x modification.
+Accepts a `dmr_test()` long table (effect = `log2or`, significance = `padj`), a
+`read_modkit_dmr()` table (effect = `diff_frac`, significance = `padj` on single-site
+files or the score-ranking `significant` flag on regions files), or a modkit segments
+table (`read_modkit_segments()`, effect = `diff_frac`, all points drawn in one colour).
+Significant points (where the column exists) colour by direction; the rest are grey.
+
+Source: [R/pl-dmr.R](../../R/pl-dmr.R#L46) · R help: `?plot_dmr_volcano` · [Rd source](../../man/plot_dmr_volcano.Rd)
+
+```r
+plot_dmr_volcano(
+  dmr_data,
+  mods = NULL,
+  effect_col = NULL,
+  padj_col = NULL,
+  min_effect = 1,
+  alpha = 0.05,
+  max_padj = 0.9,
+  label_top = 0,
+  label_max = 24,
+  palette = "Set1",
+  title = NULL,
+  width = 7,
+  height = 6
+)
+```
+
+### Parameters
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `dmr_data` | `required` | DMR result: a `dmr_test()` / `read_modkit_dmr()` / `read_modkit_segments()` data.frame. |
+| `mods` | `NULL` | Modification types to show (NULL = all). |
+| `effect_col` | `NULL` | Override the auto-detected effect/p-value columns (must exist in `dmr_data`). |
+| `padj_col` | `NULL` | Override the auto-detected effect/p-value columns (must exist in `dmr_data`). |
+| `min_effect` | `1` | Effect-size cutoff drawn as vertical dashed lines (default 1 = \|log2OR\| scale of `dmr_test()`; pass 0.1 for modkit fraction-difference tables). Ignored for segments tables. |
+| `alpha` | `0.05` | Significance cutoff drawn as a horizontal dashed line (-log10 scale). Ignored when the y axis carries no p-values. |
+| `max_padj` | `0.9` | Points above this adjusted-p threshold are thinned to the background cloud (default 0.9) — thousands of null regions render as grey ink otherwise. NULL shows everything. |
+| `label_top` | `0` | Label the top `n` significant points by effect size with their `name`/`region_id` (default 0 = none). Requires the `ggrepel` namespace at draw time when n > 0. |
+| `label_max` | `24` | Length at which labels are truncated (default 24). |
+| `palette` | `"Set1"` | Colour palette for the up/down/point directions (`palette_colors()`, default `"Set1"`). |
+| `title` | `NULL` | Plot title; NULL auto-builds one from samples/mods. |
+| `width` | `7` | Figure size in inches. |
+| `height` | `6` | Figure size in inches. |
+
+### Return value
+
+A ggplot object with attributes `width` and `height`.
+
+### Use and limits
+
+The effect/p-value columns depend on source format. label_top > 0 requires ggrepel; min_effect units must match effect_col.
+
+Direct checks in this function (literal message parts; values may be appended):
+
+- Error: dmr_data must be a non-empty DMR result data.frame
+- Error: no effect column found (log2or/diff_frac/effect_size)
+- Error: no rows match mods = ' ... '
+- Error: effect column ' ... ' holds no finite values
+- Error: no plottable points after filtering
+
+Checks performed by called readers/helpers may produce additional diagnostics.
+
+### Example (local)
+
+```r
+plot_dmr_volcano(dmr, label_top = 0)
+```
+
+## plot_enrich_barplot
+
+Horizontal bars ordered by the x metric; bar fill maps the same colour scale as
+`plot_enrich_dotplot`. Same input family and `terms =`/`n_terms =` selection semantics.
+
+Source: [R/pl-enrich.R](../../R/pl-enrich.R#L292) · R help: `?plot_enrich_barplot` · [Rd source](../../man/plot_enrich_barplot.Rd)
+
+```r
+plot_enrich_barplot(
+  x,
+  terms = NULL,
+  n_terms = 10,
+  x_metric = c("fold", "log10p"),
+  color_by = c("pvalue", "padj"),
+  label_wrap = 38,
+  show_counts = TRUE,
+  title = NULL,
+  palette = "viridis"
+)
+```
+
+### Parameters
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `x` | `required` | Enrichment result: clusterProfiler result object, the `enrich_great()` stacked table, or the `enrich_features()` table. |
+| `terms` | `NULL` | Character: select entries by term ID or description (both work, case-insensitive; entries are matched exactly first, then by case-insensitive regex). NULL (default) draws the top `n_terms` by pvalue. NOT mutually exclusive with `n_terms`: explicit terms always win. |
+| `n_terms` | `10` | Top-N cutoff by pvalue when `terms` is NULL. |
+| `x_metric` | `c("fold", "log10p")` | `"fold"` (fold enrichment; falls back to -log10 p when the source has none) or `"log10p"` (-log10 pvalue). |
+| `color_by` | `c("pvalue", "padj")` | `"pvalue"` or `"padj"` for the colour gradient. |
+| `label_wrap` | `38` | Wrap term labels at this many characters. |
+| `show_counts` | `TRUE` | Append "(k/n)" gene counts to the bar labels when the source carries them (clusterProfiler/features shapes). |
+| `title` | `NULL` | Passed to the plot title and the viridis colour family. |
+| `palette` | `"viridis"` | Passed to the plot title and the viridis colour family. |
+
+### Return value
+
+ggplot figure with `width`/`height` attributes.
+
+### Use and limits
+
+Accepts the documented enrichment result schemas. Set x_metric and color_by according to the table; an empty selected term set has no meaningful figure.
+
+Direct checks in this function (literal message parts; values may be appended):
+
+- Error: no terms to draw
+
+Checks performed by called readers/helpers may produce additional diagnostics.
+
+### Example (local)
+
+```r
+plot_enrich_barplot(feature_enrichment)
+```
+
+## plot_enrich_dotplot
+
+clusterProfiler-style bubble chart rewritten natively in ggplot2: one row per term, x =
+fold enrichment (or -log10 p), bubble size = gene count, bubble colour = pvalue / padj.
+Accepts an `enrich_go()` / `enrich_kegg()` result object (or its data.frame), an
+`enrich_great()` stacked table, or an `enrich_features()` table.
+
+Source: [R/pl-enrich.R](../../R/pl-enrich.R#L202) · R help: `?plot_enrich_dotplot` · [Rd source](../../man/plot_enrich_dotplot.Rd)
+
+```r
+plot_enrich_dotplot(
+  x,
+  terms = NULL,
+  n_terms = 10,
+  x_metric = c("fold", "log10p"),
+  color_by = c("pvalue", "padj"),
+  size_by = c("count", "ratio"),
+  label_wrap = 38,
+  title = NULL,
+  palette = "viridis",
+  label_terms = FALSE
+)
+```
+
+### Parameters
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `x` | `required` | Enrichment result: clusterProfiler result object, the `enrich_great()` stacked table, or the `enrich_features()` table. |
+| `terms` | `NULL` | Character: select entries by term ID or description (both work, case-insensitive; entries are matched exactly first, then by case-insensitive regex). NULL (default) draws the top `n_terms` by pvalue. NOT mutually exclusive with `n_terms`: explicit terms always win. |
+| `n_terms` | `10` | Top-N cutoff by pvalue when `terms` is NULL. |
+| `x_metric` | `c("fold", "log10p")` | `"fold"` (fold enrichment; falls back to -log10 p when the source has none) or `"log10p"` (-log10 pvalue). |
+| `color_by` | `c("pvalue", "padj")` | `"pvalue"` or `"padj"` for the colour gradient. |
+| `size_by` | `c("count", "ratio")` | `"count"` (gene count) or `"ratio"` (gene ratio); features/GREAT tables without counts fall back to `"ratio"` with a warning. |
+| `label_wrap` | `38` | Wrap term labels at this many characters. |
+| `title` | `NULL` | Passed to the plot title and the viridis colour family. |
+| `palette` | `"viridis"` | Passed to the plot title and the viridis colour family. |
+| `label_terms` | `FALSE` | Label each bubble with its (wrapped) term text at the row's left instead of drawing a y axis - the compact variant browser-style figures use; keep FALSE (axis labels) for the familiar look. |
+
+### Return value
+
+ggplot figure with `width`/`height` attributes (pass to `save_plot`).
+
+### Use and limits
+
+Accepts the documented enrichment result schemas. Set x_metric and color_by according to the table; an empty selected term set has no meaningful figure.
+
+Direct checks in this function (literal message parts; values may be appended):
+
+- Error: no terms to draw
+- Warning: this result carries no gene counts ( ... shape) - sizing by gene ratio instead
+
+Checks performed by called readers/helpers may produce additional diagnostics.
+
+### Example (local)
+
+```r
+plot_enrich_dotplot(feature_enrichment)
+```
+
+## plot_enrich_genes
+
+A compact one-figure alternative to cnetplot/emapplot: genes on the x axis (ordered by
+membership), terms on the y axis, a filled cell where a gene belongs to a term. Needs a
+result object that still carries the geneID column (clusterProfiler shapes) -
+GREAT/features tables have no gene lists and stop with a message.
+
+Source: [R/pl-enrich.R](../../R/pl-enrich.R#L422) · R help: `?plot_enrich_genes` · [Rd source](../../man/plot_enrich_genes.Rd)
+
+```r
+plot_enrich_genes(x, terms = NULL, n_terms = 10, max_genes = 30, title = NULL)
+```
+
+### Parameters
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `x` | `required` | Enrichment result: clusterProfiler result object, the `enrich_great()` stacked table, or the `enrich_features()` table. |
+| `terms` | `NULL` | Character: select entries by term ID or description (both work, case-insensitive; entries are matched exactly first, then by case-insensitive regex). NULL (default) draws the top `n_terms` by pvalue. NOT mutually exclusive with `n_terms`: explicit terms always win. |
+| `n_terms` | `10` | Top-N cutoff by pvalue when `terms` is NULL. |
+| `max_genes` | `30` | Cap the gene columns (top rows by term count, then alphabetical); gene labels rotate 90 degrees. |
+| `title` | `NULL` | Plot title. |
+
+### Return value
+
+ggplot figure with `width`/`height` attributes.
+
+### Use and limits
+
+Requires a GO/KEGG-style result with per-term gene membership. A plain feature-category enrichment table has no such gene list.
+
+Direct checks in this function (literal message parts; values may be appended):
+
+- Error: plot_enrich_genes() needs the per-term gene lists (geneID column) - ... only clusterProfiler-shaped results carry them; GREAT/features ... tables do not
+- Error: no gene-term memberships to draw
+
+Checks performed by called readers/helpers may produce additional diagnostics.
+
+### Example (optional)
+
+```r
+go_result <- enrich_go(c("NF1", "BRCA1"), species = "human", key_type = "SYMBOL")
+plot_enrich_genes(go_result, max_genes = 20)
+```
+
+## plot_enrich_lollipop
+
+Stem + tip variant of the dotplot (clusterProfiler has no direct equivalent; it reads
+better than bubbles when counts are similar). Same input family and selection semantics
+as `plot_enrich_dotplot`.
+
+Source: [R/pl-enrich.R](../../R/pl-enrich.R#L358) · R help: `?plot_enrich_lollipop` · [Rd source](../../man/plot_enrich_lollipop.Rd)
+
+```r
+plot_enrich_lollipop(
+  x,
+  terms = NULL,
+  n_terms = 10,
+  x_metric = c("fold", "log10p"),
+  color_by = c("pvalue", "padj"),
+  label_wrap = 38,
+  title = NULL,
+  palette = "viridis"
+)
+```
+
+### Parameters
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `x` | `required` | Enrichment result: clusterProfiler result object, the `enrich_great()` stacked table, or the `enrich_features()` table. |
+| `terms` | `NULL` | Character: select entries by term ID or description (both work, case-insensitive; entries are matched exactly first, then by case-insensitive regex). NULL (default) draws the top `n_terms` by pvalue. NOT mutually exclusive with `n_terms`: explicit terms always win. |
+| `n_terms` | `10` | Top-N cutoff by pvalue when `terms` is NULL. |
+| `x_metric` | `c("fold", "log10p")` | `"fold"` (fold enrichment; falls back to -log10 p when the source has none) or `"log10p"` (-log10 pvalue). |
+| `color_by` | `c("pvalue", "padj")` | `"pvalue"` or `"padj"` for the colour gradient. |
+| `label_wrap` | `38` | Wrap term labels at this many characters. |
+| `title` | `NULL` | Passed to the plot title and the viridis colour family. |
+| `palette` | `"viridis"` | Passed to the plot title and the viridis colour family. |
+
+### Return value
+
+ggplot figure with `width`/`height` attributes.
+
+### Use and limits
+
+Accepts the documented enrichment result schemas. Set x_metric and color_by according to the table; an empty selected term set has no meaningful figure.
+
+Direct checks in this function (literal message parts; values may be appended):
+
+- Error: no terms to draw
+
+Checks performed by called readers/helpers may produce additional diagnostics.
+
+### Example (local)
+
+```r
+plot_enrich_lollipop(feature_enrichment)
+```
+
+## plot_genome_track
+
+Plot modification track for a genomic region
+
+Source: [R/pl-qc.R](../../R/pl-qc.R#L1023) · R help: `?plot_genome_track` · [Rd source](../../man/plot_genome_track.Rd)
+
+```r
+plot_genome_track(
+  mod_data,
+  chrom,
+  start = NULL,
+  end = NULL,
+  bin_width = 200,
+  smooth_method = c("loess", "none"),
+  smooth_span = 0.1,
+  sample_labels = NULL,
+  sample_colors = NULL,
+  sample_alpha = 1,
+  theme = "classic",
+  rna_mode = FALSE
+)
+```
+
+### Parameters
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `mod_data` | `required` | data.frame from read_mod_bam(); with several samples (combine_mod_data()) each sample draws its own smoothed track |
+| `chrom` | `required` | Chromosome to plot |
+| `start` | `NULL` | Start position |
+| `end` | `NULL` | End position |
+| `bin_width` | `200` | Bin width for aggregation (default: 200bp) |
+| `smooth_method` | `c("loess", "none")` | Smoothing method: "loess" or "none" |
+| `smooth_span` | `0.1` | Span for loess smoothing (default: 0.1) |
+| `sample_labels` | `NULL` | Sample display names, replacing the `sample` factor levels in the legend: a named vector maps by level (partial renames safe), an unnamed vector must cover every sample in order |
+| `sample_colors` | `NULL` | Named colour vector for the `sample` levels (default: `palette_colors("Set1", n)`; matched against the RENAMED levels when `sample_labels` is given); single-sample data keeps the mod colours |
+| `sample_alpha` | `1` | Overall layer opacity in [0, 1] (default 1 = opaque); every layer multiplies its designed default by it. |
+| `theme` | `"classic"` | Theme name: classic (default, framed), bw, minimal, gray, dark, light, void, nanopre, track, chrom |
+| `rna_mode` | `FALSE` | If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display under their RNA names (`m6A`/`m5C`); unambiguous names are unchanged |
+
+### Return value
+
+A ggplot object
+
+### Use and limits
+
+Plots a binned genomic profile for one chromosome; it does not fetch a new BAM region or restore missing calls.
+
+Direct checks in this function (literal message parts; values may be appended):
+
+- Error: No data for chromosome:
+- Error: No data in specified region
+- Error: No modification calls with known mod names in region
+- Warning: plot_genome_track(): dropped ... call(s) with unregistered mod names
+
+Checks performed by called readers/helpers may produce additional diagnostics.
+
+### Example (local)
+
+```r
+plot_genome_track(md5, "chr17", start = 31278000, end = 31338000,
+                  smooth_method = "none")
+```
+
+## plot_haplotype
+
+Compares methylation fractions between two haplotypes (e.g. maternal vs paternal) across
+genomic intervals. Each point is one interval; the diagonal marks no allele-specific
+methylation (ASM). Intervals with large differences are highlighted as candidate ASM
+sites.
+
+Source: [R/pl-haplotype.R](../../R/pl-haplotype.R#L27) · R help: `?plot_haplotype` · [Rd source](../../man/plot_haplotype.Rd)
+
+```r
+plot_haplotype(
+  segmeth_a,
+  segmeth_b,
+  label_a = "Haplotype 1",
+  label_b = "Haplotype 2",
+  mod = NULL,
+  min_calls = 10,
+  highlight_asm = TRUE,
+  asm_threshold = 0.3,
+  palette = "Set1",
+  alpha = 0.5,
+  size = 1.5,
+  width = 8,
+  height = 7
+)
+```
+
+### Parameters
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `segmeth_a` | `required` | data.frame from `run_segmeth()` for haplotype 1. |
+| `segmeth_b` | `required` | data.frame from `run_segmeth()` for haplotype 2. |
+| `label_a` | `"Haplotype 1"` | X-axis label for haplotype 1 (default: `"Haplotype 1"`). |
+| `label_b` | `"Haplotype 2"` | Y-axis label for haplotype 2 (default: `"Haplotype 2"`). |
+| `mod` | `NULL` | Mod type to compare. `NULL` uses first mod found in both. |
+| `min_calls` | `10` | Minimum total calls per interval in both haplotypes. |
+| `highlight_asm` | `TRUE` | Highlight intervals with \|diff\| > asm_threshold. |
+| `asm_threshold` | `0.3` | Methylation difference threshold for ASM calling. |
+| `palette` | `"Set1"` | Color palette name. |
+| `alpha` | `0.5` | Point transparency. |
+| `size` | `1.5` | Point size. |
+| `width` | `8` | Plot width in inches. |
+| `height` | `7` | Plot height in inches. |
+
+### Return value
+
+A ggplot object with attributes `width` and `height`.
+
+### Use and limits
+
+The duplicated demo tables exercise rendering only. Real allele-specific analysis needs separately obtained haplotype summaries; this function does not phase reads.
+
+Direct checks in this function (literal message parts; values may be appended):
+
+- Error: Empty segmeth_a data
+- Error: Empty segmeth_b data
+- Error: No common mod types between the two datasets
+- Error: Mod ' ... ' not found in both datasets
+- Error: Missing columns in segmeth_a:
+- Error: Missing columns in segmeth_b:
+- Error: No matching seg_ids between the two datasets
+- Error: No intervals pass min_calls filter
+
+Checks performed by called readers/helpers may produce additional diagnostics.
+
+### Example (local)
+
+```r
+plot_haplotype(segs, segs, label_a = "demo_A", label_b = "demo_B")
+```
+
+## plot_metagene
+
+Plot global modification profile along reads
+
+Source: [R/pl-qc.R](../../R/pl-qc.R#L1140) · R help: `?plot_metagene` · [Rd source](../../man/plot_metagene.Rd)
+
+```r
+plot_metagene(
+  mod_data,
+  n_bins = 50,
+  sample_labels = NULL,
+  sample_colors = NULL,
+  sample_alpha = 1,
+  theme = "classic",
+  rna_mode = FALSE
+)
+```
+
+### Parameters
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `mod_data` | `required` | data.frame from read_mod_bam() |
+| `n_bins` | `50` | Number of relative position bins |
+| `sample_labels` | `NULL` | Sample display names, replacing the `sample` factor levels in the legend: a named vector maps by level (partial renames safe), an unnamed vector must cover every sample in order |
+| `sample_colors` | `NULL` | Named colour vector for the `sample` levels (combine_mod_data() input; matched against the RENAMED levels when `sample_labels` is given); single-sample data ignores it |
+| `sample_alpha` | `1` | Overall layer opacity in [0, 1] (default 1 = opaque); scales the line/point/ribbon transparency |
+| `theme` | `"classic"` | Theme name: classic (default, framed), bw, minimal, gray, dark, light, void, nanopre, track, chrom |
+| `rna_mode` | `FALSE` | If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display under their RNA names (`m6A`/`m5C`); unambiguous names are unchanged |
+
+### Return value
+
+A ggplot object
+
+### Use and limits
+
+Relative modification profile along reads; this differs from gene-body metagene analysis.
+
+### Example (local)
+
+```r
+plot_metagene(md)
+```
+
+## plot_metagene_genes
+
+Aggregates modification calls over gene bodies scaled to [0,1] with fixed-bp
+upstream/downstream flanks, producing a meta-gene profile. Bin assignment runs in C
+(`C_metagene_bins`); minus-strand genes are flipped so the 5' flank always sits left of
+the body.
+
+Source: [R/pl-metagene.R](../../R/pl-metagene.R#L29) · R help: `?plot_metagene_genes` · [Rd source](../../man/plot_metagene_genes.Rd)
+
+```r
+plot_metagene_genes(
+  mod_data,
+  genes,
+  chrom = NULL,
+  upstream = 2000,
+  downstream = 2000,
+  n_bins = 40,
+  flank_bins = 20,
+  mod = NULL,
+  min_reads = 1,
+  alpha = 0.2,
+  linewidth = 0.8,
+  colors = NULL,
+  base_size = 10,
+  width = 8,
+  height = 4
+)
+```
+
+### Parameters
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `mod_data` | `required` | data.frame as returned by [read_mod_bam()] / [read_rna_bam()] (needs chr, pos, call, mod_name, strand). |
+| `genes` | `required` | Either a data.frame with columns chrom, start, end, strand (optional name), or the gene list returned by [load_gtf_genes()] (which carries no chromosome — supply `chrom` or a single-chromosome mod_data). |
+| `chrom` | `NULL` | Chromosome of the genes when `genes` is a list. Default: the unique chr of `mod_data`. |
+| `upstream` | `2000` | Flank sizes in bp (default 2000 each). |
+| `downstream` | `2000` | Flank sizes in bp (default 2000 each). |
+| `n_bins` | `40` | Gene-body bins (default 40). |
+| `flank_bins` | `20` | Bins per flank (default 20). |
+| `mod` | `NULL` | Modification type(s) to plot (NULL = all present). |
+| `min_reads` | `1` | Minimum calls per bin to draw a fraction (default 1). |
+| `alpha` | `0.2` | Ribbon transparency and line width. |
+| `linewidth` | `0.8` | Ribbon transparency and line width. |
+| `colors` | `NULL` | Optional named vector of mod colors. |
+| `base_size` | `10` | Theme base size. |
+| `width` | `8` | Saved-size attributes for [save_plot()]. |
+| `height` | `4` | Saved-size attributes for [save_plot()]. |
+
+### Return value
+
+A ggplot with x in relative coordinates: upstream [-1,0), body [0,1], downstream (1,2];
+breaks at the TSS/TES. Bins below `min_reads` carry NA fractions.
+
+### Use and limits
+
+Scales gene bodies with fixed-bp flanks and flips minus-strand genes. Limited locus extraction cannot describe genes/flanks outside its sampled window.
+
+Direct checks in this function (literal message parts; values may be appended):
+
+- Error: mod_data is missing column(s):
+- Error: genes data.frame is missing column(s):
+- Error: genes list carries no chromosome and mod_data spans ... chromosomes; pass chrom =
+- Error: genes must be a data.frame or a list of gene entries
+- Error: no genes on chromosome
+- Error: no modification calls on chromosome
+- Error: none of the requested mods found in mod_data
+
+Checks performed by called readers/helpers may produce additional diagnostics.
+
+### Example (local)
+
+```r
+plot_metagene_genes(md5, genes, chrom = "chr17", mod = "5mC")
+```
+
+## plot_metagene_heatmap
+
+per-gene heatmap of per-gene methylation over scaled gene bodies with fixed-bp
+flanks: one tile row per gene, columns following the same relative layout as
+`plot_metagene_genes` (upstream [-1,0), body [0,1], downstream (1,2]), with an aggregate
+mean profile on top and optional row clustering. Multiple samples draw side-by-side
+facets sharing one row order (computed from the pooled counts).
+
+Source: [R/pl-metagene-heatmap.R](../../R/pl-metagene-heatmap.R#L55) · R help: `?plot_metagene_heatmap` · [Rd source](../../man/plot_metagene_heatmap.Rd)
+
+```r
+plot_metagene_heatmap(
+  mod_data,
+  genes = NULL,
+  gtf_file = NULL,
+  chrom = NULL,
+  upstream = 2000,
+  downstream = 2000,
+  n_bins = 40,
+  flank_bins = 20,
+  mod = NULL,
+  min_reads = 1,
+  cluster_rows = TRUE,
+  max_rows = 2000L,
+  show_mean_profile = TRUE,
+  gene_label_max = 60L,
+  palette = "Blues",
+  na_color = "#F3F4F6",
+  base_size = 10,
+  width = 9,
+  height = NULL
+)
+```
+
+### Parameters
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `mod_data` | `required` | Per-call modification data in one of three forms: a data.frame as returned by `read_mod_bam()` (needs chr, pos, call, mod_name; an optional `sample` column splits samples), a named list of such data.frames (names = sample labels), or a named character vector of `.modcalls` directory paths (read via `read_modcalls` over the gene span). |
+| `genes` | `NULL` | Gene set: a data.frame (chrom, start, end, strand, optional gene_name), a gene list from `load_gtf_genes` (supply `chrom`) or `annotate_regions`-style entries (which carry `$chrom`), or NULL with `gtf_file` to collect genes over the `mod_data` chrom span. |
+| `gtf_file` | `NULL` | GTF path used when `genes = NULL`. |
+| `chrom` | `NULL` | Chromosome to plot (default: the unique chr of the data). |
+| `upstream` | `2000` | Flank sizes in bp. |
+| `downstream` | `2000` | Flank sizes in bp. |
+| `n_bins` | `40` | Gene-body bins and bins per flank. |
+| `flank_bins` | `20` | Gene-body bins and bins per flank. |
+| `mod` | `NULL` | Single modification type to plot (NULL = first found). |
+| `min_reads` | `1` | Minimum calls per gene x bin for a fraction tile (NA otherwise). |
+| `cluster_rows` | `TRUE` | Order rows by hierarchical clustering of the pooled fractions (complete rows only; NA rows follow in genomic order). |
+| `max_rows` | `2000L` | Row cap — `stats::dist()` is O(n^2); above the cap genes are truncated in genomic order with a warning. For >1000 genes prefer PNG output over PDF. |
+| `show_mean_profile` | `TRUE` | Draw the aggregate profile panel on top. |
+| `gene_label_max` | `60L` | Show gene names on the rows up to this many rows. |
+| `palette` | `"Blues"` | Fill gradient palette name and NA tile colour. |
+| `na_color` | `"#F3F4F6"` | Fill gradient palette name and NA tile colour. |
+| `base_size` | `10` | Theme base size. |
+| `width` | `9` | Saved-size attributes for `save_plot()`. |
+| `height` | `NULL` | Saved-size attributes for `save_plot()`. |
+
+### Return value
+
+A patchwork composite (mean profile over heatmap, facets per sample) with width/height
+attributes.
+
+### Use and limits
+
+Each row is a gene. max_rows limits quadratic clustering memory; NA tiles represent insufficient evidence, not zero modification.
+
+Direct checks in this function (literal message parts; values may be appended):
+
+- Error: mod_data spans ... chromosomes; pass chrom =
+- Error: no genes on chromosome
+- Error: no modification calls on chromosome
+- Error: no calls of mod ' ... ' on chromosome
+- Warning: metagene heatmap: ... genes exceed max_rows = ... ; keeping the first ... in genomic order
+
+Checks performed by called readers/helpers may produce additional diagnostics.
+
+### Example (local)
+
+```r
+plot_metagene_heatmap(md5, genes = genes, chrom = "chr17", mod = "5mC",
+                      cluster_rows = FALSE)
+```
+
+## plot_meth_heatmap
+
+Renders a heatmap of per-interval methylation fractions. Rows are intervals ordered by
+genomic position (or clustered), columns are samples, and fill intensity represents
+methylation level. Reveals block-level methylation patterns across conditions.
+
+Source: [R/pl-heatmap.R](../../R/pl-heatmap.R#L24) · R help: `?plot_meth_heatmap` · [Rd source](../../man/plot_meth_heatmap.Rd)
+
+```r
+plot_meth_heatmap(
+  segmeth_data,
+  samples = NULL,
+  mods = NULL,
+  min_calls = 10,
+  cluster_samples = FALSE,
+  cluster_intervals = FALSE,
+  palette = "Blues",
+  na_color = "#F3F4F6",
+  show_interval_labels = NULL,
+  width = 10,
+  height = NULL
+)
+```
+
+### Parameters
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `segmeth_data` | `required` | data.frame from `run_segmeth()`. |
+| `samples` | `NULL` | Sample filter. `NULL` for all. |
+| `mods` | `NULL` | Mod filter. `NULL` uses the first detected. |
+| `min_calls` | `10` | Minimum total calls per interval-sample pair. |
+| `cluster_samples` | `FALSE` | Cluster columns hierarchically. |
+| `cluster_intervals` | `FALSE` | Cluster rows hierarchically (instead of genomic order). |
+| `palette` | `"Blues"` | Color palette name (default: `"Blues"`). |
+| `na_color` | `"#F3F4F6"` | Color for missing values. |
+| `show_interval_labels` | `NULL` | Show interval name labels on y-axis. Auto if `NULL`. |
+| `width` | `10` | Plot width in inches. |
+| `height` | `NULL` | Plot height in inches. Auto if `NULL`. |
+
+### Return value
+
+A ggplot object with attributes `width` and `height`.
+
+### Use and limits
+
+Rows are intervals, columns are samples; clustering depends on missingness and coverage filtering.
+
+Direct checks in this function (literal message parts; values may be appended):
+
+- Error: Empty segmeth data
+- Error: No matching samples in data
+- Error: Mod ' ... ' not found
+- Error: No data passes filters
+
+Checks performed by called readers/helpers may produce additional diagnostics.
+
+### Example (local)
+
+```r
+plot_meth_heatmap(segs, mods = "5mC")
+```
+
+## plot_mod_composition
+
+One ring/solid disc per sample over the `calls_show` call classes. Segments carry their
+percentage at two decimals (1.86 segments keep an exact share instead of vanishing into a
+rounded 0 Labels sit inside the segment where they fit (fraction >= `label_min`) and
+outside the rim with a leader line otherwise - never dropped.
+
+Source: [R/pl-qc.R](../../R/pl-qc.R#L718) · R help: `?plot_mod_composition` · [Rd source](../../man/plot_mod_composition.Rd)
+
+```r
+plot_mod_composition(
+  mod_data,
+  calls_show = "modified",
+  chart_type = c("donut", "pie"),
+  sample_labels = NULL,
+  mod_colors = NULL,
+  sample_alpha = 1,
+  label_min = 0.05,
+  rna_mode = FALSE
+)
+```
+
+### Parameters
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `mod_data` | `required` | data.frame from read_mod_bam(); with several samples (combine_mod_data() or a multi-path read) one ring/solid disc per sample is faceted |
+| `calls_show` | `"modified"` | Which `call` classes to include: "modified" (default - the historical per-mod donut), "all" (every class present, ambiguous only when the reader kept it) or an explicit subset such as c("modified", "canonical"). Requesting a class the reader dropped warns (ambiguous needs `read_mod_bam(keep_ambiguous = TRUE)`); when a single class fills the whole disc the legend title names it, "Modification (modified)" |
+| `chart_type` | `c("donut", "pie")` | "donut" (default, ring with a hollow centre) or "pie" (solid disc) |
+| `sample_labels` | `NULL` | Sample display names, replacing the `sample` factor levels in the facet strips: a named vector maps by level (partial renames safe), an unnamed vector must cover every sample in order |
+| `mod_colors` | `NULL` | Optional named colour vector overriding the mod palette (names = mod names, e.g. `c("5mC" = "#ff7f0e")`); also fixes the segment stacking order to the named order; mods without an entry fall back to grey #999999 |
+| `sample_alpha` | `1` | Segment opacity in [0, 1] (default 1 = opaque) |
+| `label_min` | `0.05` | Inside-label floor as a segment fraction (default 0.05); thinner segments move their percentage label outside the rim |
+| `rna_mode` | `FALSE` | If TRUE, display shared DNA mod names with RNA naming (6mA as m6A, 5mC as m5C); unambiguous names are unchanged. |
+
+### Return value
+
+A ggplot object
+
+### Use and limits
+
+Call composition by modification/class, with one ring per sample. This is not the fraction of all sequenced bases that are modified.
+
+Direct checks in this function (literal message parts; values may be appended):
+
+- Error: label_min must be a single number in [0, 1]
+
+Checks performed by called readers/helpers may produce additional diagnostics.
+
+### Example (local)
+
+```r
+plot_mod_composition(md_all)
+```
+
+## plot_mod_density
+
+Smooth probability-bin percentages, using a Gaussian smoother with a bandwidth of one bin
+followed by shape-preserving cubic interpolation. The y axis is the approximate
+percentage of calls per `prob_binwidth` (default 0.02), rather than probability density.
+Smoothing preserves the total binned percentage within each sample/modification, stays
+nonnegative, and is restricted to [0, 1]. Peaks may be lower than the raw bin counts.
+
+Source: [R/pl-qc.R](../../R/pl-qc.R#L579) · R help: `?plot_mod_density` · [Rd source](../../man/plot_mod_density.Rd)
+
+```r
+plot_mod_density(
+  mod_data,
+  separate = TRUE,
+  sample_labels = NULL,
+  sample_colors = NULL,
+  sample_alpha = 1,
+  prob_binwidth = 0.02,
+  meth_thresh = 0.8,
+  can_thresh = 0.8,
+  theme = "classic",
+  rna_mode = FALSE
+)
+```
+
+### Parameters
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `mod_data` | `required` | data.frame from read_mod_bam(); with several samples (combine_mod_data()) each sample draws its own curve, coloured by `sample_colors` (facet columns stay per-modification) |
+| `separate` | `TRUE` | If TRUE, use separate facets per modification type |
+| `sample_labels` | `NULL` | Sample display names, replacing the `sample` factor levels in the legend/strips: a named vector maps by level (partial renames safe), an unnamed vector must cover every sample in order |
+| `sample_colors` | `NULL` | Named colour vector for the `sample` levels (default: `palette_colors("Set1", n)`; matched against the RENAMED levels when `sample_labels` is given); single-sample data keeps the mod colours |
+| `sample_alpha` | `1` | Overall layer opacity in [0, 1] (default 1 = opaque); scales the area fill's built-in 0.3 shading, the outline stays opaque |
+| `prob_binwidth` | `0.02` | Probability bin width for the percentage histogram (default: 0.02, i.e. 50 bins over [0, 1]) |
+| `meth_thresh` | `0.8` | Modified base probability threshold used when the data was read (default: 0.8, matching read_mod_bam()); marks the modified cutoff with a dashed line |
+| `can_thresh` | `0.8` | Canonical base probability threshold used when the data was read (default: 0.8, matching read_mod_bam()); marks the canonical cutoff at `1 - can_thresh` with a dashed line |
+| `theme` | `"classic"` | Theme name: classic (default, framed), bw, minimal, gray, dark, light, void, nanopre, track, chrom |
+| `rna_mode` | `FALSE` | If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display under their RNA names (`m6A`/`m5C`); unambiguous names are unchanged |
+
+### Return value
+
+A ggplot object
+
+### Use and limits
+
+Retain ambiguous calls when inspecting the full probability distribution. Calls discarded during reading cannot reappear in the density.
+
+### Example (local)
+
+```r
+plot_mod_density(md_all)
+```
+
+## plot_mod_frequency
+
+By default the bars count modified calls only (the historical per-mod figure). With
+several call classes selected via `calls_show`, each chromosome gets one side-by-side bar
+per class (red = modified, blue = canonical, grey = ambiguous) and per-sample data facets
+one panel per sample.
+
+Source: [R/pl-qc.R](../../R/pl-qc.R#L452) · R help: `?plot_mod_frequency` · [Rd source](../../man/plot_mod_frequency.Rd)
+
+```r
+plot_mod_frequency(
+  mod_data,
+  calls_show = "modified",
+  top_n = NULL,
+  group_by = c("chrom", "region"),
+  regions = NULL,
+  sample = c("dodge", "stack", "facet", NULL),
+  sample_labels = NULL,
+  sample_colors = NULL,
+  sample_alpha = 1,
+  theme = "classic",
+  rna_mode = FALSE
+)
+```
+
+### Parameters
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `mod_data` | `required` | data.frame from read_mod_bam(); with several samples (combine_mod_data()) bars are dodged per sample, or stacked per sample when `sample_position = "fill"`-style comparison is preferred |
+| `calls_show` | `"modified"` | Which `call` classes to count: "modified" (default - the historical per-mod figure), "all" (every class present, ambiguous included only when the reader kept it), or an explicit subset such as c("modified", "canonical") / "ambiguous". Requesting a class the reader dropped warns (ambiguous needs `read_mod_bam(keep_ambiguous = TRUE)`); selecting exactly one keeps the per-mod figure, two or more switch to per-class dodged bars |
+| `top_n` | `NULL` | Number of top chromosomes (or regions under `group_by = "region"`) to show |
+| `group_by` | `c("chrom", "region")` | What the x axis groups: `"chrom"` (default - one bar group per chromosome) or `"region"` (one bar group per named genomic region; the only way two regions on the same chromosome stay comparable, a chromosome merge silently pools them) |
+| `regions` | `NULL` | Named region strings used when `group_by = "region"`, e.g. `c(gapdh = "chr7:73600000-73760000", tubulin = "chr12:53000000-53200000")`; labels may also come from a `region` column already present in `mod_data` (then `regions` stays NULL). Calls outside every region are dropped with a warning |
+| `sample` | `c("dodge", "stack", "facet", NULL)` | When the data carries multiple samples (`sample` column): `"dodge"` groups bars side by side, `"stack"` stacks them, `"facet"` facets one panel per sample, `NULL` (single-sample data) ignores it |
+| `sample_labels` | `NULL` | Sample display names, replacing the `sample` factor levels in the legend/strips: a named vector maps by level (partial renames safe), an unnamed vector must cover every sample in order |
+| `sample_colors` | `NULL` | Named colour vector for the `sample` levels (default: `palette_colors("Set1", n)`; matched against the RENAMED levels when `sample_labels` is given); single-sample data ignores it |
+| `sample_alpha` | `1` | Overall layer opacity in [0, 1] (default 1 = opaque); shared by every QC plot |
+| `theme` | `"classic"` | Theme name: classic (default, framed), bw, minimal, gray, dark, light, void, nanopre, track, chrom |
+| `rna_mode` | `FALSE` | If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display under their RNA names (`m6A`/`m5C`); unambiguous names are unchanged |
+
+### Return value
+
+A ggplot object
+
+### Use and limits
+
+Counts requested call classes (modified by default) by chromosome or named region. It is not a per-site methylation-fraction curve.
+
+Direct checks in this function (literal message parts; values may be appended):
+
+- Warning: dropped ... call(s) outside every region
+
+Checks performed by called readers/helpers may produce additional diagnostics.
+
+### Example (local)
+
+```r
+plot_mod_frequency(md)
+```
+
+## plot_mod_landscape
+
+Plot modification landscape across chromosomes
+
+Source: [R/pl-qc.R](../../R/pl-qc.R#L920) · R help: `?plot_mod_landscape` · [Rd source](../../man/plot_mod_landscape.Rd)
+
+```r
+plot_mod_landscape(
+  mod_data,
+  bin_width = 1e+05,
+  chroms = NULL,
+  sample_labels = NULL,
+  sample_colors = NULL,
+  sample_alpha = 1,
+  theme = "classic",
+  rna_mode = FALSE
+)
+```
+
+### Parameters
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `mod_data` | `required` | data.frame from read_mod_bam(); with several samples (combine_mod_data()) each sample draws its own line per panel |
+| `bin_width` | `1e+05` | Bin width for position aggregation (default: 100kb) |
+| `chroms` | `NULL` | Chromosomes to include (NULL = all) |
+| `sample_labels` | `NULL` | Sample display names, replacing the `sample` factor levels in the legend: a named vector maps by level (partial renames safe), an unnamed vector must cover every sample in order |
+| `sample_colors` | `NULL` | Named colour vector for the `sample` levels (default: `palette_colors("Set1", n)`; matched against the RENAMED levels when `sample_labels` is given); single-sample data keeps the mod colours |
+| `sample_alpha` | `1` | Overall layer opacity in [0, 1] (default 1 = opaque); scales the line/point transparency |
+| `theme` | `"classic"` | Theme name: classic (default, framed), bw, minimal, gray, dark, light, void, nanopre, track, chrom |
+| `rna_mode` | `FALSE` | If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display under their RNA names (`m6A`/`m5C`); unambiguous names are unchanged |
+
+### Return value
+
+A ggplot object
+
+### Use and limits
+
+Binned genomic call landscape; the magnitude depends on retained calls and sampling. Match bin_width and filters across samples.
+
+### Example (local)
+
+```r
+plot_mod_landscape(md)
+```
+
+## plot_scatter
+
+Plots methylation fractions of two samples against each other across genomic intervals.
+Each point is one interval; the diagonal marks no difference. DMR intervals can be
+highlighted when `predict_dmr=TRUE` was used in `run_segmeth()`.
+
+Source: [R/pl-scatter.R](../../R/pl-scatter.R#L27) · R help: `?plot_scatter` · [Rd source](../../man/plot_scatter.Rd)
+
+```r
+plot_scatter(
+  segmeth_data,
+  sampleA,
+  sampleB,
+  mod = NULL,
+  highlight_dmr = TRUE,
+  min_calls = 10,
+  palette = "Set1",
+  alpha = 0.5,
+  size = 1.5,
+  show_density = FALSE,
+  show_smooth = TRUE,
+  width = 8,
+  height = 7
+)
+```
+
+### Parameters
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `segmeth_data` | `required` | data.frame from `run_segmeth()`. |
+| `sampleA` | `required` | First sample name. |
+| `sampleB` | `required` | Second sample name. |
+| `mod` | `NULL` | Mod type to compare. `NULL` uses the first detected. |
+| `highlight_dmr` | `TRUE` | Colour points by DMR status (requires `_dmr` columns). |
+| `min_calls` | `10` | Minimum total calls per interval in both samples. |
+| `palette` | `"Set1"` | Color palette name. |
+| `alpha` | `0.5` | Point transparency. |
+| `size` | `1.5` | Point size. |
+| `show_density` | `FALSE` | Add marginal density rugs. |
+| `show_smooth` | `TRUE` | Add loess smooth line. |
+| `width` | `8` | Plot width in inches. |
+| `height` | `7` | Plot height in inches. |
+
+### Return value
+
+A ggplot object with attributes `width` and `height`.
+
+### Use and limits
+
+Sample names must match segmeth prefixes. min_calls controls eligible intervals; colours/DMR highlighting use the supplied interval results.
+
+Direct checks in this function (literal message parts; values may be appended):
+
+- Error: Empty segmeth data
+- Error: Sample ' ... ' not found. Available:
+- Error: sampleA and sampleB must be different
+- Error: Mod ' ... ' not found. Available:
+- Error: Missing columns:
+- Error: No intervals pass min_calls filter
+
+Checks performed by called readers/helpers may produce additional diagnostics.
+
+### Example (local)
+
+```r
+plot_scatter(segs, "sample1", "sample2")
+```
+
+## plot_scoredist
+
+Density plot of per-read modification probabilities across samples, with vertical
+threshold lines for modified/canonical classification.
+
+Source: [R/pl-scoredist.R](../../R/pl-scoredist.R#L25) · R help: `?plot_scoredist` · [Rd source](../../man/plot_scoredist.Rd)
+
+```r
+plot_scoredist(
+  bam_paths,
+  mods = NULL,
+  meth_thresh = 0.8,
+  can_thresh = 0.8,
+  n_sample = 1e+05,
+  labels = NULL,
+  colors = NULL,
+  palette = "tab10",
+  xmin = NULL,
+  xmax = NULL,
+  width = 8,
+  height = 5
+)
+```
+
+### Parameters
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `bam_paths` | `required` | Character vector of BAM file paths |
+| `mods` | `NULL` | Character vector of modification types to include (e.g., "5mC") |
+| `meth_thresh` | `0.8` | Modified base probability threshold (default: 0.8) |
+| `can_thresh` | `0.8` | Canonical base probability threshold (default: 0.8) |
+| `n_sample` | `1e+05` | Maximum reads processed per BAM (forwarded to read_mod_bam(max_reads = ...)); it does not select a fixed number of calls. |
+| `labels` | `NULL` | Sample labels (default: basename of BAM paths) |
+| `colors` | `NULL` | Sample colors (default: automatic palette) |
+| `palette` | `"tab10"` | Color palette name (default: "tab10") |
+| `xmin` | `NULL` | Optional x-axis lower limit |
+| `xmax` | `NULL` | Optional x-axis upper limit |
+| `width` | `8` | Plot width in inches (default: 8) |
+| `height` | `5` | Plot height in inches (default: 5) |
+
+### Return value
+
+A ggplot object with attributes `width` and `height`
+
+### Use and limits
+
+n_sample currently caps reads passed to read_mod_bam(max_reads=), not a uniformly drawn set of that many modification calls. There is no region argument.
+
+Direct checks in this function (literal message parts; values may be appended):
+
+- Error: No modification data found in any BAM
+- Warning: No modification data found in:
+
+Checks performed by called readers/helpers may produce additional diagnostics.
+
+### Example (local)
+
+```r
+plot_scoredist(bam, mods = "5mC", n_sample = 200)
+```
+
+## plot_segplot
+
+Visualizes methylation fraction distributions across BED intervals from `run_segmeth()`
+output.
+
+Source: [R/pl-segplot.R](../../R/pl-segplot.R#L26) · R help: `?plot_segplot` · [Rd source](../../man/plot_segplot.Rd)
+
+```r
+plot_segplot(
+  segmeth_data,
+  type = c("strip", "violin", "ridge", "combined"),
+  samples = NULL,
+  mods = NULL,
+  categories = NULL,
+  labels = NULL,
+  group_by_annotation = FALSE,
+  palette = "tab10",
+  min_calls = 10,
+  min_reads = 1,
+  y_label = "Methylation",
+  width = NULL,
+  height = 6
+)
+```
+
+### Parameters
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `segmeth_data` | `required` | data.frame from run_segmeth() |
+| `type` | `c("strip", "violin", "ridge", "combined")` | Plot type: "strip", "violin", or "ridge" |
+| `samples` | `NULL` | Sample filter (NULL = all) |
+| `mods` | `NULL` | Mod filter (NULL = all) |
+| `categories` | `NULL` | Category (seg_name) filter (NULL = all) |
+| `labels` | `NULL` | Sample display labels (character vector). Replaces sample names in the plot when provided. Must be same length as samples. |
+| `group_by_annotation` | `FALSE` | Group by seg_name instead of sample |
+| `palette` | `"tab10"` | Color palette name (default: "tab10") |
+| `min_calls` | `10` | Min calls per site (default: 10) |
+| `min_reads` | `1` | Min reads per site (default: 1) |
+| `y_label` | `"Methylation"` | Y-axis label |
+| `width` | `NULL` | Plot width in inches (auto if NULL) |
+| `height` | `6` | Plot height in inches (default: 6) |
+
+### Return value
+
+A ggplot object
+
+### Use and limits
+
+Category names come from interval metadata unless overridden. Coverage filters can remove intervals; violin/ridge styles need enough observations.
+
+Direct checks in this function (literal message parts; values may be appended):
+
+- Error: Empty segmeth data
+- Error: No data passes filters
+
+Checks performed by called readers/helpers may produce additional diagnostics.
+
+### Example (local)
+
+```r
+plot_segplot(segs, type = "strip")
+```
+
+## plot_summary_composite
+
+Produces two composite figures:
+
+Source: [R/pl-qc.R](../../R/pl-qc.R#L1582) · R help: `?plot_summary_composite` · [Rd source](../../man/plot_summary_composite.Rd)
+
+```r
+plot_summary_composite(
+  mod_data,
+  type = c("composition", "genomic"),
+  chrom = NULL,
+  bin_width = 1e+05,
+  sample_labels = NULL,
+  sample_colors = NULL,
+  sample_alpha = 1,
+  mod_colors = NULL,
+  chart_type = "donut",
+  prob_binwidth = 0.02,
+  theme = "classic",
+  rna_mode = FALSE,
+  output_dir = NULL
+)
+```
+
+### Parameters
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `mod_data` | `required` | data.frame from read_mod_bam(); with several samples (combine_mod_data()) every panel switches to per-sample comparison |
+| `type` | `c("composition", "genomic")` | "composition" (Figure 1) or "genomic" (Figure 2). |
+| `chrom` | `NULL` | Chromosome for genome_track (auto-detected if NULL). |
+| `bin_width` | `1e+05` | Bin width for landscape (default: 1e5). |
+| `sample_labels` | `NULL` | Sample display names, replacing the `sample` factor levels in every panel's legend/strips: a named vector maps by level (partial renames safe), an unnamed vector must cover every sample in order |
+| `sample_colors` | `NULL` | Named colour vector for the `sample` levels (default: `palette_colors("Set1", n)`; matched against the RENAMED levels when `sample_labels` is given). |
+| `sample_alpha` | `1` | Overall layer opacity in [0, 1] (default 1 = opaque), passed to every panel. |
+| `mod_colors` | `NULL` | Optional named colour vector for the composition donut (see [plot_mod_composition()]). |
+| `chart_type` | `"donut"` | "donut" (default) or "pie" for the composition panel (see [plot_mod_composition()]). |
+| `prob_binwidth` | `0.02` | Probability bin width passed to the density panel (default: 0.02, see [plot_mod_density()]). |
+| `theme` | `"classic"` | Theme name passed to every panel: classic (default, framed), bw, minimal, gray, dark, light, void, nanopre, track, chrom |
+| `rna_mode` | `FALSE` | If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display under their RNA names (`m6A`/`m5C`) in every panel. |
+| `output_dir` | `NULL` | Output directory for PDFs. If NULL, returns grob without saving. |
+
+### Return value
+
+A patchwork wrapped composition; also saves PDFs to `output_dir` if provided.
+
+### Use and limits
+
+Builds a multi-plot composition or genomic summary. Supplying output_dir also saves figure files; chart return types follow the composition wrapper.
+
+Additional R help details:
+
+**Figure 1 - Composition** (2x2 layout):
+
+       1. Donut chart: modification type proportions
+
+       2. Density plot: modification probability distributions (per-mod facet)
+
+       3. Bar chart: co-occurrence of multiple mod types per read
+
+       4. Line plot: metagene profile along reads (5'->3')
+
+**Figure 2 - Genomic** (1x2 + full-width landscape):
+
+       1. Genome track: modification frequency in a single region
+
+       2. Landscape: per-chromosome modification density (faceted)
+
+       3. Bar chart: per-chromosome modification site counts (full width bottom)
+
+Direct checks in this function (literal message parts; values may be appended):
+
+- Error: plot_summary_composite(): no positioned calls for chromosome " ... " -- cannot derive a genomic window
+
+Checks performed by called readers/helpers may produce additional diagnostics.
+
+### Example (local)
+
+```r
+plot_summary_composite(md, type = "composition")
+```

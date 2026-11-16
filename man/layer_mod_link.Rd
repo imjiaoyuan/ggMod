@@ -2,7 +2,7 @@
 % Please edit documentation in R/pl-track-smooth.R
 \name{layer_mod_link}
 \alias{layer_mod_link}
-\title{Smoothing tracks - smoothed methylation fraction, mod-space link, raw probability}
+\title{Add mod-space link panel layer}
 \usage{
 layer_mod_link(link_data, color = "#E41A1C", alpha = 0.5, linewidth = 0.3)
 }
@@ -19,5 +19,5 @@ layer_mod_link(link_data, color = "#E41A1C", alpha = 0.5, linewidth = 0.3)
 A ggplot2 layer object
 }
 \description{
-Smoothing tracks - smoothed methylation fraction, mod-space link, raw probability
+Add mod-space link panel layer
 }

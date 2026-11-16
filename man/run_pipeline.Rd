@@ -30,8 +30,15 @@ run_pipeline(
 \item{verbose}{Print progress information}
 }
 \value{
-Invisibly returns a data.frame with sample, modcalls_path, modpos_path
+Invisibly returns a data.frame with sample, bam_path, modcalls_path
+  and modpos_path, or NULL when no sample produced calls.
 }
 \description{
 Run the full extraction pipeline on one or more BAM files
+}
+\details{
+Deprecated. Use explicit read_mod_bam(), write_modcalls(),
+  summarize_mod_positions() and write_modpos() calls. This wrapper scans
+  whole BAMs and uses the legacy mod_fraction fallback when writing modpos;
+  compute meth_frac explicitly in the replacement workflow.
 }

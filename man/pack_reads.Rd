@@ -2,7 +2,7 @@
 % Please edit documentation in R/pl-track-read.R
 \name{pack_reads}
 \alias{pack_reads}
-\title{Read alignment track - read backbones and modification marks}
+\title{Pack reads to avoid overlaps (assign y-positions)}
 \usage{
 pack_reads(read_df)
 }
@@ -13,6 +13,6 @@ pack_reads(read_df)
 Data frame with added ypos column
 }
 \description{
-Read alignment track - read backbones and modification marks
+Pack reads to avoid overlaps (assign y-positions)
 }
 \keyword{internal}

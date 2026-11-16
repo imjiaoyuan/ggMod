@@ -21,7 +21,8 @@ read_bed_annotations(
 \item{region_end}{End of region (1-based genomic)}
 }
 \value{
-data.frame with columns: chrom, start (1-based), end (1-based),
+A data.frame with chrom, start (1-based inclusive), end (1-based
+  inclusive), label, strand and color; an empty typed frame if no rows overlap.
 }
 \description{
 Read BED annotations within a genomic region

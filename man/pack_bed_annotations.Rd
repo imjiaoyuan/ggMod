@@ -14,7 +14,8 @@ pack_bed_annotations(bed_data, region_start, padding = 0.7)
 \item{padding}{Vertical gap between annotation rows (unused, kept for compat)}
 }
 \value{
-data.frame with added columns: ypos (row index), rel_start,
+Input rows sorted by start, with added ypos (row index),
+  rel_start and rel_end. Genomic start/end columns are retained.
 }
 \description{
 Pack BED annotations to avoid overlapping labels

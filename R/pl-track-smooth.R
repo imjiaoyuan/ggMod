@@ -1,7 +1,7 @@
 
-#' Smoothing tracks - smoothed methylation fraction, mod-space link, raw probability
-#'
-#' @importFrom ggplot2 aes geom_line geom_segment geom_tile geom_blank scale_fill_gradient
+# Smoothing tracks - smoothed methylation fraction, mod-space link, raw probability
+#
+# ggplot2 imports are maintained in NAMESPACE.
 
 
 #' Add mod-space link panel layer

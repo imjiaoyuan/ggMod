@@ -16,7 +16,8 @@ read_modcalls(path, chrom = NULL, start = NULL, end = NULL)
 \item{end}{Genomic end position (1-based, NULL = all)}
 }
 \value{
-A data.frame with modcalls columns
+A data.frame with chr, read_id, pos, mod_name, call, probability,
+  read_pos and strand. Region access requires chrom/start/end together.
 }
 \description{
 Read per-call modification data from .modcalls directory

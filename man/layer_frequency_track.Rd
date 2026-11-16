@@ -2,7 +2,7 @@
 % Please edit documentation in R/pl-track-coverage.R
 \name{layer_frequency_track}
 \alias{layer_frequency_track}
-\title{Coverage track - binned read depth and frequency curves}
+\title{Add frequency track layer}
 \usage{
 layer_frequency_track(
   data,
@@ -30,8 +30,8 @@ layer_frequency_track(
 \item{fill_color}{Fill color under the line}
 }
 \value{
-A ggplot2 layer object
+A list of ggplot2 layers, added to a plot with +.
 }
 \description{
-Coverage track - binned read depth and frequency curves
+Add frequency track layer
 }

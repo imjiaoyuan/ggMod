@@ -15,13 +15,16 @@ ggMod has **10 modes** (the default locus plus nine subcommands), run via `Rscri
 | Recommend | `Rscript ggMod.R recommend <inputs...>` | `plan_analysis()` |
 | Annotation | `Rscript ggMod.R annotation list\|install\|remove [genome]` | `list_annotations()` / `install_annotation()` / `remove_annotation()` |
 
+The generated [complete flag specification](reference/cli.md) lists every mode's
+accepted aliases, types, effective defaults and validation constraints.
+
 Run `Rscript ggMod.R --help` or `Rscript ggMod.R <subcommand> --help` for the exhaustive flag list (locus alone has ~100 flags; the tables below cover the commonly used ones). Unrecognised flags and out-of-range values raise an error, not a silent skip.
 
 ---
 
 ## 1. Locus mode (default)
 
-Per-read methylation visualisation at single-locus resolution → 6-panel ggplot2 figure.
+Per-read methylation visualisation at single-locus resolution; up to nine optional panels.
 
 ```bash
 Rscript ggMod.R <bam1,bam2,...> <chr:start-end> [options]
@@ -60,7 +63,7 @@ Rscript ggMod.R <bam1,bam2,...> --gene NAME --gtf annot.gtf [options]
 | `--variant-type` | str_list | all | Keep only these types: `SNV`/`INDEL`/SVTYPE values (`DEL,DUP,INS,INV,BND`), case-insensitive |
 | `--variant-split` | str | (none) | Variant ID for sample splitting |
 | `--min-mapq` | int | 0 | Minimum mapping quality |
-| `--ambiguous` / `--no-ambiguous` | flag | off | Draw between-threshold calls as gray dots (display-only, never counted in statistics) |
+| `--ambiguous` / `--no-ambiguous` | flag | on | Draw between-threshold calls as gray dots (display-only, never counted in statistics) |
 | `--no-exon-filter` | neg_flag | off | Disable RNA exon-only mark filtering (`--rna` + `--gtf`; gene track unaffected) |
 
 Dual-threshold filtering:
@@ -127,7 +130,6 @@ otherwise               → "ambiguous"  (gray dots; --no-ambiguous drops them;
 | `--highlight-color` | str | `#FFE066` | Highlight fill colour (recycled across regions) |
 | `--highlight-alpha` | num | 0.25 | Highlight transparency |
 | `--phased` | flag | off | Split reads by haplotype (HP tag) |
-| `--color-by-hp` | flag | off | Colour reads by HP |
 | `--theme` | str | classic | `classic`/`bw`/`minimal`/`dark`/`light`/`void`/`nanopre`/`track`/`chrom` |
 | `--width` / `--height` | num | auto | Plot dimensions (inches; auto caps width at 16 in) |
 | `--bed-label` / `--no-bed-label` | flag | on | Draw BED row labels |
@@ -161,7 +163,6 @@ browser-style gene track: `arrow_size` scales the strand chevrons overall (heigh
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `--color-by-phase` | str | (none) | Color by phase group |
 | `--show-phased` | flag | off | Split reads by haplotype (HP tag); `--phased` is a deprecated alias |
 | `--show-phaseset` | flag | off | Group by PS (phase set) as well as HP; `--ignore-ps` is a deprecated inverted alias |
 | `--show-unphased` | flag | off | Include unphased (HP=0) reads; `--include-unphased` is a deprecated alias |
@@ -223,13 +224,13 @@ browser-style gene track: `arrow_size` scales the strand chevrons overall (heigh
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `--coverage-smooth` | int | 3 | Coverage moving-average width (0 = raw polyline) |
-| `--show-mod-freq` / `--no-show-mod-freq` | flag | off | Per-mod frequency peak panel (0-1); RNA mode: on by default, one track per (sample, mod) |
+| `--show-mod-freq` | flag | off | Per-mod frequency peak panel (0-1); RNA mode: on by default, one track per (sample, mod) |
 | `--freq-mincalls` | int | 5 | Min calls backing a frequency site; lower-count sites are dropped |
 | `--freq-linewidth` / `--freq-alpha` | num | 0.4 / 0.85 | Frequency line/stem width / transparency (the `bar` style sizes bars with `--freq-barwidth`) |
 | `--freq-barwidth` | num | (none) | Bar thickness in POINTS for `--freq-style bar`; default derives the width from the site pitch (half the median gap, capped at 2% of the view) |
 | `--freq-style` | str | auto | Frequency drawing style: `bar` (default - one narrow bar per site, nothing drawn between sites), `spike` (stem per site), or `heatmap` (per-track heat strip; missing sites draw no tile). The old `line` style is retired and resolves to `bar` with a warning |
 | `--freq-ylim` | num_list | (none) | Frequency band y window `min,max` shared by every RNA track (relabels the ladder + heatmap colourbar; NULL follows the smooth band's `--meth-ylim`) |
-| `--freq-color-by` | str | sample | Frequency line colour: `sample` (single-mod default) or `mod` |
+| `--freq-color-by` | str | auto | Frequency line colour: `sample` (single-mod default) or `mod` |
 | `--meth-ht-color` | str_list | (none) | Heatmap ramp colours, e.g. blue,white,red |
 | `--meth-ht-range` | num_list | (none) | Heatmap colour range c(min,max), e.g. 0,0.3 |
 | `--mod-prob-label` | str | (none) | Probability panel y-axis label (`--raw-signal-label` still accepted) |
@@ -265,6 +266,20 @@ browser-style gene track: `arrow_size` scales the strand chevrons overall (heigh
 | `--variant-palette` | str | Set1 | Variant marker colours by type: palette name or `TYPE=color` pairs (`DEL=#E41A1C,DUP=#377EB8`) |
 | `--variant-size` | num | 4 | Size of variant markers |
 
+
+The CLI has a positive `--show-mod-freq` flag but no `--no-show-mod-freq` flag;
+use `plot_locus(show_mod_freq = FALSE)` in R to explicitly disable the RNA default.
+
+### Additional panel styling
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `--mod-prob-size` | num | `NULL` | Probability dot size (default 0.6) |
+| `--mod-prob-color` | str_list | `NULL` | Probability dot colour(s): one flat colour or a ramp (e.g. blue,white,red) |
+| `--mod-prob-alpha` | num | `NULL` | Probability dot transparency (unset = map probability to alpha) |
+| `--coverage-style` | str | `NULL` | Coverage draw style: bar (per-bin stems) or line (envelope); default bar in RNA mode, line otherwise |
+| `--phase-colors` | str_list | `NULL` | Haplotype colors, positional or HP-keyed (HP1=red,HP2=blue) |
+| `--phased-linewidth` | num | `1` | Line width of the phasediff difference curve |
 
 ### Examples
 
@@ -554,7 +569,7 @@ Rscript ggMod.R multiomics --bams s1.bam,s2.bam --bw t1.bw,t2.bw \
 | `--raster-reads`, `--raster-dpi` | flag/int | off / 300 | Rasterise the reads panel (forwarded to the locus block; see locus mode) |
 | `--output` | str | auto | Output file |
 
-All locus and bigwig flags are accepted; each is routed to its own block (e.g. `--max-reads` → locus, `--y-scale` → bigwig). Shared parameters (`--gtf`, `--cytoband`, region, highlight) apply to both blocks. Each block keeps its own theme, the signal block defaults to `bw` and the reads block to `classic`, set per block via `--bw-theme` (forwarded inside `bw_args`) and the locus `--theme` respectively.
+The mode combines locus and bigwig flags, excluding conflicting options owned by the composer; each accepted flag is routed to its own block (e.g. `--max-reads` → locus, `--y-scale` → bigwig). Shared parameters (`--gtf`, `--cytoband`, region, highlight) apply to both blocks. Each block keeps its own theme, the signal block defaults to `bw` and the reads block to `classic`, set per block via `--bw-theme` (forwarded inside `bw_args`) and the locus `--theme` respectively.
 
 ## 5. Annotate mode
 

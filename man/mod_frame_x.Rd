@@ -18,8 +18,9 @@ Numeric vector of x positions on the genome frame.
 }
 \description{
 The panels below the mod-link fan (raw probability, smoothed frequency,
-coverage) are drawn in mod space: rank 1 sits at `r_start`, rank `max_rank`
-at `r_end`, linear in between. The fan draws its bottom edge with the same
+coverage) are drawn in mod space: x = r_start + rank/max_rank *
+(r_end-r_start). Rank 1 sits one rank pitch after r_start and rank max_rank
+at r_end. The fan draws its bottom edge with the same
 map, so a connector ends exactly on the curve point it describes instead of
 at the rank-proportional position (gxh 26-9-20).
 }

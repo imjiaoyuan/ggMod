@@ -44,6 +44,9 @@ grey #999999}
 
 \item{label_min}{Inside-label floor as a segment fraction (default 0.05);
 thinner segments move their percentage label outside the rim}
+
+\item{rna_mode}{If TRUE, display shared DNA mod names with RNA naming
+(6mA as m6A, 5mC as m5C); unambiguous names are unchanged.}
 }
 \value{
 A ggplot object

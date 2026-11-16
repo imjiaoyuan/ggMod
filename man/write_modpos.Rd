@@ -7,7 +7,8 @@
 write_modpos(x, path)
 }
 \arguments{
-\item{x}{A data.frame with columns: pos, mod_name, n_modified, n_canonical,}
+\item{x}{A per-position data.frame with chr, pos, mod_name and explicit
+n_modified/n_canonical counts, or a summarize_mod_positions() result.}
 
 \item{path}{Output directory path (e.g., "Control.modpos")}
 }
@@ -16,4 +17,13 @@ Invisibly returns the path
 }
 \description{
 Write per-position summary data to .modpos directory
+}
+\details{
+When passing a \code{summarize_mod_positions()} result, supply a
+  \code{meth_frac} column explicitly (\code{n_mod / n_calls} for calls with
+  ambiguous states excluded). The legacy fallback copies
+  \code{mod_fraction}, which represents the share of calls assigned to a
+  modification type, not its methylated fraction. Explicit
+  \code{n_modified}/\code{n_canonical} inputs should likewise include
+  \code{meth_frac = n_modified / (n_modified + n_canonical)}.
 }

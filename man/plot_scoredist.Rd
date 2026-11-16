@@ -28,7 +28,8 @@ plot_scoredist(
 
 \item{can_thresh}{Canonical base probability threshold (default: 0.8)}
 
-\item{n_sample}{Approximate number of modification calls to sample per BAM}
+\item{n_sample}{Maximum reads processed per BAM (forwarded to
+read_mod_bam(max_reads = ...)); it does not select a fixed number of calls.}
 
 \item{labels}{Sample labels (default: basename of BAM paths)}
 

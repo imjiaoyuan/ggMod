@@ -12,7 +12,13 @@ summarize_mod_positions(mod_data, bin_width = NULL)
 \item{bin_width}{Bin size in base pairs for aggregation (NULL = per-base)}
 }
 \value{
-data.frame with columns: chr, pos, mod_name, n_calls, n_reads,
+A data.frame grouped by chromosome, position/bin and modification,
+  with \code{n_calls}, \code{n_mod}, \code{n_reads}, \code{mean_prob},
+  \code{total_calls} and \code{mod_fraction}. \code{total_calls} sums calls
+  across modification types at a position; \code{mod_fraction} is
+  \code{n_calls / total_calls}, not the methylated fraction. For calls
+  excluding ambiguous states, compute methylation as \code{n_mod / n_calls}.
+  Empty input returns an empty summary without the optional \code{n_mod} column.
 }
 \description{
 Summarize modification data by genomic position

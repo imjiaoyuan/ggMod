@@ -102,7 +102,7 @@ Large results are never inlined: tables carry a preview (≤ 200 rows) plus a fu
 
 | Variable | Meaning |
 |----------|---------|
-| `GG_MOD_MCP_ROOTS` | optional colon-separated allow-list of directory roots; when set, every input AND output path must canonicalize inside one of them |
+| `GG_MOD_MCP_ROOTS` | optional colon-separated (semicolon on Windows) allow-list of directory roots; when set, every input AND output path must canonicalize inside one of them |
 | `GG_MOD_MCP_ARTIFACT_DIR` | override the default per-process artifact directory (`output/mcp/<timestamp>-<pid>` under the server's working directory; falls back to a temp dir when that is not writable) |
 | `GG_MOD_AI_PROVIDER` / `GG_MOD_AI_API_KEY` / `GG_MOD_AI_BASE_URL` / `GG_MOD_AI_MODEL` | AI provider config shared with `interpret_enrichment()` / `plan_analysis(ai = TRUE)` |
 

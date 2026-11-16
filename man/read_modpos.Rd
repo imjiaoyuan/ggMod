@@ -16,7 +16,8 @@ read_modpos(path, chrom = NULL, start = NULL, end = NULL)
 \item{end}{Genomic end position (1-based, NULL = all)}
 }
 \value{
-A data.frame with modpos columns
+A data.frame with chr, pos, mod_name, n_modified, n_canonical,
+  n_total and meth_frac. Stored fractions are returned without recomputation.
 }
 \description{
 Read per-position summary data from .modpos directory

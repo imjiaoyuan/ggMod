@@ -8,7 +8,8 @@
 #' @param chrom Chromosome to filter (NULL = all)
 #' @param region_start Start of region (1-based genomic)
 #' @param region_end End of region (1-based genomic)
-#' @return data.frame with columns: chrom, start (1-based), end (1-based),
+#' @return A data.frame with chrom, start (1-based inclusive), end (1-based
+#'   inclusive), label, strand and color; an empty typed frame if no rows overlap.
 #' @export
 read_bed_annotations <- function(path, chrom = NULL, region_start = NULL,
                                  region_end = NULL) {
@@ -97,7 +98,8 @@ read_cytoband <- function(path, chrom = NULL) {
 #' @param bed_data data.frame from read_bed_annotations()
 #' @param region_start Region start for relative positioning
 #' @param padding Vertical gap between annotation rows (unused, kept for compat)
-#' @return data.frame with added columns: ypos (row index), rel_start,
+#' @return Input rows sorted by start, with added ypos (row index),
+#'   rel_start and rel_end. Genomic start/end columns are retained.
 #' @export
 pack_bed_annotations <- function(bed_data, region_start, padding = 0.7) {
   if (nrow(bed_data) == 0) {

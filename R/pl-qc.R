@@ -711,6 +711,8 @@ plot_mod_density <- function(mod_data, separate = TRUE,
 #' @param sample_alpha Segment opacity in [0, 1] (default 1 = opaque)
 #' @param label_min Inside-label floor as a segment fraction (default 0.05);
 #'   thinner segments move their percentage label outside the rim
+#' @param rna_mode If TRUE, display shared DNA mod names with RNA naming
+#'   (6mA as m6A, 5mC as m5C); unambiguous names are unchanged.
 #' @return A ggplot object
 #' @export
 plot_mod_composition <- function(mod_data, calls_show = "modified",
@@ -1491,7 +1493,7 @@ plot_correlation <- function(
 #' @param design Optional layout matrix, e.g. \code{c("AB", "CD")}.
 #' @param widths Relative column widths (auto if NULL).
 #' @param heights Relative row heights (auto if NULL).
-#' @return A grid grob.
+#' @return A patchwork wrapped composition, suitable for plotting or saving.
 #' @export
 arrange_plots <- function(plots, ncol = 2, nrow = NULL, design = NULL,
                           widths = NULL, heights = NULL) {
@@ -1574,7 +1576,8 @@ arrange_plots <- function(plots, ncol = 2, nrow = NULL, design = NULL,
 #' @param theme Theme name passed to every panel: classic (default, framed),
 #'   bw, minimal, gray, dark, light, void, nanopre, track, chrom
 #' @param output_dir Output directory for PDFs. If NULL, returns grob without saving.
-#' @return A combined grob; also saves PDFs to \code{output_dir} if provided.
+#' @return A patchwork wrapped composition; also saves PDFs to
+#'   \code{output_dir} if provided.
 #' @export
 plot_summary_composite <- function(
   mod_data,

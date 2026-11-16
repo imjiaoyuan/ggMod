@@ -1,13 +1,13 @@
 
-#' Gene model track — exons, CDS, UTR, strand arrows, and labels
-#'
-#' Renders gene structure browser-style: exons as filled rectangles — CDS as tall
-#' rectangles, UTR (5'/3', derived as exon \ CDS) as shorter rectangles
-#' (\code{utr_height_ratio} of CDS height). Exons are connected by a thin
-#' intron backbone with directional strand arrows. Non-coding transcripts
-#' render all exons at CDS height.
-#'
-#' @importFrom ggplot2 aes annotate geom_segment geom_rect
+# Gene model track — exons, CDS, UTR, strand arrows, and labels
+#
+# Renders gene structure browser-style: exons as filled rectangles — CDS as tall
+# rectangles, UTR (5'/3', derived as exon \ CDS) as shorter rectangles
+# (\code{utr_height_ratio} of CDS height). Exons are connected by a thin
+# intron backbone with directional strand arrows. Non-coding transcripts
+# render all exons at CDS height.
+#
+# ggplot2 imports are maintained in NAMESPACE.
 
 
 #' Add gene model layer

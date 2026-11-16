@@ -4,10 +4,17 @@
 
 ## Interval-based analysis plots
 
-All of these consume the `run_segmeth()` data.frame (BAMs + a BED of intervals):
+These interval plots consume a `run_segmeth()` data.frame (BAMs + interval BED).
+[The local interval walkthrough](test-data.md#interval-analysis-from-the-existing-bams)
+creates `output/docs/regions.bed` and `segs` with sample labels `sample1`/`sample2`.
+Run that walkthrough before the interval examples:
+
+Run from the repository root after `source("docs/example-data.R")` to define
+these local paths and shared variables (see [curated test data](test-data.md)).
+Generic `sample*.bam` and other unmatched filenames require your own data.
 
 ```r
-segs <- run_segmeth(c("sample1.bam", "sample2.bam"), "regions.bed",
+segs <- run_segmeth(c(ont_b13, ont_b14), "output/docs/regions.bed",
                     mods = "5mC", labels = c("sample1", "sample2"),
                     verbose = FALSE)
 ```
@@ -52,7 +59,7 @@ plot_correlation(segs, method = "pearson")
 
 ![correlation](assets/correlation.webp)
 
-`plot_haplotype()`, allele-specific methylation scatter between two haplotypes (or any two samples); `asm_threshold` flags ASM candidate intervals:
+`plot_haplotype()` (here `segs_a`/`segs_b` are user-supplied haplotype-specific interval tables), allele-specific methylation scatter between two haplotypes (or any two samples); `asm_threshold` flags ASM candidate intervals:
 
 ```r
 plot_haplotype(segs_a, segs_b, label_a = "sample1", label_b = "sample2")
@@ -63,7 +70,7 @@ plot_haplotype(segs_a, segs_b, label_a = "sample1", label_b = "sample2")
 `plot_scoredist()`, the probability-score histogram per sample, the direct visual check for threshold choice (reads a BAM directly, `n_sample` calls sampled):
 
 ```r
-plot_scoredist(c("sample1.bam", "sample2.bam"), labels = c("sample1", "sample2"))
+plot_scoredist(c(ont_b13, ont_b14), labels = c("sample1", "sample2"))
 ```
 
 ![scoredist](assets/scoredist.webp)
@@ -80,9 +87,9 @@ plot_composite("sample1.bam", "te_intervals.bed", "ref.fa", "te_consensus.fa",
 `plot_circos()`, circular per-read layout for a whole region:
 
 ```r
-plot_circos("barcode13_dorado_2.1.2_5mC_5hmC_6mA_hg38_chr2_13_17_sort.bam",
+plot_circos("test/human/ont_dorado/barcode13_dorado_2.1.2_5mC_5hmC_6mA_hg38_chr2_13_17_sort.bam",
             region = "chr17:31278000-31338000", mods = "5mC",
-            labels = "barcode13", gtf_file = "Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz")
+            bw_labels = "barcode13", gtf_file = "test/human/gtf/Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz")
 ```
 
 ![circos](assets/circos.webp)
@@ -90,12 +97,12 @@ plot_circos("barcode13_dorado_2.1.2_5mC_5hmC_6mA_hg38_chr2_13_17_sort.bam",
 When the data is aggregate signal rather than per-read calls, `plot_circos_bigwig()` stacks one ring per bigWig inside a per-gene-coloured annotation ring. The classic use case is strand-specific coverage over the mitochondrial genome: pass the four strand bigwigs with forward tracks in blue and reverse in red, and the first file becomes the outermost ring with bars anchored at each ring's inner edge and growing outward (away from the centre) while later files stack inward.
 
 ```r
-plot_circos_bigwig(c("NC_forward.bigwig", "NC_reverse.bigwig",
-                     "Treat1_forward.bigwig", "Treat1_reverse.bigwig"),
+plot_circos_bigwig(c("test/mouse/chrm/NC_forward.bigwig", "test/mouse/chrm/NC_reverse.bigwig",
+                     "test/mouse/chrm/Treat1_forward.bigwig", "test/mouse/chrm/Treat1_reverse.bigwig"),
   region = "chrM:1-16299",
   bw_labels = c("NC fwd", "NC rev", "Treat1 fwd", "Treat1 rev"),
   bw_colors = c("#3B6FB6", "#D64550", "#3B6FB6", "#D64550"),
-  gtf_file = "mm10_ensembl_full.gtf.gz")
+  gtf_file = "test/mouse/gtf/mm10_ensembl_full.gtf.gz")
 ```
 
 ![circos-chrm](assets/circos-chrm.webp)
@@ -105,11 +112,11 @@ Track labels stack down the centre of the circle in the track colours by default
 Motif sites marked in a BED file get their own ring innermost, inside every signal ring, which is how a Dam/GATC experiment reads at a glance, the amber ticks sit under the signal and show where the enzyme could act:
 
 ```r
-plot_circos_bigwig(c("Treat2_GATC_forward.bigwig", "Treat2_GATC_reverse.bigwig"),
+plot_circos_bigwig(c("test/mouse/chrm/Treat2_GATC_forward.bigwig", "test/mouse/chrm/Treat2_GATC_reverse.bigwig"),
   region = "chrM:1-16299",
   bw_labels = c("GATC fwd", "GATC rev"),
-  gtf_file = "mm10_ensembl_full.gtf.gz",
-  bed_files = "mm10_chrM_GATC_locate.bed", bed_labels = "GATC")
+  gtf_file = "test/mouse/gtf/mm10_ensembl_full.gtf.gz",
+  bed_files = "test/mouse/bed/mm10_chrM_GATC_locate.bed", bed_labels = "GATC")
 ```
 
 `bed_files` takes one or more BED files; `bed_ring_width`/`bed_ring_gap` place the ring relative to `inner_radius`, and `bed_ring_bg` (default light grey) is the band the ticks sit on (`NULL` draws ticks only). `bed_colors` sets the tick colour per file (default amber), and the `bed_labels` join the radial label slot when `bw_label_pos = "radial"`; `bed_order` reorders lanes and `bed_linewidth` sets the tick outline. Intervals narrower than 0.4 percent of the region, every 3 bp `GATC` site on a 16 kb mito genome, are widened about their midpoint to a visible tick, so single sites never drop below one pixel, while wider intervals (peaks, callable regions) keep their true extent. `show_bed = FALSE` suppresses the ring.
@@ -117,7 +124,7 @@ plot_circos_bigwig(c("Treat2_GATC_forward.bigwig", "Treat2_GATC_reverse.bigwig")
 Directional motif sites on a linear axis (e.g. CTCF) are drawn by `plot_motif()`, `+` points right, `-` points left, and by default the two strands split into separate rows:
 
 ```r
-plot_motif("DAZL_CTCF_motif.txt", region = "chr17:50277393-50295620",
+plot_motif("test/mouse/motif/DAZL_CTCF_motif.txt", region = "chr17:50277393-50295620",
            motif_labels = "CTCF (fake)", motif_strand = "both",
            motif_colors = c("+" = "#E41A1C", "-" = "#377EB8"))
 ```
@@ -127,7 +134,7 @@ plot_motif("DAZL_CTCF_motif.txt", region = "chr17:50277393-50295620",
 QC functions take the per-call data.frame from any reader and return plain ggplot objects, so checks are assembled into composite figures with `arrange_plots()` (a patchwork wrapper taking `ncol`/`nrow`/`design`/ `widths`/`heights`) rather than inspected one by one. The composition-side checks, calls per chromosome (`plot_mod_frequency`), probability density per mod (`plot_mod_density`), call-class composition (`plot_mod_composition`), mod co-occurrence within reads (`plot_cooccurrence`):
 
 ```r
-md <- read_mod_bam("sample1.bam", chroms = "chr19", max_reads = 4000,
+md <- read_mod_bam(bam, region = region, max_reads = 4000,
                    verbose = FALSE)
 
 p1 <- plot_mod_frequency(md, top_n = 8)
@@ -155,7 +162,7 @@ plot_mod_frequency(md, calls_show = "all")                    # dodge modified v
 plot_mod_frequency(md, calls_show = c("modified", "canonical"))
 plot_mod_composition(md, calls_show = "all")                  # donut segmented by class
 
-bam_amb <- read_mod_bam("sample1.bam", keep_ambiguous = TRUE)
+bam_amb <- read_mod_bam(bam, region = region, keep_ambiguous = TRUE)
 plot_mod_frequency(bam_amb, calls_show = "ambiguous")          # needs keep_ambiguous
 ```
 
@@ -260,21 +267,22 @@ plot_metagene(comb, sample_alpha = 0.6)                  # lighten every layer
 Co-occurrence bars are labelled with the modification **combination** each read
 carries (`5mC+6mA`, `5hmC+5mC`, …) on the x axis — the count is per distinct
 read (a read with 60 5mC calls counts once), each bar reads `n (%)` against
-that per-sample read total, and combinations beyond `max_sets` (default 5,
+that per-sample read total, and combinations beyond `max_sets` (default 12,
 kept combinations are the most frequent) collapse into a trailing `Other (N
 sets)` bar.
-```
 
 ## Gene-body metagene: `plot_metagene_genes()` / `plot_metagene_heatmap()`
 
 Aggregates calls over gene bodies scaled to [0,1] with fixed-bp flanks; bin assignment runs in C (`C_metagene_bins`), minus-strand genes are flipped so the 5' flank always sits left. Bins below `min_reads` carry `NA` fractions. X is relative: upstream [−1,0), body [0,1], downstream (1,2], with breaks at the TSS/TES.
 
 ```r
-rna_md <- read_rna_bam("sample1_rna.bam", chroms = "chr20",
-                       max_reads = 30000, verbose = FALSE)
-genes <- load_gtf_genes("genes.gtf.gz", "chr20", 10200000, 10400000)
-p <- plot_metagene_genes(rna_md, genes, chrom = "chr20", mod = "m6A")
+md <- read_mod_bam(bam, region = region, mods = "5mC", verbose = FALSE)
+genes <- load_gtf_genes(gtf, "chr17", 31278000, 31338000)
+p <- plot_metagene_genes(md, genes, chrom = "chr17", mod = "5mC")
 ```
+
+The retained image below illustrates the RNA workflow with user-supplied RNA data;
+the local example above uses DNA 5mC.
 
 ![metagene-genes](assets/metagene-genes.webp)
 
@@ -283,7 +291,8 @@ p <- plot_metagene_genes(rna_md, genes, chrom = "chr20", mod = "m6A")
 The per-gene heatmap companion keeps one tile row per gene instead of averaging them all away: `plot_metagene_heatmap()` bins every gene separately in C (`C_metagene_bins_matrix`, the per-gene sibling of the aggregating counter), draws the pooled mean profile on top, and orders rows by hierarchical clustering of the pooled fractions (NA rows follow in genomic order). Samples arrive as a named list or a named vector of `.modcalls` directories and render as side-by-side facets sharing one row order.
 
 ```r
-p <- plot_metagene_heatmap(md, genes = genes, chrom = "chr20", mod = "m6A")
+p <- plot_metagene_heatmap(md, genes = genes, chrom = "chr17", mod = "5mC")
+# User-data template: two independently extracted samples
 p <- plot_metagene_heatmap(c(NC = "NC.modcalls", Treat = "Treat.modcalls"),
                            gtf_file = "genes.gtf.gz", chrom = "chr8",
                            mod = "5mC", cluster_rows = TRUE, max_rows = 2000L)
@@ -302,7 +311,7 @@ Rscript ggMod.R metagene NC.modcalls,Treat.modcalls --gtf genes.gtf.gz \
 
 ```r
 # md = read_mod_bam(..., region = "chr17:31278000-31338000")  (ONT walkthrough)
-genes <- load_gtf_genes("Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz",
+genes <- load_gtf_genes("test/human/gtf/Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz",
                         "chr17", 31278000, 31338000)
 p <- custom_mod_plot(md, "chr17", 31278000, 31338000) +
   layer_gene_model(genes, y_position = -2) +
@@ -325,3 +334,10 @@ p <- custom_mod_plot(md, "chr17", 31278000, 31338000) +
 | `layer_bed_annotations(bed_data)` | `read_bed_annotations()` | BED blocks in genomic coordinates |
 
 `prepare_per_read_data(mod_data, chrom, start, end, max_reads)` runs the read packing in one C call and returns `list(reads, mods, n_reads, n_rows)`; `panel_reads()`, `panel_smooth()`, `panel_genes()`, `panel_coverage()`, `panel_mod_link()`, `panel_raw_prob()` are the pre-built panels `plot_locus()` itself uses, also composable. Themes: `theme_nanopre()`, `theme_track()`, `theme_chrom()` (all via `theme_ggmod(type =)`); save with `save_plot(p, file)` which reads the attached width/height attributes.
+
+
+`panel_mod_freq()` builds the independent per-site frequency band. `mod_frame_x()`
+maps site ranks onto the drawn frame for alignment with `panel_mod_link()`;
+custom compositions must apply that same map to every panel below the bridge.
+`ggMod_cli()` is the programmatic CLI dispatcher; prefer the R plotting/analysis
+functions when composing a script directly.

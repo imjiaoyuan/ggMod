@@ -8,7 +8,12 @@
 #' @param meth_thresh Modified threshold (default: 0.8)
 #' @param can_thresh Canonical threshold (default: 0.8)
 #' @param verbose Print progress information
-#' @return Invisibly returns a data.frame with sample, modcalls_path, modpos_path
+#' @details Deprecated. Use explicit read_mod_bam(), write_modcalls(),
+#'   summarize_mod_positions() and write_modpos() calls. This wrapper scans
+#'   whole BAMs and uses the legacy mod_fraction fallback when writing modpos;
+#'   compute meth_frac explicitly in the replacement workflow.
+#' @return Invisibly returns a data.frame with sample, bam_path, modcalls_path
+#'   and modpos_path, or NULL when no sample produced calls.
 #' @export
 run_pipeline <- function(bam_paths, labels = NULL, output_dir = "mod_data",
                          mods = NULL, meth_thresh = 0.8, can_thresh = 0.8,

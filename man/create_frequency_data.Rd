@@ -18,7 +18,10 @@ create_frequency_data(mod_data, start, end, bin_width = 100, min_reads = 1)
 \item{min_reads}{Minimum reads per bin (default: 1)}
 }
 \value{
-Data frame with frequency data
+A data.frame with pos (bin centre), freq (calls per distinct read
+  in the bin), n_reads, genomic_pos (alias of pos), meth_frac (modified /
+  all provided calls) and sample. Exclude ambiguous calls when a
+  modified/(modified + canonical) denominator is required.
 }
 \description{
 Create frequency binned data

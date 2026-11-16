@@ -39,7 +39,10 @@ pak::pak("imjiaoyuan/ggMod@*release")   # latest tagged release (recommended)
 pak::pak("imjiaoyuan/ggMod")            # development version (main)
 ```
 
-Past releases stay installable from their tags or the archived tarballs on the [releases page](https://github.com/imjiaoyuan/ggMod/releases). BAM files need an index (`.bai`, or `.csi` for large genomes, `samtools index --csi in.bam`). GTF/GFF are auto-bgzipped and tabix-indexed on first use. The install bundles the Shiny web interface (`run_webui()`).
+Past releases stay installable from their tags or the archived tarballs on the [releases page](https://github.com/imjiaoyuan/ggMod/releases). BAM files need an index (`.bai`, or `.csi` for large genomes, `samtools index --csi in.bam`). GTF/GFF are auto-bgzipped and tabix-indexed on first use. The install bundles the Shiny web interface (`run_webui()`); install its optional
+runtime dependencies with `install.packages(c("shiny", "DT"))`. For the curated
+local dataset, use [the runnable repository walkthrough](docs/test-data.md).
+The `sample.bam` and `genes.gtf.gz` quick-start paths below are user-data placeholders.
 
 ## Quick start
 
@@ -124,6 +127,8 @@ Manual configuration, the tool list, the path policy (`GG_MOD_MCP_ROOTS`) and ar
 Read the docs under [`docs/`](docs/):
 
 * [Documentation index](docs/README.md): overview of every page
+* [Curated local test data](docs/test-data.md): real paths, shared setup, example windows and interval analysis
+* [MultiOmics browser](docs/multiomics.md): integrated signal/read plots and per-block settings
 * [Data requirements](docs/data-requirements.md): input files needed for each mode
 * [Input data and readers](docs/input-data.md): supported formats, the reader API, `.modcalls`/`.modpos` intermediates, classification, motifs, mod-space transforms
 * [Aggregation and statistics](docs/analysis.md): segmeth, DMR testing, KS tests, per-read summaries, methylation entropy, region annotation and enrichment
@@ -132,7 +137,11 @@ Read the docs under [`docs/`](docs/):
 * [Other plots](docs/other-plots.md): interval analyses, QC composites, metagene, the composable layer API
 * [Output formats and plot semantics](docs/formats-semantics.md): file formats, classification rules, performance notes
 * [Modification types](docs/modifications.md): the mod registry, name spelling, dual-threshold classification, the "marks" counter
-* [CLI reference](docs/cli-reference.md): all 10 CLI modes with every flag and default
+* [Function reference](docs/reference/README.md): every exported function, parameter/default, result, caveat and example
+* [Data and execution contracts](docs/contracts.md): schemas, coordinates, denominators, missingness and side effects
+* [Feature matrix](docs/feature-matrix.md): R/CLI/WebUI/MCP support and workflow boundaries
+* [Source module reference](docs/reference/modules.md): all R modules, internal signatures and dependencies; [native backend](docs/reference/native.md)
+* [CLI reference](docs/cli-reference.md): all 10 CLI modes, flag tables and defaults
 * [CLI, WebUI and development](docs/cli-webui-dev.md): command line, Shiny web interface, development notes
 
 Function-level help lives in R: `?plot_locus`, `?plot_bigwig`, `?run_segmeth`.

@@ -1,7 +1,7 @@
 
-#' Read alignment track - read backbones and modification marks
-#'
-#' @importFrom ggplot2 aes geom_segment geom_point scale_color_manual
+# Read alignment track - read backbones and modification marks
+#
+# ggplot2 imports are maintained in NAMESPACE.
 
 
 #' Pack reads to avoid overlaps (assign y-positions)

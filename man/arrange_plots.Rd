@@ -27,7 +27,7 @@ arrange_plots(
 \item{heights}{Relative row heights (auto if NULL).}
 }
 \value{
-A grid grob.
+A patchwork wrapped composition, suitable for plotting or saving.
 }
 \description{
 Uses base grid to build a composite grob - no extra package dependencies.

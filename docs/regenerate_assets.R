@@ -1,11 +1,10 @@
 #!/usr/bin/env Rscript
 # Regenerate the docs/assets/*.webp figures + output/example_outputs.txt
-# (console-output snippets quoted verbatim in README.md) from the current
-# code + FINAL test dataset (the four Zenodo data groups; see AGENTS.md).
-# Figures whose data is no longer shipped (human DNA locus, RNA m6A,
-# segmeth/QC/metagene, zebrafish) are not rendered here; their existing
-# assets stay in docs/assets untouched. Run from the repo root:
+# (console-output snippets for the guides) from the current code and curated
+# local test dataset. Only supported local-data figures are rendered here;
+# other existing assets stay untouched. Run from the repository root:
 #   Rscript docs/regenerate_assets.R
+# Dataset paths and boundaries: docs/test-data.md.
 # Requires ImageMagick (`magick`), ghostscript (`gs`), and ragg.
 suppressPackageStartupMessages(devtools::load_all("."))
 
@@ -195,7 +194,7 @@ render("link-arcs",
     end   = c(4490000, 4580000, 4660000)),
     region = mouse_peak_region, link_arc_height = 0.6))
 
-# ---- Console-output snippets (README text blocks) --------------------------
+# ---- Console-output snippets (guide text blocks) --------------------------
 cap("read_mod_bam", {
   x <- md[md$pos >= ont_start & md$pos <= ont_start + 20000, ]
   cat("cols:", paste(names(x), collapse = ", "), "\n\n")
@@ -212,6 +211,7 @@ cap("modcalls-roundtrip", {
 cap("modpos-roundtrip", {
   x <- md[md$pos >= ont_start & md$pos <= ont_start + 20000, ]
   mp <- summarize_mod_positions(x)
+  mp$meth_frac <- with(mp, ifelse(n_calls > 0, n_mod / n_calls, NA_real_))
   unlink("output/example.modpos", recursive = TRUE)
   write_modpos(mp, "output/example.modpos")
   y <- read_modpos("output/example.modpos", "chr17", ont_start, ont_start + 20000)

@@ -5,7 +5,8 @@
 #'
 #' @param bam_paths Character vector of BAM file paths
 #' @param mods Character vector of modification types to include (e.g., "5mC")
-#' @param n_sample Approximate number of modification calls to sample per BAM
+#' @param n_sample Maximum reads processed per BAM (forwarded to
+#'   read_mod_bam(max_reads = ...)); it does not select a fixed number of calls.
 #' @param labels Sample labels (default: basename of BAM paths)
 #' @param colors Sample colors (default: automatic palette)
 #' @param palette Color palette name (default: "tab10")

@@ -59,7 +59,8 @@ under their RNA names (`m6A`/`m5C`) in every panel.}
 \item{output_dir}{Output directory for PDFs. If NULL, returns grob without saving.}
 }
 \value{
-A combined grob; also saves PDFs to \code{output_dir} if provided.
+A patchwork wrapped composition; also saves PDFs to
+  \code{output_dir} if provided.
 }
 \description{
 Produces two composite figures:

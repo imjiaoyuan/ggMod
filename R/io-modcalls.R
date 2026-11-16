@@ -1,7 +1,8 @@
 
 #' Write per-call modification data to .modcalls directory
 #'
-#' @param x A data.frame with columns: read_id, pos, mod_name, call,
+#' @param x A data.frame with chr, read_id, pos, mod_name, call, probability,
+#'   read_pos and strand. Coordinates are 1-based.
 #' @param path Output directory path (e.g., "Control.modcalls")
 #' @return Invisibly returns the path
 #' @export
@@ -64,7 +65,8 @@ write_modcalls <- function(x, path) {
 #' @param chrom Chromosome name (NULL = all)
 #' @param start Genomic start position (1-based, NULL = all)
 #' @param end Genomic end position (1-based, NULL = all)
-#' @return A data.frame with modcalls columns
+#' @return A data.frame with chr, read_id, pos, mod_name, call, probability,
+#'   read_pos and strand. Region access requires chrom/start/end together.
 #' @export
 read_modcalls <- function(path, chrom = NULL, start = NULL, end = NULL) {
   if (!is.null(chrom) && !is.null(start) && !is.null(end)) {

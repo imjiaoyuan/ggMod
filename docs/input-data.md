@@ -64,30 +64,36 @@ GTF/GFF (gene models, tabix-indexed), BED3+ (interval tracks, highlights), bigWi
 
 ## Reading modification data
 
-All readers return the same per-call data.frame shape, which every downstream function accepts:
+Read-level readers return a shared per-call data.frame. `read_bedmethyl()` returns
+per-position aggregates; `read_modkit_extract()` returns a locus list with reads
+and calls. The examples below show each return shape.
+
+Run from the repository root after `source("docs/example-data.R")` to define
+these local paths and shared variables (see [curated test data](test-data.md)).
+Generic `sample*.bam` and other unmatched filenames require your own data.
 
 ```r
 library(ggMod)
 
-bam <- "barcode13_dorado_2.1.2_5mC_5hmC_6mA_hg38_chr2_13_17_sort.bam"   # ONT MM/ML BAM
+bam <- "test/human/ont_dorado/barcode13_dorado_2.1.2_5mC_5hmC_6mA_hg38_chr2_13_17_sort.bam"   # ONT MM/ML BAM
 md <- read_mod_bam(bam, region = "chr17:31278000-31338000",
                    mods = "5mC", verbose = FALSE)
 ```
 
 ```text
-cols: read_id, chr, pos, strand, mod_code, mod_name, probability, read_pos, call
-
-                               read_id   chr      pos strand mod_code mod_name
-1 467394c1-2758-434d-bcce-d77899819035 chr17 31279471      -        m      5mC
-2 467394c1-2758-434d-bcce-d77899819035 chr17 31279458      -        m      5mC
-3 467394c1-2758-434d-bcce-d77899819035 chr17 31279371      -        m      5mC
-4 467394c1-2758-434d-bcce-d77899819035 chr17 31279238      -        m      5mC
-  probability read_pos      call
-1  0.99414062    10135  modified
-2  0.05273438    10122 canonical
-3  0.06445312    10034 canonical
-4  0.95117188     9901  modified
+                              read_id   chr      pos strand mod_code mod_name
+ 467394c1-2758-434d-bcce-d77899819035 chr17 31279471      -        m      5mC
+ 467394c1-2758-434d-bcce-d77899819035 chr17 31279458      -        m      5mC
+ 467394c1-2758-434d-bcce-d77899819035 chr17 31279371      -        m      5mC
+ probability read_pos      call
+  0.99414062    10135  modified
+  0.05273438    10122 canonical
+  0.06445312    10034 canonical
 ```
+
+`region` selects overlapping alignments for scanning; returned calls may extend
+beyond the requested interval because full reads are parsed. Subset `pos` when
+exporting an exact window. Plotting functions clip their displayed data.
 
 `read_mod_bam()` scans the BAM in chunks (`Rsamtools::scanBam`), converts `seq` to character, and hands each chunk to one C call that parses MM/ML, classifies with the dual threshold, filters by `mods`/`duplex`, and maps read coordinates to genomic coordinates through the CIGAR, the same batch pattern used everywhere in the package.
 
@@ -200,7 +206,7 @@ write_modcalls(md, "output/example.modcalls")
 y <- read_modcalls("output/example.modcalls", "chr17", 31278000, 31280000)
 ```
 
-The `.modcalls` directory is also a first-class input to `plot_locus()`: pass the directory path as `modcalls` instead of `bam_files` and the plot re-renders from the stored calls without touching the BAM, thresholds and aesthetics can be re-tuned at plot speed. The same directory the WebUI leaves under `output/webui_cache/` works the same way:
+The `.modcalls` directory is also a first-class input to `plot_locus()`: pass the directory path as `modcalls_dir` instead of `bam_files` and the plot re-renders from the stored calls without touching the BAM, thresholds and aesthetics can be re-tuned at plot speed. The same directory the WebUI leaves under `output/webui_cache/` works the same way:
 
 ```r
 # first run: extract from BAM once
@@ -211,33 +217,36 @@ plot_locus(modcalls_dir = "output/ont.modcalls", region = "chr17:31278000-313380
 ```
 
 ```text
-wrote output/example.modcalls ; read back 3162 rows
-
-    chr                              read_id      pos mod_name      call
-1 chr17 15cb68ee-d32f-488f-8cca-f2bc6818d652 31278000      5mC canonical
-2 chr17 fc39e939-813b-4fdd-8e6e-390e8f56b733 31278000      5mC canonical
-3 chr17 af491386-cfc7-478e-b7f8-2538a193a4f8 31278000      5mC canonical
-  probability read_pos strand
-1   0.9902344    38301      +
-2   0.9316406    35097      +
-3   0.9433594    29513      +
+   chr                              read_id      pos mod_name      call
+ chr17 15cb68ee-d32f-488f-8cca-f2bc6818d652 31278000      5mC canonical
+ chr17 fc39e939-813b-4fdd-8e6e-390e8f56b733 31278000      5mC canonical
+ chr17 af491386-cfc7-478e-b7f8-2538a193a4f8 31278000      5mC canonical
+ probability read_pos strand
+  0.16992188     3226      -
+  0.14648438     3164      -
+  0.04882812     2236      -
 ```
 
-`summarize_mod_positions()` aggregates per genomic position (optionally in `bin_width` bins), `write_modpos()` / `read_modpos()` round-trip the per-position form the same way:
+`summarize_mod_positions()` aggregates per genomic position (optionally in
+`bin_width` bins). Its `n_mod` counts modified calls, `n_calls` counts input calls,
+and `mod_fraction = n_calls / total_calls` is the share of calls assigned to that
+modification type across types at the site. It is not methylation frequency.
+Before `write_modpos()`, set `meth_frac` explicitly as below (using calls without
+ambiguous states). The writer's legacy fallback otherwise copies `mod_fraction`.
+`read_modpos()` then returns the stored per-position columns:
 
 ```r
 mp <- summarize_mod_positions(md, bin_width = NULL)
+mp$meth_frac <- with(mp, ifelse(n_calls > 0, n_mod / n_calls, NA_real_))
 write_modpos(mp, "output/example.modpos")
-read_modpos("output/example.modpos", "chr19", 56172382, 56187168)
+read_modpos("output/example.modpos", "chr17", 31278000, 31280000)
 ```
 
 ```text
-cols: chr, pos, mod_name, n_modified, n_canonical, n_total, meth_frac
-
-    chr      pos mod_name n_modified n_canonical n_total meth_frac
-1 chr19 56172450      5mC          8           3      11         1
-2 chr19 56172451      5mC          8           1       9         1
-3 chr19 56172486      5mC         11           0      11         1
+   chr      pos mod_name n_modified n_canonical n_total meth_frac
+ chr17 31278000      5mC          0           4       4         0
+ chr17 31278002      5mC          0           2       2         0
+ chr17 31278003      5mC          0           5       5         0
 ```
 
 ### Annotation readers
@@ -245,7 +254,7 @@ cols: chr, pos, mod_name, n_modified, n_canonical, n_total, meth_frac
 `load_gtf_genes()` returns one entry per gene with exon/CDS tables and the transcript list (used by every gene track):
 
 ```r
-genes <- load_gtf_genes("Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz",
+genes <- load_gtf_genes("test/human/gtf/Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz",
                         "chr19", 56172382, 56187168)
 ```
 
@@ -268,24 +277,30 @@ List of 10
 `transcript_style = "expand"` keeps one labelled entry per transcript; `transcript_show` selects specific isoforms by name; `gene_biotype` filters (e.g. `c("protein_coding", "lncRNA")`), and `exclude_genes` drops name/id regex matches entirely (e.g. `"^Gm[0-9]+$"` for the mouse predicted genes biotype filtering can't catch). `read_bed_annotations()` loads a BED3+ track into a labelled frame (`chrom, start, end, label, strand, color`), `read_bigwig()` decodes a region natively:
 
 ```r
-read_bed_annotations("GSE242515_H3K4me3_RS2_peaks.bed", "chr1", 4400000, 4700000)
-read_bigwig(mouse_bw, "chr8", 105535000, 105650000, bins = 5)
+read_bed_annotations("test/mouse/bed/GSE242515_H3K4me3_RS2_peaks.bed", "chr1", 4400000, 4700000)
+read_bigwig(mouse_bw[1], "chr8", 85000000, 86000000, bins = 5)
 ```
 
 ```text
-      start       end    score
-1 105535000 105558000 4.654425
-2 105558000 105581000 8.552591
-3 105581000 105604000 4.816567
+    start      end    score
+ 85000000 85200000 7.100716
+ 85200000 85400000 5.943580
+ 85400000 85600000 6.403778
+ 85600000 85800000 2.212797
+ 85800000 86000000 4.413465
 ```
 
 ## Call classification, thresholds and motifs
 
-The dual-threshold scheme is the package-wide contract:
+The dual-threshold scheme is the package-wide contract. The standalone
+`classify_calls`, `auto_threshold`, `filter_by_read` and `check_motif` helpers
+are internal functions, so advanced examples below use `ggMod:::` explicitly.
+They are not stable public APIs; readers and `plot_locus()` normally apply the
+corresponding operations through their public parameters.
 
 ```r
 d <- data.frame(probability = c(0.05, 0.5, 0.82, 0.93, 0.19))
-classify_calls(d, meth_thresh = 0.8, can_thresh = 0.8)
+ggMod:::classify_calls(d, meth_thresh = 0.8, can_thresh = 0.8)
 ```
 
 ```text
@@ -302,7 +317,7 @@ classify_calls(d, meth_thresh = 0.8, can_thresh = 0.8)
 `auto_threshold()` estimates both thresholds from the data instead: kernel-density antimode between the canonical and modified probability peaks (`method = "density"`), or a quantile heuristic; `min_sep` keeps the two thresholds from collapsing onto each other:
 
 ```r
-auto_threshold(md$probability)   # on ~10k sampled calls
+ggMod:::auto_threshold(md$probability)   # on ~10k sampled calls
 ```
 
 ```text
@@ -316,7 +331,7 @@ $can_thresh
 `filter_by_read()` drops whole reads by per-read call count and modified fraction (modified = +1, canonical = −1, ambiguous = 0, computed in C):
 
 ```r
-y <- filter_by_read(md, min_calls = 10, min_frac = 0.05, max_frac = 0.95)
+y <- ggMod:::filter_by_read(md, min_calls = 10, min_frac = 0.05, max_frac = 0.95)
 ```
 
 ```text
@@ -328,16 +343,8 @@ y <- filter_by_read(md, min_calls = 10, min_frac = 0.05, max_frac = 0.95)
 `resolve_motif()` maps named presets and IUPAC degenerate letters; `expand_motif()` enumerates the literal k-mers (`"DRACH"` → 18 5-mers); `find_motif_sites()` locates motif positions in a sequence; `check_motif()` verifies a set of genomic positions against an indexed reference FASTA (one bulk `scanFa` call; reverse-strand positions are shifted by `motif_size - 1`):
 
 ```r
-mouse_ref <- "mm10_chr8.fa"
-md  <- read_mod_bam("sample1.bam", chroms = "chr8", max_reads = 2000,
-                    verbose = FALSE)
-m   <- md[md$pos >= 105535000 & md$pos <= 105650000, ]
-table(check_motif(mouse_ref, "chr8", m$pos, "CG", is_reverse = m$strand == "-"))
-```
-
-```text
-FALSE  TRUE
-81039 30022
+md <- read_mod_bam(bam, region = region, mods = "5mC", verbose = FALSE)
+table(ggMod:::check_motif(ref, "chr17", md$pos, "CG", is_reverse = md$strand == "-"))
 ```
 
 A path or an `FaFile` both work; `scanFa` reads lazily so the `FaFile` does not need to be `open()`ed first. IUPAC motifs accept full expansion (`"CG"`, `"CHG"`, `"DRACH"`, …) via `expand_motif()` under the hood.
@@ -383,3 +390,13 @@ mask_meth_frac(c(50, 3, 0), cutoff = 20)
 ```text
 [1] 50 NA NA
 ```
+
+
+### Lower-level helpers and compatibility
+
+`bigwig_chroms()` reads a bigWig's chromosome dictionary; `pack_bed_annotations()`
+assigns non-overlapping annotation rows. `new_modcalls()` / `new_modpos()` tag and
+validate tables before cache writing. Prefer explicit
+`read_mod_bam()` → `write_modcalls()` → `summarize_mod_positions()` calls to the
+deprecated `run_pipeline()` wrapper. `plot_locus_dna()` and `plot_locus_rna()` are
+convenience wrappers; `plot_locus(rna_mode = ...)` exposes the shared API.

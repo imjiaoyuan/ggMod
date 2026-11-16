@@ -26,8 +26,8 @@ theme_chrom(base_size = 11, base_family = "")
 \item{type}{Character: \code{"nanopre"} (default), \code{"track"}, or
 \code{"chrom"}.}
 
-\item{base_size}{Base font size (default varies: 12 for nanopre,
-10 for track, 11 for chrom).}
+\item{base_size}{Base font size (default 11 in theme_ggmod; standalone
+wrappers default to 12 for nanopre, 10 for track and 11 for chrom).}
 
 \item{base_family}{Base font family (default: \code{""}).}
 

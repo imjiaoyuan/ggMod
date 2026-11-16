@@ -7,7 +7,8 @@
 write_modcalls(x, path)
 }
 \arguments{
-\item{x}{A data.frame with columns: read_id, pos, mod_name, call,}
+\item{x}{A data.frame with chr, read_id, pos, mod_name, call, probability,
+read_pos and strand. Coordinates are 1-based.}
 
 \item{path}{Output directory path (e.g., "Control.modcalls")}
 }

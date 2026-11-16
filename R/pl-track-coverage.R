@@ -1,7 +1,7 @@
 
-#' Coverage track - binned read depth and frequency curves
-#'
-#' @importFrom ggplot2 aes geom_line geom_area
+# Coverage track - binned read depth and frequency curves
+#
+# ggplot2 imports are maintained in NAMESPACE.
 
 
 #' Add frequency track layer
@@ -13,7 +13,7 @@
 #' @param track_height Height of the frequency track
 #' @param line_color Line color
 #' @param fill_color Fill color under the line
-#' @return A ggplot2 layer object
+#' @return A list of ggplot2 layers, added to a plot with +.
 #' @export
 layer_frequency_track <- function(data, ymin = 0, ymax = 1,
                                   y_offset = 0, track_height = 1,
@@ -82,7 +82,10 @@ layer_coverage <- function(coverage_data, y_base = 0, y_height = 1,
 #' @param end Region end
 #' @param bin_width Bin width in base pairs
 #' @param min_reads Minimum reads per bin (default: 1)
-#' @return Data frame with frequency data
+#' @return A data.frame with pos (bin centre), freq (calls per distinct read
+#'   in the bin), n_reads, genomic_pos (alias of pos), meth_frac (modified /
+#'   all provided calls) and sample. Exclude ambiguous calls when a
+#'   modified/(modified + canonical) denominator is required.
 #' @export
 create_frequency_data <- function(mod_data, start, end, bin_width = 100, min_reads = 1) {
   if (!is.data.frame(mod_data) || nrow(mod_data) == 0) {

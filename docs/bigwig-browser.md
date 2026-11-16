@@ -10,11 +10,15 @@ The examples use the GSE242515 H3K4me3 tracks from the repository's test data (`
 mm10, chr1 peaks) with the mm10 Ensembl GTF; other file names stand for your own
 data.
 
+Run from the repository root after `source("docs/example-data.R")` to define
+these local paths and shared variables (see [curated test data](test-data.md)).
+Generic `sample*.bam` and other unmatched filenames require your own data.
+
 ```r
-p <- plot_bigwig(c("GSE242515_H3K4me3.RS2.merged.ext150.bigWig",
-                   "GSE242515_H3K4me3.RS4.merged.ext150.bigWig"),
+p <- plot_bigwig(c("test/mouse/bigwig/GSE242515_H3K4me3.RS2.merged.ext150.bigWig",
+                   "test/mouse/bigwig/GSE242515_H3K4me3.RS4.merged.ext150.bigWig"),
                  region = "chr8:85000000-86000000",
-                 gtf_file = "mm10_ensembl_chr8.gtf.gz",
+                 gtf_file = "test/mouse/gtf/mm10_ensembl_chr8.gtf.gz",
                  bw_labels = c("RS2", "RS4"))
 ```
 
@@ -32,7 +36,7 @@ p <- plot_bigwig(mouse_bw, region = "chr8:85000000-86000000",
 Signal is a filled `geom_ribbon` per track; the **only** fill scale is the manual track palette, and per-track background shading (`back_color`) is drawn before the ribbon so it cannot hijack that scale. `ylim` clamps every track to the same window; `y_scale = "fixed"` shares one scale across tracks. `plot_bigwig_grid()` tiles several regions/genes into a grid:
 
 ```r
-p <- plot_bigwig_grid(genes = c("Itfg1"), gtf_file = "mm10_ensembl_chr8.gtf.gz",
+p <- plot_bigwig_grid(genes = c("Itfg1"), gtf_file = "test/mouse/gtf/mm10_ensembl_chr8.gtf.gz",
                       bw_files = mouse_bw, bw_labels = c("RS2", "RS4"),
                       ncol = 1)
 ```
@@ -57,8 +61,8 @@ BED peaks stack as slim per-file rows below the signal tracks, and link files (l
 ```r
 p <- plot_bigwig(mouse_bw, region = "chr1:4400000-4700000",
                  bw_labels = c("RS2", "RS4"),
-                 bed_files = c("GSE242515_H3K4me3_RS2_peaks.bed",
-                               "GSE242515_H3K4me3_RS4_peaks.bed"),
+                 bed_files = c("test/mouse/bed/GSE242515_H3K4me3_RS2_peaks.bed",
+                               "test/mouse/bed/GSE242515_H3K4me3_RS4_peaks.bed"),
                  bed_labels = c("RS2 peaks", "RS4 peaks"),
                  link_files = "loops.bed5", link_labels = "Hi-C",
                  link_color_col = "value",
@@ -66,14 +70,13 @@ p <- plot_bigwig(mouse_bw, region = "chr1:4400000-4700000",
 ```
 
 ![bigwig-peaks](assets/bigwig-peaks.webp)
-```
 
 Directional motif sites (e.g. CTCF) render as one row of chevrons per file, with bound motifs pointing right (`+`) and reverse-strand motifs pointing left (`-`). The repository's fake CTCF table covers the Dazl locus; pass your own `chr/start/end/strand` table for real calls:
 
 ```r
 p <- plot_bigwig(mouse_bw[1], region = "chr17:50277393-50295620",
-                 bw_labels = "RS2", gtf_file = "mm10_ensembl_full.gtf.gz",
-                 motif_files = "DAZL_CTCF_motif.txt",
+                 bw_labels = "RS2", gtf_file = "test/mouse/gtf/mm10_ensembl_full.gtf.gz",
+                 motif_files = "test/mouse/motif/DAZL_CTCF_motif.txt",
                  motif_labels = "CTCF (fake)", motif_height = 0.5)
 ```
 
@@ -83,8 +86,8 @@ When the view widens to a whole chromosome, a chromosome-level axis strip can to
 
 ```r
 p <- plot_bigwig(mouse_bw[1:2], region = "chr8:85000000-86000000",
-                 bw_labels = c("RS2", "RS4"), gtf_file = "mm10_ensembl_chr8.gtf.gz",
-                 chr_axis = "ideogram", cytoband_file = "mm10.cytoBand.txt.gz")
+                 bw_labels = c("RS2", "RS4"), gtf_file = "test/mouse/gtf/mm10_ensembl_chr8.gtf.gz",
+                 chr_axis = "ideogram", cytoband_file = "test/mouse/cytoband/mm10.cytoBand.txt.gz")
 ```
 
 ![bigwig-chr-axis](assets/bigwig-chr-axis.webp)
@@ -142,19 +145,24 @@ p <- plot_bigwig(mouse_bw, region = "chr8:85000000-86000000",
 | `grid` | `FALSE` | Panel grid lines |
 | `bw_space`, `panel_ratio` | `0.5`, `NULL` | Track spacing (cm) and panel heights |
 | `width`, `height`, `base_size`, `theme` | `10`, auto, `10`, `"classic"` | Figure chrome |
+| `frame_xlim` | `NULL` | Shared drawn-frame window for composition; defaults to the region. Normally managed by `plot_multiomics()` |
+| `regions`, `genes`, `ncol` | `NULL`, `NULL`, `1L` | Grid regions or gene names and column count |
+| `row_space`, `col_space`, `facet_yscale`, `region_colors` | `0.5`, `0.08`, `"free"`, `NULL` | Grid spacing, shared/free signal scales and per-region colours |
 
 **Grid mode** (`plot_bigwig_grid()`): `regions` (strings or a data.frame with `chrom/start/end/name`) or `genes` + `gtf_file`, `ncol`, `facet_yscale`, `row_space`/`col_space`, per-region `region_colors`; all other arguments pass through to `plot_bigwig()`.
 
 Standalone annotation drawers: `plot_bed()` (stacked BED tracks, per-file `bed_colors` as a palette name or colour vector, optional `region` window) and `plot_link()` (link arcs from a start/end data.frame or file):
 
 ```r
-plot_bed("GSE242515_H3K4me3_RS2_peaks.bed", region = "chr1:4400000-4700000",
+plot_bed("test/mouse/bed/GSE242515_H3K4me3_RS2_peaks.bed", region = "chr1:4400000-4700000",
          bed_colors = "tab10")
 plot_link(data.frame(start = c(4410000, 4490000, 4580000),
                      end   = c(4490000, 4580000, 4660000)),
-          region = "chr1:4400000-4700000", curvature = 0.6)
+          region = "chr1:4400000-4700000", link_arc_height = 0.6)
 ```
 
 ![bed-track](assets/bed-track.webp)
 
 ![link-arcs](assets/link-arcs.webp)
+
+`.return_panels` is an internal composition hook; use `plot_multiomics()` for shared-frame signal/read figures.

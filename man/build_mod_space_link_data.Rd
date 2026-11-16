@@ -19,3 +19,8 @@ data.frame with columns: x (genomic pos), xend, y, yend
 \description{
 Build data for the mod-space link panel
 }
+\details{
+Initialises x/xend at the same genomic site and y=0/yend=1.
+  genomic_start/genomic_end are compatibility arguments here; this helper
+  does not apply the rank-to-frame transform. Use mod_frame_x() for that.
+}

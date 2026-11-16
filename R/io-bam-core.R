@@ -1,15 +1,14 @@
-#' Shared BAM I/O utilities - used by both DNA and RNA modification pipelines.
-#'
-#' Core functions for MM/ML tag parsing, chunk processing, and coverage
-#' calculation.  DNA-specific logic lives in \code{io-dna-bam.R}; RNA-specific
-#' logic lives in \code{io-rna-bam.R}.
-#'
-#' @keywords internal
+# Shared BAM I/O utilities - used by both DNA and RNA modification pipelines.
+#
+# Core functions for MM/ML tag parsing, chunk processing, and coverage
+# calculation.  DNA-specific logic lives in \code{io-dna-bam.R}; RNA-specific
+# logic lives in \code{io-rna-bam.R}.
+#
 
-#' Assert that a BAM index (.bai) exists, with Windows path fallback
+#' Assert that a BAM index (.bai or .csi) exists, with alternate-path fallback
 #'
 #' @param bam_path Path to BAM file
-#' @return The resolved .bai path (invisible)
+#' @return The resolved .bai or .csi path (invisible)
 #' @keywords internal
 assert_bam_index <- function(bam_path) {
   bai_path <- paste0(bam_path, ".bai")

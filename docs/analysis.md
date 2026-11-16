@@ -6,21 +6,37 @@
 
 `run_segmeth()` aggregates per-call data over BED intervals, every modification call counts only in the interval containing its genomic position, while reads overlap-assign to each interval they span:
 
+For a runnable local example, follow [the interval walkthrough](test-data.md#interval-analysis-from-the-existing-bams),
+which creates `output/docs/regions.bed` and `segs` from ONT barcodes 13/14.
+Run that walkthrough once before the following examples; it creates the interval BED.
+
 ```r
-segs <- run_segmeth(c("sample1.bam", "sample2.bam"), "regions.bed",
+segs <- run_segmeth(c(ont_b13, ont_b14), "output/docs/regions.bed",
                     mods = "5mC", labels = c("sample1", "sample2"),
                     verbose = FALSE)
 ```
 
 ```text
-cols: seg_id, seg_chrom, seg_start, seg_end, seg_name, seg_strand,
-      sample1_5mC_meth_calls, sample1_5mC_unmeth_calls, sample1_5mC_no_calls,
-      sample1_5mC_readcount, sample1_5mC_methfrac, sample2_5mC_meth_calls, ...
-
-                   seg_id seg_chrom seg_strand sample1_5mC_readcount
-1 chr19:56722083-56723082     chr19                            21
-2 chr19:56710083-56711082     chr19                            20
-3 chr19:57486083-57487082     chr19                            24
+                  seg_id seg_chrom seg_start  seg_end seg_name seg_strand
+ chr17:31278000-31278999     chr17  31278000 31278999        A         NA
+ chr17:31279000-31279999     chr17  31279000 31279999        B         NA
+ chr17:31280000-31280999     chr17  31280000 31280999        A         NA
+ sample1_5mC_meth_calls sample1_5mC_unmeth_calls sample1_5mC_no_calls
+                    438                     1303                    0
+                    224                     1197                    0
+                    505                     1358                    0
+ sample1_5mC_readcount sample1_5mC_methfrac sample2_5mC_meth_calls
+                    60            0.2515796                    510
+                    60            0.1576355                    285
+                    59            0.2710682                    735
+ sample2_5mC_unmeth_calls sample2_5mC_no_calls sample2_5mC_readcount
+                     1720                    0                    73
+                     1790                    0                    80
+                     1940                    0                    79
+ sample2_5mC_methfrac
+            0.2286996
+            0.1373494
+            0.2747664
 ```
 
 | Argument | Default | Meaning / implementation |
@@ -39,23 +55,27 @@ cols: seg_id, seg_chrom, seg_start, seg_end, seg_name, seg_strand,
 | `pairwise_test` | `FALSE` | Run Fisher-exact two-sample test per interval |
 | `rna_mode`, `gtf_file` | `FALSE`, `NULL` | RNA naming + exon-only filtering |
 
-Intervals within `gap = 1000` bp are merged into one `scanBam` query (`merge_interval_ranges()`) and split back afterwards, N index lookups become M ≪ N. With `predict_dmr = TRUE`, per-read methylation fractions per interval are fitted with a 1-D Gaussian mixture (`mixmodel_gmm`, EM in C) and an interval is a predicted DMR when the components separate on all of `minreads`/`minratio`/`maxoverlap`/`mindiff`. `write_segmeth(segs, path)` dumps the TSV.
+Intervals within `gap = 1000` bp are merged into one `scanBam` query (`merge_interval_ranges()`) and split back afterwards, N index lookups become M ≪ N. With `predict_dmr = TRUE`, per-read methylation fractions per interval are fitted with a 1-D Gaussian mixture (`mixmodel_gmm`, EM in C) and an interval is a predicted DMR when the components separate on all of `minreads`/`minratio`/`maxoverlap`/`mindiff`. `write_segmeth(segs, path)` dumps the TSV. Intervals whose scanned reads lack
+MM/ML tags produce a warning and retain zero counts; these are unobserved calls,
+not evidence for an unmethylated state.
 
 `write_wgmeth()` walks a whole BAM and writes per-site (or `window`-binned) aggregate methylation:
 
 ```r
-write_wgmeth("sample1.bam", mods = "5mC", chroms = "chr19", min_coverage = 3,
+write_wgmeth(bam, mods = "5mC", region = region, min_coverage = 3,
              output_path = "output/wgmeth_example.bedmethyl")
 ```
 
 ```text
-chrom  start      end    mod_name n_valid n_mod meth_frac
-chr19  55775817 55775818 5mC      3       0     0
-chr19  55776065 55776066 5mC      3       3     1
-chr19  55776103 55776104 5mC      3       3     1
+ chrom    start      end mod_name n_valid n_mod meth_frac
+ chr17 31270213 31270214      5mC       3     0         0
+ chr17 31270330 31270331      5mC       3     3         1
+ chr17 31270376 31270377      5mC       3     0         0
 ```
 
-`format = "dss"` emits DSS-ready columns instead (chr, pos, N, X). Returns the data.frame invisibly.
+The seven-column bedMethyl-style export uses 0-based half-open coordinates.
+It is not modkit's extended pileup format and cannot be passed directly to
+`read_bedmethyl()`. `format = "dss"` emits 1-based DSS-ready columns instead (chr, pos, N, X). Returns the data.frame invisibly.
 
 ### Statistics
 
@@ -67,26 +87,27 @@ dm <- dmr_test(segs, sample1 = "sample1", sample2 = "sample2",
 ```
 
 ```text
-cols: seg_id, seg_chrom, seg_start, seg_end, seg_name, seg_strand, mod,
-      meth1, total1, meth2, total2, frac1, frac2, diff_frac, log2or,
-      pvalue, padj, significant
-
-                   seg_id seg_chrom seg_start  seg_end seg_name mod meth1 total1
-1 chr19:56722083-56723082     chr19  56722083 56723082      LOW 5mC    10    119
-2 chr19:56710083-56711082     chr19  56710083 56711082      LOW 5mC     3     81
-3 chr19:57486083-57487082     chr19  57486083 57487082      LOW 5mC     1     42
-4 chr19:55826083-55827082     chr19  55826083 55827082      LOW 5mC     4    113
-  meth2 total2      frac1      frac2   diff_frac    log2or      pvalue
-1     4    161 0.08403361 0.02484472  0.05918889  1.746813 2.892938e-02
-2     9     88 0.03703704 0.10227273 -0.06523569 -1.422310 1.357241e-01
-3    21     52 0.02380952 0.40384615 -0.38003663 -4.239062 5.724615e-06
-4    12     91 0.03539823 0.13186813 -0.09646990 -1.935835 1.638897e-02
-        padj significant
-1 5.133873e-02       FALSE
-2 1.988632e-01       FALSE
-3 2.096929e-05        TRUE
-4 3.118738e-02        TRUE
+                  seg_id seg_chrom seg_start  seg_end seg_name seg_strand mod
+ chr17:31278000-31278999     chr17  31278000 31278999        A         NA 5mC
+ chr17:31279000-31279999     chr17  31279000 31279999        B         NA 5mC
+ chr17:31280000-31280999     chr17  31280000 31280999        A         NA 5mC
+ chr17:31281000-31281999     chr17  31281000 31281999        B         NA 5mC
+ meth1 total1 meth2 total2     frac1     frac2    diff_frac      log2or
+   438   1741   510   2230 0.2515796 0.2286996  0.022880000  0.18110319
+   224   1421   285   2075 0.1576355 0.1373494  0.020286070  0.23356156
+   505   1863   735   2675 0.2710682 0.2747664 -0.003698186 -0.02660038
+   165   1351   227   1800 0.1221318 0.1261111 -0.003979357 -0.05177025
+     pvalue      padj significant
+ 0.09883792 0.3199547       FALSE
+ 0.09713638 0.3199547       FALSE
+ 0.78661157 0.9254254       FALSE
+ 0.74389104 0.9015587       FALSE
 ```
+
+`dmr_test()` tests predefined intervals using pooled call counts; it does not
+discover genome-wide boundaries or model biological replicate dispersion.
+The GMM `predict_dmr` switch detects within-interval bimodality, a different
+criterion from two-sample significance.
 
 Each mod type is tested independently (5mC and 5hmC get separate rows); `padj_method` (default BH), `alpha` and `min_effect` (log2 odds ratio) control the `significant` flag.
 
@@ -99,38 +120,44 @@ ks_test_meth(a, b)                       # two numeric vectors
 ks_test_segmeth(segs, "sample1", "sample2")   # per mod on a segmeth frame
 ```
 
+The first call filters intervals by modified-call count; the wrapper below uses
+its own default inclusion rules, so its sample sizes can differ.
+
 ```text
 $statistic
-[1] 0.1548093
-$pvalue
-[1] 0
-$n1
-[1] 1968
-$n2
-[1] 1950
+[1] 0.1016949
 
-  mod statistic pvalue   n1   n2
-1 5mC    0.1475      0 2000 2000
+$pvalue
+[1] 0.9204425
+
+$n1
+[1] 59
+
+$n2
+[1] 59
+
+  mod statistic    pvalue n1 n2
+1 5mC       0.1 0.9250857 60 60
 ```
 
 `summarize_read_mods()` counts per read (in C) and aggregates per mod:
 
 ```r
+md <- read_mod_bam(bam, region = region, mods = "5mC", verbose = FALSE)
 s <- summarize_read_mods(md)   # optionally file = "per_read.tsv" for the TSV
 ```
 
 ```text
-$summary:
-  mod n_reads reads_with_mod frac_reads_with_mod mean_calls_per_read
-1 5mC    2776           2606           0.9387608            220.5594
-
-$reads cols: read_id, mod, n_modified, n_canonical, n_ambiguous, meth_frac
-                               read_id mod n_modified n_canonical n_ambiguous
-1 00093e2d-04c6-4132-b1ed-394ce711a726 5mC         13          11           0
-2 00096b73-7e64-4dd5-a083-e36e023923e9 5mC        360         417           0
-  meth_frac
-1 0.5416667
-2 0.4633205
+summary:
+ mod n_reads reads_with_mod frac_reads_with_mod mean_calls_per_read
+ 5mC     716            680           0.9497207            149.0014
+reads (first two):
+                              read_id mod n_modified n_canonical n_ambiguous
+ 005124f2-0854-46b9-b4eb-21b4a815c5f7 5mC         57          92           0
+ 00a2bd14-f35d-436e-8e1f-448b7a3f3a82 5mC         26          57           0
+ meth_frac
+ 0.3825503
+ 0.3132530
 ```
 
 `methylation_entropy()` computes methylation entropy over k-CpG haplotype blocks (Shannon entropy of the 2^k methylation patterns, C kernel):
@@ -140,13 +167,11 @@ e <- methylation_entropy(md, k = 4L)   # by_strand = TRUE splits +/-
 ```
 
 ```text
-cols: pos, n_reads, entropy, entropy_norm
-
-       pos n_reads entropy entropy_norm
-1 55756437       1       0            0
-2 55756686       1       0            0
-3 55756764       1       0            0
-4 55756839       1       0            0
+      pos n_reads entropy entropy_norm
+ 31269344       1       0            0
+ 31269346       1       0            0
+ 31269347       1       0            0
+ 31269351       1       0            0
 ```
 
 `by_strand = TRUE` splits +/− strands into separate blocks.
@@ -321,3 +346,24 @@ Rscript ggMod.R recommend ko.bam,wt.bam,genes.gtf.gz,regions.bed \
   --samples KO,WT --species mouse --genome mm10
 # writes plan_<date>_plan.md + plan_<date>_plan.R (--output overrides the stem)
 ```
+
+
+## Region objects and annotation cache
+
+`as_regions()` normalises BED/TSV paths or data.frames into `region_id`, `chrom`,
+`start`, `end` (1-based inclusive), deduplicating repeated regions by default.
+`new_regions()` constructs that class from an already normalised data.frame.
+Use the same genome, coordinate conversion and annotation settings for targets
+and their assayed background.
+
+```r
+source("docs/example-data.R")
+regs <- as_regions(data.frame(chrom = "chr17", start = 31278000L, end = 31338000L))
+a <- annotate_regions(regs, gtf_file = gtf)
+list_annotations()                    # catalogue and local installation status
+# install_annotation("hg38")          # optional download into the user cache
+# cached_gtf <- annotation_path("hg38") # resolve an installed annotation
+```
+
+`print_annotations()` formats catalogue rows; `annotation_path()` resolves cached
+files and does not download them. A custom local GTF needs no catalogue install.

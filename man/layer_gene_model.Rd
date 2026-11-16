@@ -2,7 +2,7 @@
 % Please edit documentation in R/pl-track-gene.R
 \name{layer_gene_model}
 \alias{layer_gene_model}
-\title{Gene model track — exons, CDS, UTR, strand arrows, and labels}
+\title{Add gene model layer}
 \usage{
 layer_gene_model(
   gene_data,
@@ -143,9 +143,5 @@ panel's inch-per-unit scale should pass the label height in data units
 A list of ggplot2 layer objects.
 }
 \description{
-Renders gene structure browser-style: exons as filled rectangles — CDS as tall
-rectangles, UTR (5'/3', derived as exon \ CDS) as shorter rectangles
-(\code{utr_height_ratio} of CDS height). Exons are connected by a thin
-intron backbone with directional strand arrows. Non-coding transcripts
-render all exons at CDS height.
+Add gene model layer
 }

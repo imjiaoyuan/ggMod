@@ -1,15 +1,13 @@
-#' RNA BAM I/O — reads nanopore RNA modification BAM files.
-#'
-#' RNA modifications use the same MM/ML tag format as DNA but differ in
-#' semantics: e.g. \code{A+a} maps to \code{"m6A"} (not \code{"6mA"}),
-#' \code{C+m} maps to \code{"m5C"} (not \code{"5mC"}).
-#'
-#' RNA reads are typically cDNA aligned to a reference genome, so they span
-#' introns.  When a GTF file is provided, modification calls are filtered to
-#' exon regions.
-#'
-#' @seealso [read_mod_bam()] for DNA modification BAM files.
-#' @keywords internal
+# RNA BAM I/O — reads nanopore RNA modification BAM files.
+#
+# RNA modifications use the same MM/ML tag format as DNA but differ in
+# semantics: e.g. A+a maps to m6A (not 6mA), C+m to m5C (not 5mC).
+#
+# RNA reads are typically cDNA aligned to a reference genome, so they span
+# introns.  When a GTF file is provided, modification calls are filtered to
+# exon regions.
+#
+# See read_mod_bam() for DNA modification BAM files.
 NULL
 
 #' RNA modification name mapping
