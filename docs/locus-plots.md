@@ -271,6 +271,15 @@ Sample labels are not drawn: the `sample_box`/`sample_label_*` arguments are gon
 | `freq_ylim` | `NULL` | Shared frequency y-window, falling back to the smooth band window (normally 0–1) |
 | `freq_ht_color`, `freq_ht_range` | `NULL`, `c(0, 1)` | Heatmap fill gradient and authoritative colour limits |
 
+Heatmap and bar styles use the same per-site modified-call fraction. Heatmap cells
+stop at neighbouring site midpoints and are capped in width to keep missing gaps
+blank; they do not overwrite adjacent sites. Values outside `freq_ht_range` use
+the nearest endpoint colour. Keep `c(0, 1)` to compare absolute fractions; narrowing
+to `c(0, 0.1)` saturates every value at or above 0.1 at the high colour.
+`freq_style = "spike"` draws stems with width controlled by `freq_linewidth` (mm);
+bar thickness is controlled by `freq_barwidth` (points). Their heights are identical,
+so the styles can look similar at small display sizes.
+
 Sites are independent measurements; no curve interpolates across missing sites.
 RNA mode stacks one lane per sample/mod with in-frame range labels. Its coverage
 lanes use the same exon-filtered window and a shared depth scale.

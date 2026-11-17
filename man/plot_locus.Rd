@@ -528,7 +528,7 @@ same registry colour; the DNA default is `"mod"`.}
 every track of the RNA comparison stack (a band-level knob - there is
 no per-track ylim). `NULL` follows the smooth band's `meth_ylim` window
 (0-1 by default). This window is what each lane's in-frame `[min-max]`
-range label prints, and it also sets the heatmap colourbar breaks.}
+range label prints. Heatmap colourbar breaks follow `freq_ht_range`.}
 
 \item{freq_ht_color}{Two or more colours for the `freq_style = "heatmap"`
 fill gradient (default the smoothed-heatmap ramp). Ignored by the bar

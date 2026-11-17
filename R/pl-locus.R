@@ -288,7 +288,7 @@
 #'   every track of the RNA comparison stack (a band-level knob - there is
 #'   no per-track ylim). `NULL` follows the smooth band's `meth_ylim` window
 #'   (0-1 by default). This window is what each lane's in-frame `[min-max]`
-#'   range label prints, and it also sets the heatmap colourbar breaks.
+#'   range label prints. Heatmap colourbar breaks follow `freq_ht_range`.
 #' @param freq_ht_color Two or more colours for the `freq_style = "heatmap"`
 #'   fill gradient (default the smoothed-heatmap ramp). Ignored by the bar
 #'   and spike styles.
@@ -4424,6 +4424,20 @@ freq_site_bars <- function(d, col, y0, x_col, span, alpha = 0.85, bar_w = NULL) 
     fill = col, color = NA, alpha = alpha, na.rm = TRUE)
 }
 
+# Bound each heatmap cell by its neighbours so a low-value site cannot paint
+# over a nearby high-value site. Cap isolated cells to preserve missing gaps.
+freq_heatmap_cells <- function(d, x_col, xlim) {
+  x <- sort(unique(d[[x_col]][is.finite(d[[x_col]])]))
+  span <- diff(xlim)
+  pitch <- if (length(x) > 1L) stats::median(diff(x)) else 0.004 * span
+  half <- max(1, min(0.02 * span, pitch)) / 2
+  mid <- if (length(x) > 1L) head(x, -1L) + diff(x) / 2 else numeric()
+  idx <- match(d[[x_col]], x)
+  d$xmin_tile <- pmax(xlim[1], pmax(x - half, c(-Inf, mid))[idx])
+  d$xmax_tile <- pmin(xlim[2], pmin(x + half, c(mid, Inf))[idx])
+  d
+}
+
 #' Per-modification frequency panel (per-mod frequency peaks)
 #'
 #' One coloured series per mod (per mod within each sample): at every mod-space
@@ -4563,16 +4577,10 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
       if (length(ramp) != length(freq_ht_range))
         ramp <- grDevices::colorRampPalette(ramp)(256)
       freq_cols <- ramp
-      # Tile width: half the typical site spacing (nearest-neighbour gap in
-      # the x column), floored at 1 bp so single-site tracks stay visible.
-      sp_mode <- unique(freq_rows[[x_col]])
-      tile_w <- if (length(sp_mode) > 1L) {
-        max(1, 0.5 * median(diff(sort(sp_mode))))
-      } else max(1, 0.004 * (fx2 - fx1))
       L[[length(L) + 1]] <- ggplot2::scale_fill_gradientn(
         colours = freq_cols,
         na.value = "#E8E8E8",
-        limits = freq_ht_range,
+        limits = freq_ht_range, oob = scales::squish,
         # Breaks follow the WINDOW (gxh 26-10-11): the ladder numbers are the
         # gutter's 0/0.5/1 axis - inside the colour bar they lied whenever
         # freq_ht_range zoomed off 0-1.
@@ -4628,23 +4636,13 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
             unname(sample_colors[si]) else "#999999"
         })
       if (freq_style == "heatmap") {
-        # Tile width: the track's median site gap, capped at 2% of the span
-        # (an isolated site shouldn't smear a quarter of the window) and
-        # floored at 1 bp. The min-gap convention collapsed to hairlines on
-        # dense m6A tracks (1 bp minimum spacing at 20x).
-        sp_kd <- sort(unique(kd[[x_col]]))
-        kd_w <- if (length(sp_kd) > 1L) median(diff(sp_kd), na.rm = TRUE) else tile_w
-        kd_w <- max(tile_w, min(0.02 * (fx2 - fx1), kd_w))
-        # Per-sample strip of translucent tiles: one tile per called site,
-        # height = the whole sub-track, colour = the methylation fraction on
-        # a shared 0-1 gradient (layer_smoothed_heatmap's ramp, range 0-1
-        # like the ladder says). Sites absent from a sample stay background
-        # (no tile) - the genome browser's missing-data convention for RNA heat strips.
-        kd$tile_w <- kd_w
-        L[[length(L) + 1]] <- ggplot2::geom_tile(
+        kd <- freq_heatmap_cells(kd, x_col, c(fx1, fx2))
+        kd$ymin_tile <- kd$tile_y - kd$tile_h / 2
+        kd$ymax_tile <- kd$tile_y + kd$tile_h / 2
+        L[[length(L) + 1]] <- ggplot2::geom_rect(
           data = kd,
-          ggplot2::aes(x = .data[[x_col]], y = .data$tile_y,
-                       width = .data$tile_w, height = .data$tile_h,
+          ggplot2::aes(xmin = .data$xmin_tile, xmax = .data$xmax_tile,
+                       ymin = .data$ymin_tile, ymax = .data$ymax_tile,
                        fill = .data$meth_frac),
           color = NA, alpha = freq_alpha, na.rm = TRUE)
       } else if (freq_style == "bar") {
@@ -4722,25 +4720,22 @@ panel_mod_freq <- function(freq_rows, r_start, r_end, yb, yt, freq_h,
           unname(sample_colors[si]) else "#999999"
       })
     if (freq_style == "heatmap") {
-      # Legacy single-lane heatmap strip: same ramp as the split layout.
-      sp_mode <- sort(unique(kd[[x_col]]))
-      tile_w <- if (length(sp_mode) > 1L)
-        max(1, min(0.02 * (fx2 - fx1),
-                   median(diff(sp_mode), na.rm = TRUE))) else
-        max(1, 0.004 * (fx2 - fx1))
+      kd <- freq_heatmap_cells(kd, x_col, c(fx1, fx2))
+      kd$ymin_tile <- (yb + yt) / 2 - freq_h * 0.49
+      kd$ymax_tile <- (yb + yt) / 2 + freq_h * 0.49
       ramp <- freq_ht_color
       if (length(ramp) != length(freq_ht_range))
         ramp <- grDevices::colorRampPalette(ramp)(256)
-      L[[length(L) + 1]] <- ggplot2::geom_tile(
+      L[[length(L) + 1]] <- ggplot2::geom_rect(
         data = kd,
-        ggplot2::aes(x = .data[[x_col]], y = (yb + yt) / 2,
-                     width = tile_w, height = freq_h * 0.98,
+        ggplot2::aes(xmin = .data$xmin_tile, xmax = .data$xmax_tile,
+                     ymin = .data$ymin_tile, ymax = .data$ymax_tile,
                      fill = .data$meth_frac),
         color = NA, alpha = freq_alpha, na.rm = TRUE)
       L[[length(L) + 1]] <- ggplot2::scale_fill_gradientn(
         colours = ramp,
         na.value = "#E8E8E8",
-        limits = freq_ht_range,
+        limits = freq_ht_range, oob = scales::squish,
         # Breaks follow the WINDOW (gxh 26-10-11): same rule as the split
         # layout's colour bar above.
         breaks = seq(freq_ht_range[1], freq_ht_range[2], length.out = 5),
