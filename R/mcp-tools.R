@@ -21,11 +21,14 @@ mcp_tool_capabilities <- function() {
                       ": ", length(mcp_registry()), " tools"),
         metadata = list(
           version = as.character(utils::packageVersion("ggMod")),
+          api_coverage = list(functions = as.list(mcp_api_names()),
+            exclusions = mcp_api_exclusions(),
+            full_api_prefix = "ggmod_api_", object_transport = "$handle"),
           tools = vapply(mcp_registry(), function(t) t$name, character(1)),
           input_types = c("bam", "bam_index", "bigwig", "gtf", "bed", "vcf",
                           "fasta", "bedmethyl", "modkit_extract",
                           "modcalls_dir", "modpos_dir"),
-          output_kinds = c("plot", "table", "markdown", "plan", "summary"),
+          output_kinds = c("plot", "table", "markdown", "plan", "summary", "job"),
           limits = as.list(lim),
           path_policy = list(
             roots_env = "GG_MOD_MCP_ROOTS",
@@ -261,7 +264,8 @@ mcp_tool_plot_locus <- function() {
         strand_show = mcp_schema_str("which strands to draw when split_strand is on", c("both", "positive", "negative")),
         highlight_regions = mcp_schema_str_array("sub-regions to highlight (chr:start-end strings)"),
         min_mapq = mcp_schema_int("minimum mapping quality", 0, 255),
-        read_flags = mcp_schema_str("read flag class", c("primary", "all", "primary_non supplementary")),
+        read_flags = mcp_schema_str_array("read flag keep-list",
+          c("primary", "duplicate", "secondary", "supplementary")),
         show_coverage = mcp_schema_bool("draw the coverage panel", TRUE),
         show_mod_freq = mcp_schema_bool("draw the per-site frequency panel", TRUE),
         show_meth_smooth = mcp_schema_bool("draw the smoothed methylation curve", NULL),
@@ -284,12 +288,12 @@ mcp_tool_plot_locus <- function() {
       nsrc <- (length(bams) + length(ctbams) + length(agbams) > 0) +
         !is.null(mcp_arg_str_opt(args, "modcalls_dir")) +
         (length(mcp_arg_str_vec(args, "extract_files") %||% character(0)) > 0)
-      if (nsrc == 0)
-        mcp_bad("provide one of: bams/ctbams/agbams, modcalls_dir, or extract_files")
-      if (nsrc > 1 && !(length(mcp_arg_str_vec(args, "extract_files") %||% character(0)) > 0))
+      if (nsrc == 0 && !length(mcp_arg_str_vec(args, "bedmethyl_files")))
+        mcp_bad("provide bams/ctbams/agbams, modcalls_dir, extract_files or bedmethyl_files")
+      if (nsrc > 1)
         mcp_bad("read-level sources are mutually exclusive: pick one of bams, modcalls_dir, extract_files (extract_files may pair with bedmethyl_files)")
       mods <- mcp_arg_mods(args, "mods", rna = isTRUE(mcp_arg_bool_opt(args, "rna")))
-      max_reads <- mcp_arg_int_opt(args, "max_reads", 1, mcp_limits()$max_reads)
+      max_reads <- mcp_arg_int_opt(args, "max_reads", 1, mcp_limits()$max_reads) %||% mcp_limits()$max_reads
       fmt <- mcp_arg_enum_opt(args, "format", c("png", "pdf")) %||% "png"
       motif <- mcp_arg_str_opt(args, "motif")
       ref_fasta <- mcp_opt_path(args, "ref_fasta", "reference FASTA")
@@ -331,8 +335,7 @@ mcp_tool_plot_locus <- function() {
             c("both", "positive", "negative")) %||% "both",
           highlight_regions = mcp_arg_str_vec(args, "highlight_regions"),
           min_mapq = mcp_arg_int_opt(args, "min_mapq", 0, 255) %||% 0L,
-          read_flags = mcp_arg_enum_opt(args, "read_flags",
-            c("primary", "all", "primary_non supplementary")) %||% "primary",
+          read_flags = mcp_arg_str_vec(args, "read_flags") %||% "primary",
           show_coverage = mcp_arg_bool_opt(args, "show_coverage") %||% TRUE,
           show_mod_freq = mcp_arg_bool_opt(args, "show_mod_freq") %||% TRUE,
           show_meth_smooth = mcp_arg_bool_opt(args, "show_meth_smooth"),
@@ -473,7 +476,7 @@ mcp_tool_read_modifications <- function() {
       if (nsrc != 1)
         mcp_bad("provide exactly one of: bam, modcalls_dir, extract_file, bedmethyl_file")
       mods <- mcp_arg_mods(args, "mods", rna = isTRUE(mcp_arg_bool_opt(args, "rna")))
-      max_reads <- mcp_arg_int_opt(args, "max_reads", 1, mcp_limits()$max_reads)
+      max_reads <- mcp_arg_int_opt(args, "max_reads", 1, mcp_limits()$max_reads) %||% mcp_limits()$max_reads
       if (!is.null(bmf)) {
         # per-position aggregate: cache as .modpos, summarise per mod
         pw <- mcp_with_captured_warnings(function()
@@ -792,7 +795,9 @@ mcp_tool_run_segmeth <- function() {
       bams <- mcp_check_input_paths(mcp_arg_str_vec(args, "bams") %||% character(0), "BAM")
       if (length(bams) == 0L) mcp_bad("bams must be a non-empty array of BAM paths")
       bed <- mcp_check_input_path(mcp_arg_str(args, "intervals_bed"), "intervals BED")
-      n_int <- length(readLines(bed, warn = FALSE))
+      con <- gzfile(bed, "rt")
+      n_int <- tryCatch(length(readLines(con,
+        n = mcp_limits()$max_interval_rows + 1L, warn = FALSE)), finally = close(con))
       if (n_int > mcp_limits()$max_interval_rows)
         mcp_bad(paste0("BED has ", n_int, " intervals; the limit is ",
                        mcp_limits()$max_interval_rows))
@@ -801,7 +806,7 @@ mcp_tool_run_segmeth <- function() {
           labels = mcp_arg_str_vec(args, "labels"),
           mods = mcp_arg_mods(args, "mods", rna = isTRUE(mcp_arg_bool_opt(args, "rna"))),
           meth_thresh = mcp_arg_num_opt(args, "meth_thresh", 0, 1) %||% 0.8,
-          max_reads = mcp_arg_int_opt(args, "max_reads", 1, mcp_limits()$max_reads),
+          max_reads = mcp_arg_int_opt(args, "max_reads", 1, mcp_limits()$max_reads) %||% mcp_limits()$max_reads,
           predict_dmr = isTRUE(mcp_arg_bool_opt(args, "predict_dmr")),
           rna_mode = isTRUE(mcp_arg_bool_opt(args, "rna")),
           verbose = FALSE))
@@ -930,13 +935,13 @@ mcp_tool_plot_qc <- function() {
             read_rna_bam(bam, region = reg,
               mods = mcp_arg_mods(args, "mods", rna = TRUE),
               meth_thresh = mcp_arg_num_opt(args, "meth_thresh", 0, 1) %||% 0.8,
-              max_reads = mcp_arg_int_opt(args, "max_reads", 1, mcp_limits()$max_reads),
+              max_reads = mcp_arg_int_opt(args, "max_reads", 1, mcp_limits()$max_reads) %||% mcp_limits()$max_reads,
               verbose = FALSE)
           else
             read_mod_bam(bam, region = reg,
               mods = mcp_arg_mods(args, "mods"),
               meth_thresh = mcp_arg_num_opt(args, "meth_thresh", 0, 1) %||% 0.8,
-              max_reads = mcp_arg_int_opt(args, "max_reads", 1, mcp_limits()$max_reads),
+              max_reads = mcp_arg_int_opt(args, "max_reads", 1, mcp_limits()$max_reads) %||% mcp_limits()$max_reads,
               verbose = FALSE)
         } else {
           if (is.null(mcdir))
@@ -998,19 +1003,13 @@ mcp_tool_save_plot <- function() {
       list("artifact_path", "output_path")),
     handler = function(args, session) {
       src_rel <- mcp_arg_str(args, "artifact_path")
-      # the handle must be a file this session dir already produced
-      src <- file.path(session$dir, src_rel)
-      if (!file.exists(src)) {
-        # also accept the absolute artifact path as returned in the manifest
-        if (mcp_path_allowed_chars(src_rel) &&
-            file.exists(src_rel) &&
-            startsWith(mcp_realpath(src_rel), mcp_realpath(session$dir)))
-          src <- mcp_realpath(src_rel)
-        else
-          mcp_bad(paste0("not a plot artifact of this session: ", src_rel,
-                         "; pass the path returned by a ggmod_plot_* tool"))
-      }
-      if (file.exists(src)) src <- mcp_realpath(src)
+      candidate <- if (grepl("^(/|[A-Za-z]:[/\\\\])", src_rel)) src_rel else
+        file.path(session$dir, src_rel)
+      src <- mcp_check_input_path(candidate, "plot artifact")
+      root <- mcp_realpath(session$dir)
+      if (!startsWith(src, paste0(sub("/+$", "", root), "/")))
+        mcp_bad("not a plot artifact of this session")
+      if (dir.exists(src)) mcp_bad("plot artifact must be a file")
       out <- mcp_check_output_path(mcp_arg_str(args, "output_path"))
       dir.create(dirname(out), showWarnings = FALSE, recursive = TRUE)
       src_ext <- tolower(tools::file_ext(src))
@@ -1044,7 +1043,7 @@ mcp_tool_write_wgmeth <- function() {
         bam = mcp_schema_str("MM/ML-tagged BAM file"),
         region = mcp_schema_str("bound the scan, chr:start-end (strongly recommended on large BAMs)"),
         mods = mcp_schema_str_array("modification types"),
-        meth_thresh = mcp_schema_int("modified-class probability threshold", 0, 1, 0.8),
+        meth_thresh = mcp_schema_num("modified-class probability threshold", 0, 1, 0.8),
         window = mcp_schema_int("window size in bp", 1, 1000000, 1),
         min_coverage = mcp_schema_int("minimum calls per window", 1, 1000, 1),
         format = mcp_schema_str("output format", c("bedmethyl", "dss")),
@@ -1106,7 +1105,7 @@ mcp_tool_plot_circos <- function() {
         bw_labels = mcp_schema_str_array("track labels, same order as bw_files"),
         bw_colors = mcp_schema_str_array("track fill colours (hex), same order"),
         mods = mcp_schema_str_array("modification types (mode reads)"),
-        ylim = mcp_schema_num("signal cap (length-1) — the window is c(0, ylim)"),
+        ylim = mcp_schema_num("signal cap (length-1) - the window is c(0, ylim)"),
         y_scale = mcp_schema_str("per-ring y scaling", c("free", "fixed")),
         binSize = mcp_schema_int("signal bin size in bp", 1, 1000000),
         ring_type = mcp_schema_str("signal ring style", c("histogram", "line")),
@@ -1190,7 +1189,7 @@ mcp_tool_plot_bigwig_grid <- function() {
     inputSchema = mcp_schema_required(
       list(
         regions = mcp_schema_str_array("genomic windows, chr:start-end strings"),
-        genes = mcp_schema_str_array("gene names — resolved against gtf_file with upstream/downstream flanks"),
+        genes = mcp_schema_str_array("gene names - resolved against gtf_file with upstream/downstream flanks"),
         bw_files = mcp_schema_str_array("bigWig signal files"),
         bw_labels = mcp_schema_str_array("track labels, same order as bw_files"),
         bw_colors = mcp_schema_str_array("track fill colours (hex), same order"),
@@ -1647,8 +1646,8 @@ mcp_tool_install_annotation <- function() {
     description = paste0(
       "Install a built-in genome annotation (GTF + optional cytoband) into ",
       "the user cache so ggmod_resolve_region can use genome = \"<build>\" ",
-      "without a custom GTF. This downloads from the annotation source and ",
-      "writes OUTSIDE GG_MOD_MCP_ROOTS (the cache is a user-level path)."),
+      "without a custom GTF. Downloads to the annotation cache; the cache must ",
+      "be inside GG_MOD_MCP_ROOTS when roots are configured."),
     inputSchema = mcp_schema_required(
       list(
         genome = mcp_schema_str("genome build to install, e.g. mm10 / hg38"),
@@ -1658,6 +1657,7 @@ mcp_tool_install_annotation <- function() {
       list("genome")),
     handler = function(args, session) {
       genome <- mcp_arg_str(args, "genome")
+      mcp_annotation_policy()
       pw <- mcp_with_captured_warnings(function()
         install_annotation(genome,
                            source = mcp_arg_str_opt(args, "source"),
@@ -1667,7 +1667,7 @@ mcp_tool_install_annotation <- function() {
       res <- pw$value
       info <- if (is.data.frame(res)) res else as.data.frame(res)
       txt <- paste0("installed annotation for ", genome, ": ",
-                    paste(capture.output(print(info)), collapse = "\n"))
+                    paste(utils::capture.output(print(info)), collapse = "\n"))
       m <- mcp_manifest("summary",
         data = txt,
         artifacts = list(),

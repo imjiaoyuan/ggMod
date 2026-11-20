@@ -17,8 +17,8 @@ Starts a Model Context Protocol server speaking JSON-RPC 2.0 with
 newline-delimited messages on stdin/stdout, exposing a curated allow-list of
 ggMod analysis tools (input inspection, analysis planning, plotting,
 summarisation, annotation and enrichment). Diagnostics go to stderr; the
-protocol stream on stdout stays clean. The server exits cleanly at EOF or
-on SIGINT/SIGTERM.
+protocol stream on stdout stays clean. The server stops outstanding background
+workers and exits at EOF. Signals use R's normal interrupt/termination behavior.
 Legacy Content-Length framing is detected from the first request and
 responses use the same transport for the lifetime of the connection.
 }
@@ -30,7 +30,22 @@ Configuration via environment variables:
     inside one of them
   \item \code{GG_MOD_MCP_ARTIFACT_DIR} override the default
     \code{output/mcp/<timestamp>-<pid>} artifact session directory
+  \item \code{GG_MOD_ANNOTATION_DIR} annotation cache location; must be inside
+    an allowed root for annotation installation/removal when roots are set
 }
+
+Workflow tools are complemented by \code{ggmod_api_<function>} tools using
+public R argument names, including data readers, statistics, plots, layers,
+panels and themes. Complex values use server-created object handles or inline
+JSON tables/matrices, never R expressions. \code{ggmod_capabilities} reports
+the coverage map and limits. \code{ggmod_compose} combines plot/layer/theme
+handles and \code{ggmod_object_info} selects list members or releases handles.
+
+With optional \pkg{processx}, \code{ggmod_submit_job}, \code{ggmod_job_status}
+and \code{ggmod_cancel_job} run analyses in isolated workers while the server
+remains responsive. Polling enforces worker wall-clock deadlines. Synchronous
+R time limits cannot interrupt all native operations. Artifacts are retained;
+object handles and job IDs last only for the running server session.
 
 The server only executes the registered ggMod tools - it never evaluates
 arbitrary R code or function names from the client.

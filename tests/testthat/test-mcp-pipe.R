@@ -12,6 +12,8 @@ mcp_pipe_skip <- function() {
 }
 
 mcp_frame <- function(obj) {
+  if (identical(obj$method, "tools/call") && length(obj$params$arguments) == 0L)
+    obj$params$arguments <- setNames(list(), character())
   body <- jsonlite::toJSON(obj, auto_unbox = TRUE)
   sprintf("Content-Length: %d\r\n\r\n%s", nchar(body, type = "bytes"), body)
 }
@@ -31,9 +33,10 @@ mcp_pipe_roundtrip <- function(requests, env = character()) {
   # inherits the full environment instead.
   expr_arg <- if (.Platform$OS.type == "windows")
     paste0('"', "ggMod::run_mcp_server()", '"') else shQuote("ggMod::run_mcp_server()")
+  env <- c(R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep), env)
   res <- withr_env(env, suppressWarnings(system2(
     file.path(R.home("bin"), "Rscript"),
-    c("-e", expr_arg),
+    c("--vanilla", "-e", expr_arg),
     stdin = tmp_in, stdout = tmp_out, stderr = tmp_err)))
   out_raw <- if (file.exists(tmp_out) && file.size(tmp_out) > 0)
     readBin(tmp_out, "raw", file.size(tmp_out)) else raw(0)
@@ -44,16 +47,20 @@ mcp_pipe_roundtrip <- function(requests, env = character()) {
   # \n becomes \r\n (and our own \r\n becomes \r\r\n); accept either
   # terminator and either header EOL so both platforms parse.
   txt <- rawToChar(out_raw)
+  # Content-Length counts UTF-8 bytes, not R characters. Help descriptions
+  # contain symbols and Chinese text, so keep offsets in bytes throughout.
+  Encoding(txt) <- "bytes"
   responses <- list()
   pos <- 1
-  while (pos <= nchar(txt)) {
-    rest <- substr(txt, pos, nchar(txt))
-    m <- regexpr("\r\n\r\n|\r\r\n\r\r\n|\n\n", rest)
+  while (pos <= nchar(txt, type = "bytes")) {
+    rest <- substr(txt, pos, nchar(txt, type = "bytes"))
+    m <- regexpr("\r\n\r\n|\r\r\n\r\r\n|\n\n", rest, useBytes = TRUE)
     if (m == -1L) break
     hdr <- substr(rest, 1L, m - 1L)
     len <- as.integer(sub(".*Content-Length:[ ]*", "", hdr))
     body_start <- pos + m + attr(m, "match.length") - 1L
     body <- substr(txt, body_start, body_start + len - 1L)
+    Encoding(body) <- "UTF-8"
     responses[[length(responses) + 1L]] <-
       jsonlite::fromJSON(body, simplifyVector = FALSE)
     pos <- body_start + len
@@ -98,13 +105,15 @@ test_that("server handshakes, lists tools and answers ping over the pipe", {
       clientInfo = list(name = "test", version = "0"))),
     list(jsonrpc = "2.0", method = "notifications/initialized"),
     list(jsonrpc = "2.0", id = 2, method = "ping"),
-    list(jsonrpc = "2.0", id = 3, method = "tools/list")))
+    list(jsonrpc = "2.0", id = 3, method = "tools/list"),
+    list(jsonrpc = "2.0", id = 4, method = "ping")))
   expect_equal(rt$status, 0L)
-  mcp_pipe_assert_responses(rt, 3L)
+  mcp_pipe_assert_responses(rt, 4L)
   expect_equal(rt$responses[[1]]$result$protocolVersion, MCP_PROTOCOL_VERSION)
   expect_equal(rt$responses[[1]]$result$serverInfo$name, "ggMod")
   expect_null(rt$responses[[2]]$error)
   expect_gte(length(rt$responses[[3]]$result$tools), 15L)
+  expect_equal(rt$responses[[4]]$id, 4)
   # stdout carries ONLY framed JSON-RPC: every response starts with a header
   expect_match(rt$stdout_txt, "^Content-Length: ")
   expect_false(grepl("ggmod-mcp", rt$stdout_txt, fixed = TRUE))  # logs on stderr
@@ -116,9 +125,9 @@ test_that("tools/call runs capabilities offline and errors are in-band", {
   mcp_pipe_skip()
   rt <- mcp_pipe_roundtrip(list(
     list(jsonrpc = "2.0", id = 1, method = "tools/call", params = list(
-      name = "ggmod_capabilities", arguments = list())),
+      name = "ggmod_capabilities", arguments = setNames(list(), character()))),
     list(jsonrpc = "2.0", id = 2, method = "tools/call", params = list(
-      name = "ggmod_nope", arguments = list()))))
+      name = "ggmod_nope", arguments = setNames(list(), character())))))
   mcp_pipe_assert_responses(rt, 2L)
   ok <- rt$responses[[1]]$result
   expect_false(isTRUE(ok$isError))
@@ -169,20 +178,20 @@ test_that("plan tool works fully offline over the pipe", {
 test_that("plot tools against real fixtures produce PNG artifacts", {
   skip_on_cran()
   mcp_pipe_skip()
-  bam <- "../../test/human/dna_bam/MCF7_ATCC.modification_tags.caps_MM_ML.bam"
-  bw <- "../../test/mouse/bigwig/GSM3902590_H3K4me3.mZ.rep1.bigWig"
+  bam <- "../../test/human/pacbio/m84009_250920_065744_s3.120Gb.GRCh38.haplotagged_sort_chr19.bam"
+  bw <- "../../test/mouse/bigwig/GSE242515_H3K4me3.RS2.merged.ext150.bigWig"
   if (!file.exists(bam) || !file.exists(bw)) skip("test/ fixtures absent")
   art_dir <- file.path(tempdir(), "mcp-pipe-artifacts")
   unlink(art_dir, recursive = TRUE)
   rt <- mcp_pipe_roundtrip(list(
     list(jsonrpc = "2.0", id = 1, method = "tools/call", params = list(
       name = "ggmod_plot_locus",
-      arguments = list(region = "chr19:56172382-56187168",
+      arguments = list(region = "chr19:56779437-56871371",
                        bams = bam, mods = "5mC", max_reads = 500))),
     # bigwig was previously only used for the skip guard; actually call it
     list(jsonrpc = "2.0", id = 2, method = "tools/call", params = list(
       name = "ggmod_plot_bigwig",
-      arguments = list(region = "chr19:56172382-56187168",
+      arguments = list(region = "chr8:85000000-86000000",
                        bw_files = bw)))),
     env = c(GG_MOD_MCP_ARTIFACT_DIR = art_dir))
   mcp_pipe_assert_responses(rt, 2L)
@@ -207,7 +216,7 @@ test_that("plot tools against real fixtures produce PNG artifacts", {
 test_that("inspect_inputs answers end-to-end over the pipe", {
   skip_on_cran()
   mcp_pipe_skip()
-  bam <- "../../test/human/dna_bam/MCF7_ATCC.modification_tags.caps_MM_ML.bam"
+  bam <- "../../test/human/pacbio/m84009_250920_065744_s3.120Gb.GRCh38.haplotagged_sort_chr19.bam"
   if (!file.exists(bam)) skip("test/ fixtures absent")
   rt <- mcp_pipe_roundtrip(list(
     list(jsonrpc = "2.0", id = 1, method = "tools/call", params = list(
@@ -231,6 +240,14 @@ test_that("annotate -> enrich chain over the pipe with real fixtures", {
   bed_bg <- "../../test/mouse/bed/GSE242515_H3K4me3_RS4_peaks.bed"
   gtf <- "../../test/mouse/gtf/mm10_ensembl_chr1.gtf.gz"
   if (!all(file.exists(c(bed_q, bed_bg, gtf)))) skip("test/ fixtures absent")
+  # Bound the integration fixture while retaining real peaks and annotation.
+  subset_bed <- function(path) {
+    out <- tempfile(fileext = ".bed")
+    writeLines(readLines(path, n = 128L, warn = FALSE), out)
+    out
+  }
+  bed_q <- subset_bed(bed_q)
+  bed_bg <- subset_bed(bed_bg)
   art_dir <- file.path(tempdir(), "mcp-pipe-annot")
   unlink(art_dir, recursive = TRUE)
   rt <- mcp_pipe_roundtrip(list(
@@ -264,7 +281,7 @@ test_that("annotate -> enrich chain over the pipe with real fixtures", {
 test_that("metagene, qc and save_plot over the pipe", {
   skip_on_cran()
   mcp_pipe_skip()
-  bam <- "../../test/human/dna_bam/MCF7_ATCC.modification_tags.caps_MM_ML.bam"
+  bam <- "../../test/human/pacbio/m84009_250920_065744_s3.120Gb.GRCh38.haplotagged_sort_chr19.bam"
   if (!file.exists(bam)) skip("test/ fixtures absent")
   art_dir <- file.path(tempdir(), "mcp-pipe-mcq")
   unlink(art_dir, recursive = TRUE)
@@ -273,7 +290,7 @@ test_that("metagene, qc and save_plot over the pipe", {
   rt <- mcp_pipe_roundtrip(list(
     list(jsonrpc = "2.0", id = 1, method = "tools/call", params = list(
       name = "ggmod_read_modifications",
-      arguments = list(bam = bam, region = "chr19:56172382-56187168",
+      arguments = list(bam = bam, region = "chr19:56779437-56871371",
                        mods = "5mC", max_reads = 300)))), c(GG_MOD_MCP_ARTIFACT_DIR = art_dir))
   mcp_pipe_assert_responses(rt)
   rd <- rt$responses[[1]]$result
@@ -308,7 +325,7 @@ test_that("metagene, qc and save_plot over the pipe", {
   rt3 <- mcp_pipe_roundtrip(list(
     list(jsonrpc = "2.0", id = 3, method = "tools/call", params = list(
       name = "ggmod_plot_qc",
-      arguments = list(bam = bam, region = "chr19:56172382-56187168",
+      arguments = list(bam = bam, region = "chr19:56779437-56871371",
                        type = "composition", max_reads = 300)))), env)
   mcp_pipe_assert_responses(rt3)
   qc <- rt3$responses[[1]]$result
@@ -359,7 +376,7 @@ test_that("interpret tool fails with a diagnostic error over the pipe without a 
   # the server survives: a follow-up capabilities call works in the same pipe
   rt2 <- mcp_pipe_roundtrip(list(
     list(jsonrpc = "2.0", id = 2, method = "tools/call", params = list(
-      name = "ggmod_capabilities", arguments = list()))), env)
+      name = "ggmod_capabilities", arguments = setNames(list(), character())))), env)
   mcp_pipe_assert_responses(rt2)
   expect_false(isTRUE(rt2$responses[[1]]$result$isError))
 })

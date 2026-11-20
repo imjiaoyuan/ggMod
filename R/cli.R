@@ -280,9 +280,15 @@ save_plot <- function(plot, output, ...) {
   width  <- attr(plot, "width")  %||% 10
   height <- attr(plot, "height") %||% 8
   dir.create(dirname(output), showWarnings = FALSE, recursive = TRUE)
-  suppressMessages(ggplot2::ggsave(output, plot,
-    width = width, height = height, limitsize = FALSE, ...))
-  message(sprintf("Saved: %s (%.1f\"x%.1f\")", output, width, height))
+  args <- list(...)
+  args$filename <- output
+  args$plot <- plot
+  args$width <- args$width %||% width
+  args$height <- args$height %||% height
+  args$limitsize <- args$limitsize %||% FALSE
+  suppressMessages(do.call(ggplot2::ggsave, args))
+  message(sprintf("Saved: %s (%.1f x %.1f %s)", output, args$width, args$height,
+    args$units %||% "in"))
   invisible(output)
 }
 

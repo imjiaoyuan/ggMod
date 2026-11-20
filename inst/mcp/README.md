@@ -82,13 +82,87 @@ no download or index creation is performed. Cached annotations must also be
 inside `GG_MOD_MCP_ROOTS`. Gene lookup scans at most 10 million GTF lines and
 returns at most 200 candidates; regions obey the same 50 Mb limit as plotting.
 
+## Full R API and composable objects
+
+The server exposes 158 tools: the 27 workflow tools above, 126 explicit
+`ggmod_api_<R function>` adapters, `ggmod_compose`, `ggmod_object_info`, and
+three background-job tools. `ggmod_capabilities` returns the complete API coverage
+map, including the three launcher exclusions (`ggMod_cli`, `run_webui`, and
+`run_mcp_server`). These launch separate interfaces; analysis is performed by their
+corresponding MCP tools. The deprecated `run_pipeline` adapter remains callable
+and preserves its deprecation warning; prefer the explicit read/write/summary chain.
+
+Full API adapters use the exact R parameter names, including the complete locus,
+bigWig, MultiOmics, statistics, QC, data I/O, annotation and enrichment interfaces.
+`tools/list` is authoritative for accepted parameters. Current parameters forwarded
+by locus aliases, bigWig grids and MultiOmics are included explicitly. Legacy
+argument aliases and arbitrary `...` are not accepted; documented forwarding to
+enrichment functions is exposed as explicit parameters. `.return_panels` is an
+internal composition switch; use the public `panel_*` tools for custom composition.
+
+Complex values are JSON envelopes, never R expressions or client-supplied RDS files:
+
+| JSON value | R representation |
+|------------|------------------|
+| `{"$handle": "obj-..."}` | an object previously returned by this server session |
+| `{"$table": {"pos": [101, 102], "probability": [0.9, 0.1]}}` | data frame with named, equally sized columns |
+| `{"$matrix": [[1, 2], [3, 4]], "row_names": ["A", "B"], "column_names": ["x", "y"]}` | matrix, with optional dimension names |
+| `{"$named": {"5mC": "#d62728", "6mA": "#1f77b4"}}` | named vector, e.g. a colour map |
+
+JSON arrays of scalar values become R vectors; nested objects and arrays remain
+lists. Standard JSON booleans and numeric values retain their types. Nullable or
+polymorphic parameters defer their data-shape checks to the underlying R API;
+missing parameters, unknown names and declared type/range violations are rejected
+before execution. No string is parsed or evaluated as R code.
+
+A typical full-API chain is:
+
+1. `ggmod_api_read_mod_bam(bam_path=..., region=..., max_reads=500)` returns
+   `metadata.handle`, a table preview and a complete TSV.
+2. `ggmod_api_summarize_read_mods(mod_data={"$handle": "<handle>"})` returns a
+   list handle. `ggmod_object_info(handle=..., member="reads")` selects its read table.
+3. `ggmod_api_plot_mod_composition(mod_data={"$handle": "<handle>"})` returns
+   both a plot handle and a PNG artifact.
+4. `ggmod_api_theme_nanopre(base_size=10)` returns a theme handle.
+   `ggmod_compose(plot="<plot handle>", components=["<theme handle>"])` applies it.
+   The same mechanism adds `layer_*` results to a `custom_mod_plot` result.
+   `ggmod_api_theme_ggmod(elements={"axis.text": {"$element": "text", "size": 9},
+   "legend.position": "bottom"})` accepts controlled text/line/rect/blank element
+   descriptions and primitive theme settings, without evaluating expressions.
+5. `ggmod_api_save_plot(plot={"$handle": "<plot handle>"}, output="/path/result.pdf",
+   width=8, height=5)` saves the composed plot with explicit device dimensions.
+
+Handles belong to a running server session and reference server-created objects on
+disk. They cannot be used across server restarts. Reuse the ordinary `.modcalls`,
+`.modpos`, TSV and plot artifacts across restarts instead. There are at most 512
+live handles; `ggmod_object_info(handle=..., release=true)` deletes an unneeded
+stored object. `ggmod_object_info` also reports class, members and dimensions; `index=1` selects an unnamed list or vector element. Large vectors receive a complete TSV as well as their handle.
+
+## Background analysis and cancellation
+
+`ggmod_submit_job(tool="ggmod_api_write_wgmeth", arguments={...}, timeout_seconds=3600)`
+starts an isolated R worker through the optional `processx` package. The server
+continues answering requests. `ggmod_job_status(job_id=...)` returns state,
+elapsed time and, once completed, the complete tool result. Result handles are
+imported into the parent session on polling, and input handles can be passed to jobs.
+`ggmod_cancel_job(job_id=...)` terminates the worker process tree. Recursive jobs
+are rejected. At most two workers may run concurrently; completed job records can
+be forgotten with `ggmod_job_status(job_id=..., release=true)` (artifacts remain).
+History is limited to 64 retained jobs. Keep the MCP connection open while jobs run;
+EOF stops outstanding workers.
+
+Synchronous tools use a 300-second R time limit, which cannot interrupt every
+native C operation. Background jobs provide process-level cancellation; their
+wall-clock deadline is enforced when status is polled. Poll regularly. Process
+termination can leave partial artifacts; only successful results should be reused.
+
 ## Result shape
 
 Every tool returns MCP content plus a structured manifest:
 
 ```json
 {
-  "kind": "table|plot|markdown|plan|summary",
+  "kind": "table|plot|markdown|plan|summary|job",
   "data": "one-line human summary",
   "artifacts": [{"path": "/abs/path/result.png", "mediaType": "image/png", "label": "locus plot", "sizeBytes": 12345}],
   "warnings": [],
@@ -96,28 +170,35 @@ Every tool returns MCP content plus a structured manifest:
 }
 ```
 
-Large results are never inlined: tables carry a preview (≤ 200 rows) plus a full TSV artifact path; plots carry a PNG artifact (images ≤ 5 MiB are also embedded inline); text is capped at 60,000 chars with the full file on disk.
+Large results are never inlined: tables carry a preview (≤ 200 rows, ≤ 40 columns, strings capped at 2,000 characters per cell) plus a complete TSV artifact path; plots carry a PNG artifact (images ≤ 5 MiB are also embedded inline); text is capped at 60,000 chars with the full file on disk.
 
 ## Configuration
 
 | Variable | Meaning |
 |----------|---------|
 | `GG_MOD_MCP_ROOTS` | optional colon-separated (semicolon on Windows) allow-list of directory roots; when set, every input AND output path must canonicalize inside one of them |
-| `GG_MOD_MCP_ARTIFACT_DIR` | override the default per-process artifact directory (`output/mcp/<timestamp>-<pid>` under the server's working directory; falls back to a temp dir when that is not writable) |
+| `GG_MOD_MCP_ARTIFACT_DIR` | override the default per-process artifact directory (`output/mcp/<timestamp>-<pid>` under the server's working directory; uses the first allowed root when roots are configured; without roots, falls back to a temp dir when the working directory is not writable) |
 | `GG_MOD_AI_PROVIDER` / `GG_MOD_AI_API_KEY` / `GG_MOD_AI_BASE_URL` / `GG_MOD_AI_MODEL` | AI provider config shared with `interpret_enrichment()` / `plan_analysis(ai = TRUE)` |
 
-Resource limits (per region span 50 Mb, 20k reads/file, 12 files/request, table preview 200 rows, 20k cells/artifact) are listed by `ggmod_capabilities`.
+Limits are listed by `ggmod_capabilities`: region span 50 Mb, 20k reads on
+APIs exposing `max_reads` (applied by default), 12 distinct input paths per request,
+200 preview rows, 20k preview cells, 512 live handles and two concurrent workers.
+Genome-wide writers and APIs without a read-cap parameter may still scan whole
+inputs; a limit on a plotted region does not bound sequencing depth. Use background
+jobs for those operations. Artifact sizes are checked after writing (1 GiB); this
+is not an operating-system memory or disk quota.
 
 ## Security posture
 
 - Local trusted agents only. Remote exposure would need auth, TLS, tenant isolation and quotas on top - do **not** front this stdio server with a public HTTP listener.
 - The tool registry is an explicit allow-list; arguments are validated against JSON Schemas (types, ranges, enums, mutual exclusion) before any ggMod call.
 - URLs, shell metacharacters and paths outside `GG_MOD_MCP_ROOTS` (when set) are rejected with `ACCESS_DENIED`.
+- Annotation install/remove tools obey the same root policy. Set `GG_MOD_ANNOTATION_DIR` inside an allowed root to use a shared annotation cache.
 - AI tools send only file paths/sizes/assay labels and result summaries - never BAM contents or raw sequence. No API key is ever echoed back.
 
 ## Errors
 
-Errors return MCP `isError: true` results with stable codes in the manifest and text: `UNKNOWN_TOOL`, `INVALID_INPUT` (bad argument), `FILE_NOT_FOUND`, `ACCESS_DENIED` (path policy), `UNSUPPORTED` (missing optional dependency), `INTERNAL`. The server keeps running after any tool failure.
+Errors return MCP `isError: true` results with stable codes in the manifest and text: `UNKNOWN_TOOL`, `INVALID_INPUT` (bad argument), `FILE_NOT_FOUND`, `ACCESS_DENIED` (path policy), `UNSUPPORTED` (missing optional dependency), `INTERNAL`, `TIMEOUT`, and `WORKER_FAILED` (job result). The server keeps running after any tool failure.
 
 ## Offline smoke test
 

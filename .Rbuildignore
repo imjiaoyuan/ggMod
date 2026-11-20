@@ -1,5 +1,7 @@
 ^\.agents$
 ^\.claude$
+^\.codex$
+^\.aws$
 ^AGENTS\.md$
 ^\.github$
 ^\.git$

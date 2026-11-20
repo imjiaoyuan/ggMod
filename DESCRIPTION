@@ -29,10 +29,13 @@ Suggests:
     ggrastr,
     httr,
     httr2,
+    org.Hs.eg.db,
+    org.Mm.eg.db,
     processx,
     rGREAT,
     shiny,
-    testthat (>= 3.0.0)
+    testthat (>= 3.0.0),
+    withr
 Collate:
     const.R
     io-bam-core.R
@@ -97,5 +100,7 @@ Collate:
     mcp-artifacts.R
     mcp-tools.R
     mcp-discovery.R
+    mcp-api.R
+    mcp-jobs.R
 Config/roxygen2/version: 8.1.0
 Config/roxygen2/namespace: false

@@ -56,9 +56,10 @@ test_that("standard MCP client exchanges requests without closing stdin", {
   skip_on_cran()
   skip_if_not_installed("processx")
   server <- processx::process$new(
-    file.path(R.home("bin"), "Rscript"), c("-e", "ggMod::run_mcp_server()"),
+    file.path(R.home("bin"), "Rscript"), c("--vanilla", "-e", "ggMod::run_mcp_server()"),
     stdin = "|", stdout = "|", stderr = "|",
-    env = c("current", GG_MOD_MCP_ROOTS = "", GG_MOD_MCP_ARTIFACT_DIR = tempfile()))
+    env = c("current", R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep),
+      GG_MOD_MCP_ROOTS = "", GG_MOD_MCP_ARTIFACT_DIR = tempfile()))
   on.exit(server$kill(), add = TRUE)
   send <- function(msg) {
     server$write_input(paste0(jsonlite::toJSON(msg, auto_unbox = TRUE), "\n"))
@@ -93,4 +94,24 @@ test_that("standard MCP client exchanges requests without closing stdin", {
   processx::processx_conn_close(server$get_input_connection())
   server$wait(10000)
   expect_equal(server$get_exit_status(), 0L)
+})
+
+test_that("malformed JSON and wrong envelopes do not poison a live stdio connection", {
+  skip_on_cran()
+  skip_if_not_installed("processx")
+  server <- processx::process$new(file.path(R.home("bin"), "Rscript"),
+    c("--vanilla", "-e", "ggMod::run_mcp_server()"), stdin = "|", stdout = "|", stderr = "|",
+    env = c("current", R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep),
+      GG_MOD_MCP_ROOTS = "", GG_MOD_MCP_ARTIFACT_DIR = tempfile()))
+  on.exit(server$kill(), add = TRUE)
+  server$write_input(paste0('{broken json}\n',
+    '{"jsonrpc":"1.0","id":1,"method":"ping"}\n',
+    'null\n', '{"jsonrpc":"2.0","id":2,"method":"ping"}\n'))
+  replies <- lapply(seq_len(4), function(i)
+    jsonlite::fromJSON(mcp_stdio_receive_line(server), simplifyVector = FALSE))
+  expect_equal(replies[[1]]$error$code, -32700)
+  expect_equal(replies[[2]]$error$code, -32600)
+  expect_equal(replies[[3]]$error$code, -32600)
+  expect_equal(replies[[4]]$id, 2)
+  expect_true(server$is_alive())
 })

@@ -81,7 +81,7 @@ Rscript -e 'ggMod::run_webui()'   # Shiny workbench, port 8790
 
 ## Use with AI agents
 
-ggMod ships an MCP server (`ggMod::run_mcp_server()`, 27 tools: input inspection, analysis planning, locus/bigWig plotting, summaries, annotation, enrichment, segmeth, wgmeth), so Claude, Cursor and other agents can drive the full analysis chain. Let your agent do the setup: copy the prompt below, paste it into the agent, and it will check R, install ggMod, smoke-test the server and register it with your client.
+ggMod ships an MCP server (`ggMod::run_mcp_server()`, 158 tools: 27 workflow tools, 126 full R API adapters, object composition/inspection and background job management), so Claude, Cursor and other agents can drive the full analysis chain. Let your agent do the setup: copy the prompt below, paste it into the agent, and it will check R, install ggMod, smoke-test the server and register it with your client.
 
 ```text
 You are setting up the ggMod MCP server (Model Context Protocol) on this machine so AI agents can run nanopore modification analysis through ggMod. Work through the steps below yourself, in order, and do not ask the user questions you can answer by checking the system. Report a final summary of what you did, or the exact failure and how to fix it.

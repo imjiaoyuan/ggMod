@@ -53,8 +53,7 @@ theme_ggmod <- function(type = c("nanopre", "track", "chrom"),
       legend.text      = ggplot2::element_text(size = ggplot2::rel(0.8)),
       legend.key.size  = ggplot2::unit(0.8, "lines"),
       panel.spacing    = ggplot2::unit(1.5, "lines"),
-      panel.border     = ggplot2::element_blank(),
-      ...
+      panel.border     = ggplot2::element_blank()
     )
 
   if (!grid) {
@@ -85,6 +84,10 @@ theme_ggmod <- function(type = c("nanopre", "track", "chrom"),
     )
   }
 
+  # Apply explicit overrides last; passing them beside the defaults made
+  # duplicate elements such as axis.text fail with "multiple actual arguments".
+  overrides <- list(...)
+  if (length(overrides)) t <- t + do.call(ggplot2::theme, overrides)
   t
 }
 

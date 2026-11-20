@@ -1,8 +1,8 @@
 # MCP protocol layer: newline-delimited JSON-RPC 2.0 over stdio
 #
 # The MCP server speaks only framed JSON-RPC on stdout. Logs, progress and
-# diagnostics go to stderr so a plotting device or a message() from deep
-# inside ggMod can never corrupt the protocol stream. Every request is
+# diagnostics go to stderr; printed tool output is captured separately.
+# Every request is
 # dispatched through tryCatch so one failing tool never kills the loop.
 
 MCP_PROTOCOL_VERSION <- "2025-06-18"
@@ -70,6 +70,7 @@ mcp_write_frame_to <- function(msg, con = stdout(), transport = "content_length"
                # client closed the pipe (SIGPIPE surfaces as this error):
                # exit cleanly instead of spilling an R traceback to stderr
                mcp_log("stdout closed; exiting")
+               mcp_stop_jobs()
                quit(save = "no", status = 0)
              })
   }
@@ -89,13 +90,15 @@ mcp_read_frame <- function(con, transport = NULL) {
   if (length(first) == 0L) return(NULL)
   mode <- if (!is.null(transport)) transport$mode else NULL
   if (is.null(mode)) {
-    mode <- if (grepl("^[[:space:]]*[\\[{]", first)) "newline" else "content_length"
+    mode <- if (grepl("^[A-Za-z-]+:", first))
+      "content_length" else "newline"
     if (!is.null(transport)) transport$mode <- mode
   }
   if (identical(mode, "newline")) {
     if (nchar(first, type = "bytes") > MCP_MAX_BODY_BYTES)
       stop("message body exceeds the ", MCP_MAX_BODY_BYTES, " byte limit", call. = FALSE)
-    return(jsonlite::fromJSON(first, simplifyVector = FALSE))
+    value <- jsonlite::fromJSON(first, simplifyVector = FALSE)
+    return(if (is.null(value)) structure(list(), class = "mcp_json_null") else value)
   }
   # Read one Content-Length framed message. Returns the parsed JSON (a list)
   # or NULL on EOF. Header budget stops a headerless stream from looping
@@ -143,15 +146,20 @@ mcp_is_request <- function(msg) {
 }
 
 mcp_handle_message <- function(msg, session) {
+  if (is.list(msg) && length(msg) > 0L && is.null(names(msg)))
+    return(mcp_jsonrpc_error(MCP_ERRORS$invalid_request, "batch requests are not supported"))
+  if (!is.list(msg) || is.null(names(msg)) ||
+      !identical(msg$jsonrpc, "2.0") ||
+      !is.character(msg$method) || length(msg$method) != 1L ||
+      ("id" %in% names(msg) &&
+       !(is.character(msg$id) && length(msg$id) == 1L ||
+         is.numeric(msg$id) && length(msg$id) == 1L && is.finite(msg$id) &&
+           msg$id == floor(msg$id))) ||
+      ("params" %in% names(msg) &&
+       (!is.list(msg$params) || is.null(names(msg$params)))))
+    return(mcp_jsonrpc_error(MCP_ERRORS$invalid_request, "invalid JSON-RPC 2.0 request"))
   if (mcp_is_request(msg)) {
     mcp_dispatch_request(msg, session)
-  } else if (is.list(msg) && length(msg) > 0L && is.null(names(msg))) {
-    # unnamed list = a JSON-RPC batch array. Batches are not supported
-    # (a single in-band frame must map to a single response); answer with the
-    # standard invalid-request error instead of misparsing or hanging.
-    mcp_jsonrpc_error(MCP_ERRORS$invalid_request,
-                      "batch requests are not supported; send one request per frame",
-                      id = NULL)
   } else if (is.list(msg) && "method" %in% names(msg)) {
     mcp_handle_notification(msg, session)
     NULL  # notifications never answer
@@ -173,7 +181,7 @@ mcp_dispatch_request <- function(msg, session) {
       # mcp_tool_error() carries a structured payload; everything else is an
       # internal failure with the condition message surfaced for diagnosis
       if (inherits(e, "mcp_tool_error"))
-        mcp_tool_error_response(e)
+        mcp_tool_error_response(e, id)
       else
         mcp_jsonrpc_error(MCP_ERRORS$internal,
                           paste("internal error:", conditionMessage(e)),
@@ -203,10 +211,15 @@ mcp_route <- function(method, params, id, session) {
     "tools/list" = mcp_jsonrpc_result(id,
                                       list(tools = mcp_registry_definitions())),
     "tools/call" = {
+      if ("arguments" %in% names(params) &&
+          (!is.list(params$arguments) ||
+           is.null(names(params$arguments))))
+        return(mcp_jsonrpc_error(MCP_ERRORS$invalid_params,
+          "arguments must be an object", id))
       name <- params$name
       args <- if ("arguments" %in% names(params) && is.list(params$arguments))
-        params$arguments else list()
-      out <- mcp_call_tool(name, args, session)
+        params$arguments else setNames(list(), character())
+      out <- mcp_call_tool(name, args, session, wire = TRUE)
       mcp_jsonrpc_result(id, out)
     },
     mcp_jsonrpc_error(MCP_ERRORS$method_not_found,
@@ -219,6 +232,7 @@ mcp_handle_notification <- function(msg, session) {
     mcp_log("client completed initialization")
   } else if (identical(msg$method, "exit")) {
     mcp_log("exit notification received")
+    mcp_stop_jobs()
     quit(save = "no", status = 0L)
   }
   # other notifications are ignored per spec
@@ -244,8 +258,8 @@ mcp_server_instructions <- function() {
 #' newline-delimited messages on stdin/stdout, exposing a curated allow-list of
 #' ggMod analysis tools (input inspection, analysis planning, plotting,
 #' summarisation, annotation and enrichment). Diagnostics go to stderr; the
-#' protocol stream on stdout stays clean. The server exits cleanly at EOF or
-#' on SIGINT/SIGTERM.
+#' protocol stream on stdout stays clean. The server stops outstanding background
+#' workers and exits at EOF. Signals use R's normal interrupt/termination behavior.
 #' Legacy Content-Length framing is detected from the first request and
 #' responses use the same transport for the lifetime of the connection.
 #'
@@ -256,7 +270,22 @@ mcp_server_instructions <- function() {
 #'     inside one of them
 #'   \item \code{GG_MOD_MCP_ARTIFACT_DIR} override the default
 #'     \code{output/mcp/<timestamp>-<pid>} artifact session directory
+#'   \item \code{GG_MOD_ANNOTATION_DIR} annotation cache location; must be inside
+#'     an allowed root for annotation installation/removal when roots are set
 #' }
+#'
+#' Workflow tools are complemented by \code{ggmod_api_<function>} tools using
+#' public R argument names, including data readers, statistics, plots, layers,
+#' panels and themes. Complex values use server-created object handles or inline
+#' JSON tables/matrices, never R expressions. \code{ggmod_capabilities} reports
+#' the coverage map and limits. \code{ggmod_compose} combines plot/layer/theme
+#' handles and \code{ggmod_object_info} selects list members or releases handles.
+#'
+#' With optional \pkg{processx}, \code{ggmod_submit_job}, \code{ggmod_job_status}
+#' and \code{ggmod_cancel_job} run analyses in isolated workers while the server
+#' remains responsive. Polling enforces worker wall-clock deadlines. Synchronous
+#' R time limits cannot interrupt all native operations. Artifacts are retained;
+#' object handles and job IDs last only for the running server session.
 #'
 #' The server only executes the registered ggMod tools - it never evaluates
 #' arbitrary R code or function names from the client.
@@ -279,8 +308,8 @@ run_mcp_server <- function(...) {
 }
 
 mcp_serve_loop <- function(session) {
+  on.exit(mcp_stop_jobs(), add = TRUE)
   mcp_log("ggMod MCP server starting (pid ", Sys.getpid(), ")")
-  mcp_install_signal_handlers()
   # stdin() in a non-interactive Rscript is a *terminal* connection that
   # cannot readChar; file("stdin") is the file connection bound to fd 0
   # that the framed protocol needs
@@ -292,9 +321,15 @@ mcp_serve_loop <- function(session) {
     msg <- tryCatch(mcp_read_frame(con, transport),
                     error = function(e) {
                       mcp_log("read error: ", conditionMessage(e))
-                      NULL
+                      structure(list(message = conditionMessage(e)), class = "mcp_read_error")
                     })
     if (is.null(msg)) break
+    if (inherits(msg, "mcp_read_error")) {
+      mcp_write_frame(mcp_jsonrpc_error(MCP_ERRORS$parse, msg$message),
+        transport$mode %||% "newline")
+      if (!identical(transport$mode, "newline")) break
+      next
+    }
     out <- tryCatch(mcp_handle_message(msg, session),
                     error = function(e) {
                       # handler-level guard: the per-request tryCatch in
@@ -308,14 +343,4 @@ mcp_serve_loop <- function(session) {
     if (!is.null(out)) mcp_write_frame(out, transport$mode)
   }
   mcp_log("stdin closed; exiting")
-}
-
-mcp_install_signal_handlers <- function() {
-  # R's SIGINT default is browser/quit; SIGTERM is fatal. Clean exit keeps
-  # devices closed and the stdout frame stream terminated.
-  # No signal handler is installed: R cannot safely long-jump from a C
-  # signal handler, and the default behavior (interrupt -> error -> loop
-  # exits at the next read; SIGTERM -> process death with devices closed by
-  # the OS) already leaves no partial frames on stdout.
-  invisible(NULL)
 }

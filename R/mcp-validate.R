@@ -11,9 +11,13 @@ mcp_limits <- function() {
     max_reads         = 20000L,     # per-BAM read cap for locus/summaries
     max_files         = 12L,        # per-request input file count
     max_table_rows    = 200L,      # rows inlined into a table preview
-    max_cells         = 20000L,     # cells written to any one artifact table
+    max_cells         = 20000L,     # cells inlined in a table preview
     max_text_chars    = 60000L,     # chars of markdown/text inlined per result
-    max_interval_rows = 500000L     # BED intervals accepted by segmeth
+    max_interval_rows = 500000L,    # BED intervals accepted by segmeth
+    timeout_seconds  = 300L,
+    max_artifact_bytes = 1024^3,
+    max_handles = 512L,
+    max_jobs = 2L
   )
 }
 
@@ -24,10 +28,10 @@ mcp_tool_error <- function(code, message, details = NULL) {
             class = c("mcp_tool_error", "error", "condition"))
 }
 
-mcp_tool_error_response <- function(e) {
+mcp_tool_error_response <- function(e, id = NULL) {
   # not reached at the protocol layer (tools/call maps this to isError);
   # kept for the request-level guard so a leaked error still answers cleanly
-  mcp_jsonrpc_error(MCP_ERRORS$internal, e$message, data = e$details)
+  mcp_jsonrpc_error(MCP_ERRORS$internal, e$message, id = id, data = e$details)
 }
 
 # Shared failure helper for handlers: raise the structured error
@@ -64,7 +68,8 @@ mcp_within_roots <- function(path) {
   roots <- mcp_roots()
   if (is.null(roots)) return(TRUE)
   rp <- mcp_realpath(path)
-  any(startsWith(rp, paste0(roots, .Platform$file.sep))) || rp %in% roots
+  any(vapply(roots, function(root)
+    rp == root || startsWith(rp, paste0(sub("/+$", "", root), "/")), logical(1)))
 }
 
 # realpath() that tolerates nonexistent tails (outputs): resolve the deepest
@@ -87,9 +92,14 @@ mcp_realpath <- function(path) {
     d <- parent
     depth <- depth + 1L
   }
-  do.call(file.path,
-          c(list(normalizePath(d, winslash = "/", mustWork = TRUE)),
-            as.list(tail_parts)))
+  base <- normalizePath(d, winslash = "/", mustWork = TRUE)
+  # normalizePath() cannot resolve missing tails. Collapse their dot segments
+  # ourselves so allowed/new/../../outside never passes a prefix check.
+  for (part in tail_parts) {
+    if (part == ".") next
+    base <- if (part == "..") dirname(base) else file.path(base, part)
+  }
+  base
 }
 
 # Validate an INPUT path: exists, allowed characters, within roots. Returns
@@ -104,6 +114,15 @@ mcp_check_input_path <- function(p, what = "input file") {
   rp <- mcp_realpath(p)
   if (!mcp_within_roots(rp))
     mcp_denied(paste0("path is outside the allowed roots (GG_MOD_MCP_ROOTS): ", rp))
+  # Readers open cache members and index sidecars internally. Validate those
+  # too, otherwise an in-root directory can hide an out-of-root symlink.
+  members <- if (dir.exists(rp) && file.exists(file.path(rp, "META.json")))
+    list.files(rp, full.names = TRUE, all.files = TRUE, no.. = TRUE) else character()
+  if (!dir.exists(rp)) members <- c(members, paste0(rp, c(".bai", ".csi", ".tbi", ".fai")))
+  for (member in members[file.exists(members)]) {
+    if (!mcp_within_roots(member))
+      mcp_denied(paste0("cache member/index outside allowed roots: ", member))
+  }
   rp
 }
 
@@ -198,6 +217,7 @@ mcp_arg_int_opt <- function(args, name, min = -.Machine$integer.max,
                             max = .Machine$integer.max) {
   n <- mcp_arg_num_opt(args, name, min, max)
   if (is.null(n)) return(NULL)
+  if (n != floor(n)) mcp_bad(paste0("argument ", name, " must be an integer"))
   as.integer(n)
 }
 
@@ -242,6 +262,8 @@ mcp_arg_region <- function(args, name = "region", allow_whole = FALSE) {
   coords <- strsplit(parts[2], "-", fixed = TRUE)[[1]]
   if (length(coords) != 2L)
     mcp_bad(paste0("invalid region '", v, "': expected chr:start-end"))
+  if (any(!grepl("^[0-9]+$", coords)))
+    mcp_bad(paste0("invalid region '", v, "': coordinates must be integers"))
   s <- suppressWarnings(as.integer(coords[1])); e <- suppressWarnings(as.integer(coords[2]))
   if (is.na(s) || is.na(e))
     mcp_bad(paste0("invalid region '", v, "': coordinates must be integers"))
@@ -268,4 +290,113 @@ mcp_arg_mods <- function(args, name = "mods", rna = FALSE) {
                    paste(sort(names(lut)), collapse = ", ")))
   }
   mod_code_to_name(unname(lut[idx]), rna_mode = rna)
+}
+
+# Validate the advertised subset of JSON Schema before any coercion or I/O.
+mcp_validate_schema <- function(value, schema, path = "arguments", wire = FALSE) {
+  if (!is.null(schema$anyOf)) {
+    valid <- vapply(schema$anyOf, function(s) tryCatch({
+      mcp_validate_schema(value, s, path, wire)
+      TRUE
+    }, error = function(e) FALSE), logical(1))
+    if (!any(valid)) mcp_bad(paste0(path, " does not match its declared schema"))
+    return(invisible(NULL))
+  }
+  if (is.null(schema$type)) return(invisible(NULL))
+  is_array <- is.list(value) && is.null(names(value)) ||
+    is.atomic(value) && length(value) > 1L
+  valid <- switch(schema$type,
+    object = is.list(value) && (!is.null(names(value)) || !wire && length(value) == 0L),
+    array = is_array || !wire && is.atomic(value) && length(value) == 1L,
+    string = is.character(value) && length(value) == 1L && !is.na(value),
+    boolean = is.logical(value) && length(value) == 1L && !is.na(value),
+    number = is.numeric(value) && length(value) == 1L && is.finite(value),
+    integer = is.numeric(value) && length(value) == 1L && is.finite(value) &&
+      value == floor(value),
+    `null` = is.null(value), FALSE)
+  if (!isTRUE(valid)) mcp_bad(paste0(path, " must have type ", schema$type))
+  if (identical(schema$type, "object")) {
+    missing <- setdiff(unlist(schema$required), names(value))
+    if (length(missing)) mcp_bad(paste0("missing required argument(s): ",
+      paste(missing, collapse = ", ")))
+    if (identical(schema$additionalProperties, FALSE)) {
+      unknown <- setdiff(names(value), names(schema$properties))
+      if (length(unknown)) mcp_bad(paste0("unknown argument(s): ", paste(unknown, collapse = ", ")))
+    }
+    for (n in intersect(names(value), names(schema$properties)))
+      mcp_validate_schema(value[[n]], schema$properties[[n]], paste0(path, ".", n), wire)
+    if (is.list(schema$additionalProperties)) {
+      for (n in setdiff(names(value), names(schema$properties)))
+        mcp_validate_schema(value[[n]], schema$additionalProperties, paste0(path, ".", n), wire)
+    }
+  }
+  if (identical(schema$type, "array") && !is.null(schema$items)) {
+    for (i in seq_along(value))
+      mcp_validate_schema(value[[i]], schema$items, paste0(path, "[", i, "]"), wire)
+  }
+  if (!is.null(schema$enum) && !value %in% unlist(schema$enum))
+    mcp_bad(paste0(path, " must be one of: ", paste(schema$enum, collapse = ", ")))
+  if (!is.null(schema$minimum) && value < schema$minimum)
+    mcp_bad(paste0(path, " is below minimum ", schema$minimum))
+  if (!is.null(schema$maximum) && value > schema$maximum)
+    mcp_bad(paste0(path, " is above maximum ", schema$maximum))
+  invisible(NULL)
+}
+
+mcp_validate_nested_regions <- function(args) {
+  for (n in names(args)) {
+    if (n %in% c("region", "regions", "highlight_region", "highlight_regions") &&
+        (is.character(args[[n]]) || is.list(args[[n]]) && is.null(names(args[[n]])))) {
+      v <- unlist(args[[n]])
+      if (identical(n, "region") && length(v) == 3L && !grepl(":", v[1])) {
+        mcp_arg_region(list(region = paste0(v[1], ":", v[2], "-", v[3])))
+      } else for (r in v) if (is.character(r)) {
+        if (n == "regions" && file.exists(r)) mcp_check_input_path(r, "regions")
+        else mcp_arg_region(list(region = r))
+      }
+    }
+    if (n %in% c("bw_args", "locus_args", "arguments") && is.list(args[[n]]))
+      mcp_validate_nested_regions(args[[n]])
+  }
+  invisible(NULL)
+}
+
+mcp_request_file_budget <- function(args) {
+  collect <- function(x, depth = 0L) {
+    if (depth > 30L) mcp_bad("argument nesting exceeds 30 levels")
+    paths <- character()
+    for (n in names(x)) {
+      if (startsWith(n, "$")) next
+      v <- x[[n]]
+      is_path <- n %in% c("files", "bams", "ctbams", "agbams", "bam", "inventory",
+        "path", "modcalls_dir", "modcalls_dirs", "ref_fasta", "teref_fasta") ||
+        grepl("(_files?|_paths?)$", n)
+      if (is_path && !grepl("^output", n) &&
+          (is.character(v) || is.list(v) && is.null(names(v))))
+        paths <- c(paths, as.character(unlist(v)))
+      if (is.list(v) && !is.null(names(v))) paths <- c(paths, collect(v, depth + 1L))
+    }
+    paths
+  }
+  if (length(unique(collect(args))) > mcp_limits()$max_files)
+    mcp_bad("too many input files across this request")
+  invisible(NULL)
+}
+
+# Capture printed output as well as messages: package APIs may use print()/cat().
+mcp_with_tool_output <- function(fn) {
+  log <- tempfile("ggmod-mcp-log-")
+  con <- file(log, "wt")
+  depth <- sink.number()
+  sink(con)
+  on.exit({
+    while (sink.number() > depth) sink()
+    close(con)
+    lines <- readLines(log, n = 200L, warn = FALSE)
+    if (length(lines)) mcp_log(paste(lines, collapse = "\n"))
+    unlink(log)
+    setTimeLimit(cpu = Inf, elapsed = Inf, transient = FALSE)
+  }, add = TRUE)
+  setTimeLimit(elapsed = mcp_limits()$timeout_seconds, transient = TRUE)
+  fn()
 }

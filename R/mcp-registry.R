@@ -6,7 +6,7 @@
 
 mcp_registry <- function() {
   # resolved lazily so handlers can reference helpers defined later in collate
-  list(
+  c(list(
     mcp_tool_capabilities(),
     mcp_tool_find_inputs(),
     mcp_tool_resolve_region(),
@@ -34,16 +34,23 @@ mcp_registry <- function() {
     mcp_tool_save_plot(),
     mcp_tool_list_annotations(),
     mcp_tool_install_annotation()
-  )
+  ), mcp_api_tools(), mcp_job_tools())
 }
 
 mcp_registry_definitions <- function() {
   lapply(mcp_registry(), function(t)
     list(name = t$name, description = t$description,
-         inputSchema = t$inputSchema))
+         inputSchema = t$inputSchema,
+         outputSchema = mcp_output_schema(),
+         annotations = t$annotations %||% list(readOnlyHint = FALSE,
+           destructiveHint = t$name %in% c("ggmod_submit_job", "ggmod_object_info",
+             "ggmod_install_annotation"), idempotentHint = FALSE,
+           openWorldHint = t$name %in% c("ggmod_plan_analysis", "ggmod_interpret_enrichment",
+             "ggmod_enrich_ontology", "ggmod_enrich_great", "ggmod_plot_enrichment",
+             "ggmod_install_annotation", "ggmod_submit_job"))))
 }
 
-mcp_call_tool <- function(name, args, session) {
+mcp_call_tool <- function(name, args, session, wire = FALSE) {
   if (!is.character(name) || length(name) != 1L || is.na(name) || !nzchar(name))
     return(mcp_result_error("INVALID_INPUT", "tool name is missing or empty"))
   tool <- Filter(function(t) identical(t$name, name), mcp_registry())
@@ -69,30 +76,54 @@ mcp_call_tool <- function(name, args, session) {
     return(mcp_result_error("INVALID_INPUT", msg))
   }
   t0 <- proc.time()[["elapsed"]]
-  res <- tryCatch(tool[[1]]$handler(args, session),
+  res <- tryCatch({
+    mcp_validate_schema(args, tool[[1]]$inputSchema, wire = wire)
+    mcp_validate_nested_regions(args)
+    mcp_request_file_budget(args)
+    if (startsWith(name, "ggmod_api_")) mcp_validate_request_paths(args,
+      sub("^ggmod_api_", "", name))
+    mcp_with_tool_output(function() tool[[1]]$handler(args, session))
+  },
                   error = function(e) {
                     if (inherits(e, "mcp_tool_error"))
                       mcp_result_error(e$code, e$message, e$details)
+                    else if (grepl("reached (elapsed|CPU) time limit", conditionMessage(e)))
+                      mcp_result_error("TIMEOUT",
+                        "synchronous time limit exceeded; use a background job")
                     else
                       mcp_result_error("INTERNAL",
                         paste0("tool failed: ", conditionMessage(e)))
                   })
   mcp_log(sprintf("tool %s took %.0fms", name,
                   (proc.time()[["elapsed"]] - t0) * 1000))
-  res
+  mcp_redact_result(res, args$api_key)
+}
+
+mcp_redact_result <- function(value, explicit_key = NULL) {
+  keys <- c(explicit_key, Sys.getenv(c("GG_MOD_AI_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY")))
+  keys <- unique(keys[!is.na(keys) & nzchar(keys)])
+  redact <- function(x) {
+    if (is.character(x)) for (key in keys) x <- gsub(key, "[REDACTED]", x, fixed = TRUE)
+    if (is.list(x)) x <- lapply(x, redact)
+    x
+  }
+  redact(value)
 }
 
 # Result builders -----------------------------------------------------------
 
 # Successful result: content blocks + structured manifest
 mcp_result_ok <- function(content, manifest) {
-  list(content = content, isError = FALSE, structuredContent = manifest)
+  # Older clients do not expose structuredContent to their model.
+  json <- jsonlite::toJSON(manifest, auto_unbox = TRUE, null = "null", na = "null")
+  list(content = c(content, list(mcp_text_content(as.character(json)))),
+       isError = FALSE, structuredContent = manifest)
 }
 
 # Failed tool execution (protocol-level success; the error travels in-band)
 mcp_result_error <- function(code, message, details = NULL) {
   m <- list(kind = "error", code = code, message = message,
-            artifacts = list(), warnings = list(), metadata = list())
+            artifacts = list(), warnings = list(), metadata = setNames(list(), character()))
   if (!is.null(details)) m$metadata$details <- details
   txt <- paste0("[", code, "] ", message)
   if (!is.null(details)) txt <- paste0(txt, "\n", paste(details, collapse = "\n"))
@@ -143,7 +174,7 @@ mcp_schema_bool <- function(desc, dflt = NULL) {
 mcp_schema_str_array <- function(desc, items_enum = NULL) {
   it <- if (is.null(items_enum)) list(type = "string")
         else list(type = "string", enum = items_enum)
-  list(type = "array", items = it, description = desc)
+  list(anyOf = list(it, list(type = "array", items = it)), description = desc)
 }
 mcp_schema_num_array <- function(desc, min = NULL, max = NULL) {
   it <- list(type = "number")
@@ -154,5 +185,14 @@ mcp_schema_num_array <- function(desc, min = NULL, max = NULL) {
 mcp_schema_required <- function(props, required) {
   # jsonlite otherwise serializes an empty list as [], which is not a schema object.
   if (length(props) == 0L) props <- setNames(list(), character())
-  list(type = "object", properties = props, required = required)
+  list(type = "object", properties = props, required = required,
+       additionalProperties = FALSE)
+}
+
+mcp_output_schema <- function() {
+  list(type = "object", required = list("kind", "artifacts", "warnings", "metadata"),
+    properties = list(kind = list(type = "string"), artifacts = list(type = "array"),
+      warnings = list(type = "array"), metadata = list(type = "object"),
+      data = list(type = "string"),
+      code = list(type = "string"), message = list(type = "string")))
 }

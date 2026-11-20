@@ -14,7 +14,10 @@ mcp_new_session <- function() {
     # directory, so artifacts survive the R process and agents can reopen
     # them across restarts. Read-only or non-writable cwd falls back to
     # tempdir (with a warning) instead of refusing to start.
-    base <- file.path("output", "mcp")
+    roots <- mcp_roots()
+    base <- if (is.null(roots)) file.path("output", "mcp") else
+      file.path(roots[[1]], "output", "mcp")
+    base <- mcp_check_output_path(base, overwrite = TRUE)
     if (dir.exists(base) || dir.create(base, recursive = TRUE,
                                        showWarnings = FALSE)) {
       cand <- file.path(base, paste0(format(Sys.time(), "%Y%m%d-%H%M%S"),
@@ -22,6 +25,7 @@ mcp_new_session <- function() {
       if (dir.create(cand, showWarnings = FALSE)) dir <- mcp_realpath(cand)
     }
     if (!exists("dir", inherits = FALSE) || !dir.exists(dir)) {
+      if (!is.null(roots)) mcp_bad("cannot create artifacts inside GG_MOD_MCP_ROOTS")
       dir <- file.path(tempdir(), "ggmod-mcp",
                        paste0(format(Sys.time(), "%Y%m%d-%H%M%S"), "-",
                               Sys.getpid()))
@@ -33,15 +37,17 @@ mcp_new_session <- function() {
     }
   }
   mcp_log("artifact session dir: ", dir)
-  list(dir = dir, initialized = FALSE, counter = 0L, t0 = Sys.time())
+  list2env(list(dir = dir, initialized = FALSE, counter = 0L, t0 = Sys.time()),
+    parent = emptyenv())
 }
 
 mcp_check_output_dir <- function(path, create = FALSE) {
   if (!mcp_path_allowed_chars(path))
     mcp_denied(paste0("artifact directory path contains rejected characters: ", path))
-  if (!dir.exists(path)) {
+  rp <- mcp_check_output_path(path, overwrite = TRUE)
+  if (!dir.exists(rp)) {
     if (!create) mcp_missing(paste0("artifact directory not found: ", path))
-    if (!dir.create(path, recursive = TRUE, showWarnings = FALSE))
+    if (!dir.create(rp, recursive = TRUE, showWarnings = FALSE))
       mcp_bad(paste0("cannot create artifact directory: ", path))
   }
   rp <- mcp_realpath(path)
@@ -55,12 +61,13 @@ mcp_next_path <- function(session, stem, ext) {
   # server processes (a client restart, the pipe tests) restarts the counter
   # at 1, and overwriting the previous run's plot/table/`.modcalls` dir would
   # silently invalidate a path the agent is still holding.
+  stem <- gsub("[^[:alnum:]_.-]", "_", basename(stem))
   repeat {
     session$counter <- session$counter + 1L
     path <- file.path(session$dir, sprintf("%s-%02d.%s", stem, session$counter, ext))
     if (!file.exists(path) && !dir.exists(path)) break
   }
-  path
+  mcp_check_output_path(path)
 }
 
 mcp_public_path <- function(session, path) {
@@ -77,7 +84,7 @@ mcp_manifest <- function(kind, data = NULL, artifacts = list(),
        # as.list keeps JSON array semantics: auto_unbox would collapse a
        # length-1 atomic vector into a bare string
        warnings = as.list(as.character(warnings)),
-       metadata = if (is.null(metadata)) list() else metadata)
+       metadata = if (is.null(metadata)) setNames(list(), character()) else metadata)
 }
 
 mcp_artifact_entry <- function(path, label, media_type = NULL) {
@@ -88,6 +95,8 @@ mcp_artifact_entry <- function(path, label, media_type = NULL) {
       md = "text/markdown", txt = "text/plain", "application/octet-stream")
   }
   size <- suppressWarnings(file.size(path))
+  if (!is.na(size) && !dir.exists(path) && size > mcp_limits()$max_artifact_bytes)
+    mcp_bad("artifact exceeds max_artifact_bytes")
   if (is.na(size)) {
     warning("cannot stat artifact ", path, call. = FALSE)
     size <- 0
@@ -124,19 +133,14 @@ mcp_save_table_artifact <- function(session, df, stem, label = NULL,
                                     max_rows = NULL) {
   lim <- mcp_limits()
   max_rows <- max_rows %||% lim$max_table_rows
+  # Bound only the inline preview. The downloadable artifact is always complete.
   out_rows <- df
   truncated <- FALSE
-  cell_cap <- lim$max_cells
-  if (nrow(df) * ncol(df) > cell_cap) {
-    keep <- max(1L, floor(cell_cap / ncol(df)))
-    out_rows <- utils::head(df, keep)
-    truncated <- TRUE
-  }
   path <- mcp_next_path(session, stem, "tsv")
   utils::write.table(out_rows, path, sep = "\t", quote = FALSE, row.names = FALSE,
                      na = "")
   preview_df <- utils::head(df, min(max_rows, nrow(out_rows)))
-  preview <- mcp_df_preview(preview_df)
+  preview <- mcp_df_preview(preview_df, max_rows = max_rows)
   preview$n_rows_total <- nrow(df)
   list(entry = mcp_artifact_entry(path, label %||% stem),
        preview = preview,
@@ -151,7 +155,9 @@ mcp_df_preview <- function(df, max_rows = 20L, max_cols = 40L) {
     return(list(columns = as.character(names(df)), rows = list(), n_rows_total = nrow(df)))
   df <- df[, seq_len(min(ncol(df), max_cols)), drop = FALSE]
   df <- utils::head(df, max_rows)
-  rows <- lapply(seq_len(nrow(df)), function(i) as.list(df[i, ]))
+  rows <- lapply(seq_len(nrow(df)), function(i) lapply(as.list(df[i, ]), function(x) {
+    if (is.character(x)) substr(x, 1L, 2000L) else x
+  }))
   list(columns = as.character(names(df)), rows = rows, n_rows_total = nrow(df))
 }
 

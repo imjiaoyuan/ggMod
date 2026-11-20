@@ -107,7 +107,7 @@ test_that("unknown method gets -32601 and unknown tool gets isError", {
   expect_equal(out$error$code, MCP_ERRORS$method_not_found)
   out2 <- mcp_dispatch_request(
     list(jsonrpc = "2.0", id = 4, method = "tools/call",
-         params = list(name = "ggmod_nope", arguments = list())), session)
+         params = list(name = "ggmod_nope", arguments = setNames(list(), character()))), session)
   expect_true(out2$result$isError)
   expect_equal(out2$result$structuredContent$code, "UNKNOWN_TOOL")
 })
@@ -134,7 +134,7 @@ test_that("tool errors carry structured codes and never kill dispatch", {
   # missing required region
   out <- mcp_dispatch_request(
     list(jsonrpc = "2.0", id = 5, method = "tools/call",
-         params = list(name = "ggmod_plot_locus", arguments = list())), session)
+         params = list(name = "ggmod_plot_locus", arguments = setNames(list(), character()))), session)
   expect_true(isTRUE(out$result$isError) || identical(out$result$isError, TRUE))
   code <- if (isTRUE(out$result$isError)) out$result$structuredContent$code else NULL
   expect_equal(code, "INVALID_INPUT")
@@ -225,10 +225,11 @@ test_that("manifest builders produce bounded previews and artifacts", {
   expect_equal(art$n_rows, 500L)
   expect_equal(art$preview_rows, 10L)
   expect_equal(length(art$preview$rows), 10L)
-  # giant tables are cell-capped
+  # Only previews are capped; downloadable tables remain complete.
   big <- data.frame(matrix(1:100000, ncol = 4))
   bart <- mcp_save_table_artifact(session, big, "big", "big table")
-  expect_true(bart$truncated)
+  expect_false(bart$truncated)
+  expect_equal(nrow(utils::read.delim(bart$entry$path)), nrow(big))
   txt <- mcp_save_text_artifact(session, strrep("x", 100), "note", "txt", "n")
   expect_true(file.exists(txt$entry$path))
   expect_equal(txt$inline, strrep("x", 100))
