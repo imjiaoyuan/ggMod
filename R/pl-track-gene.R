@@ -1,7 +1,7 @@
 
 # Gene model track — exons, CDS, UTR, strand arrows, and labels
 #
-# Renders gene structure browser-style: exons as filled rectangles — CDS as tall
+# Renders gene structure genome-browser style: exons as filled rectangles — CDS as tall
 # rectangles, UTR (5'/3', derived as exon \ CDS) as shorter rectangles
 # (\code{utr_height_ratio} of CDS height). Exons are connected by a thin
 # intron backbone with directional strand arrows. Non-coding transcripts
@@ -20,9 +20,9 @@
 #' @param gene_height Height of the gene track.
 #' @param exon_color Fill colour for exon/CDS/UTR rectangles (no outline is
 #'   drawn). Scalar or per-gene vector.
-#' @param exon_width (Legacy, ignored in the genome browser rectangle mode.)
+#' @param exon_width (Legacy, ignored in rectangle mode.)
 #' @param exon_height Exon/CDS rectangle height as a fraction of the row
-#'   height (default 0.3, the genome browser-like thin exons). UTR rectangles render at
+#'   height (default 0.3, thin exons). UTR rectangles render at
 #'   \code{utr_height_ratio} × this height.
 #' @param utr_height_ratio UTR height relative to CDS height (default 0.5,
 #'   i.e. UTR is half the CDS height — clearly visible).
@@ -35,10 +35,10 @@
 #' @param arrow_size Overall chevron scale (default 1) — scales height and
 #'   depth for both \code{"open"} and \code{"closed"} chevrons (open stroke
 #'   width scales along).
-#' @param arrow_type Arrowhead style: \code{"open"} (hollow, the genome browser default) or
+#' @param arrow_type Arrowhead style: \code{"open"} (hollow, default) or
 #'   \code{"closed"}.
 #' @param arrow_height_ratio Chevron height as a fraction of the CDS block
-#'   height (default 0.1 — small the genome browser-like marks). Chevrons scale with each
+#'   height (default 0.1 — small marks). Chevrons scale with each
 #'   block and their angle is normalised across genes, so they render a
 #'   consistent shape on every gene; raise it for larger marks.
 #' @param gene_label Column used for gene labels: \code{"gene_name"},
@@ -129,7 +129,7 @@ layer_gene_model <- function(gene_data, y_position = 1, gene_height = 0.5,
 
   n_genes <- length(gene_data)
 
-  # the genome browser rectangle style: exons as rectangles — CDS = tall rect, UTR = short
+  # Rectangle style: exons as rectangles — CDS = tall rect, UTR = short
   # rect (~utr_height_ratio of CDS). Rectangles are sized relative to each
   # row's height (passed in as row_h); exon_height sets the CDS height as a
   # fraction of the row. The intron backbone + strand arrows remain line
@@ -171,7 +171,7 @@ layer_gene_model <- function(gene_data, y_position = 1, gene_height = 0.5,
     cds_half <- row_h * exon_height / 2   # CDS rect = exon_height * row_h tall
     utr_half <- cds_half * utr_height_ratio
     # Unified colour: intron backbone + strand arrows inherit the exon fill
-    # unless explicitly set (the genome browser style — one colour per gene).
+    # unless explicitly set (one colour per gene).
     bb_col  <- intron_color %||% fill_color
     arr_col <- arrow_color  %||% fill_color
     has_cds <- !is.null(cd) && nrow(cd) > 0
@@ -183,7 +183,7 @@ layer_gene_model <- function(gene_data, y_position = 1, gene_height = 0.5,
       color = bb_col, linewidth = bb_lw, linetype = intron_linetype)
 
     # Exon rectangles: CDS tall, UTR short (exon \ CDS). Non-coding exons
-    # render at CDS height. No outline (the genome browser fills). Sub-view-sized blocks
+    # render at CDS height. No outline. Sub-view-sized blocks
     # (tiny internal exons, hairline UTR slivers) are widened to a minimum
     # visible width so they don't collapse into hairlines nobody can read;
     # clamped to the view so growth never bleeds past the panel edges.
@@ -220,7 +220,7 @@ layer_gene_model <- function(gene_data, y_position = 1, gene_height = 0.5,
         fill = fill_color)
     }
 
-    # Strand-direction chevrons along the gene body (the genome browserFeatureRenderer.
+    # Strand-direction chevrons along the gene body (browser
     # drawStrandArrows style): a regular grid of marks in the gene colour
     # (or an explicit arrow_color). Chevrons that fall INSIDE an exon are
     # dropped entirely — the white-on-CDS arrows read inconsistently against
@@ -431,7 +431,7 @@ layer_gene_model <- function(gene_data, y_position = 1, gene_height = 0.5,
         for (l in draw_row(ex, cd, gy, row_h, strand_dir, gstart, gend, fc))
           layers[[length(layers) + 1]] <- l
         # Expand mode labels each isoform row with its transcript name
-        # (the genome browser "RefSeq All" style), so the isoforms are identifiable. The
+        # style), so the isoforms are identifiable. The
         # label sits LEFT of the transcript start (right-aligned) so it never
         # overlaps the first exon; near the left view edge there is no room,
         # so it falls back to the right of the start. gene_label = "none"
@@ -553,7 +553,7 @@ clip_genes_to_view <- function(gene_model, view_start, view_end,
     }
     # Visible backbone: view-intersected true gene span. The model carries
     # the full span from the GTF gene record, so edge-clipped genes keep
-    # their backbone running to the view edge (browser-style) instead of
+    # their backbone running to the view edge instead of
     # ending early at the last visible exon
     gm$start <- min(max(view_start, gm$start), min(gm$exons$start))
     gm$end   <- max(min(view_end, gm$end), max(gm$exons$end))

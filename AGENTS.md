@@ -28,7 +28,7 @@ for the live API.
 | `io-*` | I/O | 14 | `read_mod_bam()` (dna), `read_rna_bam()`, `read_ct_bam()` (C/T bisulfite), `read_ag_bam()` (A/G 6mA substitution), `read_bedmethyl()`, `read_modkit_extract()` (per-read text), `load_gtf_genes()`, `read_bigwig()`, VCF/BED readers |
 | `mod-*` | Detection | 3 | `classify_calls()`, `check_motif()`, `auto_threshold()` |
 | `proc-*` | Pipelines | 2 | phasing (`scan_phased_bam`); `run_pipeline()` is deprecated — call `read_mod_bam()` → `write_modcalls()` → `summarize_mod_positions()` explicitly |
-| `calc-*` | Computation | 7 | `run_segmeth()`, `write_wgmeth()`, stats (`calc-stats.R`: `ks_test_meth()`/`ks_test_segmeth()`, `summarize_read_mods()`, `methylation_entropy()`; `calc-annotate.R`/`calc-enrich.R`/`calc-interpret.R`/`calc-recommend.R`: region-annotation region annotation, native hypergeometric/GREAT-style enrichment + runtime-detected clusterProfiler/rGREAT wrappers, the dual-protocol AI interpretation (`interpret_enrichment()`), and the AI orchestration layer (`plan_analysis()` — inventory + goal → recommended steps + runnable script; HTTP clients are optional Suggests) |
+| `calc-*` | Computation | 7 | `run_segmeth()`, `write_wgmeth()`, stats (`calc-stats.R`: `ks_test_meth()`/`ks_test_segmeth()`, `summarize_read_mods()`, `methylation_entropy()`; `calc-annotate.R`/`calc-enrich.R`/`calc-interpret.R`/`calc-recommend.R`: gene-feature region annotation, native hypergeometric/GREAT-style enrichment + runtime-detected clusterProfiler/rGREAT wrappers, the dual-protocol AI interpretation (`interpret_enrichment()`), and the AI orchestration layer (`plan_analysis()` — inventory + goal → recommended steps + runnable script; HTTP clients are optional Suggests) |
 | `pl-*` | Plotting | 20 | `plot_locus()`, `plot_bigwig()`, standalone motif track (`plot_motif()`, `pl-motif.R`), gene-body metagene (`pl-metagene.R`), QC plots (`pl-qc.R`), themes, `layer_*()`/`panel_*()` composable API |
 | `xfm-*` | Transforms | 2 | mod-space transforms, `smooth_np()`, window functions |
 | `cli` | CLI framework | 1 | `flag_spec()`, per-mode `parse_<mode>_args()`, `ggMod_cli()` |
@@ -48,7 +48,7 @@ only as fallback) so it composes with absolute-coordinate panels.
 | `segmeth` | `run_segmeth()` | aggregate over BED intervals → TSV |
 | `wgmeth` | `write_wgmeth()` | genome-wide bedMethyl/DSS |
 | `bigwig` | `plot_bigwig()` | multi-track bigWig browser |
-| `annotate` | `annotate_regions()` | region-annotation region annotation → TSV |
+| `annotate` | `annotate_regions()` | region annotation → TSV |
 | `enrich` | `enrich_features()` + friends | feature/gene/GO/KEGG/GREAT enrichment (+ `--ai`) |
 | `recommend` | `plan_analysis()` | AI/heuristic analysis plan: steps + runnable script |
 | `metagene` | `plot_metagene_heatmap()` | per-gene gene-body heatmap from `.modcalls` |
@@ -378,7 +378,7 @@ limitsize = FALSE)`. Multi-panel composition via `patchwork`; QC composites via
   **CIGAR-aware** (`calculate_bam_coverage()` scans `cigar` and calls `C_cigar_depth_at`: M/=/X/D
   blocks paint, `N`/`I`/`S`/`H` do not — verifying against `samtools depth -J` must match base for
   base). Depth keeps the same `read_flags` classes the reads panel draws (`calculate_bam_coverage()`
-  now also scans `flag`; secondary alignments used to add ~200x of invisible depth and the genome browser/samtools
+  now also scans `flag`; secondary alignments used to add ~200x of invisible depth and samtools
   exclude them). The old `POS + qwidth` span reported depth only around read starts, so exons showed a
   lone bar and spliced reads covered only their first exon; the grid is laid out over the drawn
   window (not the exon union) so the bar pitch matches the panel's binning. The RNA coverage band
@@ -398,7 +398,7 @@ limitsize = FALSE)`. Multi-panel composition via `patchwork`; QC composites via
   the frames — the per-band frames are the rules. Rotated names read ALONG their band, so each is
   scaled to its band length (via `strwidth`, which returns the glyph advance) and dropped below a
   1.8 pt legibility floor rather than overrunning the frames.
-- Gene models: browser-style — continuous backbone, directional arrows, thick CDS rects, short UTR
+- Gene models: genome-browser style — continuous backbone, directional arrows, thick CDS rects, short UTR
   rects (UTR = exon \ CDS via `IRanges::setdiff`); multi-transcript `expand` stacks one row per
   isoform (all isoforms; `transcript_show` selects by `transcript_name`, falling back to
   `transcript_id` so UCSC RefSeq GTFs work), panel height auto-scales. Gene labels need headroom

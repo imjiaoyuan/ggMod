@@ -18,7 +18,7 @@ validated (1-based inclusive), rows ordered by (chrom, start), and duplicated co
 collapsed - a long `dmr_test()` table carries one row per modification, and downstream
 annotation wants one row per region.
 
-Source: [R/const.R](../../R/const.R#L404) · R help: `?as_regions` · [Rd source](../../man/as_regions.Rd)
+Source: [R/const.R](../../R/const.R#L405) · R help: `?as_regions` · [Rd source](../../man/as_regions.Rd)
 
 ```r
 as_regions(x, dedupe = TRUE)
@@ -89,7 +89,7 @@ bigwig_chroms(mouse_bw[1])
 
 ## calculate_bam_coverage
 
-Pileup depth from the CIGAR-aligned blocks of the reads overlapping a region (browser-style
+Pileup depth from the CIGAR-aligned blocks of the reads overlapping a region (depth-track
 coverage): every aligned reference block contributes, spliced gaps (CIGAR `N`) and
 query-only operations (`I`/`S`/`H`) do not, so an RNA read reports depth over each of its
 exons instead of one span at its start.
@@ -296,7 +296,7 @@ Wraps an already-validated chrom/start/end table as a `regions` object. Column o
 normalised to `region_id, chrom, start, end` first, any extra columns ride along after
 them.
 
-Source: [R/const.R](../../R/const.R#L371) · R help: `?new_regions` · [Rd source](../../man/new_regions.Rd)
+Source: [R/const.R](../../R/const.R#L372) · R help: `?new_regions` · [Rd source](../../man/new_regions.Rd)
 
 ```r
 new_regions(df)

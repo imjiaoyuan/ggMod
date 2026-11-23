@@ -169,7 +169,7 @@ plot_bed <- function(bed_files = NULL, bed_height = 0.1,
   }, error = function(e) max(nchar(bed_labels)) * 5)
   margin_l <- ceiling(lab_pt) + 12
 
-  # browser-style integer kb / 1-decimal Mb tick labels (matches plot_locus).
+  # Integer kb / 1-decimal Mb tick labels (matches plot_locus).
   # Guard: ggplot probes the label fn with empty/NA vectors during setup.
   x_fmt <- function(x) {
     xv <- x[is.finite(x)]

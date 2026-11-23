@@ -93,7 +93,7 @@ Plots the category distribution of a `summarize_region_features()` table (or an
 `annotate_regions()` result, summarised first) as a horizontal bar chart, one facet per
 category column (feature / cpg_context / …).
 
-Source: [R/pl-dmr.R](../../R/pl-dmr.R#L254) · R help: `?plot_annotation_bar` · [Rd source](../../man/plot_annotation_bar.Rd)
+Source: [R/pl-dmr.R](../../R/pl-dmr.R#L490) · R help: `?plot_annotation_bar` · [Rd source](../../man/plot_annotation_bar.Rd)
 
 ```r
 plot_annotation_bar(
@@ -331,6 +331,73 @@ Checks performed by called readers/helpers may produce additional diagnostics.
 plot_correlation(segs, mod = "5mC")
 ```
 
+## plot_dmr_heatmap
+
+One row per DMR region, two columns (experimental then control), tile fill = modified
+fraction with a diverging red-white-blue ramp. Rows are grouped into an up block above a
+down block (dmr_test() `group` column), each sorted by effect size so the ramp runs
+top-to-bottom.
+
+Source: [R/pl-dmr.R](../../R/pl-dmr.R#L349) · R help: `?plot_dmr_heatmap` · [Rd source](../../man/plot_dmr_heatmap.Rd)
+
+```r
+plot_dmr_heatmap(
+  dmr_data,
+  mod = NULL,
+  exper_col = "frac1",
+  control_col = "frac2",
+  meth_colors = c("#E64B35FF", "#FFFFFF", "#4DBBD5FF"),
+  meth_range = c(0, 1),
+  meth_alpha = 0.5,
+  group_show = c("up", "down"),
+  show_labels = TRUE,
+  theme = "bw",
+  width = 8,
+  height = 7
+)
+```
+
+### Parameters
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `dmr_data` | `required` | A `dmr_test()` long table (or any table with `group`/`seg_id`/`seg_name` and the two fraction columns). |
+| `mod` | `NULL` | Modification to show; NULL uses the first row's mod (a mixed table stops - the two fractions are per-mod values). |
+| `exper_col` | `"frac1"` | Columns holding the experimental/control methylation fractions (defaults `frac1`/`frac2`). |
+| `control_col` | `"frac2"` | Columns holding the experimental/control methylation fractions (defaults `frac1`/`frac2`). |
+| `meth_colors` | `c("#E64B35FF", "#FFFFFF", "#4DBBD5FF")` | Diverging ramp: low, middle, high methylation. |
+| `meth_range` | `c(0, 1)` | Fill scale limits (default the full 0-1). |
+| `meth_alpha` | `0.5` | Tile transparency (default 0.5). |
+| `group_show` | `c("up", "down")` | Which `group` classes to draw, in display order (default up block above down block). A table without a `group` column draws every row as one block. |
+| `show_labels` | `TRUE` | Label rows with `seg_name`/`seg_id`; rows beyond 80 fall back to an unlabelled axis (too dense to read). |
+| `theme` | `"bw"` | Theme name resolved by [resolve_theme_choice()]. |
+| `width` | `8` | Figure size in inches; `height` is a floor - the figure grows past it when there are many rows. |
+| `height` | `7` | Figure size in inches; `height` is a floor - the figure grows past it when there are many rows. |
+
+### Return value
+
+A ggplot object with attributes `width` and `height`.
+
+### Use and limits
+
+Requires dmr_test() output (group/frac1/frac2). Up block above down block, each sorted by effect size; meth_colors is the diverging low/mid/high ramp; rows past 80 drop their labels.
+
+Direct checks in this function (literal message parts; values may be appended):
+
+- Error: dmr_data must be a non-empty DMR result data.frame
+- Error: dmr_data is missing column(s):
+- Error: meth_colors must hold exactly three colours (low/mid/high)
+- Error: no rows match mod = ' ... '
+- Error: no rows match group_show =
+
+Checks performed by called readers/helpers may produce additional diagnostics.
+
+### Example (local)
+
+```r
+plot_dmr_heatmap(dmr)
+```
+
 ## plot_dmr_volcano
 
 X axis is the effect size, Y axis the significance, one point per region x modification.
@@ -338,25 +405,34 @@ Accepts a `dmr_test()` long table (effect = `log2or`, significance = `padj`), a
 `read_modkit_dmr()` table (effect = `diff_frac`, significance = `padj` on single-site
 files or the score-ranking `significant` flag on regions files), or a modkit segments
 table (`read_modkit_segments()`, effect = `diff_frac`, all points drawn in one colour).
-Significant points (where the column exists) colour by direction; the rest are grey.
+Significant points (where the column exists) colour by direction; the rest render as a
+clearly visible grey background cloud - by default ALL points are drawn, including the
+null regions a significant-only figure would misread as "everything is DMR".
 
-Source: [R/pl-dmr.R](../../R/pl-dmr.R#L46) · R help: `?plot_dmr_volcano` · [Rd source](../../man/plot_dmr_volcano.Rd)
+Source: [R/pl-dmr.R](../../R/pl-dmr.R#L70) · R help: `?plot_dmr_volcano` · [Rd source](../../man/plot_dmr_volcano.Rd)
 
 ```r
 plot_dmr_volcano(
   dmr_data,
   mods = NULL,
-  effect_col = NULL,
-  padj_col = NULL,
-  min_effect = 1,
-  alpha = 0.05,
-  max_padj = 0.9,
+  x_col = NULL,
+  y_col = NULL,
+  effect_cutoff = 1,
+  padj_cutoff = 0.05,
+  bg_padj = NULL,
   label_top = 0,
-  label_max = 24,
-  palette = "Set1",
+  label_width = 24,
+  dmr_label = NULL,
+  colors = NULL,
+  point_size = 1.4,
+  point_alpha = NULL,
+  x_lab = NULL,
+  y_lab = NULL,
   title = NULL,
+  theme = "bw",
   width = 7,
-  height = 6
+  height = 6,
+  ...
 )
 ```
 
@@ -366,17 +442,24 @@ plot_dmr_volcano(
 |---|---|---|
 | `dmr_data` | `required` | DMR result: a `dmr_test()` / `read_modkit_dmr()` / `read_modkit_segments()` data.frame. |
 | `mods` | `NULL` | Modification types to show (NULL = all). |
-| `effect_col` | `NULL` | Override the auto-detected effect/p-value columns (must exist in `dmr_data`). |
-| `padj_col` | `NULL` | Override the auto-detected effect/p-value columns (must exist in `dmr_data`). |
-| `min_effect` | `1` | Effect-size cutoff drawn as vertical dashed lines (default 1 = \|log2OR\| scale of `dmr_test()`; pass 0.1 for modkit fraction-difference tables). Ignored for segments tables. |
-| `alpha` | `0.05` | Significance cutoff drawn as a horizontal dashed line (-log10 scale). Ignored when the y axis carries no p-values. |
-| `max_padj` | `0.9` | Points above this adjusted-p threshold are thinned to the background cloud (default 0.9) — thousands of null regions render as grey ink otherwise. NULL shows everything. |
+| `x_col` | `NULL` | Override the auto-detected effect/significance columns (must exist in `dmr_data`); `y_col = "pvalue"` plots raw p-values instead of adjusted ones. |
+| `y_col` | `NULL` | Override the auto-detected effect/significance columns (must exist in `dmr_data`); `y_col = "pvalue"` plots raw p-values instead of adjusted ones. |
+| `effect_cutoff` | `1` | Absolute effect-size cutoff drawn as vertical dashed lines and used to gate up/down (default 1 = the \|log2OR\| scale of `dmr_test()`; pass 0.1 for modkit fraction-difference tables). Applies to whichever column `x_col` selected. |
+| `padj_cutoff` | `0.05` | Significance cutoff drawn as a horizontal dashed line on the -log10 scale (default 0.05). Applies to whichever column `y_col` selected. Ignored when the y axis carries no p-values. |
+| `bg_padj` | `NULL` | Points above this adjusted-p threshold are thinned to the background cloud (default NULL = draw everything, so the null regions stay visible). Pass e.g. 0.9 to thin the null cloud of a 100k-site file. |
 | `label_top` | `0` | Label the top `n` significant points by effect size with their `name`/`region_id` (default 0 = none). Requires the `ggrepel` namespace at draw time when n > 0. |
-| `label_max` | `24` | Length at which labels are truncated (default 24). |
-| `palette` | `"Set1"` | Colour palette for the up/down/point directions (`palette_colors()`, default `"Set1"`). |
+| `label_width` | `24` | Length at which labels are truncated (default 24). |
+| `dmr_label` | `NULL` | Character vector of `seg_id`/`seg_name` (or `name`/`region_id`) values to label explicitly, in addition to the top `label_top` (default NULL = none). |
+| `colors` | `NULL` | Palette name or explicit colours for the up/down/ns (and per-mod) classes; unnamed vectors fill Up, Down, ns positionally, named vectors match case-insensitively (e.g. `c(up = "#E64B35FF", down = "#4DBBD5FF", ns = "#3C5488FF")`). Defaults to red/teal with a grey null cloud. |
+| `point_size` | `1.4` | Point size (default 1.4). |
+| `point_alpha` | `NULL` | Point transparency; NULL uses the per-class defaults (0.9 for up/down, 0.45 for the null cloud so it reads as background without disappearing), a number applies the same alpha to every point. |
+| `x_lab` | `NULL` | Axis labels; NULL uses the auto-built defaults. |
+| `y_lab` | `NULL` | Axis labels; NULL uses the auto-built defaults. |
 | `title` | `NULL` | Plot title; NULL auto-builds one from samples/mods. |
+| `theme` | `"bw"` | Theme name resolved by [resolve_theme_choice()] (default `"bw"` = framed panels). |
 | `width` | `7` | Figure size in inches. |
 | `height` | `6` | Figure size in inches. |
+| `...` | `forwarded arguments` | Deprecated argument names redirect with a warning: `effect_col`/`padj_col` to `x_col`/`y_col`, `min_effect` to `effect_cutoff`, `alpha` to `padj_cutoff`, `max_padj` to `bg_padj`, `label_max` to `label_width`, `palette` to `colors`. |
 
 ### Return value
 
@@ -384,15 +467,16 @@ A ggplot object with attributes `width` and `height`.
 
 ### Use and limits
 
-The effect/p-value columns depend on source format. label_top > 0 requires ggrepel; min_effect units must match effect_col.
+The effect/p-value columns depend on source format (x_col/y_col). label_top > 0 requires ggrepel; effect_cutoff units must match x_col. ns points draw by default (bg_padj = NULL).
 
 Direct checks in this function (literal message parts; values may be appended):
 
 - Error: dmr_data must be a non-empty DMR result data.frame
-- Error: no effect column found (log2or/diff_frac/effect_size)
+- Error: no effect column found (log2or/log2frac/diff_frac/effect_size)
 - Error: no rows match mods = ' ... '
 - Error: effect column ' ... ' holds no finite values
 - Error: no plottable points after filtering
+- Warning: unknown plot_dmr_volcano argument(s) ignored:
 
 Checks performed by called readers/helpers may produce additional diagnostics.
 
@@ -494,7 +578,7 @@ plot_enrich_dotplot(
 | `label_wrap` | `38` | Wrap term labels at this many characters. |
 | `title` | `NULL` | Passed to the plot title and the viridis colour family. |
 | `palette` | `"viridis"` | Passed to the plot title and the viridis colour family. |
-| `label_terms` | `FALSE` | Label each bubble with its (wrapped) term text at the row's left instead of drawing a y axis - the compact variant browser-style figures use; keep FALSE (axis labels) for the familiar look. |
+| `label_terms` | `FALSE` | Label each bubble with its (wrapped) term text at the row's left instead of drawing a y axis - the compact variant figures use; keep FALSE (axis labels) for the familiar look. |
 
 ### Return value
 
@@ -874,11 +958,11 @@ plot_metagene_genes(md5, genes, chrom = "chr17", mod = "5mC")
 
 ## plot_metagene_heatmap
 
-per-gene heatmap of per-gene methylation over scaled gene bodies with fixed-bp
-flanks: one tile row per gene, columns following the same relative layout as
-`plot_metagene_genes` (upstream [-1,0), body [0,1], downstream (1,2]), with an aggregate
-mean profile on top and optional row clustering. Multiple samples draw side-by-side
-facets sharing one row order (computed from the pooled counts).
+Heatmap of per-gene methylation over scaled gene bodies with fixed-bp flanks: one tile
+row per gene, columns following the same relative layout as `plot_metagene_genes`
+(upstream [-1,0), body [0,1], downstream (1,2]), with an aggregate mean profile on top
+and optional row clustering. Multiple samples draw side-by-side facets sharing one row
+order (computed from the pooled counts).
 
 Source: [R/pl-metagene-heatmap.R](../../R/pl-metagene-heatmap.R#L55) · R help: `?plot_metagene_heatmap` · [Rd source](../../man/plot_metagene_heatmap.Rd)
 
@@ -1017,6 +1101,95 @@ Checks performed by called readers/helpers may produce additional diagnostics.
 
 ```r
 plot_meth_heatmap(segs, mods = "5mC")
+```
+
+## plot_meth_scatter
+
+Plots methylation fractions of two samples against each other across genomic intervals.
+Each point is one interval; the diagonal marks no difference. DMR intervals (when
+`predict_dmr=TRUE` was used in `run_segmeth()`) draw larger and in the DMR colour,
+dimming the null intervals behind them.
+
+Source: [R/pl-scatter.R](../../R/pl-scatter.R#L43) · R help: `?plot_meth_scatter` · [Rd source](../../man/plot_meth_scatter.Rd)
+
+```r
+plot_meth_scatter(
+  segmeth_data,
+  exper,
+  control,
+  mod = NULL,
+  highlight_dmr = TRUE,
+  min_calls = 10,
+  colors = NULL,
+  dmr_color = NULL,
+  dmr_label = NULL,
+  alpha = 0.5,
+  size = 1.5,
+  show_density = FALSE,
+  show_smooth = TRUE,
+  density_color = "#94A3B8",
+  density_alpha = 0.6,
+  smooth_line_color = "#374151",
+  smooth_line_alpha = 0.15,
+  theme = "bw",
+  width = 8,
+  height = 7,
+  ...
+)
+```
+
+### Parameters
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `segmeth_data` | `required` | data.frame from `run_segmeth()`. |
+| `exper` | `required` | Sample names; experimental first, control second (axis orientation follows: exper on x, control on y). |
+| `control` | `required` | Sample names; experimental first, control second (axis orientation follows: exper on x, control on y). |
+| `mod` | `NULL` | Mod type to compare. `NULL` uses the first detected. |
+| `highlight_dmr` | `TRUE` | Colour/size points by DMR status (requires `_dmr` columns). |
+| `min_calls` | `10` | Minimum total calls per interval in both samples. |
+| `colors` | `NULL` | Palette name or explicit colour for the (non-DMR) points; hex vectors are accepted directly. |
+| `dmr_color` | `NULL` | Colour for DMR points; NULL derives from `colors`. |
+| `dmr_label` | `NULL` | Character vector of `seg_id`/`seg_name` values to label with arrowed text (ggrepel when available); NULL draws none. |
+| `alpha` | `0.5` | Point transparency. |
+| `size` | `1.5` | Point size. |
+| `show_density` | `FALSE` | Add top/right marginal density panels. |
+| `show_smooth` | `TRUE` | Add a loess smooth line to the scatter. |
+| `density_color` | `"#94A3B8"` | Marginal density fill. |
+| `density_alpha` | `0.6` | Marginal density fill. |
+| `smooth_line_color` | `"#374151"` | Smooth line / ribbon styling. |
+| `smooth_line_alpha` | `0.15` | Smooth line / ribbon styling. |
+| `theme` | `"bw"` | Theme name resolved by [resolve_theme_choice()] (default `"bw"` = framed panels). |
+| `width` | `8` | Plot width in inches. |
+| `height` | `7` | Plot height in inches. |
+| `...` | `forwarded arguments` | Unused; unknown arguments warn so stale calls surface. |
+
+### Return value
+
+A ggplot object (a patchwork when `show_density=TRUE`) with attributes `width` and
+`height`.
+
+### Use and limits
+
+Exper first (x axis), control second. colors accepts a palette name or hex vector; dmr_label tags seg_id/seg_name values with repelled labels. show_density composes top/right marginal density panels through patchwork.
+
+Direct checks in this function (literal message parts; values may be appended):
+
+- Error: Empty segmeth data
+- Error: Sample ' ... ' not found. Available:
+- Error: exper and control must be different
+- Error: Mod ' ... ' not found. Available:
+- Error: Missing columns:
+- Error: No intervals pass min_calls filter
+- Warning: unknown plot_meth_scatter argument(s) ignored:
+- Warning: dmr_label matched no seg_id/seg_name in the plotted data
+
+Checks performed by called readers/helpers may produce additional diagnostics.
+
+### Example (local)
+
+```r
+plot_meth_scatter(segs, exper = "sample1", control = "sample2", show_density = TRUE)
 ```
 
 ## plot_mod_composition
@@ -1237,64 +1410,32 @@ plot_mod_landscape(md)
 
 ## plot_scatter
 
-Plots methylation fractions of two samples against each other across genomic intervals.
-Each point is one interval; the diagonal marks no difference. DMR intervals can be
-highlighted when `predict_dmr=TRUE` was used in `run_segmeth()`.
+Renamed for clarity: the function draws a methylation-vs-methylation scatter of two
+samples. Old argument names (`sampleA`, `sampleB`, `palette`) redirect with a warning.
 
-Source: [R/pl-scatter.R](../../R/pl-scatter.R#L27) · R help: `?plot_scatter` · [Rd source](../../man/plot_scatter.Rd)
+Source: [R/pl-scatter.R](../../R/pl-scatter.R#L245) · R help: `?plot_scatter` · [Rd source](../../man/plot_scatter.Rd)
 
 ```r
-plot_scatter(
-  segmeth_data,
-  sampleA,
-  sampleB,
-  mod = NULL,
-  highlight_dmr = TRUE,
-  min_calls = 10,
-  palette = "Set1",
-  alpha = 0.5,
-  size = 1.5,
-  show_density = FALSE,
-  show_smooth = TRUE,
-  width = 8,
-  height = 7
-)
+plot_scatter(...)
 ```
 
 ### Parameters
 
 | Parameter | Default | Meaning |
 |---|---|---|
-| `segmeth_data` | `required` | data.frame from `run_segmeth()`. |
-| `sampleA` | `required` | First sample name. |
-| `sampleB` | `required` | Second sample name. |
-| `mod` | `NULL` | Mod type to compare. `NULL` uses the first detected. |
-| `highlight_dmr` | `TRUE` | Colour points by DMR status (requires `_dmr` columns). |
-| `min_calls` | `10` | Minimum total calls per interval in both samples. |
-| `palette` | `"Set1"` | Color palette name. |
-| `alpha` | `0.5` | Point transparency. |
-| `size` | `1.5` | Point size. |
-| `show_density` | `FALSE` | Add marginal density rugs. |
-| `show_smooth` | `TRUE` | Add loess smooth line. |
-| `width` | `8` | Plot width in inches. |
-| `height` | `7` | Plot height in inches. |
+| `...` | `forwarded arguments` | Arguments passed to [plot_meth_scatter()]. |
 
 ### Return value
 
-A ggplot object with attributes `width` and `height`.
+Same contract as [plot_meth_scatter()].
 
 ### Use and limits
 
-Sample names must match segmeth prefixes. min_calls controls eligible intervals; colours/DMR highlighting use the supplied interval results.
+Deprecated alias for plot_meth_scatter(); old argument names (sampleA/sampleB/palette) redirect with a warning.
 
 Direct checks in this function (literal message parts; values may be appended):
 
-- Error: Empty segmeth data
-- Error: Sample ' ... ' not found. Available:
-- Error: sampleA and sampleB must be different
-- Error: Mod ' ... ' not found. Available:
-- Error: Missing columns:
-- Error: No intervals pass min_calls filter
+- Warning: plot_scatter() is deprecated; use plot_meth_scatter()
 
 Checks performed by called readers/helpers may produce additional diagnostics.
 

@@ -45,7 +45,7 @@ when the source has none) or \code{"log10p"} (-log10 pvalue).}
 family.}
 
 \item{label_terms}{Label each bubble with its (wrapped) term text at the
-row's left instead of drawing a y axis - the compact variant browser-style
+row's left instead of drawing a y axis - the compact variant
 figures use; keep FALSE (axis labels) for the familiar look.}
 }
 \value{

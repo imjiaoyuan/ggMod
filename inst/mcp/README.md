@@ -38,7 +38,7 @@ The fastest path is to hand the setup to your agent: copy the prompt from [agent
 | `ggmod_plot_track` | standalone linear track: motif site markers / BED intervals / paired-BED link arcs |
 | `ggmod_read_modifications` | parse calls over a region (BAM / `.modcalls` / modkit extract / bedMethyl), cache as `.modcalls` / `.modpos` artifact, return summary |
 | `ggmod_summarize_modifications` | per-position / per-read / entropy summaries → TSV |
-| `ggmod_annotate_regions` | region-annotation region annotation vs GTF → TSV |
+| `ggmod_annotate_regions` | Region annotation vs GTF → TSV |
 | `ggmod_enrich_features` | hypergeometric feature enrichment vs annotated background → TSV |
 | `ggmod_enrich_ontology` | GO / KEGG gene-set enrichment via clusterProfiler (UNSUPPORTED when the optional deps are missing) |
 | `ggmod_enrich_great` | GREAT-style region enrichment via rGREAT |
@@ -48,7 +48,7 @@ The fastest path is to hand the setup to your agent: copy the prompt from [agent
 | `ggmod_write_wgmeth` | windowed genome/region-wide methylation (bedMethyl/DSS) → TSV |
 | `ggmod_test_ks` | two-sample KS test on methylation (segmeth TSV or raw fractions) |
 | `ggmod_test_dmr` | per-interval DMR test (BH-adjusted) + optional volcano plot |
-| `ggmod_plot_metagene` | per-gene per-gene gene-body heatmap from `.modcalls` + GTF → PNG/PDF |
+| `ggmod_plot_metagene` | Per-gene gene-body heatmap from `.modcalls` + GTF → PNG/PDF |
 | `ggmod_plot_qc` | QC composite (composition / genomic) from a BAM region or `.modcalls` → PNG |
 | `ggmod_save_plot` | copy a plot artifact of this session to a user path (same format) |
 | `ggmod_list_annotations` | built-in genome annotation catalogue + install status |

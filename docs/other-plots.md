@@ -35,10 +35,11 @@ plot_segplot(segs, type = "strip")     # also "violin", "ridge", "combined"
 
 `categories` maps BED names to groups (else the name column is used); `group_by_annotation = TRUE` facets by the fourth BED column; `min_calls`/`min_reads` drop thin intervals.
 
-`plot_scatter()`, sample-vs-sample methylation scatter with DMR highlight, density contour and loess trend (`show_density`, `show_smooth`):
+`plot_meth_scatter()`, sample-vs-sample methylation scatter with DMR highlight, marginal density panels and loess trend (`show_density`, `show_smooth`; `exper` first/x, `control` second/y; `colors` takes a palette name or hex vector, `dmr_color` recolours DMR points, `dmr_label` tags specific `seg_id`/`seg_name` values, `theme` picks the frame):
 
 ```r
-plot_scatter(segs, sampleA = "sample1", sampleB = "sample2")
+plot_meth_scatter(segs, exper = "sample1", control = "sample2",
+                  show_density = TRUE, dmr_label = c("cgi1", "cgi2"))
 ```
 
 ![scatter](assets/scatter.webp)
@@ -329,7 +330,7 @@ p <- custom_mod_plot(md, "chr17", 31278000, 31338000) +
 | `layer_smoothed_heatmap(smooth_data, y_base, y_top)` | smoothed per-sample grid | fraction heatmap |
 | `layer_raw_probability(data)` | per-call frame with `probability` | probability tile gradient |
 | `layer_coverage(coverage_data)` | `calculate_bam_coverage()` output | coverage bar |
-| `layer_gene_model(gene_data)` | `load_gtf_genes()` list | the genome browser gene model (same engine as `panel_genes`) |
+| `layer_gene_model(gene_data)` | `load_gtf_genes()` list | Genome-browser gene model (same engine as `panel_genes`) |
 | `layer_mod_link(link_data)` | `build_mod_space_link_data()` | genomic↔mod-space ticks |
 | `layer_bed_annotations(bed_data)` | `read_bed_annotations()` | BED blocks in genomic coordinates |
 

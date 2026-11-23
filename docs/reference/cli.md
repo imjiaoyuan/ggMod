@@ -107,14 +107,14 @@ a listed flag does not bypass those checks.
 | `--arrow-type` | `arrow_type` | `str` | `"open"` | `c("closed", "open")` | Arrow head style |
 | `--arrow-height-ratio` | `arrow_height_ratio` | `num` | `0.1` | `c(0.1, 3)` | Arrow height as fraction of CDS block height (default 0.1) |
 | `--gene-label` | `gene_label` | `str` | `"gene_name"` | `c("gene_name", "gene_id", "transcript_name", "none")` | Gene label type |
-| `--transcript-style` | `transcript_style` | `str` | `"collapse"` | `c("expand", "collapse")` | Transcript display: collapse = merged, expand = all isoforms (the genome browser RefSeq All) |
+| `--transcript-style` | `transcript_style` | `str` | `"collapse"` | `c("expand", "collapse")` | Transcript display: collapse = merged, expand = all isoforms (one labelled row each) |
 | `--transcript-show` | `transcript_show` | `str_list` | `NULL` | `NULL` | Transcript names to show in expand mode (comma-separated; default = all) |
 | `--gene-biotype` | `gene_biotype` | `str_list` | `NULL` | `NULL` | Keep only genes with these GTF gene_biotype values (comma-separated, e.g. protein_coding,lncRNA) |
 | `--exclude-genes` | `exclude_genes` | `str_list` | `NULL` | `NULL` | Drop genes whose name/id matches these regex patterns (comma-separated, e.g. ^Gm[0-9]+$) |
 | `--gene-label-size` | `gene_label_size` | `num` | `NULL` | `NULL` | Gene label font size in mm (default: auto-fit to the gene panel row height) |
 | `--max-reads` | `max_reads` | `int` | `NULL` | `c(1, 1000000000)` | Cap reads drawn in the reads panel per sample, leftmost first (default: all) |
 | `--utr-height-ratio` | `utr_height_ratio` | `num` | `0.5` | `c(0, 1)` | UTR height relative to CDS height (default 0.5) |
-| `--gene-palette` | `gene_palette` | `str` | `"browser"` | `NULL` | Gene color palette (default: browser blue, browser-style) |
+| `--gene-palette` | `gene_palette` | `str` | `"browser"` | `NULL` | Gene color palette (default: browser blue) |
 | `--gene-color` | `gene_color` | `str` | `NULL` | `NULL` | Gene-to-color mapping (Gene=#RRGGBB,...) |
 | `--read-marker-size` | `read_marker_size` | `num` | `NULL` | `c(0, 20)` | Mark size anchor (modified dot 0.55x, canonical 0.65x; auto when unset) |
 | `--marker-alpha` | `read_marker_alpha` | `num` | `1` | `c(0, 1)` | Marker transparency |
@@ -234,7 +234,7 @@ a listed flag does not bypass those checks.
 | Flag / alias | R destination | Type | Effective default | Validation | Meaning |
 |---|---|---|---|---|---|
 | `--bw` | `bw_files` | `str_list` | `NULL` | `NULL` | Bigwig files (comma-separated) |
-| `--region` | `region` | `str` | `NULL` | `NULL` | browser-style region string (chr:start-end) |
+| `--region` | `region` | `str` | `NULL` | `NULL` | Region string (chr:start-end) |
 | `--gtf` | `gtf_file` | `str` | `NULL` | `NULL` | GTF annotation file for gene track |
 | `--gene` | `gene` | `str` | `NULL` | `NULL` | Gene name for coordinate lookup (requires --gtf) |
 | `--upstream` | `upstream` | `int` | `1000` | `c(0, 10000000)` | Upstream extension (bp); only used with --gene, ignored with a region |
@@ -253,7 +253,7 @@ a listed flag does not bypass those checks.
 | `--arrow-color` | `arrow_color` | `str` | `NULL` | `NULL` | Strand arrow color |
 | `--arrow-type` | `arrow_type` | `str` | `"open"` | `c("closed", "open")` | Arrow head style |
 | `--arrow-height-ratio` | `arrow_height_ratio` | `num` | `0.1` | `c(0.1, 3)` | Arrow height as fraction of CDS block height (default 0.1) |
-| `--transcript-style` | `transcript_style` | `str` | `"collapse"` | `c("expand", "collapse")` | Gene transcript display: collapse = merged, expand = all isoforms (the genome browser RefSeq All) |
+| `--transcript-style` | `transcript_style` | `str` | `"collapse"` | `c("expand", "collapse")` | Gene transcript display: collapse = merged, expand = all isoforms (one labelled row each) |
 | `--transcript-show` | `transcript_show` | `str_list` | `NULL` | `NULL` | Transcript names to show in expand mode (comma-separated; default = all) |
 | `--gene-biotype` | `gene_biotype` | `str_list` | `NULL` | `NULL` | Keep only genes with these GTF gene_biotype values (comma-separated, e.g. protein_coding,lncRNA) |
 | `--exclude-genes` | `exclude_genes` | `str_list` | `NULL` | `NULL` | Drop genes whose name/id matches these regex patterns (comma-separated, e.g. ^Gm[0-9]+$) |
@@ -328,7 +328,7 @@ a listed flag does not bypass those checks.
 | Flag / alias | R destination | Type | Effective default | Validation | Meaning |
 |---|---|---|---|---|---|
 | `--bw` | `bw_files` | `str_list` | `NULL` | `NULL` | BigWig files (comma-separated) |
-| `--region` | `region` | `str` | `NULL` | `NULL` | browser-style region string (chr:start-end) |
+| `--region` | `region` | `str` | `NULL` | `NULL` | Region string (chr:start-end) |
 | `--cytoband` | `cytoband_file` | `str` | `NULL` | `NULL` | UCSC cytoBand file for the ideogram strip |
 | `--bw-height-ratio` | `bw_height_ratio` | `num` | `1` | `c(0.1, 10)` | Signal-block height multiplier |
 | `--x-axis` | `x_axis` | `str` | `"bottom"` | `c("bottom", "top")` | Shared coordinate axis: bottom (default) or top |
@@ -426,14 +426,14 @@ a listed flag does not bypass those checks.
 | `--arrow-type` | `arrow_type` | `str` | `"open"` | `c("closed", "open")` | Arrow head style |
 | `--arrow-height-ratio` | `arrow_height_ratio` | `num` | `0.1` | `c(0.1, 3)` | Arrow height as fraction of CDS block height (default 0.1) |
 | `--gene-label` | `gene_label` | `str` | `"gene_name"` | `c("gene_name", "gene_id", "transcript_name", "none")` | Gene label type |
-| `--transcript-style` | `transcript_style` | `str` | `"collapse"` | `c("expand", "collapse")` | Transcript display: collapse = merged, expand = all isoforms (the genome browser RefSeq All) |
+| `--transcript-style` | `transcript_style` | `str` | `"collapse"` | `c("expand", "collapse")` | Transcript display: collapse = merged, expand = all isoforms (one labelled row each) |
 | `--transcript-show` | `transcript_show` | `str_list` | `NULL` | `NULL` | Transcript names to show in expand mode (comma-separated; default = all) |
 | `--gene-biotype` | `gene_biotype` | `str_list` | `NULL` | `NULL` | Keep only genes with these GTF gene_biotype values (comma-separated, e.g. protein_coding,lncRNA) |
 | `--exclude-genes` | `exclude_genes` | `str_list` | `NULL` | `NULL` | Drop genes whose name/id matches these regex patterns (comma-separated, e.g. ^Gm[0-9]+$) |
 | `--gene-label-size` | `gene_label_size` | `num` | `NULL` | `NULL` | Gene label font size in mm (default: auto-fit to the gene panel row height) |
 | `--max-reads` | `max_reads` | `int` | `NULL` | `c(1, 1000000000)` | Cap reads drawn in the reads panel per sample, leftmost first (default: all) |
 | `--utr-height-ratio` | `utr_height_ratio` | `num` | `0.5` | `c(0, 1)` | UTR height relative to CDS height (default 0.5) |
-| `--gene-palette` | `gene_palette` | `str` | `"browser"` | `NULL` | Gene color palette (default: browser blue, browser-style) |
+| `--gene-palette` | `gene_palette` | `str` | `"browser"` | `NULL` | Gene color palette (default: browser blue) |
 | `--gene-color` | `gene_color` | `str` | `NULL` | `NULL` | Gene-to-color mapping (Gene=#RRGGBB,...) |
 | `--read-marker-size` | `read_marker_size` | `num` | `NULL` | `c(0, 20)` | Mark size anchor (modified dot 0.55x, canonical 0.65x; auto when unset) |
 | `--marker-alpha` | `read_marker_alpha` | `num` | `1` | `c(0, 1)` | Marker transparency |
@@ -519,7 +519,7 @@ a listed flag does not bypass those checks.
 | `--arrow-color` | `arrow_color` | `str` | `NULL` | `NULL` | Strand arrow color |
 | `--arrow-type` | `arrow_type` | `str` | `"open"` | `c("closed", "open")` | Arrow head style |
 | `--arrow-height-ratio` | `arrow_height_ratio` | `num` | `0.1` | `c(0.1, 3)` | Arrow height as fraction of CDS block height (default 0.1) |
-| `--transcript-style` | `transcript_style` | `str` | `"collapse"` | `c("expand", "collapse")` | Gene transcript display: collapse = merged, expand = all isoforms (the genome browser RefSeq All) |
+| `--transcript-style` | `transcript_style` | `str` | `"collapse"` | `c("expand", "collapse")` | Gene transcript display: collapse = merged, expand = all isoforms (one labelled row each) |
 | `--transcript-show` | `transcript_show` | `str_list` | `NULL` | `NULL` | Transcript names to show in expand mode (comma-separated; default = all) |
 | `--gene-biotype` | `gene_biotype` | `str_list` | `NULL` | `NULL` | Keep only genes with these GTF gene_biotype values (comma-separated, e.g. protein_coding,lncRNA) |
 | `--exclude-genes` | `exclude_genes` | `str_list` | `NULL` | `NULL` | Drop genes whose name/id matches these regex patterns (comma-separated, e.g. ^Gm[0-9]+$) |
@@ -587,7 +587,8 @@ a listed flag does not bypass those checks.
 | `--gtf` | `gtf_file` | `str` | `NULL` | `NULL` | GTF file (required) |
 | `--cpg` | `cpg_file` | `str` | `NULL` | `NULL` | UCSC CpG island BED (cpgIslandExt) |
 | `--tss-up` | `tss_up` | `int` | `2000` | `c(1, 1000000)` | Promoter upstream of TSS [bp] |
-| `--tss-down` | `tss_down` | `int` | `200` | `c(1, 1000000)` | Promoter downstream of TSS [bp] |
+| `--tss-down` | `tss_down` | `int` | `1000` | `c(1, 1000000)` | Promoter downstream of TSS [bp] |
+| `--promoter-level` | `promoter_level` | `str` | `"gene"` | `c("gene", "transcript")` | Promoter windows per gene or per transcript isoform |
 | `--shore` | `shore` | `int` | `2000` | `c(1, 1000000)` | CpG shore width [bp] |
 | `--shelf` | `shelf` | `int` | `2000` | `c(1, 1000000)` | CpG shelf width [bp] |
 | `--downstream` | `downstream` | `int` | `2000` | `c(1, 1000000)` | Downstream window past TES [bp] |

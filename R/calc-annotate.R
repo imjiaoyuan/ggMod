@@ -1,6 +1,6 @@
 # DMR/region annotation -------------------------------------------------------
 
-# region-annotation region annotation implemented natively on the existing GTF
+# Region annotation implemented natively on the existing GTF
 # C parser (load_gtf_genes) and BED reader (read_bed_annotations): zero new
 # dependencies. All coordinates are 1-based inclusive throughout, matching the
 # conventions of those two readers.
@@ -117,64 +117,47 @@ coerce_regions <- function(x, dedupe = TRUE) {
   out
 }
 
-#' Collect GTF genes over scattered regions via clustered tabix queries
+#' Collect GTF genes over scattered regions via per-chromosome queries
 #'
 #' \code{load_gtf_genes()} is window-scoped (one tabix query per call), so
-#' loading a whole-genome GTF is never necessary: cluster the regions
-#' (reusing \code{merge_interval_ranges()}) and query once per cluster.
+#' loading a whole-genome GTF is never necessary: query once per chromosome
+#' the regions touch. Thousands of scattered regions cost a handful of
+#' queries instead of one per cluster, and Distal Intergenic stays correct
+#' because the whole chromosome's genes are in hand.
 #'
 #' @param gtf_file GTF path (auto-indexed by \code{gtf_auto_index()}).
 #' @param regions Canonical regions table from \code{coerce_regions()}.
 #' @param gene_biotype,exclude_genes Passed to \code{load_gtf_genes()}.
-#' @param cluster_gap Max gap between regions merged into one query.
-#' @param pad Flank added to each cluster's query window.
+#' @param transcript_style Passed to \code{load_gtf_genes()}
+#'   ("collapse" gene models or "expand" per-transcript models).
 #' @return List of gene entries (as \code{load_gtf_genes()}) with \code{$chrom}
-#'   added, ordered by (chrom, start); attr "n_clusters".
+#'   added, ordered by (chrom, start); attr "n_queries".
 #' @keywords internal
 collect_gtf_genes <- function(gtf_file, regions,
                               gene_biotype = NULL, exclude_genes = NULL,
-                              cluster_gap = 50000L, pad = 10000L,
+                              transcript_style = "collapse",
                               verbose = TRUE) {
-  clustered <- merge_interval_ranges(
-    data.frame(seg_chrom = regions$chrom,
-               seg_start = regions$start, seg_end = regions$end),
-    gap = cluster_gap)
-  cl <- clustered$regions
+  chroms <- unique(as.character(regions$chrom))
 
   genes <- list()
   n_queries <- 0L
-  for (i in seq_len(nrow(cl))) {
-    # Distal-intergenic regions can sit far from any gene: widen the query
-    # geometrically until something is found. Once a window holds a gene, the
-    # nearest gene inside it is also the global nearest (any nearer gene would
-    # lie inside the same window), so Distal Intergenic stays correct.
-    glist <- NULL
-    for (p in pad * 5^(0:6)) {
-      glist <- load_gtf_genes(gtf_file, cl$chrom[i],
-                              max(1L, cl$start[i] - p), cl$end[i] + p,
-                              transcript_style = "collapse",
-                              gene_biotype = gene_biotype,
-                              exclude_genes = exclude_genes)
-      n_queries <- n_queries + 1L
-      if (!is.null(glist)) break
-    }
+  for (chr in chroms) {
+    # scanTabix caps the query end at 2^29; that covers any real chromosome
+    glist <- load_gtf_genes(gtf_file, chr, 1L, 536870912L,
+                            transcript_style = transcript_style,
+                            gene_biotype = gene_biotype,
+                            exclude_genes = exclude_genes)
+    n_queries <- n_queries + 1L
     if (is.null(glist)) next
-    # List-element assignment must go through [[j]] — the loop variable is a copy
-    for (j in seq_along(glist)) glist[[j]]$chrom <- cl$chrom[i]
+    # The GTF may spell the chromosome differently from the query (8 vs
+    # chr8); carry the query spelling so feature matching stays consistent.
+    for (j in seq_along(glist)) glist[[j]]$chrom <- chr
     genes <- c(genes, glist)
   }
   if (length(genes) == 0L) {
     if (verbose) message("annotate: no genes found in GTF for the supplied regions")
     return(genes)
   }
-
-  # Pad overlaps make one gene visible in two adjacent clusters; keep the
-  # widest span so annotation sees its full exon/CDS structure.
-  ids   <- vapply(genes, function(g) as.character(g$gene_id), character(1))
-  spans <- vapply(genes, function(g) as.numeric(g$end - g$start), numeric(1))
-  ord <- order(ids, -spans)
-  genes <- genes[ord]
-  genes <- genes[!duplicated(ids[ord])]
 
   # Deterministic gene order (also the findOverlaps(select="first") tie-break:
   # lowest-coordinate gene wins) across the whole region set.
@@ -183,12 +166,52 @@ collect_gtf_genes <- function(gtf_file, regions,
   genes <- genes[order(gchrom, gstart)]
 
   if (verbose) {
-    message(sprintf("annotate: %d cluster(s) -> %d tabix quer%s -> %d gene(s)",
-                    nrow(cl), n_queries, if (n_queries == 1L) "y" else "ies",
-                    length(genes)))
+    message(sprintf("annotate: %d chromosome(s) -> %d tabix quer%s -> %d gene model(s)",
+                    length(chroms), n_queries,
+                    if (n_queries == 1L) "y" else "ies", length(genes)))
   }
-  attr(genes, "n_clusters") <- nrow(cl)
+  attr(genes, "n_queries") <- n_queries
   genes
+}
+
+
+#' Flatten expand-mode gene entries to one entry per transcript
+#'
+#' Transcript-level annotation: every isoform's TSS opens its
+#' own promoter window and exon/intron membership is judged per transcript.
+#' This flattens \code{load_gtf_genes(transcript_style = "expand")} output
+#' into feature_intervals-compatible entries that carry the parent gene
+#' fields, so the per-transcript promoters feed the same annotation loop.
+#'
+#' @param gene_list Entries from \code{collect_gtf_genes()} built with
+#'   \code{transcript_style = "expand"}.
+#' @return A flat list of transcript entries (one per isoform; genes without
+#'   transcript records fall back to the gene entry itself).
+#' @keywords internal
+flatten_transcript_entries <- function(gene_list) {
+  out <- list()
+  for (g in gene_list) {
+    txs <- g$transcripts
+    if (is.null(txs) || length(txs) == 0L) {
+      out[[length(out) + 1L]] <- g
+      next
+    }
+    for (t in txs) {
+      out[[length(out) + 1L]] <- list(
+        gene_id         = g$gene_id,
+        gene_name       = g$gene_name,
+        transcript_id   = t$transcript_id,
+        transcript_name = t$transcript_name,
+        chrom           = g$chrom,
+        strand          = t$strand,
+        start           = t$start,
+        end             = t$end,
+        exons           = t$exons,
+        cds             = t$cds
+      )
+    }
+  }
+  out
 }
 
 #' UTR intervals per gene (exon \\ CDS, split by side)
@@ -292,7 +315,7 @@ feature_intervals <- function(gene_list, class, tss_up, tss_down, downstream) {
 
 #' Classify regions against CpG island geometry
 #'
-#' Overlap-based precedence Island > Shore > Shelf, with the UCSC/the region annotator
+#' Overlap-based precedence Island > Shore > Shelf, with the UCSC
 #' convention of 2 kb shores flanking the island and 2 kb shelves flanking the
 #' shores. Regions matching nothing are Open Sea and carry the distance to the
 #' nearest island.
@@ -353,7 +376,7 @@ cpg_contexts <- function(region_gr, cpg_file, shore = 2000L, shelf = 2000L) {
   list(context = context, dist = as.integer(dist))
 }
 
-#' Annotate genomic regions region-annotation
+#' Annotate genomic regions by gene feature and CpG context
 #'
 #' Assigns each region (DMR, peak, any BED interval) its nearest gene, signed
 #' distance to that gene's TSS, genomic feature, and CpG-island context. The
@@ -361,7 +384,7 @@ cpg_contexts <- function(region_gr, cpg_file, shore = 2000L, shelf = 2000L) {
 #' tracks) and an optional UCSC CpG-island BED — no annotation database
 #' required.
 #'
-#' Feature precedence follows the region annotator: Promoter (strand-aware
+#' Feature precedence: Promoter (strand-aware
 #' \code{[TSS - tss_up, TSS + tss_down]}), 5'UTR, 3'UTR, Exon, Intron (gene
 #' body), Downstream (\code{[TES + 1, TES + downstream]}) and finally Distal
 #' Intergenic (nearest TSS gene). Ties inside a class resolve to the
@@ -378,16 +401,19 @@ cpg_contexts <- function(region_gr, cpg_file, shore = 2000L, shelf = 2000L) {
 #' @param gtf_file GTF path (plain or bgzipped; auto-indexed on first use).
 #' @param cpg_file Optional UCSC CpG-island BED (e.g. cpgIslandExt); NULL
 #'   leaves \code{cpg_context}/\code{cpg_dist} NA.
-#' @param tss_up,tss_down Promoter window around the TSS (defaults follow
-#'   the tssRegion).
+#' @param tss_up,tss_down Promoter window around the TSS (default the usual
+#'   \code{[-2000, +1000]} promoter definition).
+#' @param promoter_level \code{"gene"} opens one promoter window per gene
+#'   (the merged model's TSS); \code{"transcript"} opens one per isoform, as
+#'   transcript-level annotation does — alternative TSS isoforms
+#'   widen promoter coverage and raise the promoter fraction accordingly. All
+#'   other feature classes are judged per transcript in that mode too.
 #' @param shore,shelf CpG shore/shelf widths flanking each island.
 #' @param downstream Downstream window length past the TES.
 #' @param gene_biotype,exclude_genes Gene filters, as in
 #'   \code{\link{load_gtf_genes}}.
 #' @param dedupe Collapse duplicated regions (one row per modification in
 #'   \code{dmr_test()} output) to a single annotation row.
-#' @param cluster_gap,pad Region clustering for the tabix queries: regions
-#'   closer than \code{cluster_gap} share one GTF query, padded by \code{pad}.
 #' @param verbose Print query/gene counts.
 #' @return data.frame with columns \code{region_id, chrom, start, end,
 #'   gene_id, gene_name, gene_strand, gene_start, gene_end, distance_to_tss,
@@ -406,22 +432,26 @@ annotate_regions <- function(regions,
                              gtf_file,
                              cpg_file          = NULL,
                              tss_up            = 2000L,
-                             tss_down          = 200L,
+                             tss_down          = 1000L,
+                             promoter_level    = c("gene", "transcript"),
                              shore             = 2000L,
                              shelf             = 2000L,
                              downstream        = 2000L,
                              gene_biotype      = NULL,
                              exclude_genes     = NULL,
                              dedupe            = TRUE,
-                             cluster_gap       = 50000L,
-                             pad               = 10000L,
                              verbose           = TRUE) {
+  promoter_level <- match.arg(promoter_level)
   regs <- coerce_regions(regions, dedupe = dedupe)
   gene_list <- collect_gtf_genes(gtf_file, regs,
                                  gene_biotype = gene_biotype,
                                  exclude_genes = exclude_genes,
-                                 cluster_gap = cluster_gap, pad = pad,
+                                 transcript_style = if (promoter_level == "transcript")
+                                   "expand" else "collapse",
                                  verbose = verbose)
+  if (promoter_level == "transcript") {
+    gene_list <- flatten_transcript_entries(gene_list)
+  }
   if (length(gene_list) == 0L) {
     stop("no genes found in the GTF for these regions; check chromosome ",
          "names (e.g. chr8 vs 8) and coordinates")

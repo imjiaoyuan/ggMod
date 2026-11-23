@@ -629,7 +629,7 @@ parse_read_mods <- function(seq, flag, mm_string, ml_values) {
 #' Calculate read coverage from a BAM file over a genomic region
 #'
 #' Pileup depth from the CIGAR-aligned blocks of the reads overlapping a region
-#' (browser-style coverage): every aligned reference block contributes, spliced gaps
+#' (depth-track coverage): every aligned reference block contributes, spliced gaps
 #' (CIGAR `N`) and query-only operations (`I`/`S`/`H`) do not, so an RNA read
 #' reports depth over each of its exons instead of one span at its start.
 #'

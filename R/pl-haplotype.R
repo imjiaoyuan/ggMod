@@ -22,7 +22,7 @@
 #' @param height Plot height in inches.
 #'
 #' @return A ggplot object with attributes `width` and `height`.
-#' @seealso [run_segmeth()], [plot_scatter()]
+#' @seealso [run_segmeth()], [plot_meth_scatter()]
 #' @export
 plot_haplotype <- function(
   segmeth_a, segmeth_b,

@@ -31,7 +31,7 @@ only the locus block.}
 \item{bam_files}{BAM file(s) for the read-methylation block (passed to
 \code{\link{plot_locus}()}). \code{NULL} renders only the bigWig block.}
 
-\item{region}{browser-style region string \code{"chr:start-end"} (or a
+\item{region}{Region string \code{"chr:start-end"} (or a
 \code{c(chrom, start, end)} vector). Required - both blocks must share
 exactly one window for the tracks to align.}
 

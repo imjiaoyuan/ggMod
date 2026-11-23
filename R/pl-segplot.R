@@ -21,7 +21,7 @@
 #' @param height Plot height in inches (default: 6)
 #'
 #' @return A ggplot object
-#' @seealso [run_segmeth()], [plot_scatter()], [plot_meth_heatmap()]
+#' @seealso [run_segmeth()], [plot_meth_scatter()], [plot_meth_heatmap()]
 #' @export
 plot_segplot <- function(
   segmeth_data, type = c("strip", "violin", "ridge", "combined"),

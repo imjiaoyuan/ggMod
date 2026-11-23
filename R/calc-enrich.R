@@ -127,7 +127,6 @@ enrich_features <- function(annotated,
 #'   \code{\link{load_gtf_genes}}.
 #' @param background Optional background regions (same input forms) the gene
 #'   universe is derived from; NULL sets universe = targets with a warning.
-#' @param cluster_gap Region clustering for the GTF tabix queries.
 #' @param verbose Print query/gene counts.
 #' @return list(targets, universe, params); each gene table has columns
 #'   \code{gene_id, gene_name, chrom, n_regions, dist_min_tss, dist_mean_tss}
@@ -147,11 +146,9 @@ assign_region_genes <- function(regions,
                                 gene_biotype  = NULL,
                                 exclude_genes = NULL,
                                 background    = NULL,
-                                cluster_gap   = 50000L,
                                 verbose       = TRUE) {
   targets <- .assign_genes_one(regions, gtf_file, upstream_kb, downstream_kb,
-                               gene_biotype, exclude_genes, cluster_gap,
-                               verbose)
+                               gene_biotype, exclude_genes, verbose)
   if (is.null(background)) {
     warning("assign_region_genes: no background supplied; universe = target ",
             "gene set - gene-set enrichment against it is uninformative")
@@ -159,7 +156,7 @@ assign_region_genes <- function(regions,
   } else {
     universe <- .assign_genes_one(background, gtf_file, upstream_kb,
                                   downstream_kb, gene_biotype, exclude_genes,
-                                  cluster_gap, verbose)
+                                  verbose)
   }
   list(targets = targets, universe = universe,
        params = list(upstream_kb = upstream_kb,
@@ -169,13 +166,13 @@ assign_region_genes <- function(regions,
 #' Region-to-gene assignment for one region set
 #' @keywords internal
 .assign_genes_one <- function(regions, gtf_file, upstream_kb, downstream_kb,
-                              gene_biotype, exclude_genes, cluster_gap,
+                              gene_biotype, exclude_genes,
                               verbose) {
   regs <- coerce_regions(regions)
   genes <- collect_gtf_genes(gtf_file, regs,
                              gene_biotype = gene_biotype,
                              exclude_genes = exclude_genes,
-                             cluster_gap = cluster_gap, verbose = verbose)
+                             verbose = verbose)
   if (length(genes) == 0L) {
     stop("no genes found in the GTF for these regions; check chromosome ",
          "names (e.g. chr8 vs 8) and coordinates")

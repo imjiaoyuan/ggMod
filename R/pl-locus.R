@@ -112,7 +112,7 @@
 #'   `"#555555"`) for uniform gray backbones.
 #' @param show_read_lines Draw read backbone lines.
 #' @param read_splice Draw spliced reads as thick exon blocks joined by thin
-#'   intron connectors (the genome browser style) instead of one straight start→end line:
+#'   intron connectors instead of one straight start→end line:
 #'   N CIGAR ops become connectors, deletions stay inside the block. Default
 #'   `NULL` = `TRUE` in RNA mode (reads bridge introns there), `FALSE` in
 #'   DNA mode.
@@ -275,7 +275,7 @@
 #'   measurements, so nothing is drawn between two sites; `"spike"` draws a
 #'   vertical stem per site (the same idea, a thinner mark); `"heatmap"` draws
 #'   a per-track heat strip (one tile per called site coloured by the
-#'   methylation fraction - the genome browser's missing-data convention: sites absent from a
+#'   methylation fraction - genome-browser missing-data convention: sites absent from a
 #'   sample stay background). The old `"line"` style (a connected curve) is
 #'   retired: it interpolated between sites and drew connector triangles
 #'   wherever the sites thinned out - it now resolves to `"bar"` with a
@@ -310,7 +310,7 @@
 #'   opt in). With BAM input, coverage defaults to one line per
 #'   sample BAM; for bedMethyl input it derives per-sample coverage from the
 #'   pileup counts. The panel is always the bottom track of the stack. In
-#'   RNA mode the panel splits into ONE bigwig/browser-style ribbon track per
+#'   RNA mode the panel splits into ONE bigwig/ribbon track per
 #'   sample on a single shared depth scale (see `coverage_ylim`), computed
 #'   over exons only when a GTF is available, and it defaults ON - see
 #'   `rna_coverage` to turn it off.
@@ -376,7 +376,7 @@
 #' @param utr_height_ratio UTR height relative to CDS height (default 0.5,
 #'   UTR is half the CDS height).
 #' @param exon_color Exon fill colour. `NULL` uses gene_palette; a colour
-#'   fills all exons (browser-style single colour). No outline is drawn.
+#'   fills all exons (single colour). No outline is drawn.
 #' @param exon_color_by Column whose values map to per-gene / per-transcript
 #'   colours: `"gene_name"`, `"gene_id"`, or `"transcript_name"`
 #'   (transcript-level only in expand mode).
@@ -389,11 +389,11 @@
 #' @param arrow_size Overall chevron scale (default 1) - scales height and
 #'   depth for both `"open"` and `"closed"` chevrons (open stroke width
 #'   scales along).
-#' @param arrow_color Arrow colour. `NULL` (default) = the genome browser behaviour - white
+#' @param arrow_color Arrow colour. `NULL` (default) = genome-browser convention - white
 #'   chevrons on coding blocks, gene colour on introns. A colour overrides all.
-#' @param arrow_type Arrowhead style: `"open"` (hollow, the genome browser default) or `"closed"`.
+#' @param arrow_type Arrowhead style: `"open"` (hollow, default) or `"closed"`.
 #' @param arrow_height_ratio Chevron height as a fraction of the CDS block
-#'   height (default 0.1, small the genome browser-like marks). Chevrons scale with each
+#'   height (default 0.1, small marks). Chevrons scale with each
 #'   block and stay a consistent shape across genes; raise for larger marks.
 #' @param transcript_style `"collapse"` (default; one merged row per gene) or
 #'   `"expand"` (one labelled row per isoform).
@@ -1167,7 +1167,7 @@ plot_locus <- function(
   # RNA coverage band (gxh 27-11): the band used to come along with the
   # frequency panel implicitly - `show_coverage` (DNA's opt-in switch) had no
   # say over it. `rna_coverage` is that switch for RNA: default ON (the
-  # reviewer expects an browser-style depth track under the reads), `FALSE`
+  # reviewer expects a depth track under the reads), `FALSE`
   # drops the band, and `rna_cov_ylim` overrides the shared depth window.
   if (isTRUE(rna_mode)) {
     rna_coverage <- rna_coverage %||% TRUE
@@ -2740,7 +2740,7 @@ plot_locus <- function(
         # the DRACH positions and left exon stretches unpainted. RNA LINE
         # style samples the same grid: RNA figures keep genomic x (no
         # mod-space bridge), and site-sampled depth drew a plateau across
-        # every gap between two mod sites instead of an the genome browser depth profile.
+        # every gap between two mod sites instead of a solid depth block.
         # DNA LINE keeps the site positions so the envelope mirrors the
         # smooth curve in mod space.
         grid_pos <- if (coverage_style == "bar" || isTRUE(rna_mode)) {
@@ -2774,7 +2774,7 @@ plot_locus <- function(
               # The LINE envelope must BREAK at the exon edges. Dropping the
               # intronic rows leaves geom_line() to connect the two exons with
               # a straight segment, which reads as a plateau of depth across
-              # the intron (the reviewer compared that with the genome browser and saw
+              # the intron (the reviewer compared that with a browser and saw
               # coverage "in the wrong place"). NA rows keep the grid spacing
               # and punch a hole in the stroke instead.
               keep_count <- rep(NA_real_, length(grid_pos))
@@ -2967,7 +2967,7 @@ plot_locus <- function(
   # height (final ratios): labels are fixed-mm text over data-scaled rows -
   # taller than their row they stack onto the label above (floor 1.2mm); UTR
   # rects below ~0.3mm read as hairlines, so the ratio rises toward CDS
-  # height, browser-style for cramped rows.
+  # height, for cramped rows.
   gene_lbl_auto <- 2.2
   utr_eff_locus <- utr_height_ratio
   if (ratios[1] > 0 && n_gene_rows > 0) {
@@ -3614,7 +3614,7 @@ plot_locus <- function(
       coverage_style = coverage_style,
       panel_label_size = name_size$coverage,
       no_text = is.na(name_size$coverage) || !isTRUE(gutter_labels),
-      # RNA comparison figure (gxh req 26-10-4): one bigwig/browser-style ribbon
+      # RNA comparison figure (gxh req 26-10-4): one bigwig/ribbon
       # track per sample, stacked inside the coverage band on ONE shared
       # depth scale (no per-track ylim); sample names in the label column.
       split_tracks = isTRUE(rna_mode),
@@ -3709,7 +3709,7 @@ plot_locus <- function(
 
   # Adaptive x-axis label formatting: bp for small regions (<10 kb, where a
   # kb label rounds every tick to the same integer), integer kb under 500 kb,
-  # 1-decimal Mb otherwise, with browser-style thousands separators
+  # 1-decimal Mb otherwise, with thousands separators
   region_span <- r_end - r_start
   if (region_span < 1e4) {
     x_label_fmt <- function(x)
@@ -5633,7 +5633,7 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
   fx1 <- frame_xlim[1] %||% r_start
   fx2 <- frame_xlim[2] %||% r_end
 
-  # Per-bin depth BARS (gxh 26-10-11 review, 3rd round): the genome browser panel-4 anatomy
+  # Per-bin depth BARS (gxh 26-10-11 review, 3rd round): depth-panel anatomy
   # - one vertical bar per covered BIN, no connecting stroke, no coverage =
   # empty. Two earlier attempts failed: hairline geom_segments fuse at 300dpi,
   # and per-SITE bars fuse because canonical sites sit ~2bp apart in exons
@@ -5644,7 +5644,7 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
   # Width: the bar spans its WHOLE bin (gxh 27-11). The old 20% width - and a
   # second `0.25 * min(bin_w, span) / 2` cap that halved it again, to 12.5% -
   # drew sub-pixel hairlines at 500 bins over a 30 kb window, so a covered exon
-  # read as a comb of single lines instead of the genome browser's solid depth block. A 1%
+  # read as a comb of single lines instead of a solid depth block. A 1%
   # overlap keeps neighbouring rects fused: the bin pitch is ~2 px at typical
   # device sizes, and a deliberate seam there rasterises as a white stripe.
   cov_bar_rects <- function(d, col, y0, bin_w) {
@@ -5680,7 +5680,7 @@ panel_coverage <- function(coverage_data, r_start, r_end, yb, yt, coverage_h,
   }
 
   # Comparison layout (gxh req 26-10-4): split_tracks stacks ONE bigwig-style
-  # ribbon+line track per sample inside the band - the genome browser's coverage lanes, the
+  # ribbon+line track per sample inside the band - browser coverage lanes, the
   # webui bigwig panel-5 look. All tracks share ONE depth scale (a comparison
   # needs a common axis - no per-track ylim); the global cov_min/cov_max
   # above stays the single source of the window, and each track's yplot is a
@@ -6100,7 +6100,7 @@ panel_genes <- function(gene_model, bed_data = NULL,
       }
     }
   }
-  # exon_color fills the exons when set (browser-style single colour); otherwise
+  # exon_color fills the exons when set (single colour); otherwise
   # the gene palette colours apply. A matched gene_color entry wins over both
   # exon_color and exon_color_by for that gene - it is the more specific
   # request, and letting the blanket colour override it is why
@@ -6417,7 +6417,7 @@ panel_reads <- function(all_data, sample_order, labels, colors,
   n_vec_start <- length(L) + 1
 
   # Read backbone lines. Splice-aware mode (RNA): a spliced read's backbone
-  # is thick exon blocks joined by thin intron connectors (the genome browser style) - one
+  # is thick exon blocks joined by thin intron connectors - one
   # straight start→end line draws the intron as solid backbone, which is
   # wrong wherever N CIGAR ops exist. Exon rows carry the read's own y so
   # marks (yplot matched per read id) land on them; intron connectors get a
@@ -6450,7 +6450,7 @@ panel_reads <- function(all_data, sample_order, labels, colors,
               stringsAsFactors = FALSE))
             pos <- pos + olen
           } else if (ops$op[r] %in% c("M", "=", "X", "D")) {
-            # Deletions stay INSIDE the block (the genome browser draws them as ticks on it)
+            # Deletions stay INSIDE the block (drawn as ticks on it)
             if (ops$op[r] != "D") {
               if (is.null(blocks) || blocks$end[nrow(blocks)] + 1L != pos) {
                 blocks <- rbind(blocks, data.frame(

@@ -2,7 +2,7 @@
 
 ← [Documentation index](../README.md)
 
-This index covers all **129 exported functions**. Each card has the full
+This index covers all **131 exported functions**. Each card has the full
 source signature, one row per formal parameter, return contract, usage limits
 and a curated example. Read [shared data/result contracts](../contracts.md) first.
 
@@ -16,7 +16,7 @@ The latter examples are templates and are not run by the local example driver.
 | Function | Purpose | Module | Example prerequisites |
 |---|---|---|---|
 | [ai_complete](enrichment.md#ai_complete) | One non-streaming completion call over either protocol | `calc-interpret.R` | network |
-| [annotate_regions](enrichment.md#annotate_regions) | Annotate genomic regions region-annotation | `calc-annotate.R` | local |
+| [annotate_regions](enrichment.md#annotate_regions) | Annotate genomic regions by gene feature and CpG context | `calc-annotate.R` | local |
 | [annotation_path](annotations.md#annotation_path) | Resolve a genome id to a cached annotation file | `io-annot.R` | cache |
 | [arrange_plots](summaries.md#arrange_plots) | Arrange ggplots into a composite layout | `pl-qc.R` | local |
 | [as_regions](readers.md#as_regions) | Coerce input into a regions object | `const.R` | local |
@@ -79,6 +79,7 @@ The latter examples are templates and are not run by the local example driver.
 | [plot_composite](summaries.md#plot_composite) | Plot composite TE methylation profiles | `pl-composite.R` | external |
 | [plot_cooccurrence](summaries.md#plot_cooccurrence) | Plot modification co-occurrence per read | `pl-qc.R` | local |
 | [plot_correlation](summaries.md#plot_correlation) | Sample correlation heatmap from segmeth data | `pl-qc.R` | local |
+| [plot_dmr_heatmap](summaries.md#plot_dmr_heatmap) | Heatmap of up/down DMR methylation across the two samples | `pl-dmr.R` | local |
 | [plot_dmr_volcano](summaries.md#plot_dmr_volcano) | Volcano plot of a two-sample DMR result | `pl-dmr.R` | local |
 | [plot_enrich_barplot](summaries.md#plot_enrich_barplot) | Enrichment barplot | `pl-enrich.R` | local |
 | [plot_enrich_dotplot](summaries.md#plot_enrich_dotplot) | Enrichment dotplot (bubble chart) | `pl-enrich.R` | local |
@@ -96,13 +97,14 @@ The latter examples are templates and are not run by the local example driver.
 | [plot_metagene_genes](summaries.md#plot_metagene_genes) | Gene-body methylation profile with flanks | `pl-metagene.R` | local |
 | [plot_metagene_heatmap](summaries.md#plot_metagene_heatmap) | Gene-body metagene heatmap | `pl-metagene-heatmap.R` | local |
 | [plot_meth_heatmap](summaries.md#plot_meth_heatmap) | Methylation heatmap across intervals and samples | `pl-heatmap.R` | local |
+| [plot_meth_scatter](summaries.md#plot_meth_scatter) | Pairwise sample methylation comparison scatter | `pl-scatter.R` | local |
 | [plot_mod_composition](summaries.md#plot_mod_composition) | Plot modification composition (donut or pie) | `pl-qc.R` | local |
 | [plot_mod_density](summaries.md#plot_mod_density) | Plot modification probability distributions | `pl-qc.R` | local |
 | [plot_mod_frequency](summaries.md#plot_mod_frequency) | Plot modification frequency per chromosome | `pl-qc.R` | local |
 | [plot_mod_landscape](summaries.md#plot_mod_landscape) | Plot modification landscape across chromosomes | `pl-qc.R` | local |
 | [plot_motif](browsers.md#plot_motif) | Directional motif track | `pl-motif.R` | local |
 | [plot_multiomics](browsers.md#plot_multiomics) | Integrated genome-browser view: bigWig tracks + nanopore read methylation | `pl-multiomics.R` | local |
-| [plot_scatter](summaries.md#plot_scatter) | Pairwise sample methylation comparison scatter | `pl-scatter.R` | local |
+| [plot_scatter](summaries.md#plot_scatter) | Deprecated alias for [plot_meth_scatter()] | `pl-scatter.R` | local |
 | [plot_scoredist](summaries.md#plot_scoredist) | Plot modification score distributions | `pl-scoredist.R` | local |
 | [plot_segplot](summaries.md#plot_segplot) | Segment methylation plot (strip / violin / ridge) | `pl-segplot.R` | local |
 | [plot_summary_composite](summaries.md#plot_summary_composite) | Composite summary methylation plots (2 figures, 7 plots total) | `pl-qc.R` | local |

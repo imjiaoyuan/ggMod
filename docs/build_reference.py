@@ -77,7 +77,7 @@ MODULES = {
  'pl-segplot': 'Interval methylation strip/violin/ridge/combined views, category labels and coverage filtering.',
  'pl-themes': 'Standalone theme family and wrapper defaults. High-level plot functions can apply additional framing and layout rules.',
  'pl-track-coverage': 'Low-level coverage/frequency layers and binned data preparation. freq is calls per distinct read; meth_frac uses call classification.',
- 'pl-track-gene': 'browser-style gene-model layers, CDS/UTR geometry, intron arrows, labels and transcript expansion/clipping.',
+ 'pl-track-gene': 'Genome-browser gene-model layers, CDS/UTR geometry, intron arrows, labels and transcript expansion/clipping.',
  'pl-track-read': 'Read packing, call-mark layers and call-derived per-read preparation. Layout rows are display coordinates, not additional biological measurements.',
  'pl-track-smooth': 'Low-level link, probability and smoothed-line/heatmap layers. These draw prepared values; they do not run a full analysis pipeline.',
  'pl-raster': 'Optional read-layer rasterisation and device-aware plot state. Rasterisation affects file representation, not analysis counts.',
@@ -90,6 +90,8 @@ MODULES = {
  'mcp-artifacts': 'Per-process artifact sessions, bounded previews, plot/table output and controlled export destinations.',
  'mcp-tools': 'Schema-limited adapters from MCP requests to installed R APIs. Tool properties define a supported subset of each underlying function.',
  'mcp-discovery': 'Bounded file inventory and exact gene-to-region resolution. Discovery reads metadata/headers, skips hidden entries and directory symlinks, and does not fetch sequence bodies.',
+ 'mcp-api': 'Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help.',
+ 'mcp-jobs': 'Background job lifecycle (submit/status/cancel) over the same schema guards, with bounded polling.',
 }
 NATIVE = {
  'aggregate': 'Hash-based grouped call/read/count summaries and interval assignment',

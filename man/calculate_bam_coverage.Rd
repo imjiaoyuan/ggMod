@@ -44,7 +44,7 @@ A data.frame with columns \code{pos} and \code{count} (depth at the
 }
 \description{
 Pileup depth from the CIGAR-aligned blocks of the reads overlapping a region
-(browser-style coverage): every aligned reference block contributes, spliced gaps
+(depth-track coverage): every aligned reference block contributes, spliced gaps
 (CIGAR `N`) and query-only operations (`I`/`S`/`H`) do not, so an RNA read
 reports depth over each of its exons instead of one span at its start.
 }

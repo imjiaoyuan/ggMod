@@ -138,7 +138,7 @@ otherwise               → "ambiguous"  (gray dots; --no-ambiguous drops them;
 
 ### Gene model
 
-browser-style gene track: `arrow_size` scales the strand chevrons overall (height, depth and stroke width); `--gene-palette` doubles as the `--exon-color-by` palette in this mode.
+Genome-browser gene track: `arrow_size` scales the strand chevrons overall (height, depth and stroke width); `--gene-palette` doubles as the `--exon-color-by` palette in this mode.
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
@@ -152,7 +152,7 @@ browser-style gene track: `arrow_size` scales the strand chevrons overall (heigh
 | `--utr-height-ratio` | num | 0.5 | UTR height relative to CDS height |
 | `--intron-width` / `--intron-color` / `--intron-linetype` | num/str/str | 0.5 / auto / solid | Backbone line width / colour / type |
 | `--arrow-size` | num | 1 | Chevron overall scale (0.1-5) |
-| `--arrow-color` | str | the genome browser | Chevron colour (default: white on CDS, gene colour on introns) |
+| `--arrow-color` | str | (auto) | Chevron colour (default: white on CDS, gene colour on introns) |
 | `--arrow-type` | str | open | `open` (hollow) or `closed` (filled) |
 | `--arrow-height-ratio` | num | 0.1 | Chevron height as a fraction of the CDS block |
 
@@ -419,7 +419,7 @@ Rscript ggMod.R bigwig --bw bw1.bw --gene NAME --gtf annot.gtf [options]
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `--bw` | str_list | (required) | bigWig file(s) |
-| `--region` | str | (none) | browser-style `chr:start-end` |
+| `--region` | str | (none) | `chr:start-end` |
 | `--gene` | str | (none) | Gene name lookup (needs `--gtf`) |
 | `--gtf` | str | (none) | GTF (bgzip+tabix) |
 | `--upstream` / `--downstream` | int | 1000 | Extend beyond gene bounds |
@@ -478,7 +478,7 @@ Rscript ggMod.R bigwig --bw bw1.bw --gene NAME --gtf annot.gtf [options]
 | `--utr-height-ratio` | num | 0.5 | UTR height relative to CDS height |
 | `--intron-width` / `--intron-color` / `--intron-linetype` | num/str/str | 0.5 / auto / solid | Backbone line width / colour / type |
 | `--arrow-size` | num | 1 | Chevron overall scale (0.1-5) |
-| `--arrow-color` | str | the genome browser | Chevron colour (default: white on CDS, gene colour on introns) |
+| `--arrow-color` | str | (auto) | Chevron colour (default: white on CDS, gene colour on introns) |
 | `--arrow-type` | str | open | `open` (hollow) or `closed` (filled) |
 | `--arrow-height-ratio` | num | 0.1 | Chevron height as a fraction of the CDS block |
 | `--bw-ht` | flag | off | Render heatmap tiles instead of bars |
@@ -573,7 +573,7 @@ The mode combines locus and bigwig flags, excluding conflicting options owned by
 
 ## 5. Annotate mode
 
-region-annotation region annotation: nearest gene, signed TSS distance, genomic feature and CpG-island context per region. Native implementation over the GTF (and optional UCSC CpG BED), no annotation database.
+Region annotation: nearest gene, signed TSS distance, genomic feature and CpG-island context per region. Native implementation over the GTF (and optional UCSC CpG BED), no annotation database.
 
 ```bash
 Rscript ggMod.R annotate <regions.bed|dmr.tsv> --gtf GTF [options]
@@ -584,7 +584,8 @@ Rscript ggMod.R annotate <regions.bed|dmr.tsv> --gtf GTF [options]
 | `<regions>` | str | (none) | BED file, `dmr_test()`/segmeth TSV, or chrom/start/end table (positional) |
 | `--gtf` | str | (none) | GTF file (required) |
 | `--cpg` | str | (none) | UCSC CpG island BED (adds `cpg_context`/`cpg_dist` columns) |
-| `--tss-up` / `--tss-down` | int | 2000 / 200 | Promoter window around the TSS [bp] |
+| `--tss-up` / `--tss-down` | int | 2000 / 1000 | Promoter window around the TSS [bp] |
+| `--promoter-level` | str | gene | `gene` = one promoter window per gene, `transcript` = one per isoform (widens coverage with alternative TSS) |
 | `--shore` / `--shelf` | int | 2000 / 2000 | CpG shore/shelf widths [bp] |
 | `--downstream` | int | 2000 | Downstream window past the TES [bp] |
 | `--biotype` | str_list | (none) | Gene biotype keep-list |
@@ -592,13 +593,13 @@ Rscript ggMod.R annotate <regions.bed|dmr.tsv> --gtf GTF [options]
 | `--no-dedup` | flag | FALSE | Keep per-mod rows (long `dmr_test()` tables annotate per row) |
 | `--output` | str | `annotate_<stem>.tsv` | Output TSV |
 
-Long-format inputs deduplicate to unique regions first. The feature column follows the region annotator precedence (Promoter > 5'UTR > 3'UTR > Exon > Intron > Downstream > Distal Intergenic); the feature summary also prints to the console. Modkit `dmr` region tables (`modkit dmr -o regions.tsv`, with or without `--header`, bare `a_counts` or sample-prefixed `sampleA_a_counts` columns) are auto-detected and read via `read_modkit_dmr()`. Related library functions: `read_modkit_dmr()` (tidy long table), `read_modkit_segments()` (`--segment` output), `plot_dmr_volcano()` (effect-vs-significance volcano) and `plot_annotation_bar()` (feature-category bars over `summarize_region_features()` output).
+Long-format inputs deduplicate to unique regions first. The feature column follows the standard precedence (Promoter > 5'UTR > 3'UTR > Exon > Intron > Downstream > Distal Intergenic); the feature summary also prints to the console. Modkit `dmr` region tables (`modkit dmr -o regions.tsv`, with or without `--header`, bare `a_counts` or sample-prefixed `sampleA_a_counts` columns) are auto-detected and read via `read_modkit_dmr()`. Related library functions: `read_modkit_dmr()` (tidy long table), `read_modkit_segments()` (`--segment` output), `plot_dmr_volcano()` (effect-vs-significance volcano) and `plot_annotation_bar()` (feature-category bars over `summarize_region_features()` output).
 
 ---
 
 ## 6. Enrich mode
 
-DMR enrichment chain over an annotate TSV or a raw regions file: feature-distribution enrichment, GREAT-style gene assignment, and optional GO/KEGG/GREAT/AI steps.
+DMR enrichment chain over an annotate TSV or a raw regions file: feature-distribution enrichment, region-to-gene assignment, and optional GO/KEGG/GREAT/AI steps.
 
 ```bash
 Rscript ggMod.R enrich <annotated.tsv|regions.bed> --gtf GTF \
@@ -637,7 +638,7 @@ Outputs, only the requested ones: `<stem>_feature_enrichment.tsv`, `_gene_target
 
 ## 7. Metagene mode
 
-per-gene per-gene gene-body metagene heatmap from `.modcalls` directories.
+Per-gene gene-body metagene heatmap from `.modcalls` directories.
 
 ```bash
 Rscript ggMod.R metagene <dir1,dir2,...> --gtf GTF --chrom chr [options]

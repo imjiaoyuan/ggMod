@@ -50,10 +50,10 @@ is a list with \code{id}, \code{start}, \code{end}, \code{strand},
 \item{exon_color}{Fill colour for exon/CDS/UTR rectangles (no outline is
 drawn). Scalar or per-gene vector.}
 
-\item{exon_width}{(Legacy, ignored in the genome browser rectangle mode.)}
+\item{exon_width}{(Legacy, ignored in rectangle mode.)}
 
 \item{exon_height}{Exon/CDS rectangle height as a fraction of the row
-height (default 0.3, the genome browser-like thin exons). UTR rectangles render at
+height (default 0.3, thin exons). UTR rectangles render at
 \code{utr_height_ratio} × this height.}
 
 \item{utr_height_ratio}{UTR height relative to CDS height (default 0.5,
@@ -73,11 +73,11 @@ colour. Chevrons are drawn on introns only (never inside exons).}
 depth for both \code{"open"} and \code{"closed"} chevrons (open stroke
 width scales along).}
 
-\item{arrow_type}{Arrowhead style: \code{"open"} (hollow, the genome browser default) or
+\item{arrow_type}{Arrowhead style: \code{"open"} (hollow, default) or
 \code{"closed"}.}
 
 \item{arrow_height_ratio}{Chevron height as a fraction of the CDS block
-height (default 0.1 — small the genome browser-like marks). Chevrons scale with each
+height (default 0.1 — small marks). Chevrons scale with each
 block and their angle is normalised across genes, so they render a
 consistent shape on every gene; raise it for larger marks.}
 

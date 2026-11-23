@@ -314,7 +314,7 @@ load_gtf_genes <- function(gtf_file, chrom, region_start, region_end,
   # rows are window-filtered in C, so exon-derived extents truncate genes
   # that continue past the view (a gene whose later CDS exons lie outside
   # the window would render as a short all-UTR model). Extend the span so
-  # the backbone runs to the view edge, browser-style; exons stay windowed.
+  # the backbone runs to the view edge, genome-browser style; exons stay windowed.
   gene_rec <- raw[raw$feature == "gene", c("gene_id", "start", "end")]
   tx_rec   <- raw[raw$feature == "transcript", c("transcript_id", "start", "end")]
   gene_min <- if (nrow(gene_rec)) tapply(gene_rec$start, gene_rec$gene_id, min)
@@ -351,7 +351,7 @@ load_gtf_genes <- function(gtf_file, chrom, region_start, region_end,
     return(gene_list)
   }
 
-  # Expand: preserve each transcript's exon/CDS structure (the genome browser "RefSeq All").
+  # Expand: preserve each transcript's exon/CDS structure (one entry per isoform).
   grp <- group_gtf_transcripts_cpp(raw)
   if (is.null(grp) || nrow(grp) == 0) {
     return(NULL)

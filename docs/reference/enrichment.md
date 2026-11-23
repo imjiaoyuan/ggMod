@@ -69,7 +69,7 @@ that gene's TSS, genomic feature, and CpG-island context. The annotation is comp
 natively from a GTF (the same file used for gene tracks) and an optional UCSC CpG-island
 BED — no annotation database required.
 
-Source: [R/calc-annotate.R](../../R/calc-annotate.R#L405) · R help: `?annotate_regions` · [Rd source](../../man/annotate_regions.Rd)
+Source: [R/calc-annotate.R](../../R/calc-annotate.R#L431) · R help: `?annotate_regions` · [Rd source](../../man/annotate_regions.Rd)
 
 ```r
 annotate_regions(
@@ -77,15 +77,14 @@ annotate_regions(
   gtf_file,
   cpg_file = NULL,
   tss_up = 2000L,
-  tss_down = 200L,
+  tss_down = 1000L,
+  promoter_level = c("gene", "transcript"),
   shore = 2000L,
   shelf = 2000L,
   downstream = 2000L,
   gene_biotype = NULL,
   exclude_genes = NULL,
   dedupe = TRUE,
-  cluster_gap = 50000L,
-  pad = 10000L,
   verbose = TRUE
 )
 ```
@@ -97,16 +96,15 @@ annotate_regions(
 | `regions` | `required` | Regions to annotate: `dmr_test()` or `run_segmeth()` output, a data.frame with chrom/start/end, or a BED / TSV file path. Long-format inputs are deduplicated to unique regions (see `dedupe`). |
 | `gtf_file` | `required` | GTF path (plain or bgzipped; auto-indexed on first use). |
 | `cpg_file` | `NULL` | Optional UCSC CpG-island BED (e.g. cpgIslandExt); NULL leaves `cpg_context`/`cpg_dist` NA. |
-| `tss_up` | `2000L` | Promoter window around the TSS (defaults follow the tssRegion). |
-| `tss_down` | `200L` | Promoter window around the TSS (defaults follow the tssRegion). |
+| `tss_up` | `2000L` | Promoter window around the TSS (default the usual `[-2000, +1000]` promoter definition). |
+| `tss_down` | `1000L` | Promoter window around the TSS (default the usual `[-2000, +1000]` promoter definition). |
+| `promoter_level` | `c("gene", "transcript")` | `"gene"` opens one promoter window per gene (the merged model's TSS); `"transcript"` opens one per isoform, as transcript-level annotation does — alternative TSS isoforms widen promoter coverage and raise the promoter fraction accordingly. All other feature classes are judged per transcript in that mode too. |
 | `shore` | `2000L` | CpG shore/shelf widths flanking each island. |
 | `shelf` | `2000L` | CpG shore/shelf widths flanking each island. |
 | `downstream` | `2000L` | Downstream window length past the TES. |
 | `gene_biotype` | `NULL` | Gene filters, as in `load_gtf_genes`. |
 | `exclude_genes` | `NULL` | Gene filters, as in `load_gtf_genes`. |
 | `dedupe` | `TRUE` | Collapse duplicated regions (one row per modification in `dmr_test()` output) to a single annotation row. |
-| `cluster_gap` | `50000L` | Region clustering for the tabix queries: regions closer than `cluster_gap` share one GTF query, padded by `pad`. |
-| `pad` | `10000L` | Region clustering for the tabix queries: regions closer than `cluster_gap` share one GTF query, padded by `pad`. |
 | `verbose` | `TRUE` | Print query/gene counts. |
 
 ### Return value
@@ -120,13 +118,13 @@ Feature precedence is strand-aware. A nearest gene annotation is not proof of re
 
 Additional R help details:
 
-Feature precedence follows the region annotator: Promoter (strand-aware `[TSS - tss_up, TSS +
-tss_down]`), 5'UTR, 3'UTR, Exon, Intron (gene body), Downstream (`[TES + 1, TES +
-downstream]`) and finally Distal Intergenic (nearest TSS gene). Ties inside a class
-resolve to the lowest-coordinate gene. `distance_to_tss` is the strand-aware offset of
-the region from the TSS in transcript orientation: negative = 5' of the TSS. CpG contexts
-are Island, N/S_Shore (2 kb flanks), N/S_Shelf (next 2 kb) and Open Sea, with `cpg_dist`
-holding the distance to the nearest island.
+Feature precedence: Promoter (strand-aware `[TSS - tss_up, TSS + tss_down]`), 5'UTR,
+3'UTR, Exon, Intron (gene body), Downstream (`[TES + 1, TES + downstream]`) and finally
+Distal Intergenic (nearest TSS gene). Ties inside a class resolve to the
+lowest-coordinate gene. `distance_to_tss` is the strand-aware offset of the region from
+the TSS in transcript orientation: negative = 5' of the TSS. CpG contexts are Island,
+N/S_Shore (2 kb flanks), N/S_Shelf (next 2 kb) and Open Sea, with `cpg_dist` holding the
+distance to the nearest island.
 
 Direct checks in this function (literal message parts; values may be appended):
 
@@ -148,7 +146,7 @@ claim several genes, and one gene aggregates its regions, matching GREAT's
 basal-plus-extension semantics. The result is the gene list (targets) plus the background
 gene list (universe) that gene-set enrichment needs.
 
-Source: [R/calc-enrich.R](../../R/calc-enrich.R#L143) · R help: `?assign_region_genes` · [Rd source](../../man/assign_region_genes.Rd)
+Source: [R/calc-enrich.R](../../R/calc-enrich.R#L142) · R help: `?assign_region_genes` · [Rd source](../../man/assign_region_genes.Rd)
 
 ```r
 assign_region_genes(
@@ -159,7 +157,6 @@ assign_region_genes(
   gene_biotype = NULL,
   exclude_genes = NULL,
   background = NULL,
-  cluster_gap = 50000L,
   verbose = TRUE
 )
 ```
@@ -175,7 +172,6 @@ assign_region_genes(
 | `gene_biotype` | `NULL` | Gene filters, as in `load_gtf_genes`. |
 | `exclude_genes` | `NULL` | Gene filters, as in `load_gtf_genes`. |
 | `background` | `NULL` | Optional background regions (same input forms) the gene universe is derived from; NULL sets universe = targets with a warning. |
-| `cluster_gap` | `50000L` | Region clustering for the GTF tabix queries. |
 | `verbose` | `TRUE` | Print query/gene counts. |
 
 ### Return value
@@ -270,7 +266,7 @@ org.*.eg.db package must already be installed - they are optional Suggests, not 
 dependencies, and are not installed by default; when absent the call stops with the
 manual install command.
 
-Source: [R/calc-enrich.R](../../R/calc-enrich.R#L353) · R help: `?enrich_go` · [Rd source](../../man/enrich_go.Rd)
+Source: [R/calc-enrich.R](../../R/calc-enrich.R#L350) · R help: `?enrich_go` · [Rd source](../../man/enrich_go.Rd)
 
 ```r
 enrich_go(
@@ -329,7 +325,7 @@ basalPlusExt gene rules (5 kb upstream / 1 kb downstream) - for custom windows u
 native `assign_region_genes` + `enrich_go` instead. rGREAT must already be installed and
 needs internet access; submission failures map to a friendly connectivity message.
 
-Source: [R/calc-enrich.R](../../R/calc-enrich.R#L465) · R help: `?enrich_great` · [Rd source](../../man/enrich_great.Rd)
+Source: [R/calc-enrich.R](../../R/calc-enrich.R#L462) · R help: `?enrich_great` · [Rd source](../../man/enrich_great.Rd)
 
 ```r
 enrich_great(
@@ -378,7 +374,7 @@ Same pattern as `enrich_go` but wrapping `clusterProfiler::enrichKEGG()`; the KE
 organism code resolves from `species` (e.g. mouse -> mmu) or can be passed directly.
 Needs internet access for the first KEGG query (results are cached by clusterProfiler).
 
-Source: [R/calc-enrich.R](../../R/calc-enrich.R#L409) · R help: `?enrich_kegg` · [Rd source](../../man/enrich_kegg.Rd)
+Source: [R/calc-enrich.R](../../R/calc-enrich.R#L406) · R help: `?enrich_kegg` · [Rd source](../../man/enrich_kegg.Rd)
 
 ```r
 enrich_kegg(
@@ -539,7 +535,7 @@ in a runnable R script. With `ai = FALSE` (or `offline = TRUE`) a deterministic 
 skeleton is built locally from the inventory file kinds - no key, no network, fully
 testable.
 
-Source: [R/calc-recommend.R](../../R/calc-recommend.R#L609) · R help: `?plan_analysis` · [Rd source](../../man/plan_analysis.Rd)
+Source: [R/calc-recommend.R](../../R/calc-recommend.R#L623) · R help: `?plan_analysis` · [Rd source](../../man/plan_analysis.Rd)
 
 ```r
 plan_analysis(
@@ -621,7 +617,7 @@ rides along as `attr(p, "enrichment")` and the gene assignment as `attr(p,
 "gene_assignment")`, so every enrichplot visualisation stays reachable
 (`enrichplot::cnetplot(attr(p, "enrichment")$go)` …).
 
-Source: [R/calc-enrich.R](../../R/calc-enrich.R#L596) · R help: `?plot_enrichment` · [Rd source](../../man/plot_enrichment.Rd)
+Source: [R/calc-enrich.R](../../R/calc-enrich.R#L593) · R help: `?plot_enrichment` · [Rd source](../../man/plot_enrichment.Rd)
 
 ```r
 plot_enrichment(
@@ -693,7 +689,7 @@ plot_enrichment(region_df, background = region_df, gtf_file = gtf,
 
 Summarise the feature/CpG distribution of annotated regions
 
-Source: [R/calc-annotate.R](../../R/calc-annotate.R#L523) · R help: `?summarize_region_features` · [Rd source](../../man/summarize_region_features.Rd)
+Source: [R/calc-annotate.R](../../R/calc-annotate.R#L553) · R help: `?summarize_region_features` · [Rd source](../../man/summarize_region_features.Rd)
 
 ```r
 summarize_region_features(annotated, categories = c("feature", "cpg_context"))

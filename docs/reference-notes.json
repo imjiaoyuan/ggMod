@@ -1,647 +1,657 @@
 {
-  "read_mod_bam": {
-    "example": "read_mod_bam(bam, region = region, mods = \"5mC\", max_reads = 200)",
-    "kind": "local",
-    "notes": "Region selection fetches alignments, so returned calls can extend beyond the window. max_reads limits the processed alignments. Multiple paths add sample labels."
-  },
-  "read_rna_bam": {
-    "example": "read_rna_bam(\"sample.rna.bam\", region = \"chr1:100000-110000\", gtf_file = \"genes.gtf.gz\")",
-    "kind": "external",
-    "notes": "Requires a real RNA modification BAM. The RNA naming mode and exon filtering do not establish assay identity; no RNA BAM is in the curated local dataset."
-  },
-  "read_ct_bam": {
-    "example": "read_ct_bam(\"sample.conversion.bam\", region = \"chr1:100000-110000\")",
-    "kind": "external",
-    "notes": "Requires an indexed C/T conversion alignment with MD tags; missing MD reads are skipped. These probabilities encode converted/retained states. No matching conversion BAM is in the local dataset."
-  },
-  "read_ag_bam": {
-    "example": "read_ag_bam(\"sample.conversion.bam\", region = \"chr1:100000-110000\")",
-    "kind": "external",
-    "notes": "Requires an indexed A/G conversion alignment with MD tags; missing MD reads are skipped. These probabilities encode converted/retained states. No matching conversion BAM is in the local dataset."
-  },
-  "read_bedmethyl": {
-    "example": "read_bedmethyl(\"sample.bedMethyl.gz\", \"chr17\", 31278000, 31338000, mods = \"5mC\")",
-    "kind": "external",
-    "notes": "Consumes modkit extended bedMethyl. Valid-coverage denominators can include other mods/implicit canonical calls. It cannot reconstruct raw reads or reapply MAPQ thresholds."
-  },
-  "read_modkit_extract": {
-    "example": "read_modkit_extract(\"sample.extract.tsv.gz\", \"chr17\", 31278000, 31338000, mods = \"5mC\")",
-    "kind": "external",
-    "notes": "Returns a locus list rather than a raw call data.frame. Winning-state probabilities provide bounds for competing mods; implicit/inferred rows are excluded from explicit-call plots."
-  },
-  "read_modkit_dmr": {
-    "example": "read_modkit_dmr(\"sample.modkit.tsv\")",
-    "kind": "external",
-    "notes": "Use the matching modkit output format. Region scores and segments are not ordinary adjusted p-values; preserve source attributes when plotting."
-  },
-  "read_modkit_segments": {
-    "example": "read_modkit_segments(\"sample.modkit.tsv\")",
-    "kind": "external",
-    "notes": "Use the matching modkit output format. Region scores and segments are not ordinary adjusted p-values; preserve source attributes when plotting."
-  },
-  "clear_bedmethyl_cache": {
-    "example": "clear_bedmethyl_cache()",
-    "kind": "synthetic",
-    "notes": "Clears this R process's memoised text-reader queries. It does not delete the original input files or the WebUI cache directories."
-  },
-  "clear_extract_cache": {
-    "example": "clear_extract_cache()",
-    "kind": "synthetic",
-    "notes": "Clears this R process's memoised text-reader queries. It does not delete the original input files or the WebUI cache directories."
-  },
-  "read_modcalls": {
-    "example": "read_modcalls(modcalls_path, \"chr17\", 31278000, 31280000)",
-    "kind": "local",
-    "notes": "Give chrom/start/end together for tabix range access. File-loading paths read the stored values; they do not recreate discarded read-level evidence."
-  },
-  "write_modcalls": {
-    "example": "write_modcalls(md5, file.path(ref_output, \"written.modcalls\"))",
-    "kind": "local",
-    "notes": "Creates/overwrites chromosome files and metadata. Prefer a fresh directory for each sample to avoid retaining unrelated old chromosomes. Stored call rows do not preserve the full BAM alignment/CIGAR."
-  },
-  "read_modpos": {
-    "example": "read_modpos(modpos_path, \"chr17\", 31278000, 31280000)",
-    "kind": "local",
-    "notes": "Give chrom/start/end together for tabix range access. File-loading paths read the stored values; they do not recreate discarded read-level evidence."
-  },
-  "write_modpos": {
-    "example": "write_modpos(mp, file.path(ref_output, \"written.modpos\"))",
-    "kind": "local",
-    "notes": "Creates/overwrites chromosome files and metadata. Prefer a fresh directory for each sample to avoid retaining unrelated old chromosomes. Supply meth_frac explicitly; the legacy mod_fraction fallback is not methylation frequency."
-  },
-  "summarize_mod_positions": {
-    "example": "summarize_mod_positions(md5, bin_width = 1000)",
-    "kind": "local",
-    "notes": "n_mod counts modified calls. mod_fraction is n_calls / total_calls across mod types; compute n_mod / n_calls for methylation after excluding ambiguous calls."
-  },
-  "write_wgmeth": {
-    "example": "write_wgmeth(bam, region = region, mods = \"5mC\", format = \"dss\",\n             output_path = file.path(ref_output, \"wgmeth.tsv\"))",
-    "kind": "local",
-    "notes": "Returns the table invisibly. The bedmethyl option is a headered seven-column ggMod summary, not modkit extended pileup. Region restricts fetched reads; export positions may extend beyond it."
-  },
-  "run_pipeline": {
-    "example": "run_pipeline(bam, mods = \"5mC\", output_dir = \"output/docs/legacy-pipeline\")",
-    "kind": "deprecated",
-    "notes": "Deprecated, emits .Deprecated(). It scans the BAM without a region argument and inherits the legacy modpos fraction fallback. Use explicit reader/cache calls instead."
-  },
-  "run_segmeth": {
-    "example": "run_segmeth(c(ont_b13, ont_b14), interval_bed, labels = c(\"sample1\", \"sample2\"),\n            mods = \"5mC\", verbose = FALSE)",
-    "kind": "local",
-    "notes": "BED input is 0-based half-open; returned region coordinates are 1-based inclusive. Counts are per call, readcounts per overlap. Untagged intervals warn with zero counts. GMM predictions are within-interval bimodality."
-  },
-  "write_segmeth": {
-    "example": "write_segmeth(segs, file.path(ref_output, \"segmeth.tsv\"))",
-    "kind": "local",
-    "notes": "Writes the supplied frame as a TSV and returns the path invisibly. It does not perform another aggregation."
-  },
-  "dmr_test": {
-    "example": "dmr_test(segs, \"sample1\", \"sample2\", mods = \"5mC\", min_calls = 5)",
-    "kind": "local",
-    "notes": "Two-sample pooled-count Fisher exact tests on predefined intervals. Does not model biological replicate dispersion or discover boundaries. min_effect uses the log2 odds-ratio scale."
-  },
-  "ks_test_meth": {
-    "example": "ks_test_meth(c(0.1, 0.2, 0.3), c(0.6, 0.7, 0.8))",
-    "kind": "synthetic",
-    "notes": "Returns statistic/pvalue/n1/n2. The p-value is asymptotic; input filtering and ties affect interpretation."
-  },
-  "ks_test_segmeth": {
-    "example": "ks_test_segmeth(segs, \"sample1\", \"sample2\", mods = \"5mC\")",
-    "kind": "local",
-    "notes": "One row per modification. To apply a custom coverage filter, construct numeric vectors and call ks_test_meth() explicitly."
-  },
-  "summarize_read_mods": {
-    "example": "summarize_read_mods(md5)",
-    "kind": "local",
-    "notes": "Returns separate reads and summary tables. Reads and modification-call totals are distinct units; reads can have many calls."
-  },
-  "methylation_entropy": {
-    "example": "methylation_entropy(md5, k = 4L, mod = \"5mC\")",
-    "kind": "local",
-    "notes": "Shannon entropy of observed k-site call patterns, not whole-genome sequence entropy. Sparse blocks can contain too few reads; inspect n_reads and optional strand splitting."
-  },
-  "as_regions": {
-    "example": "as_regions(region_df)",
-    "kind": "local",
-    "notes": "Normalised coordinates are 1-based inclusive. as_regions() validates/coerces user inputs and deduplicates by default; new_regions() wraps already normalised tables."
-  },
-  "new_regions": {
-    "example": "new_regions(as_regions(region_df))",
-    "kind": "local",
-    "notes": "Normalised coordinates are 1-based inclusive. as_regions() validates/coerces user inputs and deduplicates by default; new_regions() wraps already normalised tables."
-  },
-  "annotate_regions": {
-    "example": "annotate_regions(region_df, gtf_file = gtf, verbose = FALSE)",
-    "kind": "local",
-    "notes": "Feature precedence is strand-aware. A nearest gene annotation is not proof of regulatory action; CpG context needs a CpG-island file. Use the same parameters for background annotation."
-  },
-  "summarize_region_features": {
-    "example": "summarize_region_features(annot)",
-    "kind": "local",
-    "notes": "Summarises annotated categories; it does not perform enrichment against a background."
-  },
-  "assign_region_genes": {
-    "example": "assign_region_genes(region_df, gtf_file = gtf, background = region_df, verbose = FALSE)",
-    "kind": "local",
-    "notes": "Returns target/universe gene assignments using strand-aware regulatory windows, distinct from nearest-gene annotation. Select an assayed background appropriate to the experiment."
-  },
-  "enrich_features": {
-    "example": "enrich_features(target_annot, annot)",
-    "kind": "local",
-    "notes": "The target subset in shared setup is illustrative. Valid inference needs a prespecified target set and appropriate assayed background, annotated identically."
-  },
-  "enrich_go": {
-    "example": "enrich_go(c(\"NF1\", \"BRCA1\"), species = \"human\", key_type = \"SYMBOL\")",
-    "kind": "optional",
-    "notes": "Requires optional clusterProfiler and an organism database. Identifier mapping and universe choices affect the test; an empty result can be biologically valid."
-  },
-  "enrich_kegg": {
-    "example": "enrich_kegg(c(\"NF1\", \"BRCA1\"), species = \"human\", key_type = \"SYMBOL\")",
-    "kind": "network",
-    "notes": "Requires optional clusterProfiler/organism mapping and service access for KEGG where used. Ensembl/symbol IDs need mapping to supported IDs."
-  },
-  "enrich_great": {
-    "example": "enrich_great(region_df, species = \"hg38\")",
-    "kind": "network",
-    "notes": "Requires rGREAT and its supported region-enrichment service. Specify the assembly, not just species; service availability can affect execution."
-  },
-  "plot_enrichment": {
-    "example": "plot_enrichment(region_df, background = region_df, gtf_file = gtf,\n                method = \"go\", species = \"human\")",
-    "kind": "optional",
-    "notes": "Runs gene assignment and optional enrichment before drawing. This example needs GO dependencies and a useful target/background design."
-  },
-  "ai_complete": {
-    "example": "ai_complete(\"Explain the supplied enrichment result concisely.\")",
-    "kind": "network",
-    "notes": "Sends the supplied prompt to a configured provider. Needs a key/model/base URL; returns content, usage, model and provider. Avoid including sensitive raw data in custom prompts."
-  },
-  "interpret_enrichment": {
-    "example": "interpret_enrichment(annotated = annot, feature_enrichment = feature_enrichment,\n                     species = \"human\")",
-    "kind": "network",
-    "notes": "Needs a configured AI provider/key. Interpretation is a narrative over supplied results, not additional statistical evidence. Returns ggMod_interpretation with report metadata."
-  },
-  "plan_analysis": {
-    "example": "plan_analysis(inventory = c(bam, gtf), goal = \"Summarise 5mC at NF1\", ai = FALSE)",
-    "kind": "local",
-    "notes": "ai = FALSE is deterministic/offline. AI mode sends inventory metadata and returns a script skeleton requiring review of paths, experimental design and parameters."
-  },
-  "list_annotations": {
-    "example": "list_annotations()",
-    "kind": "synthetic",
-    "notes": "Lists catalogue entries and local cache status without downloading. The catalogue can include multiple sources/versions; select the matching assembly."
-  },
-  "print_annotations": {
-    "example": "print_annotations()",
-    "kind": "synthetic",
-    "notes": "Lists catalogue entries and local cache status without downloading. The catalogue can include multiple sources/versions; select the matching assembly."
-  },
-  "annotation_path": {
-    "example": "annotation_path(\"hg38\", install = FALSE)",
-    "kind": "cache",
-    "notes": "Requires a matching cached annotation. install defaults to FALSE; TRUE explicitly permits downloading. Custom local GTF paths avoid a catalogue download."
-  },
-  "install_annotation": {
-    "example": "install_annotation(\"hg38\", type = \"gtf\")",
-    "kind": "network",
-    "notes": "Downloads and writes into the user annotation cache. Source/version filters select the catalogue entry; force permits replacement."
-  },
-  "remove_annotation": {
-    "example": "remove_annotation(\"hg38\", type = \"gtf\")",
-    "kind": "destructive",
-    "notes": "Deletes the selected annotation from the user cache. Inspect list_annotations() before choosing genome/source/version."
-  },
-  "load_gtf_genes": {
-    "example": "load_gtf_genes(gtf, \"chr17\", 31278000, 31338000)",
-    "kind": "local",
-    "notes": "Can bgzip/index a GTF, requiring write access where conversion is needed. Returns genes with exon/CDS/transcript information; gene_show-style names and transcript IDs are separate selectors."
-  },
-  "read_bed_annotations": {
-    "example": "read_bed_annotations(mouse_peaks[1], \"chr1\", 4400000, 4700000)",
-    "kind": "local",
-    "notes": "Converts BED starts to 1-based coordinates. Returns an empty typed frame when no rows overlap, but stops for a missing file."
-  },
-  "read_cytoband": {
-    "example": "read_cytoband(\"test/human/cytoband/hg38.cytoBand.txt.gz\", \"chr17\")",
-    "kind": "local",
-    "notes": "Converts UCSC 0-based bands to 1-based coordinates; returns NULL for an absent chromosome. Without acen rows no centromere is inferred."
-  },
-  "pack_bed_annotations": {
-    "example": "pack_bed_annotations(bed, 4400000)",
-    "kind": "local",
-    "notes": "Adds ypos/rel_start/rel_end after sorting. padding is retained for compatibility and does not change packing; genomic start/end remain available."
-  },
-  "read_bigwig": {
-    "example": "read_bigwig(mouse_bw[1], \"chr8\", 85000000, 86000000, bins = 20)",
-    "kind": "local",
-    "notes": "Accepts one bigWig path per call. bins requests aggregation for the queried window; chromosome naming is reconciled against the file dictionary."
-  },
-  "bigwig_chroms": {
-    "example": "bigwig_chroms(mouse_bw[1])",
-    "kind": "local",
-    "notes": "Reads the chromosome dictionary, not a signal matrix. Use it to inspect names before constructing query windows."
-  },
-  "read_expr_matrix": {
-    "example": "read_expr_matrix(\"sample.expression.tsv\")",
-    "kind": "external",
-    "notes": "Requires a rectangular user-supplied TSV/CSV matrix with suitable sample/feature labels. The curated dataset has no expression matrix."
-  },
-  "calculate_bam_coverage": {
-    "example": "calculate_bam_coverage(bam, \"chr17\", 31278000, 31338000, n_bins = 50)",
-    "kind": "local",
-    "notes": "CIGAR-aware aligned depth includes M/=/X/D and excludes skipped introns/clips. read_flags controls alignment classes; positions supports exact-site depth rather than the default bins."
-  },
-  "plot_locus": {
-    "example": "plot_locus(bam, region = region, mods = \"5mC\", gtf_file = gtf, max_reads = 40)",
-    "kind": "local",
-    "notes": "Returns a composed locus figure. max_reads is display sampling; panel visibility and annotation affect height. Use save_plot() with attached dimensions. DNA/RNA wrappers forward their arguments to plot_locus()."
-  },
-  "plot_locus_dna": {
-    "example": "plot_locus_dna(bam, region = region, mods = \"5mC\", gtf_file = gtf, max_reads = 40)",
-    "kind": "local",
-    "notes": "Returns a composed locus figure. max_reads is display sampling; panel visibility and annotation affect height. Use save_plot() with attached dimensions. DNA/RNA wrappers forward their arguments to plot_locus()."
-  },
-  "plot_locus_rna": {
-    "example": "plot_locus_rna(bam_files = \"sample.rna.bam\", region = \"chr1:100000-110000\",\n               gtf_file = \"genes.gtf.gz\", mods = \"m6A\")",
-    "kind": "external",
-    "notes": "Requires actual RNA data; switches shared mod names, exon filtering, splice/read and frequency/coverage defaults. DNA mod-link fans are disabled."
-  },
-  "plot_locus_6ma": {
-    "example": "plot_locus_6ma(agbam_files = \"sample.AtoG.bam\", region = \"chr1:100000-110000\")",
-    "kind": "external",
-    "notes": "Conversion-specific wrapper with 6mA defaults; requires A/G-conversion BAMs, not ordinary MM/ML DNA input."
-  },
-  "plot_bigwig": {
-    "example": "plot_bigwig(mouse_bw, region = \"chr8:85000000-86000000\", gtf_file = mouse_gtf,\n            bw_labels = c(\"RS2\", \"RS4\"))",
-    "kind": "local",
-    "notes": "Signal panels are filled ribbons or heatmap tiles; BED/link/motif panels share the window. Coordinates and genome identity must match every track."
-  },
-  "plot_bigwig_grid": {
-    "example": "plot_bigwig_grid(regions = c(\"chr8:85000000-85500000\", \"chr8:85500000-86000000\"),\n                 bw_files = mouse_bw, bw_labels = c(\"RS2\", \"RS4\"), ncol = 2)",
-    "kind": "local",
-    "notes": "Tiles region/gene views; this is a library API with a dedicated MCP tool, not a separate CLI mode. Ideograms are ignored in grid mode."
-  },
-  "plot_multiomics": {
-    "example": "plot_multiomics(bam_files = bam, region = region, chr_axis = \"default\",\n                 locus_args = list(mods = \"5mC\", max_reads = 40))",
-    "kind": "local",
-    "notes": "The local human BAMs and mouse bigWigs must not be combined. A two-block figure needs matched-build signals; use bw_args/locus_args for per-block parameters and composer arguments for shared layout."
-  },
-  "plot_circos": {
-    "example": "plot_circos(bam, region = region, mods = \"5mC\", bw_labels = \"barcode13\")",
-    "kind": "local",
-    "notes": "Displays per-read modification arcs. HP/PS must already be present to interpret phasing elsewhere; a circular layout does not infer phase."
-  },
-  "plot_circos_bigwig": {
-    "example": "plot_circos_bigwig(chrm_bw, region = \"chrM:1-16299\",\n                   gtf_file = mouse_gtf_full, bw_labels = c(\"NC+\", \"NC-\", \"T1+\", \"T1-\"))",
-    "kind": "local",
-    "notes": "Signal grows from each ring's inner edge outward. A length-two ylim is an authoritative display window; ring labels occupy free channels. BED ticks are optional."
-  },
-  "plot_bed": {
-    "example": "plot_bed(mouse_peaks[1], region = \"chr1:4400000-4700000\")",
-    "kind": "local",
-    "notes": "Standalone linear BED track; BED interval conversion happens in the reader. Use bed_labels/bed_order for per-file naming and order."
-  },
-  "plot_link": {
-    "example": "plot_link(links, region = region, link_arc_height = 0.5)",
-    "kind": "synthetic",
-    "notes": "The shared setup supplies synthetic links for rendering. link_arc_height sets the normalized apex; curvature is not a supported argument."
-  },
-  "plot_motif": {
-    "example": "plot_motif(mouse_motif, region = \"chr17:50277393-50295620\", motif_strand = \"both\")",
-    "kind": "local",
-    "notes": "The local motif table contains synthetic CTCF coordinates for rendering. It is not evidence of sequence-predicted or experimentally bound CTCF sites."
-  },
-  "plot_mod_frequency": {
-    "example": "plot_mod_frequency(md)",
-    "kind": "local",
-    "notes": "Counts requested call classes (modified by default) by chromosome or named region. It is not a per-site methylation-fraction curve."
-  },
-  "plot_mod_density": {
-    "example": "plot_mod_density(md_all)",
-    "kind": "local",
-    "notes": "Retain ambiguous calls when inspecting the full probability distribution. Calls discarded during reading cannot reappear in the density."
-  },
-  "plot_mod_composition": {
-    "example": "plot_mod_composition(md_all)",
-    "kind": "local",
-    "notes": "Call composition by modification/class, with one ring per sample. This is not the fraction of all sequenced bases that are modified."
-  },
-  "plot_mod_landscape": {
-    "example": "plot_mod_landscape(md)",
-    "kind": "local",
-    "notes": "Binned genomic call landscape; the magnitude depends on retained calls and sampling. Match bin_width and filters across samples."
-  },
-  "plot_metagene": {
-    "example": "plot_metagene(md)",
-    "kind": "local",
-    "notes": "Relative modification profile along reads; this differs from gene-body metagene analysis."
-  },
-  "plot_cooccurrence": {
-    "example": "plot_cooccurrence(md)",
-    "kind": "local",
-    "notes": "Counts each distinct read once per observed modification combination. max_sets defaults to 12; rarer combinations collapse into Other. Co-occurrence does not establish interaction."
-  },
-  "combine_mod_data": {
-    "example": "combine_mod_data(md5, md5, samples = c(\"demo_A\", \"demo_B\"))",
-    "kind": "local",
-    "notes": "Stacks call tables with a sample factor. Shared setup duplicates a sample only to demonstrate rendering, not a replicate design."
-  },
-  "plot_genome_track": {
-    "example": "plot_genome_track(md5, \"chr17\", start = 31278000, end = 31338000,\n                  smooth_method = \"none\")",
-    "kind": "local",
-    "notes": "Plots a binned genomic profile for one chromosome; it does not fetch a new BAM region or restore missing calls."
-  },
-  "plot_summary_composite": {
-    "example": "plot_summary_composite(md, type = \"composition\")",
-    "kind": "local",
-    "notes": "Builds a multi-plot composition or genomic summary. Supplying output_dir also saves figure files; chart return types follow the composition wrapper."
-  },
-  "arrange_plots": {
-    "example": "arrange_plots(list(plot_mod_frequency(md), plot_mod_composition(md)), ncol = 2)",
-    "kind": "local",
-    "notes": "Combines plots through patchwork; returns a wrapped composition rather than a data.frame. A design string controls placement and # denotes an empty cell."
-  },
-  "plot_segplot": {
-    "example": "plot_segplot(segs, type = \"strip\")",
-    "kind": "local",
-    "notes": "Category names come from interval metadata unless overridden. Coverage filters can remove intervals; violin/ridge styles need enough observations."
-  },
-  "plot_scatter": {
-    "example": "plot_scatter(segs, \"sample1\", \"sample2\")",
-    "kind": "local",
-    "notes": "Sample names must match segmeth prefixes. min_calls controls eligible intervals; colours/DMR highlighting use the supplied interval results."
-  },
-  "plot_meth_heatmap": {
-    "example": "plot_meth_heatmap(segs, mods = \"5mC\")",
-    "kind": "local",
-    "notes": "Rows are intervals, columns are samples; clustering depends on missingness and coverage filtering."
-  },
-  "plot_correlation": {
-    "example": "plot_correlation(segs, mod = \"5mC\")",
-    "kind": "local",
-    "notes": "Correlation is calculated across retained interval fractions, not raw sequencing reads. A constant profile or few shared intervals limits interpretation."
-  },
-  "plot_haplotype": {
-    "example": "plot_haplotype(segs, segs, label_a = \"demo_A\", label_b = \"demo_B\")",
-    "kind": "local",
-    "notes": "The duplicated demo tables exercise rendering only. Real allele-specific analysis needs separately obtained haplotype summaries; this function does not phase reads."
-  },
-  "plot_scoredist": {
-    "example": "plot_scoredist(bam, mods = \"5mC\", n_sample = 200)",
-    "kind": "local",
-    "notes": "n_sample currently caps reads passed to read_mod_bam(max_reads=), not a uniformly drawn set of that many modification calls. There is no region argument."
-  },
-  "plot_dmr_volcano": {
-    "example": "plot_dmr_volcano(dmr, label_top = 0)",
-    "kind": "local",
-    "notes": "The effect/p-value columns depend on source format. label_top > 0 requires ggrepel; min_effect units must match effect_col."
-  },
-  "plot_annotation_bar": {
-    "example": "plot_annotation_bar(summarize_region_features(annot))",
-    "kind": "local",
-    "notes": "Displays category counts/fractions from annotation summaries; it is not a target/background enrichment test."
-  },
-  "plot_metagene_genes": {
-    "example": "plot_metagene_genes(md5, genes, chrom = \"chr17\", mod = \"5mC\")",
-    "kind": "local",
-    "notes": "Scales gene bodies with fixed-bp flanks and flips minus-strand genes. Limited locus extraction cannot describe genes/flanks outside its sampled window."
-  },
-  "plot_metagene_heatmap": {
-    "example": "plot_metagene_heatmap(md5, genes = genes, chrom = \"chr17\", mod = \"5mC\",\n                      cluster_rows = FALSE)",
-    "kind": "local",
-    "notes": "Each row is a gene. max_rows limits quadratic clustering memory; NA tiles represent insufficient evidence, not zero modification."
-  },
-  "plot_composite": {
-    "example": "plot_composite(\"sample.bam\", \"TE.intervals.bed\", \"genome.fa\", \"TE.consensus.fa\")",
-    "kind": "external",
-    "notes": "Requires TE-family intervals, genomic reference and matching consensus sequences. The curated dataset does not contain these assay-specific inputs."
-  },
-  "plot_enrich_dotplot": {
-    "example": "plot_enrich_dotplot(feature_enrichment)",
-    "kind": "local",
-    "notes": "Accepts the documented enrichment result schemas. Set x_metric and color_by according to the table; an empty selected term set has no meaningful figure."
-  },
-  "plot_enrich_barplot": {
-    "example": "plot_enrich_barplot(feature_enrichment)",
-    "kind": "local",
-    "notes": "Accepts the documented enrichment result schemas. Set x_metric and color_by according to the table; an empty selected term set has no meaningful figure."
-  },
-  "plot_enrich_lollipop": {
-    "example": "plot_enrich_lollipop(feature_enrichment)",
-    "kind": "local",
-    "notes": "Accepts the documented enrichment result schemas. Set x_metric and color_by according to the table; an empty selected term set has no meaningful figure."
-  },
-  "plot_enrich_genes": {
-    "example": "go_result <- enrich_go(c(\"NF1\", \"BRCA1\"), species = \"human\", key_type = \"SYMBOL\")\nplot_enrich_genes(go_result, max_genes = 20)",
-    "kind": "optional",
-    "notes": "Requires a GO/KEGG-style result with per-term gene membership. A plain feature-category enrichment table has no such gene list."
-  },
-  "to_mod_space": {
-    "example": "to_mod_space(c(100L, 110L, 110L, 200L))",
-    "kind": "synthetic",
-    "notes": "Ranks unique genomic sites; repeated positions share a rank. Keep chromosome contexts separate."
-  },
-  "build_mod_space_map": {
-    "example": "build_mod_space_map(c(100L, 110L, 200L))",
-    "kind": "synthetic",
-    "notes": "Returns genomic_pos/mod_space_pos. A map contains observed sites, not every genomic base."
-  },
-  "mod_to_genomic": {
-    "example": "mod_to_genomic(c(1L, 3L, 9L), build_mod_space_map(c(100L, 110L, 200L)))",
-    "kind": "synthetic",
-    "notes": "Exact rank lookup; unrepresented indices return NA rather than interpolation."
-  },
-  "build_mod_space_link_data": {
-    "example": "build_mod_space_link_data(mod_map, 31278000, 31338000)",
-    "kind": "synthetic",
-    "notes": "The helper initializes x/xend at genomic sites with y=0/yend=1. It does not apply the locus fan's rank-to-frame mapping; use mod_frame_x() when constructing that bridge."
-  },
-  "mod_frame_x": {
-    "example": "mod_frame_x(c(1L, 2L, 3L), 3L, 100, 400)",
-    "kind": "synthetic",
-    "notes": "Computes r_start + rank/max_rank * (r_end-r_start). Rank 1 is one rank pitch after the left edge, not exactly r_start."
-  },
-  "auto_mod_space": {
-    "example": "auto_mod_space(mod_map, max_ticks = 100)",
-    "kind": "synthetic",
-    "notes": "Returns a stride for tick thinning, not a genomic smoothing window."
-  },
-  "subsample_mod_space": {
-    "example": "subsample_mod_space(mod_map, spacing = 10)",
-    "kind": "synthetic",
-    "notes": "Selects display ticks at the stride; do not use the thinned tick map to discard analysis calls."
-  },
-  "generate_window": {
-    "example": "generate_window(10, window = \"hanning\")",
-    "kind": "synthetic",
-    "notes": "Returns normalised kernel weights; window_len must be a valid positive length for the selected kernel."
-  },
-  "smooth_np": {
-    "example": "smooth_np(seq_len(40), window_len = 10, window = \"hanning\")",
-    "kind": "synthetic",
-    "notes": "Returns same-length smoothed values. Boundary handling and data shorter than the kernel matter; this alone does not compute a methylation denominator."
-  },
-  "slide_window": {
-    "example": "slide_window(call_codes, \"demo\", width = 4, step = 2)",
-    "kind": "synthetic",
-    "notes": "call codes are modified +1/canonical -1 (ambiguous 0). width and step use loc_col units; choose site ranks explicitly for a site-count window."
-  },
-  "mask_meth_frac": {
-    "example": "mask_meth_frac(c(1, 20, 30), cutoff = 20)",
-    "kind": "synthetic",
-    "notes": "This numeric helper replaces values below cutoff with NA. It does not accept separate frequency and coverage vectors."
-  },
-  "auto_smooth_window_size": {
-    "example": "auto_smooth_window_size(1000)",
-    "kind": "synthetic",
-    "notes": "Returns round(0.0167*sites+18), rounded upward to an even integer. Units are called sites, not base pairs."
-  },
-  "expand_motif": {
-    "example": "expand_motif(\"DRACH\")",
-    "kind": "synthetic",
-    "notes": "IUPAC expansion grows exponentially. max_expansion stops oversized expansions; invalid letters stop."
-  },
-  "resolve_motif": {
-    "example": "resolve_motif(\"m6A\")",
-    "kind": "synthetic",
-    "notes": "Resolves known preset names; unrecognised literal motifs pass through for later IUPAC validation. NULL passes through."
-  },
-  "prepare_per_read_data": {
-    "example": "prepare_per_read_data(md5, \"chr17\", 31278000, 31338000, max_reads = 30)",
-    "kind": "local",
-    "notes": "Returns packed reads/mods tables and counts. Call-derived extents are not a substitute for original BAM CIGAR/alignment boundaries."
-  },
-  "create_frequency_data": {
-    "example": "create_frequency_data(md5, 31278000, 31338000, bin_width = 1000)",
-    "kind": "local",
-    "notes": "Returns bin centres, freq (calls per distinct read in the bin), n_reads, genomic_pos, meth_frac and sample. min_reads counts distinct reads; meth_frac counts modified calls / all provided calls. Exclude ambiguous calls first."
-  },
-  "custom_mod_plot": {
-    "example": "custom_mod_plot(md5, \"chr17\", 31278000, 31338000)",
-    "kind": "local",
-    "notes": "Returns a starting ggplot for + layer/panel composition, not a completed multi-panel locus figure."
-  },
-  "layer_read_segments": {
-    "example": "base_plot + layer_read_segments(prepared$reads)",
-    "kind": "local",
-    "notes": "Needs packed start/end/ypos columns. It only draws backbones; modification calls are separate layers."
-  },
-  "layer_mod_marks": {
-    "example": "base_plot + layer_mod_marks(prepared$mods)",
-    "kind": "local",
-    "notes": "Needs pos/yplot and mod_name (or sample when color_by=\"sample\"). Canonical/modified/ambiguous classes use separate marks."
-  },
-  "layer_gene_model": {
-    "example": "base_plot + layer_gene_model(genes, y_position = 0)",
-    "kind": "local",
-    "notes": "Needs the gene-model list, not an unparsed GTF path. View bounds should match the surrounding genomic plot."
-  },
-  "layer_bed_annotations": {
-    "example": "base_plot + layer_bed_annotations(packed_bed)",
-    "kind": "local",
-    "notes": "Uses genomic start/end; relative positions are a fallback. Use the same coordinate system as the surrounding panels."
-  },
-  "layer_mod_link": {
-    "example": "base_plot + layer_mod_link(build_mod_space_link_data(mod_map, 31278000, 31338000))",
-    "kind": "local",
-    "notes": "Draws the supplied endpoints verbatim; map coordinates yourself for a true rank-to-genome bridge."
-  },
-  "layer_frequency_track": {
-    "example": "base_plot + layer_frequency_track(frequency, ymax = max(frequency$freq))",
-    "kind": "local",
-    "notes": "Scales the supplied freq column into a track. It returns a list of layers; it does not calculate fractions."
-  },
-  "layer_coverage": {
-    "example": "base_plot + layer_coverage(coverage)",
-    "kind": "local",
-    "notes": "Normalises the supplied count track to y_height; this low-level layer does not scan BAMs."
-  },
-  "layer_raw_probability": {
-    "example": "base_plot + layer_raw_probability(transform(md5, yrawstat = probability))",
-    "kind": "local",
-    "notes": "The standalone layer is a probability heatmap requiring yrawstat. It differs from the locus raw-probability point panel."
-  },
-  "layer_smoothed_frequency": {
-    "example": "base_plot + layer_smoothed_frequency(transform(frequency, yplot = meth_frac))",
-    "kind": "local",
-    "notes": "Uses the supplied meth_frac/yplot values. Calling the layer does not run a smoothing kernel."
-  },
-  "layer_smoothed_heatmap": {
-    "example": "base_plot + layer_smoothed_heatmap(frequency, y_base = 0, y_top = 1)",
-    "kind": "local",
-    "notes": "Needs genomic_pos/meth_frac/sample and a compatible sample_order when supplied; missing values use na_color."
-  },
-  "panel_mod_link": {
-    "example": "link_rows <- data.frame(\n  x_top = mod_map$genomic_pos,\n  x_bot = mod_frame_x(mod_map$mod_space_pos, max(mod_map$mod_space_pos), 31278000, 31338000),\n  yt = 1, yb = 0\n)\nbase_plot + panel_mod_link(link_rows, 31278000, 31338000, 0, 1)",
-    "kind": "local",
-    "notes": "Requires x_top/x_bot/yt/yb columns (different from layer_mod_link x/xend/y/yend). The example explicitly maps bottom endpoints with mod_frame_x(); lower panels must use the same frame mapping."
-  },
-  "panel_genes": {
-    "example": "base_plot + panel_genes(genes, r_start = 31278000, r_end = 31338000,\n                        yb = 0, yt = 1, gene_h = 1)",
-    "kind": "local",
-    "notes": "Supply parsed gene models and band height; genomic clipping and annotation selection should precede packing."
-  },
-  "panel_coverage": {
-    "example": "base_plot + panel_coverage(coverage, 31278000, 31338000, 0, 1, coverage_h = 1)",
-    "kind": "local",
-    "notes": "Supply pos/count (+ optional sample). The panel draws depth and labels; it does not call the BAM reader."
-  },
-  "panel_raw_prob": {
-    "example": "base_plot + panel_raw_prob(transform(md5, y_rawstat = probability),\n                           31278000, 31338000, 0, 1)",
-    "kind": "local",
-    "notes": "Requires prepared per-call coordinates and y_rawstat mapped into the band. x_col must match the surrounding coordinate space."
-  },
-  "panel_mod_freq": {
-    "example": "rows <- data.frame(genomic_pos = c(31280000, 31300000), meth_frac = c(0.2, 0.8),\n                   mod_name = \"5mC\", sample = \"sample\")\nbase_plot + panel_mod_freq(rows, 31278000, 31338000, 0, 1, freq_h = 1)",
-    "kind": "synthetic",
-    "notes": "Synthetic per-site fractions demonstrate the panel schema. No interpolation is drawn between measured sites."
-  },
-  "panel_smooth": {
-    "example": "rows <- transform(frequency, yplot = meth_frac)\nbase_plot + panel_smooth(rows, \"sample\", \"sample\", \"#336699\",\n                         31278000, 31338000, 0, 1, ymin = 0, smax = 1, smoothed_h = 1)",
-    "kind": "local",
-    "notes": "Supply already smoothed rows, sample labels and band limits. The helper does not estimate smooth-window parameters."
-  },
-  "panel_reads": {
-    "example": "sample_data <- list(reads = prepared$reads, meth = prepared$mods,\n                    label = \"sample\", color = \"#336699\", n_reads = prepared$n_reads)\nbase_plot + panel_reads(list(sample_data), 1, \"sample\", \"#336699\",\n                        31278000, 31338000, 0, 5, reads_h = 5)",
-    "kind": "local",
-    "notes": "Needs the per-sample layout list used by the locus composer, including packed read/mod coordinates. Prefer plot_locus() for automatic band allocation."
-  },
-  "theme_ggmod": {
-    "example": "base_plot + theme_ggmod()",
-    "kind": "synthetic",
-    "notes": "Returns a ggplot theme, not a complete figure. Standalone theme wrappers have their own defaults; high-level figure themes/layouts can override elements."
-  },
-  "theme_nanopre": {
-    "example": "base_plot + theme_nanopre()",
-    "kind": "synthetic",
-    "notes": "Returns a ggplot theme, not a complete figure. Standalone theme wrappers have their own defaults; high-level figure themes/layouts can override elements."
-  },
-  "theme_track": {
-    "example": "base_plot + theme_track()",
-    "kind": "synthetic",
-    "notes": "Returns a ggplot theme, not a complete figure. Standalone theme wrappers have their own defaults; high-level figure themes/layouts can override elements."
-  },
-  "theme_chrom": {
-    "example": "base_plot + theme_chrom()",
-    "kind": "synthetic",
-    "notes": "Returns a ggplot theme, not a complete figure. Standalone theme wrappers have their own defaults; high-level figure themes/layouts can override elements."
-  },
-  "save_plot": {
-    "example": "save_plot(plot_mod_frequency(md), file.path(ref_output, \"frequency.pdf\"))",
-    "kind": "local",
-    "notes": "Creates parent directories as needed and saves via the plot's supported device/dimensions. Returns the path invisibly; width/height/dpi can be passed through ...."
-  },
-  "ggMod_cli": {
-    "example": "ggMod_cli(c(\"--help\"))",
-    "kind": "synthetic",
-    "notes": "Programmatic CLI dispatcher. Use args as CLI tokens; direct library calls are clearer when building an R analysis script."
-  },
-  "run_webui": {
-    "example": "run_webui(launch.browser = FALSE)",
-    "kind": "interactive",
-    "notes": "Requires shiny/DT. Starts a long-running app using the installed package and launch directory; stop it explicitly after interactive use."
-  },
-  "run_mcp_server": {
-    "example": "run_mcp_server()",
-    "kind": "interactive",
-    "notes": "Reads JSON-RPC stdio until EOF. Run in a dedicated Rscript process; arbitrary R code evaluation is not an MCP operation."
-  }
+ "ai_complete": {
+  "example": "ai_complete(\"Explain the supplied enrichment result concisely.\")",
+  "kind": "network",
+  "notes": "Sends the supplied prompt to a configured provider. Needs a key/model/base URL; returns content, usage, model and provider. Avoid including sensitive raw data in custom prompts."
+ },
+ "annotate_regions": {
+  "example": "annotate_regions(region_df, gtf_file = gtf, verbose = FALSE)",
+  "kind": "local",
+  "notes": "Feature precedence is strand-aware. A nearest gene annotation is not proof of regulatory action; CpG context needs a CpG-island file. Use the same parameters for background annotation."
+ },
+ "annotation_path": {
+  "example": "annotation_path(\"hg38\", install = FALSE)",
+  "kind": "cache",
+  "notes": "Requires a matching cached annotation. install defaults to FALSE; TRUE explicitly permits downloading. Custom local GTF paths avoid a catalogue download."
+ },
+ "arrange_plots": {
+  "example": "arrange_plots(list(plot_mod_frequency(md), plot_mod_composition(md)), ncol = 2)",
+  "kind": "local",
+  "notes": "Combines plots through patchwork; returns a wrapped composition rather than a data.frame. A design string controls placement and # denotes an empty cell."
+ },
+ "as_regions": {
+  "example": "as_regions(region_df)",
+  "kind": "local",
+  "notes": "Normalised coordinates are 1-based inclusive. as_regions() validates/coerces user inputs and deduplicates by default; new_regions() wraps already normalised tables."
+ },
+ "assign_region_genes": {
+  "example": "assign_region_genes(region_df, gtf_file = gtf, background = region_df, verbose = FALSE)",
+  "kind": "local",
+  "notes": "Returns target/universe gene assignments using strand-aware regulatory windows, distinct from nearest-gene annotation. Select an assayed background appropriate to the experiment."
+ },
+ "auto_mod_space": {
+  "example": "auto_mod_space(mod_map, max_ticks = 100)",
+  "kind": "synthetic",
+  "notes": "Returns a stride for tick thinning, not a genomic smoothing window."
+ },
+ "auto_smooth_window_size": {
+  "example": "auto_smooth_window_size(1000)",
+  "kind": "synthetic",
+  "notes": "Returns round(0.0167*sites+18), rounded upward to an even integer. Units are called sites, not base pairs."
+ },
+ "bigwig_chroms": {
+  "example": "bigwig_chroms(mouse_bw[1])",
+  "kind": "local",
+  "notes": "Reads the chromosome dictionary, not a signal matrix. Use it to inspect names before constructing query windows."
+ },
+ "build_mod_space_link_data": {
+  "example": "build_mod_space_link_data(mod_map, 31278000, 31338000)",
+  "kind": "synthetic",
+  "notes": "The helper initializes x/xend at genomic sites with y=0/yend=1. It does not apply the locus fan's rank-to-frame mapping; use mod_frame_x() when constructing that bridge."
+ },
+ "build_mod_space_map": {
+  "example": "build_mod_space_map(c(100L, 110L, 200L))",
+  "kind": "synthetic",
+  "notes": "Returns genomic_pos/mod_space_pos. A map contains observed sites, not every genomic base."
+ },
+ "calculate_bam_coverage": {
+  "example": "calculate_bam_coverage(bam, \"chr17\", 31278000, 31338000, n_bins = 50)",
+  "kind": "local",
+  "notes": "CIGAR-aware aligned depth includes M/=/X/D and excludes skipped introns/clips. read_flags controls alignment classes; positions supports exact-site depth rather than the default bins."
+ },
+ "clear_bedmethyl_cache": {
+  "example": "clear_bedmethyl_cache()",
+  "kind": "synthetic",
+  "notes": "Clears this R process's memoised text-reader queries. It does not delete the original input files or the WebUI cache directories."
+ },
+ "clear_extract_cache": {
+  "example": "clear_extract_cache()",
+  "kind": "synthetic",
+  "notes": "Clears this R process's memoised text-reader queries. It does not delete the original input files or the WebUI cache directories."
+ },
+ "combine_mod_data": {
+  "example": "combine_mod_data(md5, md5, samples = c(\"demo_A\", \"demo_B\"))",
+  "kind": "local",
+  "notes": "Stacks call tables with a sample factor. Shared setup duplicates a sample only to demonstrate rendering, not a replicate design."
+ },
+ "create_frequency_data": {
+  "example": "create_frequency_data(md5, 31278000, 31338000, bin_width = 1000)",
+  "kind": "local",
+  "notes": "Returns bin centres, freq (calls per distinct read in the bin), n_reads, genomic_pos, meth_frac and sample. min_reads counts distinct reads; meth_frac counts modified calls / all provided calls. Exclude ambiguous calls first."
+ },
+ "custom_mod_plot": {
+  "example": "custom_mod_plot(md5, \"chr17\", 31278000, 31338000)",
+  "kind": "local",
+  "notes": "Returns a starting ggplot for + layer/panel composition, not a completed multi-panel locus figure."
+ },
+ "dmr_test": {
+  "example": "dmr_test(segs, \"sample1\", \"sample2\", mods = \"5mC\", min_calls = 5)",
+  "kind": "local",
+  "notes": "Two-sample pooled-count Fisher exact tests on predefined intervals. Does not model biological replicate dispersion or discover boundaries. min_effect uses the log2 odds-ratio scale."
+ },
+ "enrich_features": {
+  "example": "enrich_features(target_annot, annot)",
+  "kind": "local",
+  "notes": "The target subset in shared setup is illustrative. Valid inference needs a prespecified target set and appropriate assayed background, annotated identically."
+ },
+ "enrich_go": {
+  "example": "enrich_go(c(\"NF1\", \"BRCA1\"), species = \"human\", key_type = \"SYMBOL\")",
+  "kind": "optional",
+  "notes": "Requires optional clusterProfiler and an organism database. Identifier mapping and universe choices affect the test; an empty result can be biologically valid."
+ },
+ "enrich_great": {
+  "example": "enrich_great(region_df, species = \"hg38\")",
+  "kind": "network",
+  "notes": "Requires rGREAT and its supported region-enrichment service. Specify the assembly, not just species; service availability can affect execution."
+ },
+ "enrich_kegg": {
+  "example": "enrich_kegg(c(\"NF1\", \"BRCA1\"), species = \"human\", key_type = \"SYMBOL\")",
+  "kind": "network",
+  "notes": "Requires optional clusterProfiler/organism mapping and service access for KEGG where used. Ensembl/symbol IDs need mapping to supported IDs."
+ },
+ "expand_motif": {
+  "example": "expand_motif(\"DRACH\")",
+  "kind": "synthetic",
+  "notes": "IUPAC expansion grows exponentially. max_expansion stops oversized expansions; invalid letters stop."
+ },
+ "generate_window": {
+  "example": "generate_window(10, window = \"hanning\")",
+  "kind": "synthetic",
+  "notes": "Returns normalised kernel weights; window_len must be a valid positive length for the selected kernel."
+ },
+ "ggMod_cli": {
+  "example": "ggMod_cli(c(\"--help\"))",
+  "kind": "synthetic",
+  "notes": "Programmatic CLI dispatcher. Use args as CLI tokens; direct library calls are clearer when building an R analysis script."
+ },
+ "install_annotation": {
+  "example": "install_annotation(\"hg38\", type = \"gtf\")",
+  "kind": "network",
+  "notes": "Downloads and writes into the user annotation cache. Source/version filters select the catalogue entry; force permits replacement."
+ },
+ "interpret_enrichment": {
+  "example": "interpret_enrichment(annotated = annot, feature_enrichment = feature_enrichment,\n                     species = \"human\")",
+  "kind": "network",
+  "notes": "Needs a configured AI provider/key. Interpretation is a narrative over supplied results, not additional statistical evidence. Returns ggMod_interpretation with report metadata."
+ },
+ "ks_test_meth": {
+  "example": "ks_test_meth(c(0.1, 0.2, 0.3), c(0.6, 0.7, 0.8))",
+  "kind": "synthetic",
+  "notes": "Returns statistic/pvalue/n1/n2. The p-value is asymptotic; input filtering and ties affect interpretation."
+ },
+ "ks_test_segmeth": {
+  "example": "ks_test_segmeth(segs, \"sample1\", \"sample2\", mods = \"5mC\")",
+  "kind": "local",
+  "notes": "One row per modification. To apply a custom coverage filter, construct numeric vectors and call ks_test_meth() explicitly."
+ },
+ "layer_bed_annotations": {
+  "example": "base_plot + layer_bed_annotations(packed_bed)",
+  "kind": "local",
+  "notes": "Uses genomic start/end; relative positions are a fallback. Use the same coordinate system as the surrounding panels."
+ },
+ "layer_coverage": {
+  "example": "base_plot + layer_coverage(coverage)",
+  "kind": "local",
+  "notes": "Normalises the supplied count track to y_height; this low-level layer does not scan BAMs."
+ },
+ "layer_frequency_track": {
+  "example": "base_plot + layer_frequency_track(frequency, ymax = max(frequency$freq))",
+  "kind": "local",
+  "notes": "Scales the supplied freq column into a track. It returns a list of layers; it does not calculate fractions."
+ },
+ "layer_gene_model": {
+  "example": "base_plot + layer_gene_model(genes, y_position = 0)",
+  "kind": "local",
+  "notes": "Needs the gene-model list, not an unparsed GTF path. View bounds should match the surrounding genomic plot."
+ },
+ "layer_mod_link": {
+  "example": "base_plot + layer_mod_link(build_mod_space_link_data(mod_map, 31278000, 31338000))",
+  "kind": "local",
+  "notes": "Draws the supplied endpoints verbatim; map coordinates yourself for a true rank-to-genome bridge."
+ },
+ "layer_mod_marks": {
+  "example": "base_plot + layer_mod_marks(prepared$mods)",
+  "kind": "local",
+  "notes": "Needs pos/yplot and mod_name (or sample when color_by=\"sample\"). Canonical/modified/ambiguous classes use separate marks."
+ },
+ "layer_raw_probability": {
+  "example": "base_plot + layer_raw_probability(transform(md5, yrawstat = probability))",
+  "kind": "local",
+  "notes": "The standalone layer is a probability heatmap requiring yrawstat. It differs from the locus raw-probability point panel."
+ },
+ "layer_read_segments": {
+  "example": "base_plot + layer_read_segments(prepared$reads)",
+  "kind": "local",
+  "notes": "Needs packed start/end/ypos columns. It only draws backbones; modification calls are separate layers."
+ },
+ "layer_smoothed_frequency": {
+  "example": "base_plot + layer_smoothed_frequency(transform(frequency, yplot = meth_frac))",
+  "kind": "local",
+  "notes": "Uses the supplied meth_frac/yplot values. Calling the layer does not run a smoothing kernel."
+ },
+ "layer_smoothed_heatmap": {
+  "example": "base_plot + layer_smoothed_heatmap(frequency, y_base = 0, y_top = 1)",
+  "kind": "local",
+  "notes": "Needs genomic_pos/meth_frac/sample and a compatible sample_order when supplied; missing values use na_color."
+ },
+ "list_annotations": {
+  "example": "list_annotations()",
+  "kind": "synthetic",
+  "notes": "Lists catalogue entries and local cache status without downloading. The catalogue can include multiple sources/versions; select the matching assembly."
+ },
+ "load_gtf_genes": {
+  "example": "load_gtf_genes(gtf, \"chr17\", 31278000, 31338000)",
+  "kind": "local",
+  "notes": "Can bgzip/index a GTF, requiring write access where conversion is needed. Returns genes with exon/CDS/transcript information; gene_show-style names and transcript IDs are separate selectors."
+ },
+ "mask_meth_frac": {
+  "example": "mask_meth_frac(c(1, 20, 30), cutoff = 20)",
+  "kind": "synthetic",
+  "notes": "This numeric helper replaces values below cutoff with NA. It does not accept separate frequency and coverage vectors."
+ },
+ "methylation_entropy": {
+  "example": "methylation_entropy(md5, k = 4L, mod = \"5mC\")",
+  "kind": "local",
+  "notes": "Shannon entropy of observed k-site call patterns, not whole-genome sequence entropy. Sparse blocks can contain too few reads; inspect n_reads and optional strand splitting."
+ },
+ "mod_frame_x": {
+  "example": "mod_frame_x(c(1L, 2L, 3L), 3L, 100, 400)",
+  "kind": "synthetic",
+  "notes": "Computes r_start + rank/max_rank * (r_end-r_start). Rank 1 is one rank pitch after the left edge, not exactly r_start."
+ },
+ "mod_to_genomic": {
+  "example": "mod_to_genomic(c(1L, 3L, 9L), build_mod_space_map(c(100L, 110L, 200L)))",
+  "kind": "synthetic",
+  "notes": "Exact rank lookup; unrepresented indices return NA rather than interpolation."
+ },
+ "new_regions": {
+  "example": "new_regions(as_regions(region_df))",
+  "kind": "local",
+  "notes": "Normalised coordinates are 1-based inclusive. as_regions() validates/coerces user inputs and deduplicates by default; new_regions() wraps already normalised tables."
+ },
+ "pack_bed_annotations": {
+  "example": "pack_bed_annotations(bed, 4400000)",
+  "kind": "local",
+  "notes": "Adds ypos/rel_start/rel_end after sorting. padding is retained for compatibility and does not change packing; genomic start/end remain available."
+ },
+ "panel_coverage": {
+  "example": "base_plot + panel_coverage(coverage, 31278000, 31338000, 0, 1, coverage_h = 1)",
+  "kind": "local",
+  "notes": "Supply pos/count (+ optional sample). The panel draws depth and labels; it does not call the BAM reader."
+ },
+ "panel_genes": {
+  "example": "base_plot + panel_genes(genes, r_start = 31278000, r_end = 31338000,\n                        yb = 0, yt = 1, gene_h = 1)",
+  "kind": "local",
+  "notes": "Supply parsed gene models and band height; genomic clipping and annotation selection should precede packing."
+ },
+ "panel_mod_freq": {
+  "example": "rows <- data.frame(genomic_pos = c(31280000, 31300000), meth_frac = c(0.2, 0.8),\n                   mod_name = \"5mC\", sample = \"sample\")\nbase_plot + panel_mod_freq(rows, 31278000, 31338000, 0, 1, freq_h = 1)",
+  "kind": "synthetic",
+  "notes": "Synthetic per-site fractions demonstrate the panel schema. No interpolation is drawn between measured sites."
+ },
+ "panel_mod_link": {
+  "example": "link_rows <- data.frame(\n  x_top = mod_map$genomic_pos,\n  x_bot = mod_frame_x(mod_map$mod_space_pos, max(mod_map$mod_space_pos), 31278000, 31338000),\n  yt = 1, yb = 0\n)\nbase_plot + panel_mod_link(link_rows, 31278000, 31338000, 0, 1)",
+  "kind": "local",
+  "notes": "Requires x_top/x_bot/yt/yb columns (different from layer_mod_link x/xend/y/yend). The example explicitly maps bottom endpoints with mod_frame_x(); lower panels must use the same frame mapping."
+ },
+ "panel_raw_prob": {
+  "example": "base_plot + panel_raw_prob(transform(md5, y_rawstat = probability),\n                           31278000, 31338000, 0, 1)",
+  "kind": "local",
+  "notes": "Requires prepared per-call coordinates and y_rawstat mapped into the band. x_col must match the surrounding coordinate space."
+ },
+ "panel_reads": {
+  "example": "sample_data <- list(reads = prepared$reads, meth = prepared$mods,\n                    label = \"sample\", color = \"#336699\", n_reads = prepared$n_reads)\nbase_plot + panel_reads(list(sample_data), 1, \"sample\", \"#336699\",\n                        31278000, 31338000, 0, 5, reads_h = 5)",
+  "kind": "local",
+  "notes": "Needs the per-sample layout list used by the locus composer, including packed read/mod coordinates. Prefer plot_locus() for automatic band allocation."
+ },
+ "panel_smooth": {
+  "example": "rows <- transform(frequency, yplot = meth_frac)\nbase_plot + panel_smooth(rows, \"sample\", \"sample\", \"#336699\",\n                         31278000, 31338000, 0, 1, ymin = 0, smax = 1, smoothed_h = 1)",
+  "kind": "local",
+  "notes": "Supply already smoothed rows, sample labels and band limits. The helper does not estimate smooth-window parameters."
+ },
+ "plan_analysis": {
+  "example": "plan_analysis(inventory = c(bam, gtf), goal = \"Summarise 5mC at NF1\", ai = FALSE)",
+  "kind": "local",
+  "notes": "ai = FALSE is deterministic/offline. AI mode sends inventory metadata and returns a script skeleton requiring review of paths, experimental design and parameters."
+ },
+ "plot_annotation_bar": {
+  "example": "plot_annotation_bar(summarize_region_features(annot))",
+  "kind": "local",
+  "notes": "Displays category counts/fractions from annotation summaries; it is not a target/background enrichment test."
+ },
+ "plot_bed": {
+  "example": "plot_bed(mouse_peaks[1], region = \"chr1:4400000-4700000\")",
+  "kind": "local",
+  "notes": "Standalone linear BED track; BED interval conversion happens in the reader. Use bed_labels/bed_order for per-file naming and order."
+ },
+ "plot_bigwig": {
+  "example": "plot_bigwig(mouse_bw, region = \"chr8:85000000-86000000\", gtf_file = mouse_gtf,\n            bw_labels = c(\"RS2\", \"RS4\"))",
+  "kind": "local",
+  "notes": "Signal panels are filled ribbons or heatmap tiles; BED/link/motif panels share the window. Coordinates and genome identity must match every track."
+ },
+ "plot_bigwig_grid": {
+  "example": "plot_bigwig_grid(regions = c(\"chr8:85000000-85500000\", \"chr8:85500000-86000000\"),\n                 bw_files = mouse_bw, bw_labels = c(\"RS2\", \"RS4\"), ncol = 2)",
+  "kind": "local",
+  "notes": "Tiles region/gene views; this is a library API with a dedicated MCP tool, not a separate CLI mode. Ideograms are ignored in grid mode."
+ },
+ "plot_circos": {
+  "example": "plot_circos(bam, region = region, mods = \"5mC\", bw_labels = \"barcode13\")",
+  "kind": "local",
+  "notes": "Displays per-read modification arcs. HP/PS must already be present to interpret phasing elsewhere; a circular layout does not infer phase."
+ },
+ "plot_circos_bigwig": {
+  "example": "plot_circos_bigwig(chrm_bw, region = \"chrM:1-16299\",\n                   gtf_file = mouse_gtf_full, bw_labels = c(\"NC+\", \"NC-\", \"T1+\", \"T1-\"))",
+  "kind": "local",
+  "notes": "Signal grows from each ring's inner edge outward. A length-two ylim is an authoritative display window; ring labels occupy free channels. BED ticks are optional."
+ },
+ "plot_composite": {
+  "example": "plot_composite(\"sample.bam\", \"TE.intervals.bed\", \"genome.fa\", \"TE.consensus.fa\")",
+  "kind": "external",
+  "notes": "Requires TE-family intervals, genomic reference and matching consensus sequences. The curated dataset does not contain these assay-specific inputs."
+ },
+ "plot_cooccurrence": {
+  "example": "plot_cooccurrence(md)",
+  "kind": "local",
+  "notes": "Counts each distinct read once per observed modification combination. max_sets defaults to 12; rarer combinations collapse into Other. Co-occurrence does not establish interaction."
+ },
+ "plot_correlation": {
+  "example": "plot_correlation(segs, mod = \"5mC\")",
+  "kind": "local",
+  "notes": "Correlation is calculated across retained interval fractions, not raw sequencing reads. A constant profile or few shared intervals limits interpretation."
+ },
+ "plot_dmr_heatmap": {
+  "example": "plot_dmr_heatmap(dmr)",
+  "kind": "local",
+  "notes": "Requires dmr_test() output (group/frac1/frac2). Up block above down block, each sorted by effect size; meth_colors is the diverging low/mid/high ramp; rows past 80 drop their labels."
+ },
+ "plot_dmr_volcano": {
+  "example": "plot_dmr_volcano(dmr, label_top = 0)",
+  "kind": "local",
+  "notes": "The effect/p-value columns depend on source format (x_col/y_col). label_top > 0 requires ggrepel; effect_cutoff units must match x_col. ns points draw by default (bg_padj = NULL)."
+ },
+ "plot_enrich_barplot": {
+  "example": "plot_enrich_barplot(feature_enrichment)",
+  "kind": "local",
+  "notes": "Accepts the documented enrichment result schemas. Set x_metric and color_by according to the table; an empty selected term set has no meaningful figure."
+ },
+ "plot_enrich_dotplot": {
+  "example": "plot_enrich_dotplot(feature_enrichment)",
+  "kind": "local",
+  "notes": "Accepts the documented enrichment result schemas. Set x_metric and color_by according to the table; an empty selected term set has no meaningful figure."
+ },
+ "plot_enrich_genes": {
+  "example": "go_result <- enrich_go(c(\"NF1\", \"BRCA1\"), species = \"human\", key_type = \"SYMBOL\")\nplot_enrich_genes(go_result, max_genes = 20)",
+  "kind": "optional",
+  "notes": "Requires a GO/KEGG-style result with per-term gene membership. A plain feature-category enrichment table has no such gene list."
+ },
+ "plot_enrich_lollipop": {
+  "example": "plot_enrich_lollipop(feature_enrichment)",
+  "kind": "local",
+  "notes": "Accepts the documented enrichment result schemas. Set x_metric and color_by according to the table; an empty selected term set has no meaningful figure."
+ },
+ "plot_enrichment": {
+  "example": "plot_enrichment(region_df, background = region_df, gtf_file = gtf,\n                method = \"go\", species = \"human\")",
+  "kind": "optional",
+  "notes": "Runs gene assignment and optional enrichment before drawing. This example needs GO dependencies and a useful target/background design."
+ },
+ "plot_genome_track": {
+  "example": "plot_genome_track(md5, \"chr17\", start = 31278000, end = 31338000,\n                  smooth_method = \"none\")",
+  "kind": "local",
+  "notes": "Plots a binned genomic profile for one chromosome; it does not fetch a new BAM region or restore missing calls."
+ },
+ "plot_haplotype": {
+  "example": "plot_haplotype(segs, segs, label_a = \"demo_A\", label_b = \"demo_B\")",
+  "kind": "local",
+  "notes": "The duplicated demo tables exercise rendering only. Real allele-specific analysis needs separately obtained haplotype summaries; this function does not phase reads."
+ },
+ "plot_link": {
+  "example": "plot_link(links, region = region, link_arc_height = 0.5)",
+  "kind": "synthetic",
+  "notes": "The shared setup supplies synthetic links for rendering. link_arc_height sets the normalized apex; curvature is not a supported argument."
+ },
+ "plot_locus": {
+  "example": "plot_locus(bam, region = region, mods = \"5mC\", gtf_file = gtf, max_reads = 40)",
+  "kind": "local",
+  "notes": "Returns a composed locus figure. max_reads is display sampling; panel visibility and annotation affect height. Use save_plot() with attached dimensions. DNA/RNA wrappers forward their arguments to plot_locus()."
+ },
+ "plot_locus_6ma": {
+  "example": "plot_locus_6ma(agbam_files = \"sample.AtoG.bam\", region = \"chr1:100000-110000\")",
+  "kind": "external",
+  "notes": "Conversion-specific wrapper with 6mA defaults; requires A/G-conversion BAMs, not ordinary MM/ML DNA input."
+ },
+ "plot_locus_dna": {
+  "example": "plot_locus_dna(bam, region = region, mods = \"5mC\", gtf_file = gtf, max_reads = 40)",
+  "kind": "local",
+  "notes": "Returns a composed locus figure. max_reads is display sampling; panel visibility and annotation affect height. Use save_plot() with attached dimensions. DNA/RNA wrappers forward their arguments to plot_locus()."
+ },
+ "plot_locus_rna": {
+  "example": "plot_locus_rna(bam_files = \"sample.rna.bam\", region = \"chr1:100000-110000\",\n               gtf_file = \"genes.gtf.gz\", mods = \"m6A\")",
+  "kind": "external",
+  "notes": "Requires actual RNA data; switches shared mod names, exon filtering, splice/read and frequency/coverage defaults. DNA mod-link fans are disabled."
+ },
+ "plot_metagene": {
+  "example": "plot_metagene(md)",
+  "kind": "local",
+  "notes": "Relative modification profile along reads; this differs from gene-body metagene analysis."
+ },
+ "plot_metagene_genes": {
+  "example": "plot_metagene_genes(md5, genes, chrom = \"chr17\", mod = \"5mC\")",
+  "kind": "local",
+  "notes": "Scales gene bodies with fixed-bp flanks and flips minus-strand genes. Limited locus extraction cannot describe genes/flanks outside its sampled window."
+ },
+ "plot_metagene_heatmap": {
+  "example": "plot_metagene_heatmap(md5, genes = genes, chrom = \"chr17\", mod = \"5mC\",\n                      cluster_rows = FALSE)",
+  "kind": "local",
+  "notes": "Each row is a gene. max_rows limits quadratic clustering memory; NA tiles represent insufficient evidence, not zero modification."
+ },
+ "plot_meth_heatmap": {
+  "example": "plot_meth_heatmap(segs, mods = \"5mC\")",
+  "kind": "local",
+  "notes": "Rows are intervals, columns are samples; clustering depends on missingness and coverage filtering."
+ },
+ "plot_meth_scatter": {
+  "example": "plot_meth_scatter(segs, exper = \"sample1\", control = \"sample2\", show_density = TRUE)",
+  "kind": "local",
+  "notes": "Exper first (x axis), control second. colors accepts a palette name or hex vector; dmr_label tags seg_id/seg_name values with repelled labels. show_density composes top/right marginal density panels through patchwork."
+ },
+ "plot_mod_composition": {
+  "example": "plot_mod_composition(md_all)",
+  "kind": "local",
+  "notes": "Call composition by modification/class, with one ring per sample. This is not the fraction of all sequenced bases that are modified."
+ },
+ "plot_mod_density": {
+  "example": "plot_mod_density(md_all)",
+  "kind": "local",
+  "notes": "Retain ambiguous calls when inspecting the full probability distribution. Calls discarded during reading cannot reappear in the density."
+ },
+ "plot_mod_frequency": {
+  "example": "plot_mod_frequency(md)",
+  "kind": "local",
+  "notes": "Counts requested call classes (modified by default) by chromosome or named region. It is not a per-site methylation-fraction curve."
+ },
+ "plot_mod_landscape": {
+  "example": "plot_mod_landscape(md)",
+  "kind": "local",
+  "notes": "Binned genomic call landscape; the magnitude depends on retained calls and sampling. Match bin_width and filters across samples."
+ },
+ "plot_motif": {
+  "example": "plot_motif(mouse_motif, region = \"chr17:50277393-50295620\", motif_strand = \"both\")",
+  "kind": "local",
+  "notes": "The local motif table contains synthetic CTCF coordinates for rendering. It is not evidence of sequence-predicted or experimentally bound CTCF sites."
+ },
+ "plot_multiomics": {
+  "example": "plot_multiomics(bam_files = bam, region = region, chr_axis = \"default\",\n                 locus_args = list(mods = \"5mC\", max_reads = 40))",
+  "kind": "local",
+  "notes": "The local human BAMs and mouse bigWigs must not be combined. A two-block figure needs matched-build signals; use bw_args/locus_args for per-block parameters and composer arguments for shared layout."
+ },
+ "plot_scatter": {
+  "example": "plot_scatter(segs, \"sample1\", \"sample2\")",
+  "kind": "local",
+  "notes": "Deprecated alias for plot_meth_scatter(); old argument names (sampleA/sampleB/palette) redirect with a warning."
+ },
+ "plot_scoredist": {
+  "example": "plot_scoredist(bam, mods = \"5mC\", n_sample = 200)",
+  "kind": "local",
+  "notes": "n_sample currently caps reads passed to read_mod_bam(max_reads=), not a uniformly drawn set of that many modification calls. There is no region argument."
+ },
+ "plot_segplot": {
+  "example": "plot_segplot(segs, type = \"strip\")",
+  "kind": "local",
+  "notes": "Category names come from interval metadata unless overridden. Coverage filters can remove intervals; violin/ridge styles need enough observations."
+ },
+ "plot_summary_composite": {
+  "example": "plot_summary_composite(md, type = \"composition\")",
+  "kind": "local",
+  "notes": "Builds a multi-plot composition or genomic summary. Supplying output_dir also saves figure files; chart return types follow the composition wrapper."
+ },
+ "prepare_per_read_data": {
+  "example": "prepare_per_read_data(md5, \"chr17\", 31278000, 31338000, max_reads = 30)",
+  "kind": "local",
+  "notes": "Returns packed reads/mods tables and counts. Call-derived extents are not a substitute for original BAM CIGAR/alignment boundaries."
+ },
+ "print_annotations": {
+  "example": "print_annotations()",
+  "kind": "synthetic",
+  "notes": "Lists catalogue entries and local cache status without downloading. The catalogue can include multiple sources/versions; select the matching assembly."
+ },
+ "read_ag_bam": {
+  "example": "read_ag_bam(\"sample.conversion.bam\", region = \"chr1:100000-110000\")",
+  "kind": "external",
+  "notes": "Requires an indexed A/G conversion alignment with MD tags; missing MD reads are skipped. These probabilities encode converted/retained states. No matching conversion BAM is in the local dataset."
+ },
+ "read_bed_annotations": {
+  "example": "read_bed_annotations(mouse_peaks[1], \"chr1\", 4400000, 4700000)",
+  "kind": "local",
+  "notes": "Converts BED starts to 1-based coordinates. Returns an empty typed frame when no rows overlap, but stops for a missing file."
+ },
+ "read_bedmethyl": {
+  "example": "read_bedmethyl(\"sample.bedMethyl.gz\", \"chr17\", 31278000, 31338000, mods = \"5mC\")",
+  "kind": "external",
+  "notes": "Consumes modkit extended bedMethyl. Valid-coverage denominators can include other mods/implicit canonical calls. It cannot reconstruct raw reads or reapply MAPQ thresholds."
+ },
+ "read_bigwig": {
+  "example": "read_bigwig(mouse_bw[1], \"chr8\", 85000000, 86000000, bins = 20)",
+  "kind": "local",
+  "notes": "Accepts one bigWig path per call. bins requests aggregation for the queried window; chromosome naming is reconciled against the file dictionary."
+ },
+ "read_ct_bam": {
+  "example": "read_ct_bam(\"sample.conversion.bam\", region = \"chr1:100000-110000\")",
+  "kind": "external",
+  "notes": "Requires an indexed C/T conversion alignment with MD tags; missing MD reads are skipped. These probabilities encode converted/retained states. No matching conversion BAM is in the local dataset."
+ },
+ "read_cytoband": {
+  "example": "read_cytoband(\"test/human/cytoband/hg38.cytoBand.txt.gz\", \"chr17\")",
+  "kind": "local",
+  "notes": "Converts UCSC 0-based bands to 1-based coordinates; returns NULL for an absent chromosome. Without acen rows no centromere is inferred."
+ },
+ "read_expr_matrix": {
+  "example": "read_expr_matrix(\"sample.expression.tsv\")",
+  "kind": "external",
+  "notes": "Requires a rectangular user-supplied TSV/CSV matrix with suitable sample/feature labels. The curated dataset has no expression matrix."
+ },
+ "read_mod_bam": {
+  "example": "read_mod_bam(bam, region = region, mods = \"5mC\", max_reads = 200)",
+  "kind": "local",
+  "notes": "Region selection fetches alignments, so returned calls can extend beyond the window. max_reads limits the processed alignments. Multiple paths add sample labels."
+ },
+ "read_modcalls": {
+  "example": "read_modcalls(modcalls_path, \"chr17\", 31278000, 31280000)",
+  "kind": "local",
+  "notes": "Give chrom/start/end together for tabix range access. File-loading paths read the stored values; they do not recreate discarded read-level evidence."
+ },
+ "read_modkit_dmr": {
+  "example": "read_modkit_dmr(\"sample.modkit.tsv\")",
+  "kind": "external",
+  "notes": "Use the matching modkit output format. Region scores and segments are not ordinary adjusted p-values; preserve source attributes when plotting."
+ },
+ "read_modkit_extract": {
+  "example": "read_modkit_extract(\"sample.extract.tsv.gz\", \"chr17\", 31278000, 31338000, mods = \"5mC\")",
+  "kind": "external",
+  "notes": "Returns a locus list rather than a raw call data.frame. Winning-state probabilities provide bounds for competing mods; implicit/inferred rows are excluded from explicit-call plots."
+ },
+ "read_modkit_segments": {
+  "example": "read_modkit_segments(\"sample.modkit.tsv\")",
+  "kind": "external",
+  "notes": "Use the matching modkit output format. Region scores and segments are not ordinary adjusted p-values; preserve source attributes when plotting."
+ },
+ "read_modpos": {
+  "example": "read_modpos(modpos_path, \"chr17\", 31278000, 31280000)",
+  "kind": "local",
+  "notes": "Give chrom/start/end together for tabix range access. File-loading paths read the stored values; they do not recreate discarded read-level evidence."
+ },
+ "read_rna_bam": {
+  "example": "read_rna_bam(\"sample.rna.bam\", region = \"chr1:100000-110000\", gtf_file = \"genes.gtf.gz\")",
+  "kind": "external",
+  "notes": "Requires a real RNA modification BAM. The RNA naming mode and exon filtering do not establish assay identity; no RNA BAM is in the curated local dataset."
+ },
+ "remove_annotation": {
+  "example": "remove_annotation(\"hg38\", type = \"gtf\")",
+  "kind": "destructive",
+  "notes": "Deletes the selected annotation from the user cache. Inspect list_annotations() before choosing genome/source/version."
+ },
+ "resolve_motif": {
+  "example": "resolve_motif(\"m6A\")",
+  "kind": "synthetic",
+  "notes": "Resolves known preset names; unrecognised literal motifs pass through for later IUPAC validation. NULL passes through."
+ },
+ "run_mcp_server": {
+  "example": "run_mcp_server()",
+  "kind": "interactive",
+  "notes": "Reads JSON-RPC stdio until EOF. Run in a dedicated Rscript process; arbitrary R code evaluation is not an MCP operation."
+ },
+ "run_pipeline": {
+  "example": "run_pipeline(bam, mods = \"5mC\", output_dir = \"output/docs/legacy-pipeline\")",
+  "kind": "deprecated",
+  "notes": "Deprecated, emits .Deprecated(). It scans the BAM without a region argument and inherits the legacy modpos fraction fallback. Use explicit reader/cache calls instead."
+ },
+ "run_segmeth": {
+  "example": "run_segmeth(c(ont_b13, ont_b14), interval_bed, labels = c(\"sample1\", \"sample2\"),\n            mods = \"5mC\", verbose = FALSE)",
+  "kind": "local",
+  "notes": "BED input is 0-based half-open; returned region coordinates are 1-based inclusive. Counts are per call, readcounts per overlap. Untagged intervals warn with zero counts. GMM predictions are within-interval bimodality."
+ },
+ "run_webui": {
+  "example": "run_webui(launch.browser = FALSE)",
+  "kind": "interactive",
+  "notes": "Requires shiny/DT. Starts a long-running app using the installed package and launch directory; stop it explicitly after interactive use."
+ },
+ "save_plot": {
+  "example": "save_plot(plot_mod_frequency(md), file.path(ref_output, \"frequency.pdf\"))",
+  "kind": "local",
+  "notes": "Creates parent directories as needed and saves via the plot's supported device/dimensions. Returns the path invisibly; width/height/dpi can be passed through ...."
+ },
+ "slide_window": {
+  "example": "slide_window(call_codes, \"demo\", width = 4, step = 2)",
+  "kind": "synthetic",
+  "notes": "call codes are modified +1/canonical -1 (ambiguous 0). width and step use loc_col units; choose site ranks explicitly for a site-count window."
+ },
+ "smooth_np": {
+  "example": "smooth_np(seq_len(40), window_len = 10, window = \"hanning\")",
+  "kind": "synthetic",
+  "notes": "Returns same-length smoothed values. Boundary handling and data shorter than the kernel matter; this alone does not compute a methylation denominator."
+ },
+ "subsample_mod_space": {
+  "example": "subsample_mod_space(mod_map, spacing = 10)",
+  "kind": "synthetic",
+  "notes": "Selects display ticks at the stride; do not use the thinned tick map to discard analysis calls."
+ },
+ "summarize_mod_positions": {
+  "example": "summarize_mod_positions(md5, bin_width = 1000)",
+  "kind": "local",
+  "notes": "n_mod counts modified calls. mod_fraction is n_calls / total_calls across mod types; compute n_mod / n_calls for methylation after excluding ambiguous calls."
+ },
+ "summarize_read_mods": {
+  "example": "summarize_read_mods(md5)",
+  "kind": "local",
+  "notes": "Returns separate reads and summary tables. Reads and modification-call totals are distinct units; reads can have many calls."
+ },
+ "summarize_region_features": {
+  "example": "summarize_region_features(annot)",
+  "kind": "local",
+  "notes": "Summarises annotated categories; it does not perform enrichment against a background."
+ },
+ "theme_chrom": {
+  "example": "base_plot + theme_chrom()",
+  "kind": "synthetic",
+  "notes": "Returns a ggplot theme, not a complete figure. Standalone theme wrappers have their own defaults; high-level figure themes/layouts can override elements."
+ },
+ "theme_ggmod": {
+  "example": "base_plot + theme_ggmod()",
+  "kind": "synthetic",
+  "notes": "Returns a ggplot theme, not a complete figure. Standalone theme wrappers have their own defaults; high-level figure themes/layouts can override elements."
+ },
+ "theme_nanopre": {
+  "example": "base_plot + theme_nanopre()",
+  "kind": "synthetic",
+  "notes": "Returns a ggplot theme, not a complete figure. Standalone theme wrappers have their own defaults; high-level figure themes/layouts can override elements."
+ },
+ "theme_track": {
+  "example": "base_plot + theme_track()",
+  "kind": "synthetic",
+  "notes": "Returns a ggplot theme, not a complete figure. Standalone theme wrappers have their own defaults; high-level figure themes/layouts can override elements."
+ },
+ "to_mod_space": {
+  "example": "to_mod_space(c(100L, 110L, 110L, 200L))",
+  "kind": "synthetic",
+  "notes": "Ranks unique genomic sites; repeated positions share a rank. Keep chromosome contexts separate."
+ },
+ "write_modcalls": {
+  "example": "write_modcalls(md5, file.path(ref_output, \"written.modcalls\"))",
+  "kind": "local",
+  "notes": "Creates/overwrites chromosome files and metadata. Prefer a fresh directory for each sample to avoid retaining unrelated old chromosomes. Stored call rows do not preserve the full BAM alignment/CIGAR."
+ },
+ "write_modpos": {
+  "example": "write_modpos(mp, file.path(ref_output, \"written.modpos\"))",
+  "kind": "local",
+  "notes": "Creates/overwrites chromosome files and metadata. Prefer a fresh directory for each sample to avoid retaining unrelated old chromosomes. Supply meth_frac explicitly; the legacy mod_fraction fallback is not methylation frequency."
+ },
+ "write_segmeth": {
+  "example": "write_segmeth(segs, file.path(ref_output, \"segmeth.tsv\"))",
+  "kind": "local",
+  "notes": "Writes the supplied frame as a TSV and returns the path invisibly. It does not perform another aggregation."
+ },
+ "write_wgmeth": {
+  "example": "write_wgmeth(bam, region = region, mods = \"5mC\", format = \"dss\",\n             output_path = file.path(ref_output, \"wgmeth.tsv\"))",
+  "kind": "local",
+  "notes": "Returns the table invisibly. The bedmethyl option is a headered seven-column ggMod summary, not modkit extended pileup. Region restricts fetched reads; export positions may extend beyond it."
+ }
 }

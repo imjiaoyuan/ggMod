@@ -11,7 +11,6 @@
   downstream_kb,
   gene_biotype,
   exclude_genes,
-  cluster_gap,
   verbose
 )
 }

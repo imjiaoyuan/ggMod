@@ -7,17 +7,24 @@
 plot_dmr_volcano(
   dmr_data,
   mods = NULL,
-  effect_col = NULL,
-  padj_col = NULL,
-  min_effect = 1,
-  alpha = 0.05,
-  max_padj = 0.9,
+  x_col = NULL,
+  y_col = NULL,
+  effect_cutoff = 1,
+  padj_cutoff = 0.05,
+  bg_padj = NULL,
   label_top = 0,
-  label_max = 24,
-  palette = "Set1",
+  label_width = 24,
+  dmr_label = NULL,
+  colors = NULL,
+  point_size = 1.4,
+  point_alpha = NULL,
+  x_lab = NULL,
+  y_lab = NULL,
   title = NULL,
+  theme = "bw",
   width = 7,
-  height = 6
+  height = 6,
+  ...
 )
 }
 \arguments{
@@ -26,32 +33,60 @@ plot_dmr_volcano(
 
 \item{mods}{Modification types to show (NULL = all).}
 
-\item{effect_col, padj_col}{Override the auto-detected effect/p-value
-columns (must exist in \code{dmr_data}).}
+\item{x_col, y_col}{Override the auto-detected effect/significance columns
+(must exist in \code{dmr_data}); \code{y_col = "pvalue"} plots raw
+p-values instead of adjusted ones.}
 
-\item{min_effect}{Effect-size cutoff drawn as vertical dashed lines
-(default 1 = |log2OR| scale of \code{dmr_test()}; pass 0.1 for modkit
-fraction-difference tables). Ignored for segments tables.}
+\item{effect_cutoff}{Absolute effect-size cutoff drawn as vertical dashed
+lines and used to gate up/down (default 1 = the |log2OR| scale of
+\code{dmr_test()}; pass 0.1 for modkit fraction-difference tables).
+Applies to whichever column \code{x_col} selected.}
 
-\item{alpha}{Significance cutoff drawn as a horizontal dashed line
-(-log10 scale). Ignored when the y axis carries no p-values.}
+\item{padj_cutoff}{Significance cutoff drawn as a horizontal dashed line
+on the -log10 scale (default 0.05). Applies to whichever column
+\code{y_col} selected. Ignored when the y axis carries no p-values.}
 
-\item{max_padj}{Points above this adjusted-p threshold are thinned to the
-background cloud (default 0.9) — thousands of null regions render as
-grey ink otherwise. NULL shows everything.}
+\item{bg_padj}{Points above this adjusted-p threshold are thinned to the
+background cloud (default NULL = draw everything, so the null regions
+stay visible). Pass e.g. 0.9 to thin the null cloud of a 100k-site file.}
 
 \item{label_top}{Label the top \code{n} significant points by effect size
 with their \code{name}/\code{region_id} (default 0 = none). Requires the
 \code{ggrepel} namespace at draw time when n > 0.}
 
-\item{label_max}{Length at which labels are truncated (default 24).}
+\item{label_width}{Length at which labels are truncated (default 24).}
 
-\item{palette}{Colour palette for the up/down/point directions
-(\code{palette_colors()}, default \code{"Set1"}).}
+\item{dmr_label}{Character vector of \code{seg_id}/\code{seg_name} (or
+\code{name}/\code{region_id}) values to label explicitly, in addition to
+the top \code{label_top} (default NULL = none).}
+
+\item{colors}{Palette name or explicit colours for the up/down/ns (and
+per-mod) classes; unnamed vectors fill Up, Down, ns positionally, named
+vectors match case-insensitively (e.g. \code{c(up = "#E64B35FF",
+down = "#4DBBD5FF", ns = "#3C5488FF")}). Defaults to red/teal with a
+grey null cloud.}
+
+\item{point_size}{Point size (default 1.4).}
+
+\item{point_alpha}{Point transparency; NULL uses the per-class defaults
+(0.9 for up/down, 0.45 for the null cloud so it reads as background
+without disappearing), a number applies the same alpha to every point.}
+
+\item{x_lab, y_lab}{Axis labels; NULL uses the auto-built defaults.}
 
 \item{title}{Plot title; NULL auto-builds one from samples/mods.}
 
+\item{theme}{Theme name resolved by [resolve_theme_choice()] (default
+\code{"bw"} = framed panels).}
+
 \item{width, height}{Figure size in inches.}
+
+\item{...}{Deprecated argument names redirect with a warning:
+\code{effect_col}/\code{padj_col} to \code{x_col}/\code{y_col},
+\code{min_effect} to \code{effect_cutoff}, \code{alpha} to
+\code{padj_cutoff}, \code{max_padj} to \code{bg_padj},
+\code{label_max} to \code{label_width}, \code{palette} to
+\code{colors}.}
 }
 \value{
 A ggplot object with attributes \code{width} and \code{height}.
@@ -65,9 +100,11 @@ significance = \code{padj} on single-site files or the score-ranking
 \code{significant} flag on regions files), or a modkit segments table
 (\code{\link{read_modkit_segments}()}, effect = \code{diff_frac},
 all points drawn in one colour). Significant points (where the column
-exists) colour by direction; the rest are grey.
+exists) colour by direction; the rest render as a clearly visible grey
+background cloud - by default ALL points are drawn, including the null
+regions a significant-only figure would misread as "everything is DMR".
 }
 \seealso{
-[dmr_test()], [read_modkit_dmr()], [plot_scatter()] for the
-  per-interval frac-vs-frac view.
+[dmr_test()], [plot_dmr_heatmap()] for the up/down methylation
+  matrix, [plot_meth_scatter()] for the per-interval frac-vs-frac view.
 }

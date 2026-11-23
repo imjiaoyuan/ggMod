@@ -116,6 +116,35 @@ test_that("dmr_test validates sample names", {
   expect_error(dmr_test(.mk_pair_seg(), "C", "A"), "sample")
 })
 
+test_that("dmr_test reports log2frac, group and sample attributes", {
+  res <- dmr_test(.mk_pair_seg(), exper = "A", control = "B")
+  # column order: log2frac right after diff_frac, group last
+  expect_identical(tail(names(res), 1), "group")
+  expect_true(which(names(res) == "log2frac") ==
+                which(names(res) == "diff_frac") + 1L)
+  expect_identical(attr(res, "sample1"), "A")
+  expect_identical(attr(res, "sample2"), "B")
+
+  mc <- res[res$mod == "5mC", ]
+  # interval 1: A 0.9 vs B 0.1 -> up; interval 3: down; interval 2: ns
+  expect_identical(mc$group, c("up", "ns", "down"))
+  expect_equal(mc$log2frac[1], log2(0.9 / 0.1), tolerance = 1e-6)
+  expect_identical(sign(mc$log2frac), sign(mc$log2or))
+
+  # untestable intervals (below min_calls) stay NA in group, FALSE in sig
+  seg <- .mk_pair_seg()
+  seg$A_5mC_meth_calls[1] <- 0L
+  seg$A_5mC_unmeth_calls[1] <- 0L
+  res2 <- dmr_test(seg, "A", "B", min_calls = 1L)
+  i <- res2$mod == "5mC" & res2$seg_name == "s1"
+  expect_true(is.na(res2$group[i]))
+  expect_false(res2$significant[i])
+  # padj threshold honours its argument
+  res3 <- dmr_test(.mk_pair_seg(), "A", "B", padj = 0)
+  expect_false(any(res3$significant))
+  expect_true(all(res3$group[res3$mod == "5mC"] %in% "ns"))
+})
+
 test_that("run_segmeth pairwise_test appends dmr columns", {
   skip_if_not(has_test_data, "Test BAM files not available")
   bed <- tempfile(fileext = ".bed")

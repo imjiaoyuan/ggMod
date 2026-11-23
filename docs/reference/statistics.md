@@ -11,21 +11,22 @@ Example labels describe prerequisites, not a claim that optional services were t
 ## dmr_test
 
 Compares modification levels between two samples interval by interval with Fisher's exact
-test (batched in C), reporting per-modification effect sizes (log2 odds ratio) and
-BH-adjusted p-values. Each modification type is tested independently, so 5mC and 5hmC (h
-vs m) get separate statistics.
+test (batched in C), reporting per-modification effect sizes and BH-adjusted p-values.
+Each modification type is tested independently, so 5mC and 5hmC (h vs m) get separate
+statistics. The first sample is the experimental condition, the second the control:
+positive effects mean the experimental sample is more modified.
 
-Source: [R/calc-segmeth.R](../../R/calc-segmeth.R#L651) · R help: `?dmr_test` · [Rd source](../../man/dmr_test.Rd)
+Source: [R/calc-segmeth.R](../../R/calc-segmeth.R#L661) · R help: `?dmr_test` · [Rd source](../../man/dmr_test.Rd)
 
 ```r
 dmr_test(
   segmeth_data,
-  sample1,
-  sample2,
+  exper,
+  control,
   mods = NULL,
   min_calls = 1L,
   padj_method = "BH",
-  alpha = 0.05,
+  padj = 0.05,
   min_effect = 1
 )
 ```
@@ -35,19 +36,24 @@ dmr_test(
 | Parameter | Default | Meaning |
 |---|---|---|
 | `segmeth_data` | `required` | data.frame from [run_segmeth()] |
-| `sample1` | `required` | Sample labels to compare (must exist in the data) |
-| `sample2` | `required` | Sample labels to compare (must exist in the data) |
+| `exper` | `required` | Sample labels to compare (experimental first, control second; both must exist in the data) |
+| `control` | `required` | Sample labels to compare (experimental first, control second; both must exist in the data) |
 | `mods` | `NULL` | Modification types to test (NULL = all found) |
 | `min_calls` | `1L` | Minimum total calls (modified + canonical) per interval in BOTH samples for the interval to be testable (default: 1) |
 | `padj_method` | `"BH"` | Multiple-testing correction, see [stats::p.adjust()] |
-| `alpha` | `0.05` | Adjusted-p threshold for the `significant` flag (default: 0.05) |
+| `padj` | `0.05` | Adjusted-p threshold for significance (default: 0.05) |
 | `min_effect` | `1` | Minimum absolute log2OR for significance (default: 1) |
 
 ### Return value
 
 Long-format data.frame: seg_* columns plus mod, meth1, total1, meth2, total2, frac1,
-frac2, diff_frac, log2or, pvalue, padj, significant.  Non-testable intervals carry NA
-statistics.
+frac2, diff_frac, log2frac, log2or, pvalue, padj, significant and group. 1/frac1 always
+refer to `exper`, 2/frac2 to `control`. `log2frac` is the log2 ratio of modified
+fractions (exper/control; zero-count sides use the Haldane-Anscombe smoothed estimate so
+the column stays finite). `significant` is the logical padj/min_effect gate; `group`
+classifies each tested interval as "up"/"down"/"ns" (NA when not testable). The sample
+order is attached as attributes `sample1` (exper) and `sample2` (control) for the
+plotting functions. Non-testable intervals carry NA statistics.
 
 ### Use and limits
 

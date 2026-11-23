@@ -114,7 +114,7 @@ parse_modkit_dmr_cols <- function(col_names) {
 #'   \code{sample1}/\code{sample2} carry the two sample names.
 #' @seealso [read_modkit_segments()] for \command{modkit dmr --segment}
 #'   output, [dmr_test()] for the native per-mod two-sample test,
-#'   [annotate_regions()] for the downstream region-annotation annotation,
+#'   [annotate_regions()] for the downstream region annotation,
 #'   [plot_dmr_volcano()] for visualisation.
 #' @export
 read_modkit_dmr <- function(path, mods = NULL, min_effect = 0.1,

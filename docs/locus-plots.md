@@ -179,7 +179,7 @@ p <- plot_locus("sample1_rna.bam", region = "chr12:6534000-6544000",
 
 ![locus-rna](assets/locus-rna.webp)
 
-The RNA figure draws a CIGAR-aware coverage band (browser-style depth from the aligned blocks, exons only when a GTF is given) at the bottom by default; `rna_coverage = FALSE` drops it and `rna_cov_ylim = c(min, max)` sets its shared depth window (falls back to `coverage_ylim`).
+The RNA figure draws a CIGAR-aware coverage band (depth from the aligned blocks, exons only when a GTF is given) at the bottom by default; `rna_coverage = FALSE` drops it and `rna_cov_ylim = c(min, max)` sets its shared depth window (falls back to `coverage_ylim`).
 
 modkit extract files are a complete read-level source, per-read marks come from `$meth`, read backbones from the true alignment spans in `$reads`:
 
@@ -335,7 +335,7 @@ do not guarantee equal frequencies between these sources.
 | `panel_ratios` | `NULL` | Relative panel heights in canonical order (gene, variants, reads, mod-link, raw-prob, smooth, freq, coverage, phasediff) counting only the panels shown; 0.25 in per unit, gaps fixed. Fewer values than shown panels warns and keeps the defaults. Data-driven defaults render at double height (26-9-10: smooth bands read as thin ribbons at single height); explicit vectors pass through untouched |
 | `panel_label_size` | `3.5` | In-panel text size |
 
-**Gene model** (browser-style: continuous backbone, directional arrows, thick CDS, thin UTR, UTR = exon \ CDS via `IRanges::setdiff`)
+**Gene model** (genome-browser style: continuous backbone, directional arrows, thick CDS, thin UTR, UTR = exon \ CDS via `IRanges::setdiff`)
 
 | Argument | Default | Meaning / implementation |
 |---|---|---|
@@ -354,7 +354,7 @@ do not guarantee equal frequencies between these sources.
 | `exon_color_by` | `NULL` | Map `gene_name`/`gene_id`/`transcript_name` to per-gene/transcript colours |
 | `exon_color_palette` | `NULL` | Palette for `exon_color_by`; `NULL` follows `gene_palette` |
 | `intron_width`, `intron_color`, `intron_linetype` | `0.5`, `NULL`, `"solid"` | Backbone style |
-| `arrow_size`, `arrow_color`, `arrow_type` | `1`, `NULL`, `"open"` | Strand chevrons; `arrow_size` is the overall scale (height and depth, open stroke width follows); `"closed"` = filled; `arrow_color` overrides the the genome browser white-on-CDS behaviour |
+| `arrow_size`, `arrow_color`, `arrow_type` | `1`, `NULL`, `"open"` | Strand chevrons; `arrow_size` is the overall scale (height and depth, open stroke width follows); `"closed"` = filled; `arrow_color` overrides the white-on-CDS default |
 | `arrow_height_ratio` | `0.1` | Chevron height as a fraction of the CDS block |
 | `hide_gene_labels` | `FALSE` | Hide gene names |
 
