@@ -1,7 +1,5 @@
 # Curated local test data
 
-← Back to the [documentation index](README.md)
-
 The repository's local `test/` directory is the curated dataset used by the manual
 driver and WebUI examples. It is gitignored and excluded from the R package;
 installing ggMod does not install these files. Run the examples from the repository
@@ -67,7 +65,6 @@ writes figures/tables to `output/human/` and `output/mouse/`; missing core files
 stop the run. `Rscript docs/regenerate_assets.R` refreshes its supported figures
 and console snippets. Images for other workflows are retained illustrations;
 their presence does not mean their inputs are included locally.
-
 
 ## Per-function examples
 

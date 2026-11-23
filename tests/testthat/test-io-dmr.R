@@ -220,7 +220,7 @@ test_that("plot_dmr_volcano renders dmr_test and modkit tables", {
   skip_if_not_installed("ggplot2")
   p <- mk_dmr_regions(file.path(tempdir(), "dmr_vol.tsv.gz"))
   res <- read_modkit_dmr(p)
-  v <- plot_dmr_volcano(res, min_effect = 0.1)
+  v <- plot_dmr_volcano(res, effect_cutoff = 0.1)
   expect_s3_class(v, "ggplot")
   expect_true(is.finite(attr(v, "width")))
 
@@ -258,6 +258,80 @@ test_that("plot_dmr_volcano renders segments tables flat", {
   expect_s3_class(v, "ggplot")
   expect_true(all(v$data$direction == "point"))
   unlink(p)
+})
+
+test_that("plot_dmr_volcano ns cloud stays drawn and hex colours bind", {
+  skip_if_not_installed("ggplot2")
+  seg <- data.frame(
+    seg_id = paste0("s", 1:6), seg_chrom = "chr1",
+    seg_start = 1:6 * 100L, seg_end = 1:6 * 100L + 99L,
+    seg_name = paste0("s", 1:6), seg_strand = "+",
+    A_5mC_meth_calls = c(90L, 80L, 50L, 50L, 10L, 5L),
+    A_5mC_unmeth_calls = c(10L, 20L, 50L, 50L, 90L, 95L),
+    B_5mC_meth_calls = c(10L, 78L, 50L, 50L, 50L, 50L),
+    B_5mC_unmeth_calls = c(90L, 22L, 50L, 50L, 50L, 50L))
+  for (s in c("A", "B")) {
+    meth <- seg[[paste0(s, "_5mC_meth_calls")]]
+    unmeth <- seg[[paste0(s, "_5mC_unmeth_calls")]]
+    seg[[paste0(s, "_5mC_methfrac")]] <- meth / (meth + unmeth)
+  }
+  dt <- dmr_test(seg, exper = "A", control = "B")
+  # default bg_padj = NULL draws every point, including the ns cloud
+  v <- plot_dmr_volcano(dt, title = "DMR Volcano")
+  expect_equal(nrow(v$data), nrow(dt))
+  expect_true("ns" %in% v$data$direction)
+  # dmr_label flags the matching seg rows
+  v_lab <- plot_dmr_volcano(dt, dmr_label = "s1")
+  expect_equal(sum(v_lab$data$forced), 1L)
+  # hex vector binds Up/Down/ns positionally; legend shows all three classes
+  v2 <- plot_dmr_volcano(dt, colors = c("#E64B35FF", "#4DBBD5FF", "#3C5488FF"))
+  expect_s3_class(v2, "ggplot")
+  expect_setequal(unique(v2$data$color_key), c("Up", "Down", "ns"))
+  # resolve_colors itself: positional + named hex, palette passthrough
+  rc <- resolve_colors(c("#E64B35FF", "#4DBBD5FF", "#3C5488FF"),
+                       c("Up", "Down", "ns"))
+  expect_identical(unname(rc), c("#E64B35FF", "#4DBBD5FF", "#3C5488FF"))
+  rc2 <- resolve_colors(c(up = "#E64B35FF", ns = "#3C5488FF"),
+                        c("Up", "Down", "ns"))
+  expect_identical(unname(rc2), c("#E64B35FF", NA_character_, "#3C5488FF"))
+  expect_identical(unname(resolve_colors("Set1", c("a", "b"))),
+                   unname(palette_colors("Set1", 2)))
+  # deprecated names redirect with a warning and keep working
+  expect_warning(v3 <- plot_dmr_volcano(dt, palette = "Set1", label_max = 12),
+                 "deprecated")
+  expect_s3_class(v3, "ggplot")
+  # explicit uniform point_alpha drops the per-class alpha scale
+  v4 <- suppressWarnings(plot_dmr_volcano(dt, point_alpha = 0.5,
+                                          min_effect = 1))
+  expect_s3_class(v4, "ggplot")
+})
+
+test_that("plot_dmr_heatmap groups up/down with exper/control columns", {
+  skip_if_not_installed("ggplot2")
+  seg <- data.frame(
+    seg_id = paste0("s", 1:4), seg_chrom = "chr1",
+    seg_start = 1:4 * 100L, seg_end = 1:4 * 100L + 99L,
+    seg_name = paste0("s", 1:4), seg_strand = "+",
+    A_5mC_meth_calls = c(90L, 80L, 10L, 5L),
+    A_5mC_unmeth_calls = c(10L, 20L, 90L, 95L),
+    B_5mC_meth_calls = c(10L, 78L, 90L, 6L),
+    B_5mC_unmeth_calls = c(90L, 22L, 10L, 94L))
+  for (s in c("A", "B")) {
+    meth <- seg[[paste0(s, "_5mC_meth_calls")]]
+    unmeth <- seg[[paste0(s, "_5mC_unmeth_calls")]]
+    seg[[paste0(s, "_5mC_methfrac")]] <- meth / (meth + unmeth)
+  }
+  dt <- dmr_test(seg, exper = "A", control = "B")
+  h <- plot_dmr_heatmap(dt, mod = "5mC")
+  expect_s3_class(h, "ggplot")
+  # two tiles per kept region, rows ordered up block first by effect desc
+  kept <- dt[!is.na(dt$group) & dt$group %in% c("up", "down"), ]
+  expect_equal(nrow(h$data), 2L * nrow(kept))
+  expect_true(all(levels(h$data$group) %in% c("up", "down")))
+  h2 <- plot_dmr_heatmap(dt, mod = "5mC", group_show = "up")
+  expect_true(all(h2$data$group == "up"))
+  expect_error(plot_dmr_heatmap(dt, meth_colors = c("#000000", "#FFFFFF")),
+               "three colours")
 })
 
 test_that("plot_annotation_bar summarises and draws", {

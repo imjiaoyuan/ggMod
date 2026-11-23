@@ -1,7 +1,5 @@
 # Input data and readers
 
-← Back to the [documentation index](README.md)
-
 ## Input data
 
 ### Modification names and registry
@@ -390,7 +388,6 @@ mask_meth_frac(c(50, 3, 0), cutoff = 20)
 ```text
 [1] 50 NA NA
 ```
-
 
 ### Lower-level helpers and compatibility
 

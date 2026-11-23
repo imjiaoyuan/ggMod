@@ -51,5 +51,5 @@ intensity represents methylation level. Reveals block-level methylation
 patterns across conditions.
 }
 \seealso{
-[run_segmeth()], [plot_segplot()], [plot_scatter()]
+[run_segmeth()], [plot_segplot()], [plot_meth_scatter()]
 }

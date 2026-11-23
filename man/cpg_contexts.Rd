@@ -10,7 +10,7 @@ cpg_contexts(region_gr, cpg_file, shore = 2000L, shelf = 2000L)
 list(context = character, dist = integer) over the region rows.
 }
 \description{
-Overlap-based precedence Island > Shore > Shelf, with the UCSC/the region annotator
+Overlap-based precedence Island > Shore > Shelf, with the UCSC
 convention of 2 kb shores flanking the island and 2 kb shelves flanking the
 shores. Regions matching nothing are Open Sea and carry the distance to the
 nearest island.

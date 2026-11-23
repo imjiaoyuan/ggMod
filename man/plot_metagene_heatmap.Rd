@@ -75,7 +75,7 @@ A patchwork composite (mean profile over heatmap, facets per
   sample) with width/height attributes.
 }
 \description{
-per-gene heatmap of per-gene methylation over scaled gene bodies
+Heatmap of per-gene methylation over scaled gene bodies
 with fixed-bp flanks: one tile row per gene, columns following the same
 relative layout as \code{\link{plot_metagene_genes}} (upstream [-1,0),
 body [0,1], downstream (1,2]), with an aggregate mean profile on top and

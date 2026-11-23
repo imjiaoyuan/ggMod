@@ -1,4 +1,4 @@
-# per-gene per-gene gene-body metagene heatmap ---------------------------
+# Per-gene gene-body metagene heatmap ---------------------------
 
 # Rows = genes, columns = flank-inclusive gene-body bins, fill = methylation
 # fraction from per-call data. Binning runs in C (C_metagene_bins_matrix, the
@@ -6,7 +6,7 @@
 
 #' Gene-body metagene heatmap
 #'
-#' per-gene heatmap of per-gene methylation over scaled gene bodies
+#' Heatmap of per-gene methylation over scaled gene bodies
 #' with fixed-bp flanks: one tile row per gene, columns following the same
 #' relative layout as \code{\link{plot_metagene_genes}} (upstream [-1,0),
 #' body [0,1], downstream (1,2]), with an aggregate mean profile on top and

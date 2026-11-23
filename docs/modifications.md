@@ -1,7 +1,6 @@
 # Modification Types and Call Classification
 
 This is the complete reference for how ggMod names, selects, classifies and colours base modifications. The short version lives in the README ("Modification names and registry"); this page adds the full registry table, the default colour/shape assignments, how `mods` behaves with each input source, the dual-threshold classification rule, and what the locus progress counters mean. For function-level help see `?plot_locus`; for the CLI flags see [cli-reference.md](cli-reference.md).
-
 ## The registry
 
 Every reader (`read_mod_bam()`, `read_rna_bam()`, `read_ct_bam()`, `read_ag_bam()`, `read_modkit_extract()`, `read_bedmethyl()`) and every plot filters modifications through one registry defined in `R/const.R`, keyed by the SAM `MM` mod-code token (the part after the base in `C+m`, `A+a`, `C+21839`). At package load the mapping is pushed to the C parsing layer (`C_set_mod_mapping`), so registration is global: readers, plots, the `.modcalls`/`.modpos` intermediates and the CLI all see the same set.

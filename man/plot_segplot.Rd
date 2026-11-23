@@ -56,5 +56,5 @@ Visualizes methylation fraction distributions across BED intervals from
 \code{\link{run_segmeth}()} output.
 }
 \seealso{
-[run_segmeth()], [plot_scatter()], [plot_meth_heatmap()]
+[run_segmeth()], [plot_meth_scatter()], [plot_meth_heatmap()]
 }

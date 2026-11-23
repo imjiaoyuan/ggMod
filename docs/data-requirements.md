@@ -1,7 +1,5 @@
 # Data requirements
 
-← Back to the [documentation index](README.md)
-
 All ten CLI modes are listed below. Use paths from [curated local test data](test-data.md)
 for a runnable walkthrough. `sample*` filenames describe user-supplied data.
 R region strings are 1-based inclusive; BED input coordinates are 0-based half-open.

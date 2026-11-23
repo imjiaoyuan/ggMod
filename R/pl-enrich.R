@@ -186,7 +186,7 @@
 #' @param title,palette Passed to the plot title and the viridis colour
 #'   family.
 #' @param label_terms Label each bubble with its (wrapped) term text at the
-#'   row's left instead of drawing a y axis - the compact variant browser-style
+#'   row's left instead of drawing a y axis - the compact variant
 #'   figures use; keep FALSE (axis labels) for the familiar look.
 #' @return ggplot figure with \code{width}/\code{height} attributes (pass to
 #'   \code{\link{save_plot}}).

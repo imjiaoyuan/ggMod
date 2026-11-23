@@ -117,7 +117,7 @@ plot_bigwig(
 
 \item{gtf_file}{Path to GTF/GFF annotation file (bgzip+tabix indexed).}
 
-\item{region}{browser-style region string \code{"chr:start-end"} defining the
+\item{region}{Region string \code{"chr:start-end"} defining the
 viewed window (default: derived from \code{gene} when given).}
 
 \item{gene}{Query region by gene name (requires \code{gtf_file}).}
@@ -262,7 +262,7 @@ many Gm genes are themselves protein_coding).}
 \item{gene_track_pos}{\code{"top"} (above signals) or \code{"bottom"}.}
 
 \item{transcript_style}{Gene transcript display: \code{"collapse"} (merged,
-default) or \code{"expand"} (one labelled row per isoform, the genome browser "RefSeq
+default) or \code{"expand"} (one labelled row per isoform
 All").}
 
 \item{transcript_show}{Optional transcript names to keep in expand mode
@@ -292,13 +292,13 @@ fill).}
 
 \item{arrow_size}{Overall chevron scale (default 1).}
 
-\item{arrow_color}{Chevron colour (\code{NULL} = the genome browser behaviour - white on
+\item{arrow_color}{Chevron colour (\code{NULL} = genome-browser convention - white on
 coding blocks, gene colour on introns).}
 
 \item{arrow_type}{\code{"open"} (hollow, default) or \code{"closed"}.}
 
 \item{arrow_height_ratio}{Chevron height as a fraction of the CDS block
-height (default 0.1, small the genome browser-like marks).}
+height (default 0.1, small marks).}
 
 \item{utr_height_ratio}{UTR height relative to CDS height (default 0.5,
 UTR is half the CDS height).}

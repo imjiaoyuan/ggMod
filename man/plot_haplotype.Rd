@@ -57,5 +57,5 @@ marks no allele-specific methylation (ASM). Intervals with large differences
 are highlighted as candidate ASM sites.
 }
 \seealso{
-[run_segmeth()], [plot_scatter()]
+[run_segmeth()], [plot_meth_scatter()]
 }

@@ -19,7 +19,7 @@
 #' @param height Plot height in inches. Auto if `NULL`.
 #'
 #' @return A ggplot object with attributes `width` and `height`.
-#' @seealso [run_segmeth()], [plot_segplot()], [plot_scatter()]
+#' @seealso [run_segmeth()], [plot_segplot()], [plot_meth_scatter()]
 #' @export
 plot_meth_heatmap <- function(
   segmeth_data, samples = NULL, mods = NULL,

@@ -77,7 +77,7 @@ MODULES = {
  'pl-segplot': 'Interval methylation strip/violin/ridge/combined views, category labels and coverage filtering.',
  'pl-themes': 'Standalone theme family and wrapper defaults. High-level plot functions can apply additional framing and layout rules.',
  'pl-track-coverage': 'Low-level coverage/frequency layers and binned data preparation. freq is calls per distinct read; meth_frac uses call classification.',
- 'pl-track-gene': 'browser-style gene-model layers, CDS/UTR geometry, intron arrows, labels and transcript expansion/clipping.',
+ 'pl-track-gene': 'Genome-browser gene-model layers, CDS/UTR geometry, intron arrows, labels and transcript expansion/clipping.',
  'pl-track-read': 'Read packing, call-mark layers and call-derived per-read preparation. Layout rows are display coordinates, not additional biological measurements.',
  'pl-track-smooth': 'Low-level link, probability and smoothed-line/heatmap layers. These draw prepared values; they do not run a full analysis pipeline.',
  'pl-raster': 'Optional read-layer rasterisation and device-aware plot state. Rasterisation affects file representation, not analysis counts.',
@@ -90,6 +90,8 @@ MODULES = {
  'mcp-artifacts': 'Per-process artifact sessions, bounded previews, plot/table output and controlled export destinations.',
  'mcp-tools': 'Schema-limited adapters from MCP requests to installed R APIs. Tool properties define a supported subset of each underlying function.',
  'mcp-discovery': 'Bounded file inventory and exact gene-to-region resolution. Discovery reads metadata/headers, skips hidden entries and directory symlinks, and does not fetch sequence bodies.',
+ 'mcp-api': 'Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help.',
+ 'mcp-jobs': 'Background job lifecycle (submit/status/cancel) over the same schema guards, with bounded polling.',
 }
 NATIVE = {
  'aggregate': 'Hash-based grouped call/read/count summaries and interval assignment',
@@ -179,7 +181,7 @@ def render(data, notes):
     total_params = 0
     for key, title in GROUPS.items():
         names = [n for n in public if routes[n] == key]
-        parts = [f'# {title}', '', '← [Function index](README.md) · [Shared contracts](../contracts.md)', '',
+        parts = [f'# {title}', '', '',
                  'Generated from source signatures and R help, with curated examples/caveats.',
                  'Run examples from the repository root after `source("docs/reference-data.R")`.',
                  'That setup reads a bounded local BAM window, creates interval/cache inputs under',
@@ -224,7 +226,7 @@ def render(data, notes):
                 parts += ['', 'Checks performed by called readers/helpers may produce additional diagnostics.', '']
             parts += [f'### Example ({entry["kind"]})', '', '```r', entry['example'], '```', '']
         pages[f'docs/reference/{key}.md'] = '\n'.join(parts)
-    parts = ['# Function reference', '', '← [Documentation index](../README.md)', '',
+    parts = ['# Function reference', '', '',
              f'This index covers all **{len(public)} exported functions**. Each card has the full',
              'source signature, one row per formal parameter, return contract, usage limits',
              'and a curated example. Read [shared data/result contracts](../contracts.md) first.', '',
@@ -250,7 +252,7 @@ def render(data, notes):
               '[Module and internal-symbol inventory](modules.md) · [Native backend](native.md) · [CLI specification](cli.md)', '']
     pages['docs/reference/README.md'] = '\n'.join(parts)
     parts = ['# Source modules and internal functions', '',
-             '← [Function index](README.md) · [Architecture and entry points](../feature-matrix.md)', '',
+              '',
              f'The package has {len(data["modules"])} R source modules and {len(functions)} top-level named',
              f'function definitions ({len(public)} exported, {len(functions)-len(public)} internal).',
              'Anonymous/nested callbacks are implementation details, not additional public APIs.',
@@ -296,7 +298,7 @@ def render(data, notes):
     for p in sorted((ROOT / 'src').glob('*.c')):
         for m in re.finditer(r'\bSEXP\s+(\w+)\s*\([^;{}]*\)\s*\{', p.read_text()):
             cdefs[m[1]] = p.relative_to(ROOT).as_posix()
-    parts = ['# Native backend reference', '', '← [Function index](README.md) · [R modules](modules.md)', '',
+    parts = ['# Native backend reference', '', '',
              'The backend uses the native R C API and zlib. `RcppExports.R` is a historical',
              'bridge filename; the package does not use Rcpp. C functions are registered',
              f'explicitly in `src/init.c` ({len(registered)} registered calls in this checkout).',
@@ -321,7 +323,7 @@ def render(data, notes):
               'is not proof that the installed shared library contains the edit.', '']
     pages['docs/reference/native.md'] = '\n'.join(parts)
     parts = ['# Complete CLI flag specification', '',
-             '← [CLI usage guide](../cli-reference.md) · [Function index](README.md)', '',
+              '',
              'Generated from the installed mode specifications after checking source API signatures.',
              'Defaults below are the effective destination defaults of parse_flag_args(),',
              'including paired positive/negative flags and shared specification groups.',

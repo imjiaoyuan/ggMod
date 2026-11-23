@@ -2,45 +2,55 @@
 
 ggMod is an R package (pure R C API + zlib backend, no Rcpp despite the `RcppExports.R`
 filename) for per-read nanopore methylation and RNA-modification visualization from BAM files,
-built on ggplot2. `inst/webui/` is a standalone
-Shiny app shipped inside the installed package and driving the **installed** library in-process
-(no CLI round-trips, no subprocesses): launch with `ggMod::run_webui()` (`shiny`/`DT` are
-optional Suggests, not hard deps). `AGENTS.md`, `docs/`, `test/` and `output/` are excluded
-from the package.
+built on ggplot2. Two `inst/` frontends ship inside the installed package and drive the
+**installed** library in-process (no CLI round-trips, no subprocesses): the Shiny webui
+`inst/webui/` (`ggMod::run_webui()`; `shiny`/`DT` are optional Suggests, not hard deps) and the
+MCP server `inst/mcp/` (`ggMod::run_mcp_server()`, JSON-RPC 2.0 over stdio). `AGENTS.md`, `docs/`,
+`test/`, `output/` and `deploy/` are excluded from the package.
 
-`docs/` holds the user guide set: `README.md` (index), `data-requirements.md`, `input-data.md`
-(readers + `.modcalls`/`.modpos`), `analysis.md` (segmeth/stats/annotation/enrichment/AI),
-`locus-plots.md`, `bigwig-browser.md`, `other-plots.md` (interval/QC/metagene/layer), 
-`formats-semantics.md`, `modifications.md` (full mod-registry reference), `cli-reference.md`,
-`cli-webui-dev.md` and `mcp-plan.md` (MCP design notes). The older
-`pipeline.md`/`modules.md`/`plan-locus-followups.md` were deleted rather than kept stale, and
-every example/parameter table was re-synced to the final dataset (no MCF7/RNA/extract/modkit
-walkthroughs — those features are documented with generic `sample*.bam` placeholders). `README.md` and the function help pages (`?plot_locus`, `?plot_bigwig`) are authoritative
-for the live API.
+`docs/` holds the user guide set: `README.md` (index), `get-started.md` (figure-first
+tour of every core use case — the recommended entry point), `data-requirements.md`, `input-data.md`
+(readers + `.modcalls`/`.modpos`), `analysis.md` (segmeth/DMR/stats/annotation/enrichment/AI),
+`locus-plots.md`, `bigwig-browser.md`, `multiomics.md` (`plot_multiomics()` composite browser),
+`other-plots.md` (interval/QC/metagene/layer), `formats-semantics.md`, `contracts.md` (data,
+result and execution contracts), `modifications.md` (full mod-registry reference),
+`feature-matrix.md` (R/CLI/WebUI/MCP entry-point boundaries), `test-data.md` (curated local
+dataset walkthrough + `example-data.R` shared setup), `cli-reference.md` (all 10 CLI modes),
+`cli-webui-dev.md` and `mcp-plan.md` (MCP design record; user manual: `inst/mcp/README.md`).
+Every example/parameter table is synced to the final dataset (no MCF7/RNA/extract/modkit
+walkthroughs — those features are documented with generic `sample*.bam` placeholders).
+`docs/reference/` is a GENERATED function reference (one card per export; `modules.md` inside it
+describes every R module and `native.md` the C backend): regenerate with
+`python3 docs/build_reference.py` (`--check` diffs instead of writing); curated examples and
+caveats live in `docs/reference-notes.json`, and `Rscript docs/run_reference_examples.R [names]`
+smoke-runs the `local`/`synthetic` ones. `README.md` and the function help pages (`?plot_locus`,
+`?plot_bigwig`) are authoritative for the live API.
 
 ## Project Structure
 
-`R/` modules are prefix-named (`const.R` loads first, `cli.R` last): 50 source files.
+`R/` modules are prefix-named (`const.R` loads first; the Collate tail is `RcppExports.R` →
+`cli.R` → `mcp-*`, `mcp-jobs.R` last): 65 source files.
 
 | Prefix | Role | Files | Key contents |
 |--------|------|-------|--------------|
 | `const` | Constants, S3 constructors | 1 | unified mod registry (`MOD_NAMES`/`MOD_BASE`/`MOD_CHEBI`/`MOD_COLORS`/`MOD_SHAPES`), `mod_name()`, `new_modcalls()` |
-| `io-*` | I/O | 14 | `read_mod_bam()` (dna), `read_rna_bam()`, `read_ct_bam()` (C/T bisulfite), `read_ag_bam()` (A/G 6mA substitution), `read_bedmethyl()`, `read_modkit_extract()` (per-read text), `load_gtf_genes()`, `read_bigwig()`, VCF/BED readers |
+| `io-*` | I/O | 16 | `read_mod_bam()` (dna), `read_rna_bam()`, `read_ct_bam()` (C/T bisulfite), `read_ag_bam()` (A/G 6mA substitution), `read_bedmethyl()`, `read_modkit_extract()` (per-read text), `read_modkit_dmr()`, `load_gtf_genes()`, `read_bigwig()`, the built-in annotation catalogue (`io-annot.R`), VCF/BED readers |
 | `mod-*` | Detection | 3 | `classify_calls()`, `check_motif()`, `auto_threshold()` |
 | `proc-*` | Pipelines | 2 | phasing (`scan_phased_bam`); `run_pipeline()` is deprecated — call `read_mod_bam()` → `write_modcalls()` → `summarize_mod_positions()` explicitly |
-| `calc-*` | Computation | 7 | `run_segmeth()`, `write_wgmeth()`, stats (`calc-stats.R`: `ks_test_meth()`/`ks_test_segmeth()`, `summarize_read_mods()`, `methylation_entropy()`; `calc-annotate.R`/`calc-enrich.R`/`calc-interpret.R`/`calc-recommend.R`: region-annotation region annotation, native hypergeometric/GREAT-style enrichment + runtime-detected clusterProfiler/rGREAT wrappers, the dual-protocol AI interpretation (`interpret_enrichment()`), and the AI orchestration layer (`plan_analysis()` — inventory + goal → recommended steps + runnable script; HTTP clients are optional Suggests) |
-| `pl-*` | Plotting | 20 | `plot_locus()`, `plot_bigwig()`, standalone motif track (`plot_motif()`, `pl-motif.R`), gene-body metagene (`pl-metagene.R`), QC plots (`pl-qc.R`), themes, `layer_*()`/`panel_*()` composable API |
+| `calc-*` | Computation | 7 | `run_segmeth()`, `write_wgmeth()`, stats (`calc-stats.R`: `ks_test_meth()`/`ks_test_segmeth()`, `summarize_read_mods()`, `methylation_entropy()`; `calc-annotate.R`/`calc-enrich.R`/`calc-interpret.R`/`calc-recommend.R`: gene-feature region annotation, native hypergeometric/GREAT-style enrichment + runtime-detected clusterProfiler/rGREAT wrappers, the dual-protocol AI interpretation (`interpret_enrichment()`), and the AI orchestration layer (`plan_analysis()` — inventory + goal → recommended steps + runnable script; HTTP clients are optional Suggests) |
+| `pl-*` | Plotting | 24 | `plot_locus()`, `plot_bigwig()`, the `plot_multiomics()` composite browser (`pl-multiomics.R`), standalone motif track (`plot_motif()`, `pl-motif.R`), gene-body metagene (`pl-metagene.R`), DMR figures (`pl-dmr.R`), QC plots (`pl-qc.R`), themes, `layer_*()`/`panel_*()` composable API |
 | `xfm-*` | Transforms | 2 | mod-space transforms, `smooth_np()`, window functions |
 | `cli` | CLI framework | 1 | `flag_spec()`, per-mode `parse_<mode>_args()`, `ggMod_cli()` |
+| `mcp-*` | MCP server | 8 | stdio JSON-RPC transport + `run_mcp_server()` (`mcp-protocol.R`), path policy/argument validation/resource limits (`mcp-validate.R`), tool registry — the permission boundary (`mcp-registry.R`), per-session artifact dirs + uniform manifest (`mcp-artifacts.R`), tool handlers (`mcp-tools.R`), file discovery + gene→region (`mcp-discovery.R`), the reviewed exported-function allow-list behind `ggmod_api_*` (`mcp-api.R`), isolated async workers (`mcp-jobs.R`); 27 tools |
 
 C lives in `src/` (21 `.c` files + 3 headers). Dependency layering: `const.R` →
 `io-*`/`xfm-*` (independent utilities) → `mod-*` → `proc-*` → `.modcalls`/`.modpos`
-intermediate formats → `calc-*`/`pl-*` → `RcppExports.R` (C bridge) → `src/*.c`; `cli.R`
-sits on top. `layer_bed_annotations()` in `io-bed.R` is the deliberate exception — a ggplot
+intermediate formats → `calc-*`/`pl-*` → `RcppExports.R` (C bridge) → `src/*.c`; `cli.R` sits on top and the `mcp-*` tail beside it, calling only
+exported functions. `layer_bed_annotations()` in `io-bed.R` is the deliberate exception — a ggplot
 layer kept near its reader; it draws in **genomic coordinates** (region-relative `rel_start`
 only as fallback) so it composes with absolute-coordinate panels.
 
-### CLI (9 modes, all parsing centralized in `cli.R`)
+### CLI (10 modes, all parsing centralized in `cli.R`)
 
 | Mode | Core function | Purpose |
 |------|---------------|---------|
@@ -48,7 +58,8 @@ only as fallback) so it composes with absolute-coordinate panels.
 | `segmeth` | `run_segmeth()` | aggregate over BED intervals → TSV |
 | `wgmeth` | `write_wgmeth()` | genome-wide bedMethyl/DSS |
 | `bigwig` | `plot_bigwig()` | multi-track bigWig browser |
-| `annotate` | `annotate_regions()` | region-annotation region annotation → TSV |
+| `multiomics` | `plot_multiomics()` | bigWig signal + per-read locus composite over one window (per-block settings; either block alone) |
+| `annotate` | `annotate_regions()` | region annotation → TSV |
 | `enrich` | `enrich_features()` + friends | feature/gene/GO/KEGG/GREAT enrichment (+ `--ai`) |
 | `recommend` | `plan_analysis()` | AI/heuristic analysis plan: steps + runnable script |
 | `metagene` | `plot_metagene_heatmap()` | per-gene gene-body heatmap from `.modcalls` |
@@ -82,6 +93,20 @@ only recommend functions from `mod_capability_catalogue()` (unknown names are dr
 warning). It returns a `ggMod_plan` object (`strategy`/`steps`/`script`/`caveats`, `attr "md"`)
 plus a fallback script synthesised from the steps when the model omits one.
 
+### MCP server (`inst/mcp/`, 27 tools)
+
+`ggMod::run_mcp_server()` (needs `jsonlite`) speaks newline-delimited JSON-RPC 2.0 over stdio
+(legacy Content-Length framing auto-detected; frames are written over a binary connection so
+Windows keeps bare LF) and calls the installed library in-process — it never sources the checkout
+or evaluates client-supplied R. Env: `GG_MOD_MCP_ROOTS` (colon-separated filesystem allow-list),
+`GG_MOD_MCP_ARTIFACT_DIR` (per-session artifact dir override). `mcp-registry.R` is the permission
+boundary: `mcp_call_tool()` dispatches only to registered names; `mcp-api.R` additionally exposes
+a reviewed flat allow-list (`mcp_api_names()`, the exported functions) through `ggmod_api_*`
+tools with `ggMod_cli`/`run_webui`/`run_mcp_server` excluded. Every tool returns a uniform
+manifest — table previews plus TSV paths, plot paths — nothing large is inlined. User manual and
+client configs: `inst/mcp/README.md`, `inst/mcp/agent-prompt.md`, `inst/mcp/examples/`;
+design history in `docs/mcp-plan.md`, feature boundaries in `docs/feature-matrix.md`.
+
 ## Critical Build Rules
 
 - After editing **C** (`.c`/`.h`), `devtools::load_all()` does NOT recompile — you must
@@ -91,7 +116,7 @@ plus a fallback script synthesised from the steps when the model omits one.
   source, but any bare `Rscript` run (CLI, webui, `tests/run_test.R`, `testthat::test_local()`)
   loads the **installed** library. After R edits, reinstall before Rscript-based verification.
 - Adding/renaming an **R file** requires updating the `Collate` field in DESCRIPTION (controls
-  source order, `const.R` first, `cli.R` last); R CMD check fails on a mismatch. `load_all()`
+  source order, `const.R` first, `mcp-jobs.R` last); R CMD check fails on a mismatch. `load_all()`
   only tracks files it already knows.
 - Adding a **C function** touches 3 files: implementation in `src/`, registration in
   `src/init.c` (`extern SEXP` + `CallEntries[]`), R wrapper in `R/RcppExports.R` (or beside its
@@ -102,7 +127,7 @@ plus a fallback script synthesised from the steps when the model omits one.
   large and `/tmp` may be a small tmpfs — `export TMPDIR=/home/jiaoyuan/.cache/tmp` (any roomy disk),
   then build and check the **tarball**, not the source dir (a source-dir check runs
   `tests/run_test.R`, which fails without `test/` in cwd).
-- `NAMESPACE` is hand-maintained (`Config/roxygen2/namespace: false`): new exports need both
+- `NAMESPACE` is hand-maintained (131 exports): new exports need both
   `@export` and an `export()` line; some internals stay exported only because tests use them
   via `library(ggMod)`. Adding/renaming/removing an argument also keeps `R/cli.R`,
   `inst/webui/global.R`, `inst/webui/server.R`, `tests/run_test.R` and `tests/testthat/*` in
@@ -121,6 +146,10 @@ R -e 'devtools::load_all()'
 # Regenerate man/ .Rd files (NAMESPACE is NOT regenerated — see above)
 R -e 'roxygen2::roxygenize()'
 
+# Regenerate the generated function reference in docs/reference/ (needs the current install)
+python3 docs/build_reference.py          # --check diffs instead of writing
+Rscript docs/run_reference_examples.R    # smoke-run curated local/synthetic examples
+
 # Tests
 Rscript -e 'testthat::test_local()'                                              # all tests (needs install)
 Rscript -e 'devtools::load_all(); testthat::test_dir("tests/testthat/")'         # all tests, no install
@@ -130,11 +159,13 @@ Rscript -e 'devtools::load_all(); testthat::test_file("tests/testthat/test-utils
 # Full package check (from the parent dir; clean artifacts + TMPDIR, see above)
 rm -f src/*.o src/*.so src/symbols.rds && cd .. && \
   export TMPDIR=/home/jiaoyuan/.cache/tmp && \
-  R CMD build ggMod && R CMD check ggMod_0.1.0.tar.gz --no-manual
+  R CMD build ggMod && R CMD check ggMod_*.tar.gz --no-manual
 
-# Regenerate the README figures in docs/assets/ (rerun after changing plot appearance).
-# NOTE: it still contains the RNA / mouse-DNA / DNA-BAM figures, so with only the
-# final-dataset fixtures it prints FAIL for those; the retained four groups render.
+# Regenerate ALL docs/assets/*.webp figures (locus/bigwig/circos/interval/DMR/
+# enrichment/QC/metagene/multiomics) + output/example_outputs.txt console snippets
+# from the curated dataset; rerun after changing plot appearance. Legacy webps the
+# final dataset cannot regenerate (composite/haplotype and the RNA fixtures) are
+# simply not re-rendered and stay as they are.
 Rscript docs/regenerate_assets.R
 
 # CLI help / smoke test (convenience vars under Test Data)
@@ -153,10 +184,31 @@ groups), saving to `output/`. It `stop()`s if data is missing and takes ~2 min. 
 (Linux × R release/devel/oldrel-1, macOS, Windows) on pushes to main and PRs, via
 `rcmdcheck --no-manual --as-cran`.
 
+## Deployment (`deploy/`)
+
+shinyapps.io deployment for <https://ggmod.shinyapps.io/ggmod-demo/>. `inst/webui/` is the single
+source of the app code; `deploy/` holds only deployment material: `app.R` (the shinyapps entry
+that unpacks `prebuilt/ggMod_lib.tar.gz` — a prebuilt ggMod install, since ggMod is neither on
+CRAN nor public), `DESCRIPTION` (R-version window + dependency declaration for the rsconnect
+build), `demo_enrich_regions.bed` (seeded into the enrich Examples when present, harmless
+locally), `fixtures/` (the re-subsampled mini `test/` subset, unique — NOT regenerable from the
+full `test/`), `deploy.R` (assemble `bundle/` from `inst/webui/` + these files, then
+`rsconnect::deployApp()`; `--dry`/`--force`) and `build_lib.sh` (rebuild the prebuilt lib inside
+`rocker/r-ver:4.6.2`, matching the runtime's R version; deps cached in the podman volume
+`ggmod_buildlib`). The runtime is R 4.6.2 with glibc ≥ 2.38 (verified 2026-11-24: an
+Arch-built lib loads fine). Workflow: webui-only change → `Rscript deploy/deploy.R`; package
+change (R/C, version bumped) → `bash deploy/build_lib.sh && Rscript deploy/deploy.R`. deploy.R
+refuses to run when the lib tarball version ≠ repo `DESCRIPTION` version, and works around
+rsconnect ≥ 1.11's renv snapshot (which rejects the locally-installed ggMod as unknown-source)
+by writing a renv.lock into the bundle with unknown entries stripped — ggMod itself never
+enters the manifest, the prebuilt lib provides it at runtime. `bundle/`, `fixtures/` and
+`prebuilt/` are gitignored; details in `deploy/README.md`.
+
 ## WebUI (`inst/webui/`)
 
-Five modes (locus/bigwig/circos/qc/enrich — the segmeth tab was removed; the CLI's `ggMod.R segmeth`
-covers interval tables); the enrich mode runs the annotation/enrichment
+Six modes (locus/multiomics/bigwig/circos/qc/enrich — the segmeth tab was removed; the CLI's
+`ggMod.R segmeth` covers interval tables; `multiomics` composes the bigwig and locus engines
+over one window); the enrich mode runs the annotation/enrichment
 chain and returns `kind = "table"` views or `kind = "md"` (AI report / AI plan, rendered
 verbatim) — the only non-plot result kind. The enrich tab's "AI plan" view
 (`enr_display = "plan"`) short-circuits the chain: `.run_enrich_plan()` runs
@@ -230,8 +282,8 @@ Native R C API (`<Rinternals.h>` + `.Call`, no Rcpp), zero external deps except 
 rtracklayer entirely). Hot paths: `modparse.c` (MM/ML batch parse), `transform.c`
 (mod-space/classify), `pack.c` (interval packing), `aggregate.c` (replaces R
 `table()`+`split()`), `bigwig.c`, `gtf.c`, `extract.c` (modkit extract streaming via zlib).
-Currently 54 registered C functions / 50 R `.Call()` wrappers (4 wrappers sit inline next to
-their readers: `io-bigwig.R`, `io-gtf.R`, `io-parse.R`).
+Currently 56 registered C functions behind 53 `R/RcppExports.R` wrappers plus 4 inline `.Call()`
+sites next to their readers (`io-bigwig.R`, `io-gtf.R`, `io-parse.R`).
 
 **Batch `.Call()` pattern** (preferred for anything looping over reads/intervals): build
 per-element input lists in R, pass to ONE C call that runs the loop — e.g.
@@ -244,7 +296,7 @@ fatal errors.
 
 ## NAMESPACE and mods
 
-- `NAMESPACE` is manually maintained (125 exports). Check tests before removing an export.
+- `NAMESPACE` is manually maintained (131 exports). Check tests before removing an export.
 - **New mod types** must be registered in the unified registry in `R/const.R`
   (`MOD_NAMES`/`MOD_BASE`/`MOD_CHEBI`/`MOD_COLORS`/`MOD_SHAPES`, keyed by the full SAM code token
   — single-letter `m`/`a` OR numeric ChEBI such as `17596`), plus `RNA_NAMES`/`NAME_TO_CODE` for
@@ -378,7 +430,7 @@ limitsize = FALSE)`. Multi-panel composition via `patchwork`; QC composites via
   **CIGAR-aware** (`calculate_bam_coverage()` scans `cigar` and calls `C_cigar_depth_at`: M/=/X/D
   blocks paint, `N`/`I`/`S`/`H` do not — verifying against `samtools depth -J` must match base for
   base). Depth keeps the same `read_flags` classes the reads panel draws (`calculate_bam_coverage()`
-  now also scans `flag`; secondary alignments used to add ~200x of invisible depth and the genome browser/samtools
+  now also scans `flag`; secondary alignments used to add ~200x of invisible depth and samtools
   exclude them). The old `POS + qwidth` span reported depth only around read starts, so exons showed a
   lone bar and spliced reads covered only their first exon; the grid is laid out over the drawn
   window (not the exon union) so the bar pitch matches the panel's binning. The RNA coverage band
@@ -398,7 +450,7 @@ limitsize = FALSE)`. Multi-panel composition via `patchwork`; QC composites via
   the frames — the per-band frames are the rules. Rotated names read ALONG their band, so each is
   scaled to its band length (via `strwidth`, which returns the glyph advance) and dropped below a
   1.8 pt legibility floor rather than overrunning the frames.
-- Gene models: browser-style — continuous backbone, directional arrows, thick CDS rects, short UTR
+- Gene models: genome-browser style — continuous backbone, directional arrows, thick CDS rects, short UTR
   rects (UTR = exon \ CDS via `IRanges::setdiff`); multi-transcript `expand` stacks one row per
   isoform (all isoforms; `transcript_show` selects by `transcript_name`, falling back to
   `transcript_id` so UCSC RefSeq GTFs work), panel height auto-scales. Gene labels need headroom
@@ -464,7 +516,8 @@ limitsize = FALSE)`. Multi-panel composition via `patchwork`; QC composites via
 ## Testing & Fixtures
 
 Tests are `tests/testthat/test-<module>.R`, mirroring `R/` prefixes; self-contained with `skip()`
-when data is absent. Fixtures are gitignored and may not exist on a given machine: `test/`
+when data is absent. MCP has its own suite (`test-mcp-protocol/-stdio/-pipe/-api/-discovery/
+-jobs/-tools-p2/-summary.R`) exercising the server over real stdio/pipe connections. Fixtures are gitignored and may not exist on a given machine: `test/`
 (~13 GB, the four Zenodo data groups above) and `inst/extdata/` (must be created locally;
 without it 7 unit tests skip). Most of the old per-module tests (RNA, mouse 6mA/5mC, C/T,
 modkit extract, zebrafish) now skip because those fixtures were removed from the final
@@ -480,7 +533,8 @@ and the removed fixtures.
 
 `test/` is gitignored (~13 GB) and mirrors the four Zenodo data groups (the
 `ggMod_Zenodo_data_summary.xlsx` sheet names are the plotting functions they
-feed):
+feed); the runnable walkthrough with shared setup and example windows lives in
+`docs/test-data.md`:
 
 - `test/mouse/bigwig/` + `test/mouse/bed/` — GSE242515 H3K4me3 (SETD1B paper):
   `GSE242515_H3K4me3.RS{2,4,8}.merged.ext150.bigWig` (mm10) with their MACS2
@@ -576,6 +630,10 @@ CHRM="test/mouse/chrm/NC_forward.bigwig"
   `build_<mode>_code()` + `run_<mode>()`, plus `data_key()` when data-affecting.
 - **New analysis modes**: `R/calc-*.R`; use the batch `.Call()` pattern for read/interval loops.
 - **New file readers/writers**: `R/io-*.R`.
+- **New MCP tools**: handler + schema in `R/mcp-tools.R`, registration in `mcp-registry.R`
+  (the registry IS the allow-list — an unregistered tool is invisible); funnel args through
+  `mcp-validate.R`, return through the `mcp-artifacts.R` manifest, then update
+  `inst/mcp/README.md` and `docs/feature-matrix.md`.
 
 ## Commit & PR
 

@@ -1,7 +1,5 @@
 # bigWig browser
 
-← Back to the [documentation index](README.md)
-
 ## bigWig browser: `plot_bigwig()`
 
 Each bigWig becomes a horizontal ribbon track with its own y-scale, optional gene track below/above, BED peaks and chromatin-link arcs. Decoding is native (`bigwig.c`, direct binary parse, rtracklayer is not used).

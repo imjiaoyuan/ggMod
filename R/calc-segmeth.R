@@ -632,27 +632,37 @@ write_segmeth <- function(segmeth_data, output_path) {
 #'
 #' Compares modification levels between two samples interval by interval with
 #' Fisher's exact test (batched in C), reporting per-modification effect sizes
-#' (log2 odds ratio) and BH-adjusted p-values. Each modification type is tested
-#' independently, so 5mC and 5hmC (h vs m) get separate statistics.
+#' and BH-adjusted p-values. Each modification type is tested independently,
+#' so 5mC and 5hmC (h vs m) get separate statistics. The first sample is the
+#' experimental condition, the second the control: positive effects mean the
+#' experimental sample is more modified.
 #'
 #' @param segmeth_data data.frame from [run_segmeth()]
-#' @param sample1,sample2 Sample labels to compare (must exist in the data)
+#' @param exper,control Sample labels to compare (experimental first, control
+#'   second; both must exist in the data)
 #' @param mods Modification types to test (NULL = all found)
 #' @param min_calls Minimum total calls (modified + canonical) per interval in
 #'   BOTH samples for the interval to be testable (default: 1)
 #' @param padj_method Multiple-testing correction, see [stats::p.adjust()]
-#' @param alpha Adjusted-p threshold for the \code{significant} flag (default: 0.05)
+#' @param padj Adjusted-p threshold for significance (default: 0.05)
 #' @param min_effect Minimum absolute log2OR for significance (default: 1)
 #' @return Long-format data.frame: seg_* columns plus mod, meth1, total1,
-#'   meth2, total2, frac1, frac2, diff_frac, log2or, pvalue, padj, significant.
-#'   Non-testable intervals carry NA statistics.
+#'   meth2, total2, frac1, frac2, diff_frac, log2frac, log2or, pvalue, padj,
+#'   significant and group. 1/frac1 always refer to `exper`, 2/frac2 to
+#'   `control`. `log2frac` is the log2 ratio of modified fractions
+#'   (exper/control; zero-count sides use the Haldane-Anscombe smoothed
+#'   estimate so the column stays finite). `significant` is the logical
+#'   padj/min_effect gate; `group` classifies each tested interval as
+#'   "up"/"down"/"ns" (NA when not testable). The sample order is attached as
+#'   attributes `sample1` (exper) and `sample2` (control) for the plotting
+#'   functions. Non-testable intervals carry NA statistics.
 #' @seealso [run_segmeth()] for the \code{pairwise_test} shortcut
 #' @export
-dmr_test <- function(segmeth_data, sample1, sample2, mods = NULL,
+dmr_test <- function(segmeth_data, exper, control, mods = NULL,
                      min_calls = 1L, padj_method = "BH",
-                     alpha = 0.05, min_effect = 1) {
+                     padj = 0.05, min_effect = 1) {
   parsed <- parse_segmeth_cols(names(segmeth_data))
-  for (s in c(sample1, sample2)) {
+  for (s in c(exper, control)) {
     if (!s %in% parsed$samples)
       stop("sample '", s, "' not found in segmeth columns; available: ",
            paste(parsed$samples, collapse = ", "))
@@ -666,8 +676,8 @@ dmr_test <- function(segmeth_data, sample1, sample2, mods = NULL,
 
   out <- NULL
   for (mod in mods) {
-    cols <- c(paste0(sample1, "_", mod, c("_meth_calls", "_unmeth_calls")),
-              paste0(sample2, "_", mod, c("_meth_calls", "_unmeth_calls")))
+    cols <- c(paste0(exper, "_", mod, c("_meth_calls", "_unmeth_calls")),
+              paste0(control, "_", mod, c("_meth_calls", "_unmeth_calls")))
     if (!all(cols %in% names(segmeth_data))) next
     meth1  <- as.numeric(segmeth_data[[cols[1]]])
     unmeth1 <- as.numeric(segmeth_data[[cols[2]]])
@@ -684,9 +694,9 @@ dmr_test <- function(segmeth_data, sample1, sample2, mods = NULL,
     log2or[!testable] <- NA_real_
     pvalue[!testable] <- NA_real_
 
-    padj <- rep(NA_real_, length(pvalue))
+    padjv <- rep(NA_real_, length(pvalue))
     ok <- !is.na(pvalue)
-    padj[ok] <- stats::p.adjust(pvalue[ok], method = padj_method)
+    padjv[ok] <- stats::p.adjust(pvalue[ok], method = padj_method)
 
     df <- cbind(segmeth_data[seg_cols],
       data.frame(
@@ -698,16 +708,31 @@ dmr_test <- function(segmeth_data, sample1, sample2, mods = NULL,
         stringsAsFactors = FALSE
       ))
     df$diff_frac  <- df$frac1 - df$frac2
-    df$log2or     <- log2or
-    df$pvalue     <- pvalue
-    df$padj       <- padj
-    df$significant <- !is.na(padj) & padj < alpha & abs(log2or) >= min_effect
+    # log2 ratio of modified fractions (exper/control). Exact where both
+    # fractions are interior; a zero-count side falls back to the
+    # Haldane-Anscombe smoothed estimate so the column stays finite.
+    sm1 <- ifelse(df$frac1 > 0, df$frac1, (meth1 + 0.5) / (total1 + 1))
+    sm2 <- ifelse(df$frac2 > 0, df$frac2, (meth2 + 0.5) / (total2 + 1))
+    df$log2frac  <- log2(sm1 / sm2)
+    df$log2frac[is.na(df$frac1) | is.na(df$frac2)] <- NA_real_
+    df$log2or    <- log2or
+    df$pvalue    <- pvalue
+    df$padj      <- padjv
+    df$significant <- !is.na(padjv) & padjv < padj &
+      !is.na(log2or) & abs(log2or) >= min_effect
+    # Tested-but-not-significant intervals read "ns"; intervals below
+    # min_calls in either sample stay NA so they never join a up/down count.
+    df$group <- NA_character_
+    df$group[df$significant] <- ifelse(log2or[df$significant] > 0, "up", "down")
+    df$group[!df$significant & !is.na(padjv)] <- "ns"
     out <- rbind(out, df)
   }
   if (is.null(out))
     stop("no comparable modification columns found for samples ",
-         sample1, " / ", sample2)
+         exper, " / ", control)
   rownames(out) <- NULL
+  attr(out, "sample1") <- exper
+  attr(out, "sample2") <- control
   out
 }
 

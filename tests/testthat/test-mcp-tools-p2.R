@@ -66,7 +66,7 @@ test_that("ggmod_test_ks works on raw values and rejects empty args", {
 
 test_that("ggmod_test_dmr validates required columns", {
   r <- mcp_call("ggmod_test_dmr", list(segmeth_tsv = "/nonexistent.tsv",
-                                       sample1 = "a", sample2 = "b"))
+                                       exper = "a", control = "b"))
   expect_equal(r$structuredContent$code, "FILE_NOT_FOUND")
 })
 

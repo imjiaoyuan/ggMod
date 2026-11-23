@@ -1,7 +1,5 @@
 # Integrated MultiOmics browser
 
-← Back to the [documentation index](README.md)
-
 `plot_multiomics()` composes `plot_bigwig()` and `plot_locus()` over one genomic
 window. Track order is ideogram, genes, signal, BED/link/motif, then locus read
 and aggregate panels. Shared frame coordinates align the blocks; `x_axis`
@@ -17,11 +15,18 @@ source("docs/example-data.R")
 p <- plot_multiomics(bam_files = bam, region = region, gtf_file = gtf,
                     chr_axis = "default", locus_args = list(mods = "5mC", max_reads = 80))
 save_plot(p, "output/docs/multiomics-reads.pdf")
+```
+
+![MultiOmics with only the locus block on the curated ONT data](assets/multiomics-reads.webp)
+
+```r
 p <- plot_multiomics(bw_files = mouse_bw, region = "chr8:85000000-86000000",
                     gtf_file = mouse_gtf, chr_axis = "default",
                     bw_args = list(bw_labels = c("RS2", "RS4")))
 save_plot(p, "output/docs/multiomics-signal.pdf")
 ```
+
+![MultiOmics with only the signal block on the mouse bigWigs](assets/multiomics-signal.webp)
 
 ## Combine matched signals and reads
 

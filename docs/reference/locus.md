@@ -1,7 +1,5 @@
 # Locus figures and prepared panels
 
-← [Function index](README.md) · [Shared contracts](../contracts.md)
-
 Generated from source signatures and R help, with curated examples/caveats.
 Run examples from the repository root after `source("docs/reference-data.R")`.
 That setup reads a bounded local BAM window, creates interval/cache inputs under
@@ -63,8 +61,6 @@ Add these with + to build tracks:
    layer_mod_link() - genomic-to-mod-space ticks
    layer_bed_annotations() - BED annotation track
 
-
-
 Panel functions
 
 Pre-built panels for standalone use or composition:
@@ -76,10 +72,7 @@ Pre-built panels for standalone use or composition:
    panel_coverage() - coverage track
    panel_genes() - gene models
 
-
-
 Data preparation
-
 
    prepare_per_read_data() - per-read data for layer_read_segments
    create_frequency_data() - binned frequency for layer_frequency_track
@@ -94,7 +87,7 @@ custom_mod_plot(md5, "chr17", 31278000, 31338000)
 
 Coverage track panel
 
-Source: [R/pl-locus.R](../../R/pl-locus.R#L5579) · R help: `?panel_coverage` · [Rd source](../../man/panel_coverage.Rd)
+Source: [R/pl-locus.R](../../R/pl-locus.R#L5574) · R help: `?panel_coverage` · [Rd source](../../man/panel_coverage.Rd)
 
 ```r
 panel_coverage(
@@ -168,7 +161,7 @@ base_plot + panel_coverage(coverage, 31278000, 31338000, 0, 1, coverage_h = 1)
 
 Gene model + BED annotation panel
 
-Source: [R/pl-locus.R](../../R/pl-locus.R#L6014) · R help: `?panel_genes` · [Rd source](../../man/panel_genes.Rd)
+Source: [R/pl-locus.R](../../R/pl-locus.R#L6009) · R help: `?panel_genes` · [Rd source](../../man/panel_genes.Rd)
 
 ```r
 panel_genes(
@@ -283,7 +276,7 @@ One coloured series per mod (per mod within each sample): at every mod-space sit
 fraction of calls classified modified, drawn 0-1. Colours follow the reads panel's mod
 registry (RNA mode uses RNA_MOD_COLORS); the bottom legend maps "Modification".
 
-Source: [R/pl-locus.R](../../R/pl-locus.R#L4471) · R help: `?panel_mod_freq` · [Rd source](../../man/panel_mod_freq.Rd)
+Source: [R/pl-locus.R](../../R/pl-locus.R#L4485) · R help: `?panel_mod_freq` · [Rd source](../../man/panel_mod_freq.Rd)
 
 ```r
 panel_mod_freq(
@@ -378,7 +371,7 @@ and the smoothed-frequency panel (mod-space compressed coordinates, bottom). The
 of the link panel aligns with genomic positions while the bottom edge follows the
 compressed mod-space rank positions, creating the characteristic diagonal "fan" pattern.
 
-Source: [R/pl-locus.R](../../R/pl-locus.R#L5466) · R help: `?panel_mod_link` · [Rd source](../../man/panel_mod_link.Rd)
+Source: [R/pl-locus.R](../../R/pl-locus.R#L5461) · R help: `?panel_mod_link` · [Rd source](../../man/panel_mod_link.Rd)
 
 ```r
 panel_mod_link(
@@ -440,7 +433,7 @@ base_plot + panel_mod_link(link_rows, 31278000, 31338000, 0, 1)
 
 Raw probability / LLR panel
 
-Source: [R/pl-locus.R](../../R/pl-locus.R#L5346) · R help: `?panel_raw_prob` · [Rd source](../../man/panel_raw_prob.Rd)
+Source: [R/pl-locus.R](../../R/pl-locus.R#L5341) · R help: `?panel_raw_prob` · [Rd source](../../man/panel_raw_prob.Rd)
 
 ```r
 panel_raw_prob(
@@ -507,7 +500,7 @@ base_plot + panel_raw_prob(transform(md5, y_rawstat = probability),
 
 Read alignment + modification marks panel
 
-Source: [R/pl-locus.R](../../R/pl-locus.R#L6280) · R help: `?panel_reads` · [Rd source](../../man/panel_reads.Rd)
+Source: [R/pl-locus.R](../../R/pl-locus.R#L6275) · R help: `?panel_reads` · [Rd source](../../man/panel_reads.Rd)
 
 ```r
 panel_reads(
@@ -672,7 +665,7 @@ base_plot + panel_reads(list(sample_data), 1, "sample", "#336699",
 
 Smoothed methylation fraction panel
 
-Source: [R/pl-locus.R](../../R/pl-locus.R#L5155) · R help: `?panel_smooth` · [Rd source](../../man/panel_smooth.Rd)
+Source: [R/pl-locus.R](../../R/pl-locus.R#L5150) · R help: `?panel_smooth` · [Rd source](../../man/panel_smooth.Rd)
 
 ```r
 panel_smooth(
@@ -1016,12 +1009,12 @@ plot_locus(
 | `freq_linewidth` | `0.4` | Frequency line/stem width (default 0.4; the `"bar"` style sizes its bars with `freq_barwidth` instead - a rect has no stroke width to scale). |
 | `freq_barwidth` | `NULL` | Thickness of the `freq_style = "bar"` bars, in POINTS (device-independent - the same visual width at any `width`/`dpi`). `NULL` (default) derives the width from the site pitch (half the median gap, capped at 2 sites stay visible. A bar is a rectangle, so `freq_linewidth` - a stroke width - has no say in it; raise `freq_barwidth` to fatten the bars (e.g. `3`) or lower it to thin them (e.g. `0.5`). |
 | `freq_alpha` | `0.85` | Frequency line transparency (default 0.85). |
-| `freq_style` | `NULL` | Frequency drawing style. `"bar"` (default) draws each site as its own narrow bar rising from the baseline - per-site values are measurements, so nothing is drawn between two sites; `"spike"` draws a vertical stem per site (the same idea, a thinner mark); `"heatmap"` draws a per-track heat strip (one tile per called site coloured by the methylation fraction - the genome browser's missing-data convention: sites absent from a sample stay background). The old `"line"` style (a connected curve) is retired: it interpolated between sites and drew connector triangles wherever the sites thinned out - it now resolves to `"bar"` with a warning. Works in DNA and RNA mode; the RNA comparison stacks draw one track per (sample, mod) pair, and each lane prints its own scale as an in-frame `[min-max]` label in the top-left corner (the bigwig `show_ylim` convention - a gutter ladder collided at the shared lane boundaries). |
+| `freq_style` | `NULL` | Frequency drawing style. `"bar"` (default) draws each site as its own narrow bar rising from the baseline - per-site values are measurements, so nothing is drawn between two sites; `"spike"` draws a vertical stem per site (the same idea, a thinner mark); `"heatmap"` draws a per-track heat strip (one tile per called site coloured by the methylation fraction - genome-browser missing-data convention: sites absent from a sample stay background). The old `"line"` style (a connected curve) is retired: it interpolated between sites and drew connector triangles wherever the sites thinned out - it now resolves to `"bar"` with a warning. Works in DNA and RNA mode; the RNA comparison stacks draw one track per (sample, mod) pair, and each lane prints its own scale as an in-frame `[min-max]` label in the top-left corner (the bigwig `show_ylim` convention - a gutter ladder collided at the shared lane boundaries). |
 | `freq_color_by` | `NULL` | Colour key of the frequency panel. RNA-mode default (`"sample"` for single-mod input) - one mod would paint every sample the same registry colour; the DNA default is `"mod"`. |
-| `freq_ylim` | `NULL` | Frequency band y-axis window `c(min, max)`, applied to every track of the RNA comparison stack (a band-level knob - there is no per-track ylim). `NULL` follows the smooth band's `meth_ylim` window (0-1 by default). This window is what each lane's in-frame `[min-max]` range label prints, and it also sets the heatmap colourbar breaks. |
+| `freq_ylim` | `NULL` | Frequency band y-axis window `c(min, max)`, applied to every track of the RNA comparison stack (a band-level knob - there is no per-track ylim). `NULL` follows the smooth band's `meth_ylim` window (0-1 by default). This window is what each lane's in-frame `[min-max]` range label prints. Heatmap colourbar breaks follow `freq_ht_range`. |
 | `freq_ht_color` | `NULL` | Two or more colours for the `freq_style = "heatmap"` fill gradient (default the smoothed-heatmap ramp). Ignored by the bar and spike styles. |
 | `freq_ht_range` | `c(0, 1)` | Authoritative fill limits for the heatmap colourbar `c(min, max)` (default `c(0, 1)`), like `meth_ht_range`; values outside are squished. |
-| `show_coverage` | `FALSE` | Draw the coverage panel (default FALSE in DNA mode - opt in). With BAM input, coverage defaults to one line per sample BAM; for bedMethyl input it derives per-sample coverage from the pileup counts. The panel is always the bottom track of the stack. In RNA mode the panel splits into ONE bigwig/browser-style ribbon track per sample on a single shared depth scale (see `coverage_ylim`), computed over exons only when a GTF is available, and it defaults ON - see `rna_coverage` to turn it off. |
+| `show_coverage` | `FALSE` | Draw the coverage panel (default FALSE in DNA mode - opt in). With BAM input, coverage defaults to one line per sample BAM; for bedMethyl input it derives per-sample coverage from the pileup counts. The panel is always the bottom track of the stack. In RNA mode the panel splits into ONE bigwig/ribbon track per sample on a single shared depth scale (see `coverage_ylim`), computed over exons only when a GTF is available, and it defaults ON - see `rna_coverage` to turn it off. |
 | `rna_coverage` | `NULL` | **RNA only** - draw the coverage band in `rna_mode` (default `TRUE`). The RNA figure used to draw coverage implicitly, piggybacked on the frequency panel, which left no way to switch it off; `FALSE` drops the band (and its panel slot) while keeping the frequency band, `TRUE` is the default. Explicit `show_coverage = TRUE` still wins. Ignored in DNA mode, where `show_coverage` is the switch. |
 | `coverage_bams` | `NULL` | BAM path(s) for the coverage track. Defaults to the sample BAMs themselves, drawing one coverage line per sample. Pass a vector to use separate BAMs (lines are then labelled by file basename). Lines reuse the sample colours. |
 | `coverage_style` | `NULL` | Coverage draw style: `"bar"` draws each site as a thin vertical stem from the lane baseline up to its depth - no connecting line, introns stay empty (the reviewer's panel-5 look); `"line"` keeps the bigwig-style continuous envelope. `NULL` (default) picks by assay: `"bar"` in RNA mode (exon-sparse coverage), `"line"` otherwise (DNA coverage is continuous - stems at every bin fuse into a striped wall). |
@@ -1059,16 +1052,16 @@ plot_locus(
 | `transcript_style` | `"collapse"` | `"collapse"` (default; one merged row per gene) or `"expand"` (one labelled row per isoform). |
 | `transcript_show` | `NULL` | Optional transcript names to display in expand mode (default `NULL` = all isoforms, longest first). |
 | `exon_height` | `0.6` | Exon/CDS rectangle height as a fraction of the row height (default 0.6). UTR = `utr_height_ratio` × this height. |
-| `exon_color` | `NULL` | Exon fill colour. `NULL` uses gene_palette; a colour fills all exons (browser-style single colour). No outline is drawn. |
+| `exon_color` | `NULL` | Exon fill colour. `NULL` uses gene_palette; a colour fills all exons (single colour). No outline is drawn. |
 | `exon_color_by` | `NULL` | Column whose values map to per-gene / per-transcript colours: `"gene_name"`, `"gene_id"`, or `"transcript_name"` (transcript-level only in expand mode). |
 | `exon_color_palette` | `NULL` | Palette name for the `exon_color_by` colour map (`NULL` = follow `gene_palette`, the locus default; `"Set2"` etc. are palette names from `palette_colors()`). |
 | `intron_width` | `0.5` | Intron line width. |
 | `intron_color` | `NULL` | Intron line colour (`NULL` = inherit exon fill). |
 | `intron_linetype` | `"solid"` | Intron line style (`"solid"`, `"dashed"`, etc.). |
 | `arrow_size` | `1` | Overall chevron scale (default 1) - scales height and depth for both `"open"` and `"closed"` chevrons (open stroke width scales along). |
-| `arrow_color` | `NULL` | Arrow colour. `NULL` (default) = the genome browser behaviour - white chevrons on coding blocks, gene colour on introns. A colour overrides all. |
-| `arrow_type` | `"open"` | Arrowhead style: `"open"` (hollow, the genome browser default) or `"closed"`. |
-| `arrow_height_ratio` | `0.1` | Chevron height as a fraction of the CDS block height (default 0.1, small the genome browser-like marks). Chevrons scale with each block and stay a consistent shape across genes; raise for larger marks. |
+| `arrow_color` | `NULL` | Arrow colour. `NULL` (default) = genome-browser convention - white chevrons on coding blocks, gene colour on introns. A colour overrides all. |
+| `arrow_type` | `"open"` | Arrowhead style: `"open"` (hollow, default) or `"closed"`. |
+| `arrow_height_ratio` | `0.1` | Chevron height as a fraction of the CDS block height (default 0.1, small marks). Chevrons scale with each block and stay a consistent shape across genes; raise for larger marks. |
 | `utr_height_ratio` | `0.5` | UTR height relative to CDS height (default 0.5, UTR is half the CDS height). |
 | `duplex` | `c("all", "duplex", "simplex")` | Dorado duplex read selection via the `dx` tag: "all" (default), "duplex" or "simplex". No effect without the tag. |
 | `motif` | `NULL` | Expected motif sequence (e.g. `"CG"`). Requires `ref_fasta`. |
@@ -1154,7 +1147,6 @@ is on by default in RNA mode and is switched by `rna_coverage`. With a GTF
 available the two bands are computed over exons only (the mod-link fan is
 skipped entirely in RNA mode - see `show_mod_link`).
 
-
 RNA-only parameters
 
 `exon_filter`, `read_splice`, `rna_coverage` and `rna_cov_ylim` are
@@ -1230,7 +1222,7 @@ Convenience entry point for the A-to-G conversion chemistry (DNA 6mA), a thin wr
 over [plot_locus()] that already knows the input is an `agbam_files` source. It differs
 from the plain call in three defaults, each overridable:
 
-Source: [R/pl-locus.R](../../R/pl-locus.R#L7261) · R help: `?plot_locus_6ma` · [Rd source](../../man/plot_locus_6ma.Rd)
+Source: [R/pl-locus.R](../../R/pl-locus.R#L7256) · R help: `?plot_locus_6ma` · [Rd source](../../man/plot_locus_6ma.Rd)
 
 ```r
 plot_locus_6ma(agbam_files, region, ...)
@@ -1282,7 +1274,7 @@ instead of a boolean `rna_mode` flag. Both forward `...` to [plot_locus()] - the
 implementation, CLI flags and webui codegen all stay in the one function, so the wrappers
 can never drift from it.
 
-Source: [R/pl-locus.R](../../R/pl-locus.R#L7202) · R help: `?plot_locus_dna` · [Rd source](../../man/plot_locus_dna.Rd)
+Source: [R/pl-locus.R](../../R/pl-locus.R#L7197) · R help: `?plot_locus_dna` · [Rd source](../../man/plot_locus_dna.Rd)
 
 ```r
 plot_locus_dna(...)
@@ -1356,7 +1348,7 @@ instead of a boolean `rna_mode` flag. Both forward `...` to [plot_locus()] - the
 implementation, CLI flags and webui codegen all stay in the one function, so the wrappers
 can never drift from it.
 
-Source: [R/pl-locus.R](../../R/pl-locus.R#L7214) · R help: `?plot_locus_rna` · [Rd source](../../man/plot_locus_dna.Rd)
+Source: [R/pl-locus.R](../../R/pl-locus.R#L7209) · R help: `?plot_locus_rna` · [Rd source](../../man/plot_locus_dna.Rd)
 
 ```r
 plot_locus_rna(...)

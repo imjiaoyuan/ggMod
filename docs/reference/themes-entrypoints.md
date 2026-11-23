@@ -1,7 +1,5 @@
 # Themes, export and application entry points
 
-← [Function index](README.md) · [Shared contracts](../contracts.md)
-
 Generated from source signatures and R help, with curated examples/caveats.
 Run examples from the repository root after `source("docs/reference-data.R")`.
 That setup reads a bounded local BAM window, creates interval/cache inputs under
@@ -12,7 +10,7 @@ Example labels describe prerequisites, not a claim that optional services were t
 
 Run the ggMod CLI
 
-Source: [R/cli.R](../../R/cli.R#L3070) · R help: `?ggMod_cli` · [Rd source](../../man/ggMod_cli.Rd)
+Source: [R/cli.R](../../R/cli.R#L3081) · R help: `?ggMod_cli` · [Rd source](../../man/ggMod_cli.Rd)
 
 ```r
 ggMod_cli(args = commandArgs(trailingOnly = TRUE))
@@ -43,11 +41,12 @@ ggMod_cli(c("--help"))
 Starts a Model Context Protocol server speaking JSON-RPC 2.0 with newline-delimited
 messages on stdin/stdout, exposing a curated allow-list of ggMod analysis tools (input
 inspection, analysis planning, plotting, summarisation, annotation and enrichment).
-Diagnostics go to stderr; the protocol stream on stdout stays clean. The server exits
-cleanly at EOF or on SIGINT/SIGTERM. Legacy Content-Length framing is detected from the
-first request and responses use the same transport for the lifetime of the connection.
+Diagnostics go to stderr; the protocol stream on stdout stays clean. The server stops
+outstanding background workers and exits at EOF. Signals use R's normal
+interrupt/termination behavior. Legacy Content-Length framing is detected from the first
+request and responses use the same transport for the lifetime of the connection.
 
-Source: [R/mcp-protocol.R](../../R/mcp-protocol.R#L267) · R help: `?run_mcp_server` · [Rd source](../../man/run_mcp_server.Rd)
+Source: [R/mcp-protocol.R](../../R/mcp-protocol.R#L296) · R help: `?run_mcp_server` · [Rd source](../../man/run_mcp_server.Rd)
 
 ```r
 run_mcp_server(...)
@@ -77,6 +76,22 @@ Configuration via environment variables:
         • `GG_MOD_MCP_ARTIFACT_DIR` override the default `output/mcp/<timestamp>-<pid>`
           artifact session directory
 
+        • `GG_MOD_ANNOTATION_DIR` annotation cache location; must be inside an allowed
+          root for annotation installation/removal when roots are set
+
+Workflow tools are complemented by `ggmod_api_<function>` tools using public R argument
+names, including data readers, statistics, plots, layers, panels and themes. Complex
+values use server-created object handles or inline JSON tables/matrices, never R
+expressions. `ggmod_capabilities` reports the coverage map and limits. `ggmod_compose`
+combines plot/layer/theme handles and `ggmod_object_info` selects list members or
+releases handles.
+
+With optional `processx`, `ggmod_submit_job`, `ggmod_job_status` and `ggmod_cancel_job`
+run analyses in isolated workers while the server remains responsive. Polling enforces
+worker wall-clock deadlines. Synchronous R time limits cannot interrupt all native
+operations. Artifacts are retained; object handles and job IDs last only for the running
+server session.
+
 The server only executes the registered ggMod tools - it never evaluates arbitrary R code
 or function names from the client.
 
@@ -99,7 +114,7 @@ paths are needed: after installing ggMod just call `run_webui()`. The app drives
 installed ggMod library in-process (reinstall the package before testing R changes
 against it).
 
-Source: [R/cli.R](../../R/cli.R#L3200) · R help: `?run_webui` · [Rd source](../../man/run_webui.Rd)
+Source: [R/cli.R](../../R/cli.R#L3211) · R help: `?run_webui` · [Rd source](../../man/run_webui.Rd)
 
 ```r
 run_webui(host = NULL, port = NULL, launch.browser = NULL)
@@ -173,7 +188,7 @@ A single theme entry-point that covers all three ggMod plot contexts: `"nanopre"
 (general-purpose), `"track"` (track-level, no y-axis), and `"chrom"` (chromosome-level,
 angled x-axis labels).
 
-Source: [R/pl-themes.R](../../R/pl-themes.R#L110) · R help: `?theme_chrom` · [Rd source](../../man/theme_ggmod.Rd)
+Source: [R/pl-themes.R](../../R/pl-themes.R#L113) · R help: `?theme_chrom` · [Rd source](../../man/theme_ggmod.Rd)
 
 ```r
 theme_chrom(base_size = 11, base_family = "")
@@ -250,7 +265,7 @@ A single theme entry-point that covers all three ggMod plot contexts: `"nanopre"
 (general-purpose), `"track"` (track-level, no y-axis), and `"chrom"` (chromosome-level,
 angled x-axis labels).
 
-Source: [R/pl-themes.R](../../R/pl-themes.R#L96) · R help: `?theme_nanopre` · [Rd source](../../man/theme_ggmod.Rd)
+Source: [R/pl-themes.R](../../R/pl-themes.R#L99) · R help: `?theme_nanopre` · [Rd source](../../man/theme_ggmod.Rd)
 
 ```r
 theme_nanopre(base_size = 12, base_family = "", grid = TRUE)
@@ -284,7 +299,7 @@ A single theme entry-point that covers all three ggMod plot contexts: `"nanopre"
 (general-purpose), `"track"` (track-level, no y-axis), and `"chrom"` (chromosome-level,
 angled x-axis labels).
 
-Source: [R/pl-themes.R](../../R/pl-themes.R#L103) · R help: `?theme_track` · [Rd source](../../man/theme_ggmod.Rd)
+Source: [R/pl-themes.R](../../R/pl-themes.R#L106) · R help: `?theme_track` · [Rd source](../../man/theme_ggmod.Rd)
 
 ```r
 theme_track(base_size = 10, base_family = "")

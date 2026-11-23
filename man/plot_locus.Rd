@@ -510,7 +510,7 @@ site as its own narrow bar rising from the baseline - per-site values are
 measurements, so nothing is drawn between two sites; `"spike"` draws a
 vertical stem per site (the same idea, a thinner mark); `"heatmap"` draws
 a per-track heat strip (one tile per called site coloured by the
-methylation fraction - the genome browser's missing-data convention: sites absent from a
+methylation fraction - genome-browser missing-data convention: sites absent from a
 sample stay background). The old `"line"` style (a connected curve) is
 retired: it interpolated between sites and drew connector triangles
 wherever the sites thinned out - it now resolves to `"bar"` with a
@@ -542,7 +542,7 @@ are squished.}
 opt in). With BAM input, coverage defaults to one line per
 sample BAM; for bedMethyl input it derives per-sample coverage from the
 pileup counts. The panel is always the bottom track of the stack. In
-RNA mode the panel splits into ONE bigwig/browser-style ribbon track per
+RNA mode the panel splits into ONE bigwig/ribbon track per
 sample on a single shared depth scale (see `coverage_ylim`), computed
 over exons only when a GTF is available, and it defaults ON - see
 `rna_coverage` to turn it off.}
@@ -690,7 +690,7 @@ the gene panel's row height so dense panels don't stack label on label.}
 height (default 0.6). UTR = `utr_height_ratio` × this height.}
 
 \item{exon_color}{Exon fill colour. `NULL` uses gene_palette; a colour
-fills all exons (browser-style single colour). No outline is drawn.}
+fills all exons (single colour). No outline is drawn.}
 
 \item{exon_color_by}{Column whose values map to per-gene / per-transcript
 colours: `"gene_name"`, `"gene_id"`, or `"transcript_name"`
@@ -710,13 +710,13 @@ palette names from `palette_colors()`).}
 depth for both `"open"` and `"closed"` chevrons (open stroke width
 scales along).}
 
-\item{arrow_color}{Arrow colour. `NULL` (default) = the genome browser behaviour - white
+\item{arrow_color}{Arrow colour. `NULL` (default) = genome-browser convention - white
 chevrons on coding blocks, gene colour on introns. A colour overrides all.}
 
-\item{arrow_type}{Arrowhead style: `"open"` (hollow, the genome browser default) or `"closed"`.}
+\item{arrow_type}{Arrowhead style: `"open"` (hollow, default) or `"closed"`.}
 
 \item{arrow_height_ratio}{Chevron height as a fraction of the CDS block
-height (default 0.1, small the genome browser-like marks). Chevrons scale with each
+height (default 0.1, small marks). Chevrons scale with each
 block and stay a consistent shape across genes; raise for larger marks.}
 
 \item{utr_height_ratio}{UTR height relative to CDS height (default 0.5,

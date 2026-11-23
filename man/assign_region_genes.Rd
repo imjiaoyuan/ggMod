@@ -12,7 +12,6 @@ assign_region_genes(
   gene_biotype = NULL,
   exclude_genes = NULL,
   background = NULL,
-  cluster_gap = 50000L,
   verbose = TRUE
 )
 }
@@ -30,8 +29,6 @@ chrom/start/end data.frame, or a BED/TSV file path.}
 
 \item{background}{Optional background regions (same input forms) the gene
 universe is derived from; NULL sets universe = targets with a warning.}
-
-\item{cluster_gap}{Region clustering for the GTF tabix queries.}
 
 \item{verbose}{Print query/gene counts.}
 }

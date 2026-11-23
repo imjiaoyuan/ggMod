@@ -358,7 +358,7 @@ normalize_ylim_windows <- function(ylim, bw_labels, what = "ylim") {
 #'
 #' @param bw_files Character vector of paths to bigWig files (.bw / .bigwig).
 #' @param gtf_file Path to GTF/GFF annotation file (bgzip+tabix indexed).
-#' @param region browser-style region string \code{"chr:start-end"} defining the
+#' @param region Region string \code{"chr:start-end"} defining the
 #'   viewed window (default: derived from \code{gene} when given).
 #' @param gene Query region by gene name (requires \code{gtf_file}).
 #' @param upstream Upstream extension (bp) applied only when \code{gene}
@@ -459,7 +459,7 @@ normalize_ylim_windows <- function(ylim, bw_labels, what = "ylim") {
 #' @param show_gene_track Render the gene annotation panel (default: TRUE).
 #' @param gene_track_pos \code{"top"} (above signals) or \code{"bottom"}.
 #' @param transcript_style Gene transcript display: \code{"collapse"} (merged,
-#'   default) or \code{"expand"} (one labelled row per isoform, the genome browser "RefSeq
+#'   default) or \code{"expand"} (one labelled row per isoform
 #'   All").
 #' @param transcript_show Optional transcript names to keep in expand mode
 #'   (\code{NULL} = all isoforms, longest first). Matches both the GTF
@@ -479,11 +479,11 @@ normalize_ylim_windows <- function(ylim, bw_labels, what = "ylim") {
 #' @param intron_linetype Intron backbone line type (\code{"solid"},
 #'   \code{"dashed"}, etc.).
 #' @param arrow_size Overall chevron scale (default 1).
-#' @param arrow_color Chevron colour (\code{NULL} = the genome browser behaviour - white on
+#' @param arrow_color Chevron colour (\code{NULL} = genome-browser convention - white on
 #'   coding blocks, gene colour on introns).
 #' @param arrow_type \code{"open"} (hollow, default) or \code{"closed"}.
 #' @param arrow_height_ratio Chevron height as a fraction of the CDS block
-#'   height (default 0.1, small the genome browser-like marks).
+#'   height (default 0.1, small marks).
 #' @param utr_height_ratio UTR height relative to CDS height (default 0.5,
 #'   UTR is half the CDS height).
 #' @param gene_palette Named-gene fill palette (\code{"browser"} default) used
@@ -1626,7 +1626,7 @@ plot_bigwig <- function(bw_files,
     lbl_auto <- min(max(row_in * 25.4 * 0.9, 1.2), base_size / ggplot2::.pt)
     # UTR rects at utr_height_ratio of the CDS: once the physical height drops
     # under ~0.3mm they read as hairlines - raise the ratio (capped at CDS
-    # height, browser-style for tiny genes) to keep the shape visible.
+    # height, for tiny genes) to keep the shape visible.
     utr_eff <- utr_height_ratio
     utr_mm <- row_in * 25.4 * exon_height * utr_height_ratio
     if (utr_mm < 0.3)
@@ -2066,7 +2066,7 @@ plot_bigwig <- function(bw_files,
 #' \code{show_gene_track = FALSE} in \code{...} to suppress it.
 #'
 #' @param regions Data frame with columns \code{chrom}, \code{start},
-#'   \code{end}, or a character vector of browser-style region strings
+#'   \code{end}, or a character vector of region strings
 #'   (\code{"chr:start-end"}).
 #' @param genes Character vector of gene names (requires \code{gtf_file}).
 #' @param gtf_file Path to a bgzip+tabix indexed GTF file (required

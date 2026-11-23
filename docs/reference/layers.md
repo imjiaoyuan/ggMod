@@ -1,7 +1,5 @@
 # Composable ggplot layers
 
-← [Function index](README.md) · [Shared contracts](../contracts.md)
-
 Generated from source signatures and R help, with curated examples/caveats.
 Run examples from the repository root after `source("docs/reference-data.R")`.
 That setup reads a bounded local BAM window, creates interval/cache inputs under
@@ -171,16 +169,16 @@ layer_gene_model(
 | `y_position` | `1` | Y-position for the gene track bottom. |
 | `gene_height` | `0.5` | Height of the gene track. |
 | `exon_color` | `"#443983"` | Fill colour for exon/CDS/UTR rectangles (no outline is drawn). Scalar or per-gene vector. |
-| `exon_width` | `NULL` | (Legacy, ignored in the genome browser rectangle mode.) |
-| `exon_height` | `0.3` | Exon/CDS rectangle height as a fraction of the row height (default 0.3, the genome browser-like thin exons). UTR rectangles render at `utr_height_ratio` × this height. |
+| `exon_width` | `NULL` | (Legacy, ignored in rectangle mode.) |
+| `exon_height` | `0.3` | Exon/CDS rectangle height as a fraction of the row height (default 0.3, thin exons). UTR rectangles render at `utr_height_ratio` × this height. |
 | `utr_height_ratio` | `0.5` | UTR height relative to CDS height (default 0.5, i.e. UTR is half the CDS height — clearly visible). |
 | `intron_color` | `NULL` | Backbone line colour (`NULL` = inherit exon fill). |
 | `intron_width` | `0.5` | Backbone line width. |
 | `intron_linetype` | `"solid"` | Backbone line type (`"solid"`, `"dashed"`, etc.). |
 | `arrow_color` | `NULL` | Arrow colour. `NULL` (default) uses the gene fill colour. Chevrons are drawn on introns only (never inside exons). |
 | `arrow_size` | `1` | Overall chevron scale (default 1) — scales height and depth for both `"open"` and `"closed"` chevrons (open stroke width scales along). |
-| `arrow_type` | `c("open", "closed")` | Arrowhead style: `"open"` (hollow, the genome browser default) or `"closed"`. |
-| `arrow_height_ratio` | `0.1` | Chevron height as a fraction of the CDS block height (default 0.1 — small the genome browser-like marks). Chevrons scale with each block and their angle is normalised across genes, so they render a consistent shape on every gene; raise it for larger marks. |
+| `arrow_type` | `c("open", "closed")` | Arrowhead style: `"open"` (hollow, default) or `"closed"`. |
+| `arrow_height_ratio` | `0.1` | Chevron height as a fraction of the CDS block height (default 0.1 — small marks). Chevrons scale with each block and their angle is normalised across genes, so they render a consistent shape on every gene; raise it for larger marks. |
 | `gene_label` | `c("gene_name", "gene_id", "transcript_name", "none")` | Column used for gene labels: `"gene_name"`, `"gene_id"`, `"transcript_name"`, or `"none"`. |
 | `label_size` | `2.5` | Text size for gene name labels. Callers that know the panel's inch-per-row scale should pre-shrink this for dense panels: the label has a fixed physical size (mm) while rows scale with the panel, so a label taller than its row stacks onto the label above it. |
 | `label_color` | `"#333333"` | Text colour for gene name labels. |

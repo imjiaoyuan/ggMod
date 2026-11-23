@@ -1,7 +1,5 @@
 # Interval, QC, metagene and layer plots
 
-← Back to the [documentation index](README.md)
-
 ## Interval-based analysis plots
 
 These interval plots consume a `run_segmeth()` data.frame (BAMs + interval BED).
@@ -35,10 +33,11 @@ plot_segplot(segs, type = "strip")     # also "violin", "ridge", "combined"
 
 `categories` maps BED names to groups (else the name column is used); `group_by_annotation = TRUE` facets by the fourth BED column; `min_calls`/`min_reads` drop thin intervals.
 
-`plot_scatter()`, sample-vs-sample methylation scatter with DMR highlight, density contour and loess trend (`show_density`, `show_smooth`):
+`plot_meth_scatter()`, sample-vs-sample methylation scatter with DMR highlight, marginal density panels and loess trend (`show_density`, `show_smooth`; `exper` first/x, `control` second/y; `colors` takes a palette name or hex vector, `dmr_color` recolours DMR points, `dmr_label` tags specific `seg_id`/`seg_name` values, `theme` picks the frame):
 
 ```r
-plot_scatter(segs, sampleA = "sample1", sampleB = "sample2")
+plot_meth_scatter(segs, exper = "sample1", control = "sample2",
+                  show_density = TRUE, dmr_label = c("cgi1", "cgi2"))
 ```
 
 ![scatter](assets/scatter.webp)
@@ -181,13 +180,13 @@ plot_mod_composition(md, mod_colors = c("5mC" = "black"))   # others grey
 The genomic-side checks, genome-wide fraction landscape (`plot_mod_landscape`, `bin_width` bins), fraction along a region with a loess trend (`plot_genome_track`), and calls along a normalized read axis (`plot_metagene`):
 
 ```r
-g1 <- plot_mod_landscape(md, bin_width = 1e5)
-g2 <- plot_genome_track(md, "chr19", 56172382, 56187168)   # any window
+g1 <- plot_mod_landscape(md, bin_width = 5000)
+g2 <- plot_genome_track(md, "chr17", 31278000, 31338000)   # any window
 g3 <- plot_metagene(md, n_bins = 50)
 qc_gen <- arrange_plots(list(g1, g2, g3), ncol = 2)
 ```
 
-![qc-panel-genomic](assets/qc-panel-genomic.webp)
+![QC genomic composite: fraction landscape, region track and read-axis metagene](assets/qc-panel-genomic.webp)
 
 `plot_summary_composite()` builds the same two composites in one call and writes them as PDFs (`QC_composition.pdf`, `QC_genomic.pdf` in `output_dir`; pass `chrom`/`bin_width` through for the genomic side; `sample_alpha`/`mod_colors` flow through to the composition panels):
 
@@ -281,10 +280,7 @@ genes <- load_gtf_genes(gtf, "chr17", 31278000, 31338000)
 p <- plot_metagene_genes(md, genes, chrom = "chr17", mod = "5mC")
 ```
 
-The retained image below illustrates the RNA workflow with user-supplied RNA data;
-the local example above uses DNA 5mC.
-
-![metagene-genes](assets/metagene-genes.webp)
+![Mean per-gene methylation profile over the ONT chr17 walkthrough genes](assets/metagene-genes.webp)
 
 `genes` is the `load_gtf_genes()` list or a data.frame with `chrom/start/end/strand`; `upstream`/`downstream` (2000 bp each), `n_bins` (40), `flank_bins` (20), `min_reads`, ribbon `alpha`/`linewidth`.
 
@@ -329,12 +325,11 @@ p <- custom_mod_plot(md, "chr17", 31278000, 31338000) +
 | `layer_smoothed_heatmap(smooth_data, y_base, y_top)` | smoothed per-sample grid | fraction heatmap |
 | `layer_raw_probability(data)` | per-call frame with `probability` | probability tile gradient |
 | `layer_coverage(coverage_data)` | `calculate_bam_coverage()` output | coverage bar |
-| `layer_gene_model(gene_data)` | `load_gtf_genes()` list | the genome browser gene model (same engine as `panel_genes`) |
+| `layer_gene_model(gene_data)` | `load_gtf_genes()` list | Genome-browser gene model (same engine as `panel_genes`) |
 | `layer_mod_link(link_data)` | `build_mod_space_link_data()` | genomic↔mod-space ticks |
 | `layer_bed_annotations(bed_data)` | `read_bed_annotations()` | BED blocks in genomic coordinates |
 
 `prepare_per_read_data(mod_data, chrom, start, end, max_reads)` runs the read packing in one C call and returns `list(reads, mods, n_reads, n_rows)`; `panel_reads()`, `panel_smooth()`, `panel_genes()`, `panel_coverage()`, `panel_mod_link()`, `panel_raw_prob()` are the pre-built panels `plot_locus()` itself uses, also composable. Themes: `theme_nanopre()`, `theme_track()`, `theme_chrom()` (all via `theme_ggmod(type =)`); save with `save_plot(p, file)` which reads the attached width/height attributes.
-
 
 `panel_mod_freq()` builds the independent per-site frequency band. `mod_frame_x()`
 maps site ranks onto the drawn frame for alignment with `panel_mod_link()`;

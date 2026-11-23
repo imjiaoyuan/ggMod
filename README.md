@@ -126,7 +126,7 @@ Manual configuration, the tool list, the path policy (`GG_MOD_MCP_ROOTS`) and ar
 
 Read the docs under [`docs/`](docs/):
 
-* [Documentation index](docs/README.md): overview of every page
+* [Getting started](docs/get-started.md): what ggMod is for, and a figure-first tour of every core use case
 * [Curated local test data](docs/test-data.md): real paths, shared setup, example windows and interval analysis
 * [MultiOmics browser](docs/multiomics.md): integrated signal/read plots and per-block settings
 * [Data requirements](docs/data-requirements.md): input files needed for each mode

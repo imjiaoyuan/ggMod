@@ -2,15 +2,14 @@
 % Please edit documentation in R/calc-annotate.R
 \name{collect_gtf_genes}
 \alias{collect_gtf_genes}
-\title{Collect GTF genes over scattered regions via clustered tabix queries}
+\title{Collect GTF genes over scattered regions via per-chromosome queries}
 \usage{
 collect_gtf_genes(
   gtf_file,
   regions,
   gene_biotype = NULL,
   exclude_genes = NULL,
-  cluster_gap = 50000L,
-  pad = 10000L,
+  transcript_style = "collapse",
   verbose = TRUE
 )
 }
@@ -21,17 +20,18 @@ collect_gtf_genes(
 
 \item{gene_biotype, exclude_genes}{Passed to \code{load_gtf_genes()}.}
 
-\item{cluster_gap}{Max gap between regions merged into one query.}
-
-\item{pad}{Flank added to each cluster's query window.}
+\item{transcript_style}{Passed to \code{load_gtf_genes()}
+("collapse" gene models or "expand" per-transcript models).}
 }
 \value{
 List of gene entries (as \code{load_gtf_genes()}) with \code{$chrom}
-  added, ordered by (chrom, start); attr "n_clusters".
+  added, ordered by (chrom, start); attr "n_queries".
 }
 \description{
 \code{load_gtf_genes()} is window-scoped (one tabix query per call), so
-loading a whole-genome GTF is never necessary: cluster the regions
-(reusing \code{merge_interval_ranges()}) and query once per cluster.
+loading a whole-genome GTF is never necessary: query once per chromosome
+the regions touch. Thousands of scattered regions cost a handful of
+queries instead of one per cluster, and Distal Intergenic stays correct
+because the whole chromosome's genes are in hand.
 }
 \keyword{internal}

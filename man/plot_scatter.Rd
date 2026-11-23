@@ -2,60 +2,18 @@
 % Please edit documentation in R/pl-scatter.R
 \name{plot_scatter}
 \alias{plot_scatter}
-\title{Pairwise sample methylation comparison scatter}
+\title{Deprecated alias for [plot_meth_scatter()]}
 \usage{
-plot_scatter(
-  segmeth_data,
-  sampleA,
-  sampleB,
-  mod = NULL,
-  highlight_dmr = TRUE,
-  min_calls = 10,
-  palette = "Set1",
-  alpha = 0.5,
-  size = 1.5,
-  show_density = FALSE,
-  show_smooth = TRUE,
-  width = 8,
-  height = 7
-)
+plot_scatter(...)
 }
 \arguments{
-\item{segmeth_data}{data.frame from `run_segmeth()`.}
-
-\item{sampleA}{First sample name.}
-
-\item{sampleB}{Second sample name.}
-
-\item{mod}{Mod type to compare. `NULL` uses the first detected.}
-
-\item{highlight_dmr}{Colour points by DMR status (requires `_dmr` columns).}
-
-\item{min_calls}{Minimum total calls per interval in both samples.}
-
-\item{palette}{Color palette name.}
-
-\item{alpha}{Point transparency.}
-
-\item{size}{Point size.}
-
-\item{show_density}{Add marginal density rugs.}
-
-\item{show_smooth}{Add loess smooth line.}
-
-\item{width}{Plot width in inches.}
-
-\item{height}{Plot height in inches.}
+\item{...}{Arguments passed to [plot_meth_scatter()].}
 }
 \value{
-A ggplot object with attributes `width` and `height`.
+Same contract as [plot_meth_scatter()].
 }
 \description{
-Plots methylation fractions of two samples against each other across
-genomic intervals. Each point is one interval; the diagonal marks no
-difference. DMR intervals can be highlighted when `predict_dmr=TRUE`
-was used in `run_segmeth()`.
-}
-\seealso{
-[run_segmeth()], [plot_segplot()], [plot_meth_heatmap()]
+Renamed for clarity: the function draws a methylation-vs-methylation
+scatter of two samples. Old argument names (`sampleA`, `sampleB`,
+`palette`) redirect with a warning.
 }

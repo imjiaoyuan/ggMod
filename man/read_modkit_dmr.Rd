@@ -58,6 +58,6 @@ p-value. modkit effect sizes are fraction-modified differences, hence the
 \seealso{
 [read_modkit_segments()] for \command{modkit dmr --segment}
   output, [dmr_test()] for the native per-mod two-sample test,
-  [annotate_regions()] for the downstream region-annotation annotation,
+  [annotate_regions()] for the downstream region annotation,
   [plot_dmr_volcano()] for visualisation.
 }

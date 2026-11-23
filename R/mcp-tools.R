@@ -623,7 +623,7 @@ mcp_tool_annotate_regions <- function() {
   list(
     name = "ggmod_annotate_regions",
     description = paste0(
-      "region-annotation genomic annotation of regions (a BED file) against a ",
+      "Genomic annotation of regions (a BED file) against a ",
       "GTF: promoter/5'UTR/3'UTR/exon/intron/downstream classes with hit ",
       "genes, optional CpG context. Returns a table preview and full TSV."),
     inputSchema = mcp_schema_required(
@@ -833,7 +833,7 @@ mcp_tool_plot_metagene <- function() {
   list(
     name = "ggmod_plot_metagene",
     description = paste0(
-      "Per-gene per-gene gene-body modification heatmap (upstream / ",
+      "Per-gene gene-body modification heatmap (upstream / ",
       "TSS-TES body / downstream bins, optional row clustering, mean profile ",
       "on top) from one or more .modcalls directories plus a GTF. Writes a ",
       "PNG/PDF artifact and returns its path."),
@@ -1383,30 +1383,30 @@ mcp_tool_test_dmr <- function() {
     inputSchema = mcp_schema_required(
       list(
         segmeth_tsv = mcp_schema_str("TSV written by ggmod_run_segmeth (or write_segmeth)"),
-        sample1 = mcp_schema_str("first sample column name"),
-        sample2 = mcp_schema_str("second sample column name"),
+        exper = mcp_schema_str("experimental sample column name"),
+        control = mcp_schema_str("control sample column name"),
         mods = mcp_schema_str_array("restrict to these modification types"),
         min_calls = mcp_schema_int("minimum calls per interval", 1, 100000, 1),
         padj_method = mcp_schema_str("p-value adjustment", c("BH", "holm", "hochberg", "hommel", "bonferroni", "BY", "none")),
-        alpha = mcp_schema_num("significance threshold", 0, 1, 0.05),
+        padj = mcp_schema_num("adjusted-p significance threshold", 0, 1, 0.05),
         min_effect = mcp_schema_num("minimum |effect size|", 0, 1, 1),
         volcano = mcp_schema_bool("also render a volcano plot", FALSE),
         label_top = mcp_schema_int("label the top N volcano points", 0, 50, 0),
         format = mcp_schema_str("artifact format", c("png", "pdf"))),
-      list("segmeth_tsv", "sample1", "sample2")),
+      list("segmeth_tsv", "exper", "control")),
     handler = function(args, session) {
       tsv <- mcp_opt_path(args, "segmeth_tsv", "segmeth TSV")
       d <- mcp_read_segmeth_tsv(tsv)
       fmt <- mcp_arg_enum_opt(args, "format", c("png", "pdf")) %||% "png"
       pw <- mcp_with_captured_warnings(function() {
         dmr_test(d,
-                 mcp_arg_str(args, "sample1"),
-                 mcp_arg_str(args, "sample2"),
+                 mcp_arg_str(args, "exper"),
+                 mcp_arg_str(args, "control"),
                  mods = mcp_arg_str_vec(args, "mods"),
                  min_calls = mcp_arg_int_opt(args, "min_calls", 1, 100000) %||% 1L,
                  padj_method = mcp_arg_enum_opt(args, "padj_method",
                    c("BH", "holm", "hochberg", "hommel", "bonferroni", "BY", "none")) %||% "BH",
-                 alpha = mcp_arg_num_opt(args, "alpha", 0, 1) %||% 0.05,
+                 padj = mcp_arg_num_opt(args, "padj", 0, 1) %||% 0.05,
                  min_effect = mcp_arg_num_opt(args, "min_effect", 0, 1) %||% 1)
       })
       dmr <- as.data.frame(pw$value)

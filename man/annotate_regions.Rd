@@ -2,22 +2,21 @@
 % Please edit documentation in R/calc-annotate.R
 \name{annotate_regions}
 \alias{annotate_regions}
-\title{Annotate genomic regions region-annotation}
+\title{Annotate genomic regions by gene feature and CpG context}
 \usage{
 annotate_regions(
   regions,
   gtf_file,
   cpg_file = NULL,
   tss_up = 2000L,
-  tss_down = 200L,
+  tss_down = 1000L,
+  promoter_level = c("gene", "transcript"),
   shore = 2000L,
   shelf = 2000L,
   downstream = 2000L,
   gene_biotype = NULL,
   exclude_genes = NULL,
   dedupe = TRUE,
-  cluster_gap = 50000L,
-  pad = 10000L,
   verbose = TRUE
 )
 }
@@ -32,8 +31,14 @@ annotate_regions(
 \item{cpg_file}{Optional UCSC CpG-island BED (e.g. cpgIslandExt); NULL
 leaves \code{cpg_context}/\code{cpg_dist} NA.}
 
-\item{tss_up, tss_down}{Promoter window around the TSS (defaults follow
-the tssRegion).}
+\item{tss_up, tss_down}{Promoter window around the TSS (default the usual
+\code{[-2000, +1000]} promoter definition).}
+
+\item{promoter_level}{\code{"gene"} opens one promoter window per gene
+(the merged model's TSS); \code{"transcript"} opens one per isoform, as
+transcript-level annotation does — alternative TSS isoforms
+widen promoter coverage and raise the promoter fraction accordingly. All
+other feature classes are judged per transcript in that mode too.}
 
 \item{shore, shelf}{CpG shore/shelf widths flanking each island.}
 
@@ -44,9 +49,6 @@ the tssRegion).}
 
 \item{dedupe}{Collapse duplicated regions (one row per modification in
 \code{dmr_test()} output) to a single annotation row.}
-
-\item{cluster_gap, pad}{Region clustering for the tabix queries: regions
-closer than \code{cluster_gap} share one GTF query, padded by \code{pad}.}
 
 \item{verbose}{Print query/gene counts.}
 }
@@ -63,7 +65,7 @@ tracks) and an optional UCSC CpG-island BED — no annotation database
 required.
 }
 \details{
-Feature precedence follows the region annotator: Promoter (strand-aware
+Feature precedence: Promoter (strand-aware
 \code{[TSS - tss_up, TSS + tss_down]}), 5'UTR, 3'UTR, Exon, Intron (gene
 body), Downstream (\code{[TES + 1, TES + downstream]}) and finally Distal
 Intergenic (nearest TSS gene). Ties inside a class resolve to the

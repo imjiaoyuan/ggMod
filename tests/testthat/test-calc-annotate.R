@@ -91,13 +91,12 @@ test_that("read_regions_file reads BED with name column", {
   expect_identical(regs$start, c(500L, 2100L))  # 1-based conversion
 })
 
-test_that("collect_gtf_genes dedupes genes spanning cluster gaps", {
+test_that("collect_gtf_genes fetches once per chromosome", {
   regs <- data.frame(region_id = c("a", "b"), chrom = c("chr1", "chr1"),
                      start = c(2990L, 3490L), end = c(3010L, 3510L),
                      stringsAsFactors = FALSE)
-  genes <- collect_gtf_genes(annot_gtf(), regs, cluster_gap = 200L, pad = 50L,
-                             verbose = FALSE)
-  expect_identical(attr(genes, "n_clusters"), 2L)
+  genes <- collect_gtf_genes(annot_gtf(), regs, verbose = FALSE)
+  expect_identical(attr(genes, "n_queries"), 1L)
   ids <- vapply(genes, function(g) g$gene_id, character(1))
   expect_identical(anyDuplicated(ids), 0L)
   expect_true("G1" %in% ids)
@@ -116,8 +115,10 @@ test_that("annotate_regions assigns features, genes and signed TSS distances", {
               25950L, 23650L, 20060L, 18550L,
               61100L,
               55100L),
-    exp_feature = c("Promoter", "5'UTR", "3'UTR", "Exon", "Intron", "Downstream",
-                    "Promoter", "5'UTR", "3'UTR", "Downstream",
+    # tss_down defaults to +1000, so 1250 (+ strand) and 23600 (- strand)
+    # sit inside the promoter window rather than the UTR
+    exp_feature = c("Promoter", "Promoter", "3'UTR", "Exon", "Intron", "Downstream",
+                    "Promoter", "Promoter", "3'UTR", "Downstream",
                     "Exon",
                     "Distal Intergenic"),
     exp_gene = c("GeneA", "GeneA", "GeneA", "GeneA", "GeneA", "GeneA",
@@ -143,6 +144,42 @@ test_that("promoter beats 5'UTR when both overlap", {
   expect_identical(annot$distance_to_tss, 50L)
 })
 
+test_that("promoter_level transcript opens windows per isoform", {
+  # Two isoforms of GeneA with different TSS: a region downstream of isoform
+  # T1's start but inside isoform T2's promoter still reads Promoter only in
+  # transcript mode. The fixture has one transcript per gene, so build a
+  # second isoform GTF whose T2 starts 2000 bp into the gene.
+  base <- readLines(annot_gtf())
+  tx2 <- gsub('"T1"', '"T9"', base[grepl("T1", base)])
+  # shift every T9 record +2000 bp
+  shifted <- vapply(strsplit(tx2, "\t"), function(f) {
+    if (f[3] %in% c("exon", "CDS", "transcript")) {
+      f[4] <- as.character(as.integer(f[4]) + 2000L)
+      f[5] <- as.character(as.integer(f[5]) + 2000L)
+    }
+    paste(f, collapse = "\t")
+  }, character(1))
+  gtf2 <- file.path(tempdir(), "annot_tx2.gtf")
+  writeLines(c(base, shifted), gtf2)
+
+  # 3200-3300: gene-level TSS (1000) puts it past the -2000/+1000 promoter
+  # window (last promoter base 2000) and outside T1's exons until 3000-4000
+  # starts... it lands in T1 exon2 (3000-4000); transcript T9's promoter
+  # [3200-2000 window? T9 TSS = 3000] covers 1000-4000 - the gene-level
+  # promoter misses it, the transcript-level one catches it first.
+  regs <- data.frame(chrom = "chr1", start = 2250L, end = 2350L)
+  gene_mode <- annotate_regions(regs, gtf_file = gtf2, verbose = FALSE)
+  tx_mode <- annotate_regions(regs, gtf_file = gtf2,
+                              promoter_level = "transcript", verbose = FALSE)
+  # gene mode: only the gene TSS promoter (1000-2000); 2250 falls outside
+  # every promoter and inside exon/cds structures -> not a promoter
+  expect_false(gene_mode$feature == "Promoter")
+  # transcript mode: T9's TSS (3000) opens [-2000,+1000] = [1000,4000]
+  expect_identical(tx_mode$feature, "Promoter")
+  expect_identical(tx_mode$gene_name, "GeneA")
+  unlink(gtf2)
+})
+
 test_that("regions on contigs the GTF does not cover stay as NA rows", {
   regs <- data.frame(chrom = c("chr1", "chrUn_GL456210_random"),
                      start = c(1250L, 1250L), end = c(1300L, 1300L),
@@ -154,7 +191,7 @@ test_that("regions on contigs the GTF does not cover stay as NA rows", {
     annot <- annotate_regions(regs, gtf_file = annot_gtf(), verbose = FALSE),
     "absent from the GTF")
   expect_identical(nrow(annot), 2L)
-  expect_identical(annot$feature[1], "5'UTR")
+  expect_identical(annot$feature[1], "Promoter")
   expect_true(is.na(annot$feature[2]))
   expect_true(is.na(annot$gene_name[2]))
   expect_true(is.na(annot$distance_to_tss[2]))
@@ -194,7 +231,7 @@ test_that("annotate_regions accepts a BED file path input", {
   writeLines(c("chr1\t1249\t1350\tdmr1"), bed)
   annot <- annotate_regions(bed, gtf_file = annot_gtf(), verbose = FALSE)
   expect_identical(annot$region_id, "dmr1")
-  expect_identical(annot$feature, "5'UTR")  # 1250-1350 sits in exon1's UTR part
+  expect_identical(annot$feature, "Promoter")  # inside the +1000 TSS window
 })
 
 test_that("summarize_region_features tabulates categories", {

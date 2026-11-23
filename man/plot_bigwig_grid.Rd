@@ -21,7 +21,7 @@ plot_bigwig_grid(
 }
 \arguments{
 \item{regions}{Data frame with columns \code{chrom}, \code{start},
-\code{end}, or a character vector of browser-style region strings
+\code{end}, or a character vector of region strings
 (\code{"chr:start-end"}).}
 
 \item{genes}{Character vector of gene names (requires \code{gtf_file}).}

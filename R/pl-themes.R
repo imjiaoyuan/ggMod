@@ -115,6 +115,89 @@ theme_chrom <- function(base_size = 11, base_family = "") {
 }
 
 
+#' Resolve a theme name to a complete ggplot2 theme
+#'
+#' Shared resolution for the `theme =` argument of the standalone plot
+#' functions (scatter, volcano, heatmap, ...). The default `"bw"` keeps the
+#' dark `panel.border` frame those figures are reviewed against; "nanopre"
+#' is the frameless house theme.
+#'
+#' @param theme Theme name; see [plot_locus()] for the full list.
+#' @param base_size Base font size.
+#' @return A ggplot2 theme object.
+#' @keywords internal
+resolve_theme_choice <- function(
+  theme = c("bw", "classic", "minimal", "gray", "dark", "light", "void",
+            "nanopre", "track", "chrom"),
+  base_size = 11
+) {
+  theme <- match.arg(theme)
+  switch(theme,
+    bw       = ggplot2::theme_bw(base_size = base_size),
+    classic  = ggplot2::theme_classic(base_size = base_size),
+    minimal  = ggplot2::theme_minimal(base_size = base_size),
+    gray     = ggplot2::theme_gray(base_size = base_size),
+    dark     = ggplot2::theme_dark(base_size = base_size),
+    light    = ggplot2::theme_light(base_size = base_size),
+    void     = ggplot2::theme_void(base_size = base_size),
+    nanopre  = theme_ggmod("nanopre", base_size = base_size),
+    track    = theme_ggmod("track", base_size = base_size),
+    chrom    = theme_ggmod("chrom", base_size = base_size)
+  )
+}
+
+
+#' Resolve a colours argument that accepts a palette name or explicit colours
+#'
+#' The plot-level `colors =` arguments accept either a palette name (resolved
+#' through [palette_colors()]) or explicit colours (`#RRGGBB[AA]` hex or R
+#' colour names) - passing a hex vector used to fall through to the unknown
+#' palette-name path and silently render tab10 blue.
+#'
+#' @param colors Palette name, or a character vector of colours. A named
+#'   vector matches `keys` case-insensitively (unknown names error); an
+#'   unnamed vector fills `keys` positionally, leaving uncovered slots NA.
+#' @param keys Key names the colours apply to.
+#' @param recycle Recycle an unnamed vector to cover every key (mod scales).
+#' @return Named character vector aligned to `keys`; slots the argument did
+#'   not cover are NA (callers substitute their own defaults).
+#' @keywords internal
+resolve_colors <- function(colors, keys, recycle = FALSE) {
+  if (is.null(colors) || !length(colors)) {
+    return(stats::setNames(rep(NA_character_, length(keys)), keys))
+  }
+  if (!is.character(colors)) {
+    stop("colors must be a palette name or a colour vector")
+  }
+  explicit <- all(grepl("^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$", colors) |
+                    colors %in% grDevices::colors())
+  if (!explicit) {
+    cols <- palette_colors(colors, max(length(keys), 2L))
+    cols <- rep(cols, length.out = length(keys))[seq_along(keys)]
+    return(stats::setNames(cols, keys))
+  }
+  nm <- names(colors)
+  named <- !is.null(nm) && any(nzchar(nm))
+  if (named) {
+    hit <- match(tolower(nm[nzchar(nm)]), tolower(keys))
+    if (anyNA(hit)) {
+      stop("unknown colour name(s): ",
+           paste(nm[nzchar(nm)][is.na(hit)], collapse = ", "))
+    }
+    out <- stats::setNames(rep(NA_character_, length(keys)), keys)
+    out[hit] <- unname(colors)[nzchar(nm)]
+    out
+  } else if (recycle) {
+    stats::setNames(rep(unname(colors), length.out = length(keys)), keys)
+  } else {
+    out <- stats::setNames(rep(NA_character_, length(keys)), keys)
+    n <- min(length(colors), length(keys))
+    out[seq_len(n)] <- unname(colors)[seq_len(n)]
+    out
+  }
+}
+
+
 #' Resolve a named colour palette to hex colours
 #'
 #' Returns a character vector of `n` hex colours from a named palette

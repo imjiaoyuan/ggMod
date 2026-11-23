@@ -1,7 +1,5 @@
 # Native backend reference
 
-← [Function index](README.md) · [R modules](modules.md)
-
 The backend uses the native R C API and zlib. `RcppExports.R` is a historical
 bridge filename; the package does not use Rcpp. C functions are registered
 explicitly in `src/init.c` (57 registered calls in this checkout).

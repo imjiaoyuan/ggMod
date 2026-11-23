@@ -1,7 +1,5 @@
 # Signal browsers and standalone tracks
 
-← [Function index](README.md) · [Shared contracts](../contracts.md)
-
 Generated from source signatures and R help, with curated examples/caveats.
 Run examples from the repository root after `source("docs/reference-data.R")`.
 That setup reads a bounded local BAM window, creates interval/cache inputs under
@@ -184,7 +182,7 @@ plot_bigwig(
 |---|---|---|
 | `bw_files` | `required` | Character vector of paths to bigWig files (.bw / .bigwig). |
 | `gtf_file` | `NULL` | Path to GTF/GFF annotation file (bgzip+tabix indexed). |
-| `region` | `NULL` | browser-style region string `"chr:start-end"` defining the viewed window (default: derived from `gene` when given). |
+| `region` | `NULL` | Region string `"chr:start-end"` defining the viewed window (default: derived from `gene` when given). |
 | `gene` | `NULL` | Query region by gene name (requires `gtf_file`). |
 | `upstream` | `1000` | Upstream extension (bp) applied only when `gene` is given (default: 1000). Ignored when a region is supplied via `region`. |
 | `downstream` | `1000` | Downstream extension (bp) applied only when `gene` is given (default: 1000). Ignored when a region is supplied via `region`. |
@@ -228,7 +226,7 @@ plot_bigwig(
 | `exclude_genes` | `NULL` | Regular expression(s) matched against gene_name and gene_id; matching genes are dropped entirely (e.g. `"^Gm[0-9]+$"` hides mouse predicted Gm genes, which biotype filtering can't remove - many Gm genes are themselves protein_coding). |
 | `show_gene_track` | `TRUE` | Render the gene annotation panel (default: TRUE). |
 | `gene_track_pos` | `c("bottom", "top")` | `"top"` (above signals) or `"bottom"`. |
-| `transcript_style` | `"collapse"` | Gene transcript display: `"collapse"` (merged, default) or `"expand"` (one labelled row per isoform, the genome browser "RefSeq All"). |
+| `transcript_style` | `"collapse"` | Gene transcript display: `"collapse"` (merged, default) or `"expand"` (one labelled row per isoform All"). |
 | `transcript_show` | `NULL` | Optional transcript names to keep in expand mode (`NULL` = all isoforms, longest first). Matches both the GTF `transcript_name` and `transcript_id` attribute, so UCSC RefSeq GTFs (which only carry `transcript_id`) work like GENCODE. |
 | `exon_height` | `0.6` | Exon/CDS rectangle height as a fraction of the row height (default 0.6). |
 | `exon_color` | `NULL` | Exon fill colour (`NULL` = the `gene_palette` colours). A single colour or one per gene; no outline is drawn. |
@@ -238,9 +236,9 @@ plot_bigwig(
 | `intron_color` | `NULL` | Intron backbone colour (`NULL` = inherit exon fill). |
 | `intron_linetype` | `"solid"` | Intron backbone line type (`"solid"`, `"dashed"`, etc.). |
 | `arrow_size` | `1` | Overall chevron scale (default 1). |
-| `arrow_color` | `NULL` | Chevron colour (`NULL` = the genome browser behaviour - white on coding blocks, gene colour on introns). |
+| `arrow_color` | `NULL` | Chevron colour (`NULL` = genome-browser convention - white on coding blocks, gene colour on introns). |
 | `arrow_type` | `"open"` | `"open"` (hollow, default) or `"closed"`. |
-| `arrow_height_ratio` | `0.1` | Chevron height as a fraction of the CDS block height (default 0.1, small the genome browser-like marks). |
+| `arrow_height_ratio` | `0.1` | Chevron height as a fraction of the CDS block height (default 0.1, small marks). |
 | `utr_height_ratio` | `0.5` | UTR height relative to CDS height (default 0.5, UTR is half the CDS height). |
 | `gene_palette` | `"browser"` | Named-gene fill palette (`"browser"` default) used only when `exon_color` is `NULL`: one colour per gene, in panel order. Set `exon_color` directly to override. |
 | `chr_axis` | `c("default", "ideogram")` | Chromosome axis strip on top of the stack: `"default"` (none) or `"ideogram"` (whole-chromosome strip with the viewed window highlighted in a red frame, and a centromere when the assembly's `acen` bands provide one; requires `cytoband_file`). Not supported in grid mode. |
@@ -375,7 +373,7 @@ plot_bigwig_grid(
 
 | Parameter | Default | Meaning |
 |---|---|---|
-| `regions` | `NULL` | Data frame with columns `chrom`, `start`, `end`, or a character vector of browser-style region strings (`"chr:start-end"`). |
+| `regions` | `NULL` | Data frame with columns `chrom`, `start`, `end`, or a character vector of region strings (`"chr:start-end"`). |
 | `genes` | `NULL` | Character vector of gene names (requires `gtf_file`). |
 | `gtf_file` | `NULL` | Path to a bgzip+tabix indexed GTF file (required when `genes` is used). |
 | `gtf_tag` | `"gene_name"` | GTF attribute tag to match genes against (default: `"gene_name"`). Use `"gene_id"` for Ensembl IDs, `"transcript_id"` for transcript-level queries, or any other tag present in your GTF attributes column. |
@@ -827,7 +825,7 @@ plot_multiomics(
 |---|---|---|
 | `bw_files` | `NULL` | bigWig file(s) for the signal block. `NULL` renders only the locus block. |
 | `bam_files` | `NULL` | BAM file(s) for the read-methylation block (passed to `plot_locus()`). `NULL` renders only the bigWig block. |
-| `region` | `required` | browser-style region string `"chr:start-end"` (or a `c(chrom, start, end)` vector). Required - both blocks must share exactly one window for the tracks to align. |
+| `region` | `required` | Region string `"chr:start-end"` (or a `c(chrom, start, end)` vector). Required - both blocks must share exactly one window for the tracks to align. |
 | `gtf_file` | `NULL` | GTF for both blocks' gene models. |
 | `chr_axis` | `c("ideogram", "default")` | `"ideogram"` draws the chromosome karyotype strip on top (default); `"default"` skips it. |
 | `cytoband_file` | `NULL` | UCSC cytoBand file for the ideogram strip (both blocks share one strip, drawn by the bigWig block at the top). |

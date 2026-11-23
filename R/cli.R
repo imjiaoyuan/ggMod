@@ -690,7 +690,7 @@ locus_specs <- function() {
       validate = c("gene_name", "gene_id", "transcript_name", "none"), category = "Annotations"
     ),
     flag_spec("--transcript-style", "transcript_style", "str", "collapse",
-      "Transcript display: collapse = merged, expand = all isoforms (the genome browser RefSeq All)",
+      "Transcript display: collapse = merged, expand = all isoforms (one labelled row each)",
       validate = c("expand", "collapse"), category = "Annotations"
     ),
     flag_spec("--transcript-show", "transcript_show", "str_list", NULL,
@@ -718,7 +718,7 @@ locus_specs <- function() {
       validate = c(0, 1), category = "Annotations"
     ),
     flag_spec("--gene-palette", "gene_palette", "str", "browser",
-      "Gene color palette (default: browser blue, browser-style)",
+      "Gene color palette (default: browser blue)",
       category = "Annotations"
     ),
     flag_spec("--gene-color", "gene_color", "str", NULL,
@@ -1322,7 +1322,7 @@ bigwig_specs <- function() {
       category = "Input"
     ),
     flag_spec("--region", "region", "str", NULL,
-      "browser-style region string (chr:start-end)",
+      "Region string (chr:start-end)",
       category = "Region"
     ),
     flag_spec("--gtf", "gtf_file", "str", NULL,
@@ -1398,7 +1398,7 @@ bigwig_specs <- function() {
       validate = c(0.1, 3), category = "Annotations"
     ),
     flag_spec("--transcript-style", "transcript_style", "str", "collapse",
-      "Gene transcript display: collapse = merged, expand = all isoforms (the genome browser RefSeq All)",
+      "Gene transcript display: collapse = merged, expand = all isoforms (one labelled row each)",
       validate = c("expand", "collapse"), category = "Annotations"
     ),
     flag_spec("--transcript-show", "transcript_show", "str_list", NULL,
@@ -2162,9 +2162,13 @@ annotate_specs <- function() {
       "Promoter upstream of TSS [bp]",
       validate = c(1, 1e6), category = "Annotation"
     ),
-    flag_spec("--tss-down", "tss_down", "int", 200L,
+    flag_spec("--tss-down", "tss_down", "int", 1000L,
       "Promoter downstream of TSS [bp]",
       validate = c(1, 1e6), category = "Annotation"
+    ),
+    flag_spec("--promoter-level", "promoter_level", "str", "gene",
+      "Promoter windows per gene or per transcript isoform",
+      validate = c("gene", "transcript"), category = "Annotation"
     ),
     flag_spec("--shore", "shore", "int", 2000L,
       "CpG shore width [bp]",
@@ -2201,7 +2205,7 @@ annotate_specs <- function() {
 #' @keywords internal
 print_annotate_help <- function() {
   format_help_from_specs(
-    title = "ggMod annotate -- region-annotation region annotation",
+    title = "ggMod annotate -- region annotation",
     usage = "Rscript ggMod.R annotate <regions.bed|dmr.tsv> --gtf GTF [options]",
     specs = annotate_specs(),
     footer = paste("Regions: BED file, dmr_test()/segmeth TSV (auto-deduplicated",
@@ -2235,6 +2239,7 @@ parse_annotate_args <- function(args) {
     shore        = opt$shore,
     shelf        = opt$shelf,
     downstream   = opt$downstream,
+    promoter_level = opt$promoter_level,
     gene_biotype = opt$gene_biotype,
     exclude_genes = opt$exclude_genes,
     dedupe       = !opt$no_dedup,
@@ -2581,7 +2586,7 @@ metagene_specs <- function() {
 #' @keywords internal
 print_metagene_help <- function() {
   format_help_from_specs(
-    title = "ggMod metagene -- per-gene gene-body metagene heatmap",
+    title = "ggMod metagene -- gene-body metagene heatmap",
     usage = paste("Rscript ggMod.R metagene <modcalls_dir1,modcalls_dir2>",
                   "--gtf GTF --chrom chr8 [options]"),
     specs = metagene_specs(),
@@ -2917,7 +2922,7 @@ multiomics_specs <- function() {
       "BigWig files (comma-separated)", category = "Input"
     ),
     flag_spec("--region", "region", "str", NULL,
-      "browser-style region string (chr:start-end)", category = "Input"
+      "Region string (chr:start-end)", category = "Input"
     ),
     flag_spec("--cytoband", "cytoband_file", "str", NULL,
       "UCSC cytoBand file for the ideogram strip", category = "Input"

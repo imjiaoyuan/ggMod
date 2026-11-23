@@ -1,7 +1,5 @@
 # Aggregation and statistics
 
-← Back to the [documentation index](README.md)
-
 ## Aggregation and statistics
 
 `run_segmeth()` aggregates per-call data over BED intervals, every modification call counts only in the interval containing its genomic position, while reads overlap-assign to each interval they span:
@@ -82,7 +80,7 @@ It is not modkit's extended pileup format and cannot be passed directly to
 `dmr_test()`, two-sample Fisher exact (batched in C) with effect sizes:
 
 ```r
-dm <- dmr_test(segs, sample1 = "sample1", sample2 = "sample2",
+dm <- dmr_test(segs, exper = "sample1", control = "sample2",
                mods = "5mC", min_calls = 5)
 ```
 
@@ -92,16 +90,16 @@ dm <- dmr_test(segs, sample1 = "sample1", sample2 = "sample2",
  chr17:31279000-31279999     chr17  31279000 31279999        B         NA 5mC
  chr17:31280000-31280999     chr17  31280000 31280999        A         NA 5mC
  chr17:31281000-31281999     chr17  31281000 31281999        B         NA 5mC
- meth1 total1 meth2 total2     frac1     frac2    diff_frac      log2or
-   438   1741   510   2230 0.2515796 0.2286996  0.022880000  0.18110319
-   224   1421   285   2075 0.1576355 0.1373494  0.020286070  0.23356156
-   505   1863   735   2675 0.2710682 0.2747664 -0.003698186 -0.02660038
-   165   1351   227   1800 0.1221318 0.1261111 -0.003979357 -0.05177025
-     pvalue      padj significant
- 0.09883792 0.3199547       FALSE
- 0.09713638 0.3199547       FALSE
- 0.78661157 0.9254254       FALSE
- 0.74389104 0.9015587       FALSE
+ meth1 total1 meth2 total2     frac1     frac2    diff_frac     log2frac
+   438   1741   510   2230 0.2515796 0.2286996  0.022880000  0.16998139
+   224   1421   285   2075 0.1576355 0.1373494  0.020286070  0.22629798
+   505   1863   735   2675 0.2710682 0.2747664 -0.003698186 -0.02650524
+   165   1351   227   1800 0.1221318 0.1261111 -0.003979357 -0.05222638
+       log2or     pvalue      padj significant  group
+ 0.18110319 0.09883792 0.3199547       FALSE     ns
+ 0.23356156 0.09713638 0.3199547       FALSE     ns
+-0.02660038 0.78661157 0.9254254       FALSE     ns
+-0.05177025 0.74389104 0.9015587       FALSE     ns
 ```
 
 `dmr_test()` tests predefined intervals using pooled call counts; it does not
@@ -109,7 +107,13 @@ discover genome-wide boundaries or model biological replicate dispersion.
 The GMM `predict_dmr` switch detects within-interval bimodality, a different
 criterion from two-sample significance.
 
-Each mod type is tested independently (5mC and 5hmC get separate rows); `padj_method` (default BH), `alpha` and `min_effect` (log2 odds ratio) control the `significant` flag.
+Each mod type is tested independently (5mC and 5hmC get separate rows). `exper` is the experimental sample, `control` the reference: positive effects mean the experimental sample is more modified. `padj_method` (default BH), the `padj` threshold and `min_effect` (minimum absolute log2OR) gate `significant`; the same gate drives the `group` column (`up` / `down` / `ns`, NA for untestable intervals). `log2frac` is the log2 ratio of modified fractions (exper/control, smoothed where a fraction is 0) — a more intuitive companion to the Fisher-test `log2or`, which is the log odds ratio (meth/(1−meth) between groups) and therefore weights coverage.
+
+Two summary figures consume the `dmr_test()` table: `plot_dmr_volcano()` (effect vs significance; `x_col`/`y_col` select the columns, `colors` takes an up/down/ns hex vector, `bg_padj = NULL` by default so the null cloud stays drawn and the figure cannot be misread as all-DMR) and `plot_dmr_heatmap()` (one row per DMR, exper/control columns, tiles in a diverging methylation ramp, up block above down block via `group_show`). Rendered from the ONT barcode walkthrough over 1-kb bins:
+
+![DMR volcano over the ONT walkthrough bins](assets/dmr-volcano.webp)
+
+![DMR methylation heatmap over the significant bins](assets/dmr-heatmap.webp)
 
 `ks_test_meth()` / `ks_test_segmeth()`, two-sample Kolmogorov-Smirnov in C (statistic matches `stats::ks.test`; p-value asymptotic):
 
@@ -178,7 +182,7 @@ e <- methylation_entropy(md, k = 4L)   # by_strand = TRUE splits +/-
 
 ## Region annotation and DMR enrichment
 
-Once you have a set of differential regions, the native post-processing chain answers "where do they sit and what are they near": region-annotation annotation, hypergeometric feature enrichment, GREAT-style gene assignment and an optional AI interpretation. Everything in this section runs on the same GTF you already use for gene tracks, plus an optional UCSC CpG-island BED; no annotation database is required.
+Once you have a set of differential regions, the native post-processing chain answers "where do they sit and what are they near": gene-feature annotation, hypergeometric feature enrichment, region-to-gene assignment and an optional AI interpretation. Everything in this section runs on the same GTF you already use for gene tracks, plus an optional UCSC CpG-island BED; no annotation database is required.
 
 ```r
 # annotate a dmr_test() result (or any BED): nearest gene, signed TSS
@@ -198,7 +202,11 @@ enr <- enrich_features(annot, bg)
 ga <- assign_region_genes(dmr_res, gtf_file = gtf, background = all_intervals)
 ```
 
-Long-format inputs like `dmr_test()` output (one row per interval and modification) are deduplicated to unique regions automatically; pass `dedupe = FALSE` for per-row annotation. `feature` follows the region annotator precedence (Promoter > 5'UTR > 3'UTR > Exon > Intron > Downstream > Distal Intergenic) with strand-aware promoter windows (`tss_up`/`tss_down`, default −2000/+200), and `cpg_context` classifies Island / N_Shore / S_Shore / N_Shelf / S_Shelf / Open Sea with `cpg_dist` to the nearest island.
+`summarize_region_features()` prints the feature/CpG distribution, and `plot_annotation_bar()` draws it:
+
+![Region annotation feature and CpG-context bars](assets/annotation-bar.webp)
+
+Long-format inputs like `dmr_test()` output (one row per interval and modification) are deduplicated to unique regions automatically; pass `dedupe = FALSE` for per-row annotation. `feature` follows the standard precedence (Promoter > 5'UTR > 3'UTR > Exon > Intron > Downstream > Distal Intergenic) with strand-aware promoter windows (`tss_up`/`tss_down`, default −2000/+1000; `promoter_level = "transcript"` opens one window per isoform instead of one per gene), and `cpg_context` classifies Island / N_Shore / S_Shore / N_Shelf / S_Shelf / Open Sea with `cpg_dist` to the nearest island.
 
 GO, KEGG and GREAT enrichment are optional extensions: they activate only when clusterProfiler (plus the species' org.*.eg.db) or rGREAT happen to be installed, and otherwise stop with the exact manual install command, none of them is a ggMod dependency and nothing is ever auto-installed.
 
@@ -234,6 +242,14 @@ plot_enrich_genes(ego, n_terms = 8, max_genes = 30)   # term x gene membership g
 plot_enrich_dotplot(gr,  x_metric = "log10p", color_by = "padj")
 plot_enrich_barplot(enr)
 ```
+
+The features-table figures below come from 20 narrow tiles in the ONT chr17 window tested against the full window's 1-kb-bin background:
+
+![Feature enrichment dotplot](assets/enrich-dotplot.webp)
+
+![Feature enrichment barplot](assets/enrich-barplot.webp)
+
+![Feature enrichment lollipop](assets/enrich-lollipop.webp)
 
 `x_metric` picks the x axis (`"fold"` fold enrichment or `"log10p"`),
 `color_by` the fill gradient (`"pvalue"`/`"padj"`), and every figure returns
@@ -346,7 +362,6 @@ Rscript ggMod.R recommend ko.bam,wt.bam,genes.gtf.gz,regions.bed \
   --samples KO,WT --species mouse --genome mm10
 # writes plan_<date>_plan.md + plan_<date>_plan.R (--output overrides the stem)
 ```
-
 
 ## Region objects and annotation cache
 

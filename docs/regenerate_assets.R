@@ -283,6 +283,92 @@ cap("methylation_entropy", {
   print(head(e, 4))
 })
 
+# ---- Interval analysis: 1-kb bins over the ONT window (segmeth family) ------
+# The DMR/scatter/heatmap demos need many intervals, not the 3-bin walkthrough
+# BED; 1-kb tiles over the same curated window keep every figure regenerable.
+ont_bam3 <- "test/human/ont_dorado/barcode15_dorado_2.1.2_5mC_5hmC_6mA_hg38_chr2_13_17_sort.bam"
+dir.create("output/docs", recursive = TRUE, showWarnings = FALSE)
+bins_bed <- "output/docs/regions_bins.bed"
+bs <- seq(ont_start, ont_end - 1000L, by = 1000L)
+write.table(data.frame(chrom = "chr17", start = bs, end = bs + 999L,
+                       name = sprintf("bin%02d", seq_along(bs))),
+            bins_bed, sep = "\t", quote = FALSE, row.names = FALSE,
+            col.names = FALSE)
+segs <- run_segmeth(c(ont_bam, ont_bam2), bins_bed, mods = "5mC",
+                    labels = c("sample1", "sample2"), verbose = FALSE)
+segs3 <- run_segmeth(c(ont_bam, ont_bam2, ont_bam3), bins_bed, mods = "5mC",
+                     labels = c("sample1", "sample2", "sample3"),
+                     verbose = FALSE)
+dm <- dmr_test(segs, exper = "sample1", control = "sample2", mods = "5mC")
+
+render("segplot-strip", plot_segplot(segs[seq_len(6), ], type = "strip"))
+render("segplot-violin", plot_segplot(segs[seq_len(6), ], type = "violin"))
+render("segplot-ridge", plot_segplot(segs[seq_len(6), ], type = "ridge"))
+render("segplot-combined", plot_segplot(segs[seq_len(6), ], type = "combined"))
+render("scatter",
+  plot_meth_scatter(segs, exper = "sample1", control = "sample2",
+                    show_density = TRUE))
+render("meth-heatmap", plot_meth_heatmap(segs, cluster_intervals = TRUE))
+render("correlation", plot_correlation(segs, method = "pearson"))
+render("dmr-volcano", plot_dmr_volcano(dm, theme = "classic"))
+render("dmr-heatmap", plot_dmr_heatmap(dm))
+render("scoredist",
+  plot_scoredist(c(ont_bam, ont_bam2), mods = "5mC",
+                 labels = c("sample1", "sample2")))
+
+# ---- Enrichment demo: 20 narrow tiles vs the full bin background -----------
+enr_tiles <- data.frame(chrom = "chr17",
+                        start = ont_start + seq(0L, 38000L, by = 2000L),
+                        end = ont_start + seq(0L, 38000L, by = 2000L) + 399L)
+annot <- annotate_regions(as_regions(enr_tiles), gtf_file = human_gtf)
+bgannot <- annotate_regions(as_regions(data.frame(chrom = "chr17",
+                                                  start = bs, end = bs + 999L)),
+                            gtf_file = human_gtf)
+enr <- enrich_features(annot, bgannot)
+render("enrich-dotplot", plot_enrich_dotplot(enr))
+render("enrich-barplot", plot_enrich_barplot(enr))
+render("enrich-lollipop", plot_enrich_lollipop(enr))
+render("annotation-bar", plot_annotation_bar(annot))
+
+# ---- QC composites (composition + genomic sides) ----------------------------
+render("qc-panel-composition",
+  arrange_plots(list(plot_mod_frequency(md, top_n = 8),
+                     plot_mod_density(md),
+                     plot_mod_composition(md),
+                     plot_cooccurrence(md)), ncol = 2))
+render("qc-panel-genomic",
+  arrange_plots(list(plot_mod_landscape(md, bin_width = 5000),
+                     plot_genome_track(md, "chr17", ont_start, ont_end),
+                     plot_metagene(md, n_bins = 50)), ncol = 2))
+render("qc-summary-composition", plot_summary_composite(md, type = "composition"))
+render("qc-summary-genomic",
+  plot_summary_composite(md, type = "genomic", chrom = "chr17", bin_width = 5000))
+
+# ---- Metagene: per-gene profiles + the CLI heatmap mode ---------------------
+genes17 <- load_gtf_genes(human_gtf, "chr17", ont_start, ont_end)
+render("metagene-genes", plot_metagene_genes(md, genes17, chrom = "chr17",
+                                             mod = "5mC"))
+unlink("output/docs/metagene.modcalls", recursive = TRUE)
+write_modcalls(md, "output/docs/metagene.modcalls")
+# gene-body rows need genes fully covered by the extracted window; the
+# partially-covered NF1 body would tile almost entirely NA
+in_win <- vapply(genes17,
+                 function(g) g$start >= ont_start && g$end <= ont_end, logical(1))
+render("metagene-heatmap",
+  plot_metagene_heatmap("output/docs/metagene.modcalls", genes = genes17[in_win],
+                        chrom = "chr17", mod = "5mC"))
+
+# ---- MultiOmics composer: each block alone on the curated data --------------
+render("multiomics-reads",
+  plot_multiomics(bam_files = ont_bam, region = ont_region, gtf_file = human_gtf,
+                  chr_axis = "default",
+                  locus_args = list(mods = "5mC", max_reads = 80,
+                                    bam_labels = "barcode13")))
+render("multiomics-signal",
+  plot_multiomics(bw_files = mouse_bw[1:2], region = mouse_region,
+                  gtf_file = mouse_gtf, chr_axis = "default",
+                  bw_args = list(bw_labels = mouse_bw_labels[1:2])))
+
 # ---- Convert everything to webp ---------------------------------------------
 close(txt_con)
 n_ok <- 0; n_fail <- 0
