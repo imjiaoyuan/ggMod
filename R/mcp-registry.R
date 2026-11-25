@@ -4,9 +4,14 @@
 # between the agent and the ggMod API. Handlers receive (args, session) and
 # return an MCP tools/call result list (content + isError + structuredContent).
 
+.mcp_registry_cache <- new.env(parent = emptyenv())
+
 mcp_registry <- function() {
+  # Building ~300 definitions (schemas, formals, body deparses) costs real
+  # time on every tools/call; the list is session-invariant, so build once.
+  if (!is.null(.mcp_registry_cache$defs)) return(.mcp_registry_cache$defs)
   # resolved lazily so handlers can reference helpers defined later in collate
-  c(list(
+  defs <- c(list(
     mcp_tool_capabilities(),
     mcp_tool_find_inputs(),
     mcp_tool_resolve_region(),
@@ -35,6 +40,8 @@ mcp_registry <- function() {
     mcp_tool_list_annotations(),
     mcp_tool_install_annotation()
   ), mcp_api_tools(), mcp_job_tools())
+  .mcp_registry_cache$defs <- defs
+  defs
 }
 
 mcp_registry_definitions <- function() {

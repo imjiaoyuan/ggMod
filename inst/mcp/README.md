@@ -178,6 +178,7 @@ Large results are never inlined: tables carry a preview (≤ 200 rows, ≤ 40 co
 |----------|---------|
 | `GG_MOD_MCP_ROOTS` | optional colon-separated (semicolon on Windows) allow-list of directory roots; when set, every input AND output path must canonicalize inside one of them |
 | `GG_MOD_MCP_ARTIFACT_DIR` | override the default per-process artifact directory (`output/mcp/<timestamp>-<pid>` under the server's working directory; uses the first allowed root when roots are configured; without roots, falls back to a temp dir when the working directory is not writable) |
+| `GG_MOD_MCP_API_TOOLS` | trim the flat `ggmod_api_*` tool layer for clients that only need the curated tools: `none` drops every api tool, otherwise a comma-separated name allow-list exposes just those names (unknown names are logged and ignored); unset or `all` keeps the full reviewed list |
 | `GG_MOD_AI_PROVIDER` / `GG_MOD_AI_API_KEY` / `GG_MOD_AI_BASE_URL` / `GG_MOD_AI_MODEL` | AI provider config shared with `interpret_enrichment()` / `plan_analysis(ai = TRUE)` |
 
 Limits are listed by `ggmod_capabilities`: region span 50 Mb, 20k reads on

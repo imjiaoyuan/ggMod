@@ -217,6 +217,23 @@ test_that("mcp_arg_mods canonicalises and rejects unknown names", {
   expect_error(mcp_arg_mods(list(mods = "nonsense")), "unknown modification")
 })
 
+test_that("stringified JSON array arguments decode back to vectors", {
+  expect_equal(mcp_arg_str_vec(list(x = '["a.bam", "b.bam"]'), "x"),
+               c("a.bam", "b.bam"))
+  expect_equal(mcp_arg_str_vec(list(x = "[\"5mC\"]"), "x"), "5mC")
+  expect_equal(mcp_arg_str_vec(list(x = "plain.bam"), "x"), "plain.bam")
+  expect_equal(mcp_arg_str_vec(list(x = c("a.bam", "b.bam")), "x"),
+               c("a.bam", "b.bam"))
+  expect_error(mcp_arg_str_vec(list(x = "[a.bam]"), "x"), "does not decode")
+  expect_equal(mcp_arg_num_opt_vec(list(x = "[0.1, 0.2]"), "x"), c(0.1, 0.2))
+  expect_error(mcp_arg_num_opt_vec(list(x = "[\"abc\"]"), "x"),
+               "array of numbers")
+  expect_equal(mcp_decode_value('["a", "b"]', NULL), c("a", "b"))
+  expect_equal(mcp_decode_value("[0.1, 0.2]", NULL), c(0.1, 0.2))
+  expect_equal(mcp_decode_value("^Gm[0-9]+$", NULL), "^Gm[0-9]+$")
+  expect_equal(mcp_decode_value("[abc]", NULL), "[abc]")
+})
+
 test_that("manifest builders produce bounded previews and artifacts", {
   session <- mcp_test_session()
   df <- data.frame(a = 1:500, b = letters[1:500], stringsAsFactors = FALSE)

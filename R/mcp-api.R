@@ -1,6 +1,11 @@
 # Every callable is reviewed here; neither exported names nor client strings grant execution.
+# GG_MOD_MCP_API_TOOLS trims the flat layer for clients that only need the
+# curated tools: "none" drops every ggmod_api_* tool, otherwise a
+# comma-separated allow-list exposes just those names. Unset or "all" keeps
+# the full reviewed list (the default, and what clients see today).
 mcp_api_names <- function() {
-  c("ai_complete", "annotate_regions", "annotation_path", "arrange_plots", "as_regions",
+  sel <- Sys.getenv("GG_MOD_MCP_API_TOOLS", "all")
+  all <- c("ai_complete", "annotate_regions", "annotation_path", "arrange_plots", "as_regions",
     "assign_region_genes", "auto_mod_space", "auto_smooth_window_size", "bigwig_chroms",
     "build_mod_space_link_data", "build_mod_space_map", "calculate_bam_coverage",
     "clear_bedmethyl_cache", "clear_extract_cache", "combine_mod_data", "create_frequency_data",
@@ -30,6 +35,15 @@ mcp_api_names <- function() {
     "summarize_read_mods", "summarize_region_features", "theme_chrom", "theme_ggmod",
     "theme_nanopre", "theme_track", "to_mod_space", "write_modcalls", "write_modpos",
     "write_segmeth", "write_wgmeth")
+  if (identical(sel, "all") || !nzchar(sel)) return(all)
+  if (identical(sel, "none")) return(character(0))
+  keep <- trimws(strsplit(sel, ",", fixed = TRUE)[[1]])
+  keep <- keep[nzchar(keep)]
+  unknown <- setdiff(keep, all)
+  if (length(unknown))
+    mcp_log("warning: GG_MOD_MCP_API_TOOLS ignores unknown names: ",
+            paste(unknown, collapse = ", "))
+  intersect(all, keep)
 }
 
 mcp_api_exclusions <- function() {
@@ -78,20 +92,37 @@ mcp_api_help <- function(name) {
     text <- function(x) trimws(gsub("[[:space:]]+", " ", paste(unlist(x), collapse = "")))
     tags <- function(x) vapply(x, function(node) attr(node, "Rd_tag") %||% "", "")
     help <- list()
-    for (rd in tools::Rd_db("ggMod")) {
-      tag <- tags(rd)
-      aliases <- vapply(rd[tag == "\\alias"], text, "")
-      title <- text(rd[tag == "\\title"])
-      description <- text(rd[tag == "\\description"])
-      params <- list()
-      for (block in rd[tag == "\\arguments"]) {
-        for (item in block[tags(block) == "\\item"]) {
-          keys <- trimws(strsplit(text(item[[1]]), ",", fixed = TRUE)[[1]])
-          for (key in keys) params[[key]] <- text(item[[2]])
-        }
+    db <- tryCatch(tools::Rd_db("ggMod"), error = function(e) {
+      # devtools::load_all() puts the source tree on .libPaths, so
+      # find.package("ggMod") resolves there and has no compiled help;
+      # retry against the installed copy so tests describe what production
+      # serves. A genuinely broken install degrades to name-only tool
+      # descriptions instead of taking the whole registry down with it.
+      libs <- Filter(function(l)
+        file.exists(file.path(l, "ggMod", "help", "ggMod.rdb")), .libPaths())
+      if (!length(libs)) {
+        mcp_log("warning: Rd_db('ggMod') unavailable (", conditionMessage(e),
+          "); api tool descriptions degrade to names")
+        return(NULL)
       }
-      for (alias in aliases) help[[alias]] <- list(title = title,
-        description = description, parameters = params)
+      tryCatch(tools::Rd_db("ggMod", lib.loc = libs[[1]]), error = function(e) NULL)
+    })
+    if (!is.null(db)) {
+      for (rd in db) {
+        tag <- tags(rd)
+        aliases <- vapply(rd[tag == "\\alias"], text, "")
+        title <- text(rd[tag == "\\title"])
+        description <- text(rd[tag == "\\description"])
+        params <- list()
+        for (block in rd[tag == "\\arguments"]) {
+          for (item in block[tags(block) == "\\item"]) {
+            keys <- trimws(strsplit(text(item[[1]]), ",", fixed = TRUE)[[1]])
+            for (key in keys) params[[key]] <- text(item[[2]])
+          }
+        }
+        for (alias in aliases) help[[alias]] <- list(title = title,
+          description = description, parameters = params)
+      }
     }
     .mcp_api_cache$help <- help
   }
@@ -193,6 +224,8 @@ mcp_object_entry <- function(id, session) {
 
 mcp_decode_value <- function(value, session, depth = 0L) {
   if (depth > 30L) mcp_bad("argument nesting exceeds 30 levels")
+  if (is.character(value) && length(value) == 1L)
+    return(mcp_arg_maybe_decode(value, "argument", strict = FALSE))
   if (!is.list(value)) return(value)
   if ("$handle" %in% names(value)) {
     if (length(value) != 1L) mcp_bad("$handle cannot be combined with other fields")

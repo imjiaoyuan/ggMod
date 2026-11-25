@@ -433,7 +433,7 @@ mcp_tool_plot_bigwig <- function() {
 }
 
 mcp_arg_num_array_value <- function(args, name) {
-  v <- args[[name]]
+  v <- mcp_arg_maybe_decode(args[[name]], name)
   if (is.null(v) || length(v) == 0L) return(NULL)
   nums <- suppressWarnings(as.numeric(unlist(v)))
   if (anyNA(nums)) mcp_bad(paste0("argument ", name, " must contain only numbers"))

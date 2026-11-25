@@ -28,6 +28,10 @@ Configuration via environment variables:
   \item \code{GG_MOD_MCP_ROOTS} optional colon-separated allow-list of
     directory roots; when set, every input and output path must resolve
     inside one of them
+  \item \code{GG_MOD_MCP_API_TOOLS} trim the flat \code{ggmod_api_*} tool
+    layer for clients that only need the curated tools: \code{none} drops
+    every api tool, otherwise a comma-separated name allow-list exposes
+    just those; unset or \code{all} keeps the full reviewed list
   \item \code{GG_MOD_MCP_ARTIFACT_DIR} override the default
     \code{output/mcp/<timestamp>-<pid>} artifact session directory
   \item \code{GG_MOD_ANNOTATION_DIR} annotation cache location; must be inside

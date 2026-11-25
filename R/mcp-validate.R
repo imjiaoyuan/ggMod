@@ -184,9 +184,39 @@ mcp_arg_str_opt <- function(args, name) {
   if (is.na(v) || !nzchar(v)) NULL else v
 }
 
+# Clients that stringify array arguments deliver one string holding JSON text
+# (e.g. "[\"a.bam\",\"b.bam\"]"); decode it back so an array never collapses
+# into a single path or a single NA. Only exact JSON arrays decode - plain
+# scalars, comma lists and invalid JSON are untouched. strict = TRUE is for
+# typed tools, where array-looking garbage fails loudly instead of becoming a
+# bogus file path; the flat api layer keeps the string when decoding fails
+# because the declared argument type is unknown there.
+mcp_decode_json_array <- function(s, name, strict = TRUE) {
+  s <- trimws(s)
+  if (!startsWith(s, "[") || !endsWith(s, "]")) return(NULL)
+  out <- tryCatch(jsonlite::fromJSON(s, simplifyVector = TRUE),
+                  error = function(e) NULL)
+  if (is.null(out)) {
+    if (strict) mcp_bad(paste0("argument ", name,
+      " looks like a JSON array but does not decode"))
+    return(NULL)
+  }
+  if (!is.atomic(out) || !is.null(dim(out))) {
+    if (strict) mcp_bad(paste0("argument ", name, " must decode to a flat array"))
+    return(NULL)
+  }
+  out
+}
+
+mcp_arg_maybe_decode <- function(v, name, strict = TRUE) {
+  if (!is.character(v) || length(v) != 1L) return(v)
+  decoded <- mcp_decode_json_array(v, name, strict = strict)
+  if (is.null(decoded)) v else decoded
+}
+
 # Optional string-vector argument (JSON array of strings)
 mcp_arg_str_vec <- function(args, name) {
-  v <- args[[name]]
+  v <- mcp_arg_maybe_decode(args[[name]], name)
   if (is.null(v) || length(v) == 0L) return(NULL)
   out <- trimws(as.character(v))
   out <- out[nzchar(out) & !is.na(out)]
@@ -195,7 +225,7 @@ mcp_arg_str_vec <- function(args, name) {
 
 # Optional numeric-vector argument (JSON array of numbers)
 mcp_arg_num_opt_vec <- function(args, name) {
-  v <- args[[name]]
+  v <- mcp_arg_maybe_decode(args[[name]], name)
   if (is.null(v) || length(v) == 0L) return(NULL)
   out <- suppressWarnings(as.numeric(v))
   if (any(is.na(out))) mcp_bad(paste0("argument ", name, " must be an array of numbers"))
