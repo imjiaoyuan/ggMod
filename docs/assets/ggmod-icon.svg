@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160" role="img" aria-labelledby="title desc">
+  <title id="title">ggMod</title>
+  <desc id="desc">Three single-molecule read tracks with teal and amber filled and hollow modification markers.</desc>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M20 40H37" fill="none" stroke="#263747" stroke-width="5"/>
+    <path d="M55 40H71" fill="none" stroke="#263747" stroke-width="5"/>
+    <path d="M89 40H105" fill="none" stroke="#263747" stroke-width="5"/>
+    <path d="M123 40H134" fill="none" stroke="#263747" stroke-width="5"/>
+    <circle cx="46" cy="40" r="8" fill="#139C91" stroke="#139C91" stroke-width="3"/>
+    <circle cx="80" cy="40" r="8" fill="none" stroke="#139C91" stroke-width="3"/>
+    <circle cx="114" cy="40" r="8" fill="#E99839" stroke="#E99839" stroke-width="3"/>
+    <path d="M32 80H37" fill="none" stroke="#263747" stroke-width="5"/>
+    <path d="M55 80H71" fill="none" stroke="#263747" stroke-width="5"/>
+    <path d="M89 80H105" fill="none" stroke="#263747" stroke-width="5"/>
+    <path d="M123 80H146" fill="none" stroke="#263747" stroke-width="5"/>
+    <circle cx="46" cy="80" r="8" fill="none" stroke="#139C91" stroke-width="3"/>
+    <circle cx="80" cy="80" r="8" fill="#139C91" stroke="#139C91" stroke-width="3"/>
+    <circle cx="114" cy="80" r="8" fill="#E99839" stroke="#E99839" stroke-width="3"/>
+    <path d="M14 120H37" fill="none" stroke="#263747" stroke-width="5"/>
+    <path d="M55 120H71" fill="none" stroke="#263747" stroke-width="5"/>
+    <path d="M89 120H105" fill="none" stroke="#263747" stroke-width="5"/>
+    <path d="M123 120H128" fill="none" stroke="#263747" stroke-width="5"/>
+    <circle cx="46" cy="120" r="8" fill="#139C91" stroke="#139C91" stroke-width="3"/>
+    <circle cx="80" cy="120" r="8" fill="#139C91" stroke="#139C91" stroke-width="3"/>
+    <circle cx="114" cy="120" r="8" fill="none" stroke="#E99839" stroke-width="3"/>
+  </g>
+</svg>

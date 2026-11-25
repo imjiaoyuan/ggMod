@@ -1,5 +1,7 @@
 # ggMod
 
+<img src="docs/assets/ggmod-logo.svg" align="right" width="140" alt="ggMod logo">
+
 ggMod renders **base-modification landscapes from nanopore long-read data**: per-read methylation locus plots, interval aggregation (DMR-style), genome-wide bedMethyl/DSS export, a multi-track bigWig browser and a QC suite, all built on ggplot2's layered grammar so every figure stays a normal `ggplot` object. Beyond DNA methylation it supports RNA-modification mode, modkit text inputs, VCF variant highlighting, haplotype/strand splitting and a composable layer API. The heavy loops (MM/ML parsing, CIGAR mapping, interval packing, aggregation, bigWig decoding) run in a C backend linked against R with **no Rcpp and no external C dependencies beyond zlib**.
 
 ## Pipeline
