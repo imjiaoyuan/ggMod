@@ -68,7 +68,7 @@ plot_dmr_volcano(dm)
 
 ![Volcano of per-interval methylation differences between the two barcodes](assets/dmr-volcano.webp)
 
-Each point is one interval: effect size (log2 odds ratio) against significance, with the not-significant cloud drawn grey so the figure cannot be misread as all-DMR. The three blue intervals separate far enough to pass the BH gate at this depth; most windows do not, and the grey cloud says so honestly. `dmr_test()` output also feeds `plot_dmr_heatmap()`, `plot_meth_scatter()` and the annotation/enrichment chain; see [aggregation and statistics](analysis.md) and [interval plots](other-plots.md#interval-based-analysis-plots).
+Each point is one interval: effect size (log2 fraction ratio by default; `logfc_col = "log2or"` selects the odds ratio) against significance, with the not-significant cloud drawn grey so the figure cannot be misread as all-DMR. The three blue intervals separate far enough to pass the BH gate at this depth; most windows do not, and the grey cloud says so honestly. `dmr_test()` output also feeds `plot_dmr_heatmap()` (row-standardised up/down matrix), `plot_meth_scatter()` (control on x, exper on y) and the annotation/enrichment chain; see [aggregation and statistics](analysis.md) and [interval plots](other-plots.md#interval-based-analysis-plots).
 
 ## Aggregate methylation per interval
 

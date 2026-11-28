@@ -644,15 +644,27 @@ write_segmeth <- function(segmeth_data, output_path) {
 #' @param min_calls Minimum total calls (modified + canonical) per interval in
 #'   BOTH samples for the interval to be testable (default: 1)
 #' @param padj_method Multiple-testing correction, see [stats::p.adjust()]
-#' @param padj Adjusted-p threshold for significance (default: 0.05)
-#' @param min_effect Minimum absolute log2OR for significance (default: 1)
+#' @param pval_col Which p column drives the \code{group} call:
+#'   \code{"padj"} (default) or \code{"pvalue"}.
+#' @param pval_cutoff Significance cutoff on \code{pval_col} (default 0.05).
+#' @param logfc_col Which effect column drives the \code{group} call:
+#'   \code{"log2frac"} (default; log2 ratio of modified fractions,
+#'   exper/control) or \code{"log2or"} (log2 odds ratio).
+#' @param logfc_cutoff Minimum absolute \code{logfc_col} for up/down
+#'   (default 1 = 2-fold change). \code{group} is "up" when
+#'   \code{pval_col < pval_cutoff} and \code{logfc_col >= logfc_cutoff},
+#'   "down" mirrored at \code{-logfc_cutoff}, "ns" for tested intervals that
+#'   pass neither gate.
+#' @param padj,min_effect Deprecated aliases for \code{pval_cutoff} and
+#'   \code{logfc_cutoff}; they redirect with a warning and only apply when
+#'   the new argument was not supplied.
 #' @return Long-format data.frame: seg_* columns plus mod, meth1, total1,
 #'   meth2, total2, frac1, frac2, diff_frac, log2frac, log2or, pvalue, padj,
 #'   significant and group. 1/frac1 always refer to `exper`, 2/frac2 to
 #'   `control`. `log2frac` is the log2 ratio of modified fractions
 #'   (exper/control; zero-count sides use the Haldane-Anscombe smoothed
 #'   estimate so the column stays finite). `significant` is the logical
-#'   padj/min_effect gate; `group` classifies each tested interval as
+#'   pval/logfc gate; `group` classifies each tested interval as
 #'   "up"/"down"/"ns" (NA when not testable). The sample order is attached as
 #'   attributes `sample1` (exper) and `sample2` (control) for the plotting
 #'   functions. Non-testable intervals carry NA statistics.
@@ -660,7 +672,25 @@ write_segmeth <- function(segmeth_data, output_path) {
 #' @export
 dmr_test <- function(segmeth_data, exper, control, mods = NULL,
                      min_calls = 1L, padj_method = "BH",
-                     padj = 0.05, min_effect = 1) {
+                     pval_col = "padj", pval_cutoff = 0.05,
+                     logfc_col = "log2frac", logfc_cutoff = 1,
+                     padj = NULL, min_effect = NULL) {
+  # Deprecated argument names redirect with a warning. padj must be an
+  # explicit formal (not caught via ...): it is a unique prefix of
+  # padj_method, so partial matching would bind it there and corrupt the
+  # correction method.
+  if (!is.null(padj)) {
+    warning("dmr_test(padj = ) is deprecated; use pval_cutoff = ",
+            call. = FALSE)
+    if (missing(pval_cutoff)) pval_cutoff <- padj
+  }
+  if (!is.null(min_effect)) {
+    warning("dmr_test(min_effect = ) is deprecated; use logfc_cutoff = ",
+            call. = FALSE)
+    if (missing(logfc_cutoff)) logfc_cutoff <- min_effect
+  }
+  pval_col <- match.arg(pval_col, c("padj", "pvalue"))
+  logfc_col <- match.arg(logfc_col, c("log2frac", "log2or"))
   parsed <- parse_segmeth_cols(names(segmeth_data))
   for (s in c(exper, control)) {
     if (!s %in% parsed$samples)
@@ -718,13 +748,18 @@ dmr_test <- function(segmeth_data, exper, control, mods = NULL,
     df$log2or    <- log2or
     df$pvalue    <- pvalue
     df$padj      <- padjv
-    df$significant <- !is.na(padjv) & padjv < padj &
-      !is.na(log2or) & abs(log2or) >= min_effect
+    # Group gate on the reviewer-chosen columns (pval_col x logfc_col),
+    # applied on the same columns the table carries so callers can reproduce
+    # it with a filter. `significant` mirrors the same gate.
+    pv <- if (pval_col == "padj") padjv else pvalue
+    eff <- if (logfc_col == "log2frac") df$log2frac else log2or
+    df$significant <- !is.na(pv) & pv < pval_cutoff &
+      !is.na(eff) & abs(eff) >= logfc_cutoff
     # Tested-but-not-significant intervals read "ns"; intervals below
     # min_calls in either sample stay NA so they never join a up/down count.
     df$group <- NA_character_
-    df$group[df$significant] <- ifelse(log2or[df$significant] > 0, "up", "down")
-    df$group[!df$significant & !is.na(padjv)] <- "ns"
+    df$group[df$significant] <- ifelse(eff[df$significant] > 0, "up", "down")
+    df$group[!df$significant & !is.na(pv)] <- "ns"
     out <- rbind(out, df)
   }
   if (is.null(out))

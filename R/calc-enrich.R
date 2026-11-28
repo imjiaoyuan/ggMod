@@ -571,6 +571,11 @@ enrich_great <- function(regions,
 #'   raw \code{pvalue} column.
 #' @param plot Logical; \code{FALSE} skips drawing and returns NULL with the
 #'   attributes attached - useful to reuse the result objects directly.
+#' @param colors Palette name or explicit colour vector for the value
+#'   gradient (native styles only; the enrichplot legacy path keeps its own
+#'   palette).
+#' @param theme Theme name resolved by [resolve_theme_choice()] (default
+#'   \code{"bw"} = framed panels; native styles only).
 #' @param ... Further arguments to the underlying enrich_*() call
 #'   (\code{org_db}, \code{key_type}, \code{universe}, \code{rule}, …).
 #' @return patchwork figure (enrichplot path) or a single ggplot figure
@@ -601,6 +606,8 @@ plot_enrichment <- function(regions,
                                              "lollipop", "enrichplot"),
                             ont          = "BP",
                             pvalue_cutoff = 0.05,
+                            colors       = "viridis",
+                            theme        = "bw",
                             plot         = TRUE,
                             ...) {
   method <- match.arg(method)
@@ -717,7 +724,8 @@ plot_enrichment <- function(regions,
                       dotplot = plot_enrich_dotplot,
                       barplot = plot_enrich_barplot,
                       lollipop = plot_enrich_lollipop)
-    p <- draw_fn(res, terms = terms, n_terms = show_category, title = title)
+    p <- draw_fn(res, terms = terms, n_terms = show_category, title = title,
+                 colors = colors, theme = theme)
   }
   attr(p, "enrichment") <- res
   attr(p, "gene_assignment") <- ga

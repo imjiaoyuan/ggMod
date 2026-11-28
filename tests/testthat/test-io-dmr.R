@@ -220,7 +220,7 @@ test_that("plot_dmr_volcano renders dmr_test and modkit tables", {
   skip_if_not_installed("ggplot2")
   p <- mk_dmr_regions(file.path(tempdir(), "dmr_vol.tsv.gz"))
   res <- read_modkit_dmr(p)
-  v <- plot_dmr_volcano(res, effect_cutoff = 0.1)
+  v <- plot_dmr_volcano(res, logfc_cutoff = 0.1)
   expect_s3_class(v, "ggplot")
   expect_true(is.finite(attr(v, "width")))
 
@@ -300,10 +300,18 @@ test_that("plot_dmr_volcano ns cloud stays drawn and hex colours bind", {
   expect_warning(v3 <- plot_dmr_volcano(dt, palette = "Set1", label_max = 12),
                  "deprecated")
   expect_s3_class(v3, "ggplot")
-  # explicit uniform point_alpha drops the per-class alpha scale
-  v4 <- suppressWarnings(plot_dmr_volcano(dt, point_alpha = 0.5,
-                                          min_effect = 1))
+  # the new gate-column names redirect too (x_col/padj_cutoff era)
+  expect_warning(v4 <- plot_dmr_volcano(dt, x_col = "log2frac",
+                                        padj_cutoff = 0.05),
+                 "deprecated")
   expect_s3_class(v4, "ggplot")
+  # logfc_col = "log2or" selects the odds-ratio column explicitly
+  v5 <- plot_dmr_volcano(dt, logfc_col = "log2or")
+  expect_s3_class(v5, "ggplot")
+  # explicit uniform point_alpha drops the per-class alpha scale
+  v6 <- suppressWarnings(plot_dmr_volcano(dt, point_alpha = 0.5,
+                                          min_effect = 1))
+  expect_s3_class(v6, "ggplot")
 })
 
 test_that("plot_dmr_heatmap groups up/down with exper/control columns", {
@@ -330,6 +338,13 @@ test_that("plot_dmr_heatmap groups up/down with exper/control columns", {
   expect_true(all(levels(h$data$group) %in% c("up", "down")))
   h2 <- plot_dmr_heatmap(dt, mod = "5mC", group_show = "up")
   expect_true(all(h2$data$group == "up"))
+  # scale = "row" (default) z-scores each row to +/- sqrt(2)/2 with 2 columns;
+  # scale = "none" keeps raw fractions inside meth_range
+  hr <- plot_dmr_heatmap(dt, mod = "5mC", scale = "row")
+  expect_equal(max(abs(hr$data$value), na.rm = TRUE), sqrt(2) / 2,
+               tolerance = 1e-6)
+  hn <- plot_dmr_heatmap(dt, mod = "5mC", scale = "none")
+  expect_true(max(hn$data$value, na.rm = TRUE) <= 1)
   expect_error(plot_dmr_heatmap(dt, meth_colors = c("#000000", "#FFFFFF")),
                "three colours")
 })

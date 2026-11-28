@@ -12,6 +12,7 @@ plot_dmr_heatmap(
   meth_colors = c("#E64B35FF", "#FFFFFF", "#4DBBD5FF"),
   meth_range = c(0, 1),
   meth_alpha = 0.5,
+  scale = c("row", "none"),
   group_show = c("up", "down"),
   show_labels = TRUE,
   theme = "bw",
@@ -31,9 +32,16 @@ methylation fractions (defaults \code{frac1}/\code{frac2}).}
 
 \item{meth_colors}{Diverging ramp: low, middle, high methylation.}
 
-\item{meth_range}{Fill scale limits (default the full 0-1).}
+\item{meth_range}{Fill scale limits for \code{scale = "none"} (default
+the full 0-1). Ignored under \code{scale = "row"}, which uses a
+symmetric z-score range around 0.}
 
 \item{meth_alpha}{Tile transparency (default 0.5).}
+
+\item{scale}{Row standardisation: \code{"row"} (default) z-scores each
+row across the exper/control columns so small-but-consistent contrasts
+read as loudly as large ones; \code{"none"} plots the raw modified
+fractions on \code{meth_range}.}
 
 \item{group_show}{Which \code{group} classes to draw, in display order
 (default up block above down block). A table without a \code{group}

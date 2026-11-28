@@ -15,6 +15,8 @@ plot_enrichment(
   style = c("dotplot", "barplot", "lollipop", "enrichplot"),
   ont = "BP",
   pvalue_cutoff = 0.05,
+  colors = "viridis",
+  theme = "bw",
   plot = TRUE,
   ...
 )
@@ -60,6 +62,13 @@ clusterProfiler filters on the BH-**adjusted** p, not the raw one, so a
 term with a tiny raw p can still be dropped here (a single 6.6e-4 hit in a
 ~250-term test comes out at padj ~0.16); GREAT's table is filtered on the
 raw \code{pvalue} column.}
+
+\item{colors}{Palette name or explicit colour vector for the value
+gradient (native styles only; the enrichplot legacy path keeps its own
+palette).}
+
+\item{theme}{Theme name resolved by [resolve_theme_choice()] (default
+\code{"bw"} = framed panels; native styles only).}
 
 \item{plot}{Logical; \code{FALSE} skips drawing and returns NULL with the
 attributes attached - useful to reuse the result objects directly.}

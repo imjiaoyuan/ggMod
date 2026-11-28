@@ -13,7 +13,8 @@ plot_enrich_barplot(
   label_wrap = 38,
   show_counts = TRUE,
   title = NULL,
-  palette = "viridis"
+  colors = "viridis",
+  theme = "bw"
 )
 }
 \arguments{
@@ -39,8 +40,13 @@ when the source has none) or \code{"log10p"} (-log10 pvalue).}
 \item{show_counts}{Append "(k/n)" gene counts to the bar labels when the
 source carries them (clusterProfiler/features shapes).}
 
-\item{title, palette}{Passed to the plot title and the viridis colour
-family.}
+\item{title}{Passed to the plot title.}
+
+\item{colors}{Palette name (viridis/mako/...) or explicit colour vector
+for the value gradient.}
+
+\item{theme}{Theme name resolved by [resolve_theme_choice()] (default
+`"bw"` = framed panels).}
 }
 \value{
 ggplot figure with \code{width}/\code{height} attributes.

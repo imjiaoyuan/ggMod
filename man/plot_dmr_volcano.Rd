@@ -7,10 +7,10 @@
 plot_dmr_volcano(
   dmr_data,
   mods = NULL,
-  x_col = NULL,
-  y_col = NULL,
-  effect_cutoff = 1,
-  padj_cutoff = 0.05,
+  logfc_col = NULL,
+  pval_col = NULL,
+  logfc_cutoff = 1,
+  pval_cutoff = 0.05,
   bg_padj = NULL,
   label_top = 0,
   label_width = 24,
@@ -33,18 +33,20 @@ plot_dmr_volcano(
 
 \item{mods}{Modification types to show (NULL = all).}
 
-\item{x_col, y_col}{Override the auto-detected effect/significance columns
-(must exist in \code{dmr_data}); \code{y_col = "pvalue"} plots raw
-p-values instead of adjusted ones.}
+\item{logfc_col, pval_col}{Override the auto-detected effect/significance
+columns (must exist in \code{dmr_data}); \code{pval_col = "pvalue"}
+plots raw p-values instead of adjusted ones. Auto-detection prefers
+\code{log2frac}/\code{padj} (the \code{dmr_test()} defaults) and falls
+back to \code{log2or}/\code{diff_frac} for modkit tables.}
 
-\item{effect_cutoff}{Absolute effect-size cutoff drawn as vertical dashed
-lines and used to gate up/down (default 1 = the |log2OR| scale of
+\item{logfc_cutoff}{Absolute effect-size cutoff drawn as vertical dashed
+lines and used to gate up/down (default 1 = the |log2| scale of
 \code{dmr_test()}; pass 0.1 for modkit fraction-difference tables).
-Applies to whichever column \code{x_col} selected.}
+Applies to whichever column \code{logfc_col} selected.}
 
-\item{padj_cutoff}{Significance cutoff drawn as a horizontal dashed line
+\item{pval_cutoff}{Significance cutoff drawn as a horizontal dashed line
 on the -log10 scale (default 0.05). Applies to whichever column
-\code{y_col} selected. Ignored when the y axis carries no p-values.}
+\code{pval_col} selected. Ignored when the y axis carries no p-values.}
 
 \item{bg_padj}{Points above this adjusted-p threshold are thinned to the
 background cloud (default NULL = draw everything, so the null regions
@@ -82,9 +84,11 @@ without disappearing), a number applies the same alpha to every point.}
 \item{width, height}{Figure size in inches.}
 
 \item{...}{Deprecated argument names redirect with a warning:
-\code{effect_col}/\code{padj_col} to \code{x_col}/\code{y_col},
-\code{min_effect} to \code{effect_cutoff}, \code{alpha} to
-\code{padj_cutoff}, \code{max_padj} to \code{bg_padj},
+\code{effect_col}/\code{x_col} to \code{logfc_col},
+\code{padj_col}/\code{y_col} to \code{pval_col},
+\code{min_effect}/\code{effect_cutoff} to \code{logfc_cutoff},
+\code{alpha}/\code{padj_cutoff} to \code{pval_cutoff},
+\code{max_padj} to \code{bg_padj},
 \code{label_max} to \code{label_width}, \code{palette} to
 \code{colors}.}
 }

@@ -4,7 +4,15 @@
 \alias{plot_enrich_genes}
 \title{Enrichment category bubbling (clusterProfiler emap/cnet alternative)}
 \usage{
-plot_enrich_genes(x, terms = NULL, n_terms = 10, max_genes = 30, title = NULL)
+plot_enrich_genes(
+  x,
+  terms = NULL,
+  n_terms = 10,
+  max_genes = 30,
+  title = NULL,
+  colors = "viridis",
+  theme = "bw"
+)
 }
 \arguments{
 \item{x}{Enrichment result: clusterProfiler result object, the
@@ -23,6 +31,12 @@ always win.}
 alphabetical); gene labels rotate 90 degrees.}
 
 \item{title}{Plot title.}
+
+\item{colors}{Palette name (viridis/mako/...) or explicit colour vector
+for the value gradient.}
+
+\item{theme}{Theme name resolved by [resolve_theme_choice()] (default
+`"bw"` = framed panels).}
 }
 \value{
 ggplot figure with \code{width}/\code{height} attributes.

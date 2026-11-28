@@ -139,10 +139,23 @@ test_that("dmr_test reports log2frac, group and sample attributes", {
   i <- res2$mod == "5mC" & res2$seg_name == "s1"
   expect_true(is.na(res2$group[i]))
   expect_false(res2$significant[i])
-  # padj threshold honours its argument
-  res3 <- dmr_test(.mk_pair_seg(), "A", "B", padj = 0)
+  # pval_cutoff honours its argument
+  res3 <- dmr_test(.mk_pair_seg(), "A", "B", pval_cutoff = 0)
   expect_false(any(res3$significant))
   expect_true(all(res3$group[res3$mod == "5mC"] %in% "ns"))
+  # gate columns are selectable: raw p, log2or, and a tighter cutoff
+  res4 <- dmr_test(.mk_pair_seg(), "A", "B", pval_col = "pvalue")
+  mc4 <- res4[res4$mod == "5mC", ]
+  expect_identical(mc4$group, c("up", "ns", "down"))
+  res5 <- dmr_test(.mk_pair_seg(), "A", "B", logfc_col = "log2or")
+  expect_identical(res5$group[res5$mod == "5mC"], c("up", "ns", "down"))
+  res6 <- dmr_test(.mk_pair_seg(), "A", "B", logfc_cutoff = 10)
+  expect_false(any(res6$significant[res6$mod == "5mC"]))
+  # deprecated padj/min_effect names still redirect, with a warning
+  expect_warning(
+    res7 <- dmr_test(.mk_pair_seg(), "A", "B", padj = 0, min_effect = 10),
+    "deprecated")
+  expect_false(any(res7$significant))
 })
 
 test_that("run_segmeth pairwise_test appends dmr columns", {
@@ -161,4 +174,12 @@ test_that("run_segmeth pairwise_test appends dmr columns", {
   expect_true(all(res$dmr_5mC_pvalue[!is.na(res$dmr_5mC_pvalue)] >= 0.99))
   expect_true(!any(res$dmr_5mC_sig %in% "Y"))
   unlink(bed)
+})
+
+test_that("plot_meth_scatter draws control on x and exper on y", {
+  skip_if_not_installed("ggplot2")
+  p <- plot_meth_scatter(.mk_pair_seg(), exper = "A", control = "B")
+  expect_s3_class(p, "ggplot")
+  expect_equal(p$labels$x, "Methylation - B")
+  expect_equal(p$labels$y, "Methylation - A")
 })

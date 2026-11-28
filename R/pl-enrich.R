@@ -13,6 +13,29 @@
 #   - the enrich_features() table (count_query/total_query/... columns).
 # `terms =` selects entries by term ID or description (both accepted,
 # case-insensitive); NULL takes the top `n_terms` rows by pvalue.
+# `colors =` takes a palette name (viridis/mako/...) or an explicit colour
+# vector for the value gradient; `theme =` picks the figure frame
+# (default "bw" = framed panels, per the DMR review).
+
+#' Resolve gradient colours: palette name or explicit colour vector
+#'
+#' The value gradients (pvalue/padj ramp) accept either a palette name
+#' (resolved through [palette_colors()]) or an explicit colour vector used
+#' verbatim as gradient stops; NULL falls back to viridis.
+#'
+#' @param colors Palette name or colour vector (NULL = "viridis").
+#' @param n Number of stops to interpolate for a palette name.
+#' @return Character vector of colour stops.
+#' @keywords internal
+.enrich_gradient_colors <- function(colors, n = 10) {
+  if (is.null(colors) || !length(colors)) colors <- "viridis"
+  if (!is.character(colors)) {
+    stop("colors must be a palette name or a colour vector")
+  }
+  explicit <- all(grepl("^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$", colors) |
+                    colors %in% grDevices::colors())
+  if (explicit) unname(colors) else palette_colors(colors, n)
+}
 
 #' Normalise any enrichment result into plotting columns
 #'
@@ -183,8 +206,11 @@
 #'   (gene ratio); features/GREAT tables without counts fall back to
 #'   \code{"ratio"} with a warning.
 #' @param label_wrap Wrap term labels at this many characters.
-#' @param title,palette Passed to the plot title and the viridis colour
-#'   family.
+#' @param title Passed to the plot title.
+#' @param colors Palette name (viridis/mako/...) or explicit colour vector
+#'   for the value gradient.
+#' @param theme Theme name resolved by [resolve_theme_choice()] (default
+#'   `"bw"` = framed panels).
 #' @param label_terms Label each bubble with its (wrapped) term text at the
 #'   row's left instead of drawing a y axis - the compact variant
 #'   figures use; keep FALSE (axis labels) for the familiar look.
@@ -207,7 +233,8 @@ plot_enrich_dotplot <- function(x,
                                 size_by    = c("count", "ratio"),
                                 label_wrap = 38,
                                 title      = NULL,
-                                palette    = "viridis",
+                                colors     = "viridis",
+                                theme      = "bw",
                                 label_terms = FALSE) {
   x_metric <- match.arg(x_metric); color_by <- match.arg(color_by)
   size_by <- match.arg(size_by)
@@ -234,7 +261,7 @@ plot_enrich_dotplot <- function(x,
   y_seq <- seq_len(nrow(sel))
 
   size_name <- if (size_by == "count") "Count" else "GeneRatio"
-  pal <- palette_colors(palette, 10)
+  pal <- .enrich_gradient_colors(colors, 10)
 
   p <- ggplot2::ggplot(
       data.frame(y = y_seq, x = x_vals, size = size_vals, col = col_vals),
@@ -256,7 +283,7 @@ plot_enrich_dotplot <- function(x,
           else expression(-log[10](p)),
       y = NULL,
       title = title %||% paste0("Enrichment dotplot (", src, ")")) +
-    theme_nanopre(base_size = 11) +
+    resolve_theme_choice(theme, base_size = 11) +
     ggplot2::theme(axis.line = ggplot2::element_blank(),
                    legend.position = "bottom",
                    panel.grid.major.y = ggplot2::element_line(
@@ -297,7 +324,8 @@ plot_enrich_barplot <- function(x,
                                 label_wrap  = 38,
                                 show_counts = TRUE,
                                 title       = NULL,
-                                palette     = "viridis") {
+                                colors      = "viridis",
+                                theme       = "bw") {
   x_metric <- match.arg(x_metric); color_by <- match.arg(color_by)
   tab <- .enrich_as_table(x)
   src <- attr(tab, "source")
@@ -315,7 +343,7 @@ plot_enrich_barplot <- function(x,
     labs <- paste0(labs, ratio_txt)
   }
   y_seq <- seq_along(labs)
-  pal <- palette_colors(palette, 10)
+  pal <- .enrich_gradient_colors(colors, 10)
 
   p <- ggplot2::ggplot(
       data.frame(y = y_seq, x = x_vals, col = sel[[color_by]]),
@@ -335,7 +363,7 @@ plot_enrich_barplot <- function(x,
           else expression(-log[10](p)),
       y = NULL,
       title = title %||% paste0("Enrichment barplot (", src, ")")) +
-    theme_nanopre(base_size = 11) +
+    resolve_theme_choice(theme, base_size = 11) +
     ggplot2::theme(axis.line = ggplot2::element_blank(),
                    legend.position = "bottom",
                    panel.grid.major.y = ggplot2::element_blank())
@@ -362,7 +390,8 @@ plot_enrich_lollipop <- function(x,
                                  color_by   = c("pvalue", "padj"),
                                  label_wrap = 38,
                                  title      = NULL,
-                                 palette    = "viridis") {
+                                 colors     = "viridis",
+                                 theme      = "bw") {
   x_metric <- match.arg(x_metric); color_by <- match.arg(color_by)
   tab <- .enrich_as_table(x)
   src <- attr(tab, "source")
@@ -373,7 +402,7 @@ plot_enrich_lollipop <- function(x,
   sel <- sel[ord, , drop = FALSE]; x_vals <- x_vals[ord]
   labs <- .enrich_wrap_labels(sel$description, label_wrap)
   y_seq <- seq_along(labs)
-  pal <- palette_colors(palette, 10)
+  pal <- .enrich_gradient_colors(colors, 10)
 
   p <- ggplot2::ggplot(
       data.frame(y = y_seq, x = x_vals, col = sel[[color_by]]),
@@ -396,7 +425,7 @@ plot_enrich_lollipop <- function(x,
           else expression(-log[10](p)),
       y = NULL,
       title = title %||% paste0("Enrichment lollipop (", src, ")")) +
-    theme_nanopre(base_size = 11) +
+    resolve_theme_choice(theme, base_size = 11) +
     ggplot2::theme(axis.line = ggplot2::element_blank(),
                    legend.position = "bottom",
                    panel.grid.major.y = ggplot2::element_blank())
@@ -423,7 +452,9 @@ plot_enrich_genes <- function(x,
                               terms     = NULL,
                               n_terms   = 10,
                               max_genes = 30,
-                              title     = NULL) {
+                              title     = NULL,
+                              colors    = "viridis",
+                              theme     = "bw") {
   if (inherits(x, "enrichResult") || inherits(x, "gseaResult") ||
       inherits(x, "compareClusterResult")) x <- as.data.frame(x)
   if (is.null(x$geneID)) {
@@ -451,14 +482,14 @@ plot_enrich_genes <- function(x,
   # background. Fill = presence (all one colour - the term axis carries the
   # statistics already).
   p <- ggplot2::ggplot(rows, ggplot2::aes(x = .data$gene, y = .data$ID)) +
-    ggplot2::geom_tile(fill = palette_colors("viridis", 10)[4],
+    ggplot2::geom_tile(fill = .enrich_gradient_colors(colors, 10)[4],
                        colour = "white", linewidth = 0.4) +
     ggplot2::scale_x_discrete(guide = ggplot2::guide_axis(angle = 90)) +
     ggplot2::scale_y_discrete(
       labels = .enrich_wrap_labels(as.character(levels(rows$ID)), 38)) +
     ggplot2::labs(x = NULL, y = NULL,
                   title = title %||% "Term x gene membership") +
-    theme_nanopre(base_size = 10) +
+    resolve_theme_choice(theme, base_size = 10) +
     ggplot2::theme(axis.line = ggplot2::element_blank(),
                    axis.ticks = ggplot2::element_blank(),
                    legend.position = "none")

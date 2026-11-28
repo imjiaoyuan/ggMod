@@ -13,7 +13,8 @@ plot_enrich_dotplot(
   size_by = c("count", "ratio"),
   label_wrap = 38,
   title = NULL,
-  palette = "viridis",
+  colors = "viridis",
+  theme = "bw",
   label_terms = FALSE
 )
 }
@@ -41,8 +42,13 @@ when the source has none) or \code{"log10p"} (-log10 pvalue).}
 
 \item{label_wrap}{Wrap term labels at this many characters.}
 
-\item{title, palette}{Passed to the plot title and the viridis colour
-family.}
+\item{title}{Passed to the plot title.}
+
+\item{colors}{Palette name (viridis/mako/...) or explicit colour vector
+for the value gradient.}
+
+\item{theme}{Theme name resolved by [resolve_theme_choice()] (default
+`"bw"` = framed panels).}
 
 \item{label_terms}{Label each bubble with its (wrapped) term text at the
 row's left instead of drawing a y axis - the compact variant

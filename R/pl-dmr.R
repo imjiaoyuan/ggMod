@@ -23,16 +23,18 @@
 #' @param dmr_data DMR result: a \code{dmr_test()} / \code{read_modkit_dmr()}
 #'   / \code{read_modkit_segments()} data.frame.
 #' @param mods Modification types to show (NULL = all).
-#' @param x_col,y_col Override the auto-detected effect/significance columns
-#'   (must exist in \code{dmr_data}); \code{y_col = "pvalue"} plots raw
-#'   p-values instead of adjusted ones.
-#' @param effect_cutoff Absolute effect-size cutoff drawn as vertical dashed
-#'   lines and used to gate up/down (default 1 = the |log2OR| scale of
+#' @param logfc_col,pval_col Override the auto-detected effect/significance
+#'   columns (must exist in \code{dmr_data}); \code{pval_col = "pvalue"}
+#'   plots raw p-values instead of adjusted ones. Auto-detection prefers
+#'   \code{log2frac}/\code{padj} (the \code{dmr_test()} defaults) and falls
+#'   back to \code{log2or}/\code{diff_frac} for modkit tables.
+#' @param logfc_cutoff Absolute effect-size cutoff drawn as vertical dashed
+#'   lines and used to gate up/down (default 1 = the |log2| scale of
 #'   \code{dmr_test()}; pass 0.1 for modkit fraction-difference tables).
-#'   Applies to whichever column \code{x_col} selected.
-#' @param padj_cutoff Significance cutoff drawn as a horizontal dashed line
+#'   Applies to whichever column \code{logfc_col} selected.
+#' @param pval_cutoff Significance cutoff drawn as a horizontal dashed line
 #'   on the -log10 scale (default 0.05). Applies to whichever column
-#'   \code{y_col} selected. Ignored when the y axis carries no p-values.
+#'   \code{pval_col} selected. Ignored when the y axis carries no p-values.
 #' @param bg_padj Points above this adjusted-p threshold are thinned to the
 #'   background cloud (default NULL = draw everything, so the null regions
 #'   stay visible). Pass e.g. 0.9 to thin the null cloud of a 100k-site file.
@@ -58,9 +60,11 @@
 #'   \code{"bw"} = framed panels).
 #' @param width,height Figure size in inches.
 #' @param ... Deprecated argument names redirect with a warning:
-#'   \code{effect_col}/\code{padj_col} to \code{x_col}/\code{y_col},
-#'   \code{min_effect} to \code{effect_cutoff}, \code{alpha} to
-#'   \code{padj_cutoff}, \code{max_padj} to \code{bg_padj},
+#'   \code{effect_col}/\code{x_col} to \code{logfc_col},
+#'   \code{padj_col}/\code{y_col} to \code{pval_col},
+#'   \code{min_effect}/\code{effect_cutoff} to \code{logfc_cutoff},
+#'   \code{alpha}/\code{padj_cutoff} to \code{pval_cutoff},
+#'   \code{max_padj} to \code{bg_padj},
 #'   \code{label_max} to \code{label_width}, \code{palette} to
 #'   \code{colors}.
 #' @return A ggplot object with attributes \code{width} and \code{height}.
@@ -69,8 +73,8 @@
 #' @export
 plot_dmr_volcano <- function(dmr_data,
                              mods = NULL,
-                             x_col = NULL, y_col = NULL,
-                             effect_cutoff = 1, padj_cutoff = 0.05,
+                             logfc_col = NULL, pval_col = NULL,
+                             logfc_cutoff = 1, pval_cutoff = 0.05,
                              bg_padj = NULL,
                              label_top = 0, label_width = 24,
                              dmr_label = NULL,
@@ -83,8 +87,11 @@ plot_dmr_volcano <- function(dmr_data,
                              ...) {
   # Deprecated argument names (pre-rename) redirect with a warning
   dots <- list(...)
-  alias_map <- list(effect_col = "x_col", padj_col = "y_col",
-                    min_effect = "effect_cutoff", alpha = "padj_cutoff",
+  alias_map <- list(effect_col = "logfc_col", x_col = "logfc_col",
+                    padj_col = "pval_col", y_col = "pval_col",
+                    min_effect = "logfc_cutoff",
+                    effect_cutoff = "logfc_cutoff",
+                    alpha = "pval_cutoff", padj_cutoff = "pval_cutoff",
                     max_padj = "bg_padj", label_max = "label_width",
                     palette = "colors")
   for (old in names(alias_map)) {
@@ -110,24 +117,26 @@ plot_dmr_volcano <- function(dmr_data,
   # ---- resolve effect / significance columns --------------------------------
   is_segments <- !is.null(attr(dmr_data, "source")) &&
     attr(dmr_data, "source") == "modkit_segments"
-  if (is.null(x_col)) {
-    if ("log2or" %in% names(df)) {
-      x_col <- "log2or"
-    } else if ("log2frac" %in% names(df)) {
-      x_col <- "log2frac"
+  if (is.null(logfc_col)) {
+    # dmr_test defaults to log2frac, so the auto-detect prefers it too;
+    # modkit tables fall back to log2or/diff_frac/effect_size.
+    if ("log2frac" %in% names(df)) {
+      logfc_col <- "log2frac"
+    } else if ("log2or" %in% names(df)) {
+      logfc_col <- "log2or"
     } else if ("diff_frac" %in% names(df)) {
-      x_col <- "diff_frac"
+      logfc_col <- "diff_frac"
     } else if ("effect_size" %in% names(df)) {
-      x_col <- "effect_size"
+      logfc_col <- "effect_size"
     } else {
-      stop("no effect column found (log2or/log2frac/diff_frac/effect_size)")
+      stop("no effect column found (log2frac/log2or/diff_frac/effect_size)")
     }
   }
-  if (is.null(y_col) && !is_segments) {
+  if (is.null(pval_col) && !is_segments) {
     cand <- intersect(c("padj", "map_pvalue", "pvalue"), names(df))
-    y_col <- if (length(cand) > 0L) cand[1] else NA_character_
+    pval_col <- if (length(cand) > 0L) cand[1] else NA_character_
   }
-  if (is.na(y_col) || is.null(y_col)) y_col <- NA_character_
+  if (is.na(pval_col) || is.null(pval_col)) pval_col <- NA_character_
 
   # ---- mod filter ------------------------------------------------------------
   if (!is.null(mods) && "mod" %in% names(df)) {
@@ -138,16 +147,16 @@ plot_dmr_volcano <- function(dmr_data,
     }
   }
 
-  eff <- as.numeric(df[[x_col]])
+  eff <- as.numeric(df[[logfc_col]])
   ok <- !is.na(eff)
   if (!any(ok)) {
-    stop("effect column '", x_col, "' holds no finite values")
+    stop("effect column '", logfc_col, "' holds no finite values")
   }
-  has_p <- !is.na(y_col) && y_col %in% names(df)
-  pv <- if (has_p) as.numeric(df[[y_col]]) else rep(NA_real_, nrow(df))
+  has_p <- !is.na(pval_col) && pval_col %in% names(df)
+  pv <- if (has_p) as.numeric(df[[pval_col]]) else rep(NA_real_, nrow(df))
 
   # Direction / significance state per point. With p-values: up/down by
-  # effect sign gated on padj < padj_cutoff & |eff| >= effect_cutoff;
+  # effect sign gated on pval_col < pval_cutoff & |eff| >= logfc_cutoff;
   # without: the precomputed `significant` flag (modkit regions mode) or
   # one flat class (segments).
   sig <- if ("significant" %in% names(df)) {
@@ -157,13 +166,13 @@ plot_dmr_volcano <- function(dmr_data,
     rep(FALSE, nrow(df))
   }
   if (has_p) {
-    sig <- !is.na(pv) & pv < padj_cutoff & !is.na(eff) &
-      abs(eff) >= effect_cutoff
+    sig <- !is.na(pv) & pv < pval_cutoff & !is.na(eff) &
+      abs(eff) >= logfc_cutoff
   }
   direction <- ifelse(sig & !is.na(eff) & eff > 0, "Up",
                       ifelse(sig & !is.na(eff) & eff < 0, "Down", "ns"))
   # Flat class: segments tables, or tables with no significance info at all
-  if (is_segments || !any(c("significant", y_col) %in% names(df))) {
+  if (is_segments || !any(c("significant", pval_col) %in% names(df))) {
     direction <- rep("point", nrow(df))
   }
 
@@ -209,18 +218,18 @@ plot_dmr_volcano <- function(dmr_data,
   by_mod <- n_mods > 1L
 
   y_label <- y_lab %||% if (has_p) {
-    paste0("-log10(", y_col, ")")
+    paste0("-log10(", pval_col, ")")
   } else if (is_segments) {
     "regions (rank order)"
   } else {
     "regions (table order)"
   }
-  x_label <- x_lab %||% switch(x_col,
+  x_label <- x_lab %||% switch(logfc_col,
     log2or      = "log2 odds ratio",
     log2frac    = "log2 fraction ratio",
     diff_frac   = expression(Delta~"fraction modified"),
     effect_size = expression(Delta~"fraction modified"),
-    x_col)
+    logfc_col)
   if (is.null(title)) {
     s1 <- attr(dmr_data, "sample1"); s2 <- attr(dmr_data, "sample2")
     parts <- NULL
@@ -285,13 +294,13 @@ plot_dmr_volcano <- function(dmr_data,
   if (!is.null(alpha_scale)) p <- p + alpha_scale
 
   if (has_p) {
-    p <- p + ggplot2::geom_hline(yintercept = -log10(padj_cutoff),
+    p <- p + ggplot2::geom_hline(yintercept = -log10(pval_cutoff),
                                  linetype = "dashed",
                                  color = "#9CA3AF", linewidth = 0.4)
   }
   if (!is_segments && !by_mod &&
       any(plot_df$direction %in% c("Up", "Down"))) {
-    p <- p + ggplot2::geom_vline(xintercept = c(-effect_cutoff, effect_cutoff),
+    p <- p + ggplot2::geom_vline(xintercept = c(-logfc_cutoff, logfc_cutoff),
                                  linetype = "dashed",
                                  color = "#9CA3AF", linewidth = 0.4)
   }
@@ -337,7 +346,13 @@ plot_dmr_volcano <- function(dmr_data,
 #' @param exper_col,control_col Columns holding the experimental/control
 #'   methylation fractions (defaults \code{frac1}/\code{frac2}).
 #' @param meth_colors Diverging ramp: low, middle, high methylation.
-#' @param meth_range Fill scale limits (default the full 0-1).
+#' @param meth_range Fill scale limits for \code{scale = "none"} (default
+#'   the full 0-1). Ignored under \code{scale = "row"}, which uses a
+#'   symmetric z-score range around 0.
+#' @param scale Row standardisation: \code{"row"} (default) z-scores each
+#'   row across the exper/control columns so small-but-consistent contrasts
+#'   read as loudly as large ones; \code{"none"} plots the raw modified
+#'   fractions on \code{meth_range}.
 #' @param meth_alpha Tile transparency (default 0.5).
 #' @param group_show Which \code{group} classes to draw, in display order
 #'   (default up block above down block). A table without a \code{group}
@@ -358,10 +373,12 @@ plot_dmr_heatmap <- function(dmr_data,
                                              "#4DBBD5FF"),
                              meth_range = c(0, 1),
                              meth_alpha = 0.5,
+                             scale = c("row", "none"),
                              group_show = c("up", "down"),
                              show_labels = TRUE,
                              theme = "bw",
                              width = 8, height = 7) {
+  scale <- match.arg(scale)
   if (!is.data.frame(dmr_data) || nrow(dmr_data) == 0L) {
     stop("dmr_data must be a non-empty DMR result data.frame")
   }
@@ -412,11 +429,32 @@ plot_dmr_heatmap <- function(dmr_data,
     exper   = if (!is.null(s1) && !anyNA(s1)) s1 else exper_col,
     control = if (!is.null(s2) && !anyNA(s2)) s2 else control_col
   )
+  v1 <- as.numeric(df[[exper_col]])
+  v2 <- as.numeric(df[[control_col]])
+  if (scale == "row") {
+    # Row z-score across the two columns (sample sd, n = 2). sd == 0 or a
+    # missing side maps to NA so the row reads as missing, not as contrast.
+    rmean <- rowMeans(cbind(v1, v2))
+    rsd <- sqrt((v1 - rmean)^2 + (v2 - rmean)^2)
+    z1 <- ifelse(is.na(rsd) | rsd == 0, NA_real_, (v1 - rmean) / rsd)
+    z2 <- ifelse(is.na(rsd) | rsd == 0, NA_real_, (v2 - rmean) / rsd)
+    fill_values <- list(exper = z1, control = z2)
+    lim <- suppressWarnings(max(abs(c(z1, z2)), na.rm = TRUE))
+    if (!is.finite(lim) || lim == 0) lim <- 1
+    fill_range <- c(-lim, lim)
+    fill_mid <- 0
+    fill_name <- "Row\nz-score"
+  } else {
+    fill_values <- list(exper = v1, control = v2)
+    fill_range <- meth_range
+    fill_mid <- mean(meth_range)
+    fill_name <- "Modified\nfraction"
+  }
   long <- rbind(
     data.frame(row = seq_len(n), key = "exper",
-               value = as.numeric(df[[exper_col]]), stringsAsFactors = FALSE),
+               value = fill_values$exper, stringsAsFactors = FALSE),
     data.frame(row = seq_len(n), key = "control",
-               value = as.numeric(df[[control_col]]), stringsAsFactors = FALSE)
+               value = fill_values$control, stringsAsFactors = FALSE)
   )
   # y as per-row ids (labels may repeat); axis text resolves through the
   # label vector, so duplicate seg_names never collapse rows.
@@ -430,8 +468,14 @@ plot_dmr_heatmap <- function(dmr_data,
   height <- max(height, 1.6 + 0.045 * n)
 
   base_theme <- resolve_theme_choice(theme, base_size = 11)
+  # No grey behind/beside the tiles regardless of theme: the review flagged
+  # the grey92 facet strip and panel fill as unremovable through theme()
+  # (theme functions don't define strip.background, so what the plot bakes
+  # in wins). Blank them here instead.
   base_theme <- base_theme +
-    ggplot2::theme(axis.line = ggplot2::element_blank())
+    ggplot2::theme(axis.line = ggplot2::element_blank(),
+                   panel.background = ggplot2::element_blank(),
+                   panel.grid = ggplot2::element_blank())
   if (!label_rows) {
     base_theme <- base_theme +
       ggplot2::theme(axis.text.y = ggplot2::element_blank(),
@@ -448,9 +492,9 @@ plot_dmr_heatmap <- function(dmr_data,
     ggplot2::geom_tile(alpha = meth_alpha, color = "white", linewidth = 0.2) +
     ggplot2::scale_fill_gradient2(
       low = meth_colors[1], mid = meth_colors[2], high = meth_colors[3],
-      midpoint = mean(meth_range), limits = meth_range,
+      midpoint = fill_mid, limits = fill_range,
       na.value = "#F3F4F6",
-      name = "Modified\nfraction") +
+      name = fill_name) +
     ggplot2::scale_x_discrete(position = "top") +
     ggplot2::scale_y_discrete(
       labels = function(b) label[as.integer(as.character(b))]) +
@@ -465,8 +509,7 @@ plot_dmr_heatmap <- function(dmr_data,
   if (has_group) {
     p <- p + ggplot2::facet_grid(group ~ ., scales = "free_y",
                                  space = "free_y") +
-      ggplot2::theme(strip.background = ggplot2::element_rect(
-        fill = "grey92", color = NA))
+      ggplot2::theme(strip.background = ggplot2::element_blank())
   }
 
   attr(p, "width") <- width

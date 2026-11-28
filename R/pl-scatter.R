@@ -14,7 +14,7 @@
 #'
 #' @param segmeth_data data.frame from `run_segmeth()`.
 #' @param exper,control Sample names; experimental first, control second
-#'   (axis orientation follows: exper on x, control on y).
+#'   (axis orientation follows: control on x, exper on y).
 #' @param mod Mod type to compare. `NULL` uses the first detected.
 #' @param min_calls Minimum total calls per interval in both samples.
 #' @param highlight_dmr Colour/size points by DMR status (requires `_dmr`
@@ -141,15 +141,17 @@ plot_meth_scatter <- function(
     )
 
   title_label <- paste(m, ":", exper, "vs", control)
+  # Control on x, exper on y (the DMR review asked for this orientation):
+  # down-regulated methylation reads left/up, up reads right/down.
   p <- ggplot2::ggplot(plot_data,
-                       ggplot2::aes(x = .data$meth_A, y = .data$meth_B)) +
+                       ggplot2::aes(x = .data$meth_B, y = .data$meth_A)) +
     ggplot2::geom_abline(slope = 1, intercept = 0, linetype = "dashed",
       color = "#9CA3AF", linewidth = 0.4) +
     ggplot2::xlim(0, 1) + ggplot2::ylim(0, 1) +
     ggplot2::coord_fixed() +
     ggplot2::labs(
-      x = paste("Methylation -", exper),
-      y = paste("Methylation -", control),
+      x = paste("Methylation -", control),
+      y = paste("Methylation -", exper),
       title = title_label
     ) +
     base_theme
@@ -202,19 +204,19 @@ plot_meth_scatter <- function(
   }
 
   if (show_density) {
-    # Marginal densities: exper along the top, control along the right,
-    # composed so the scatter keeps the bulk of the figure.
+    # Marginal densities follow the axes: control along the top, exper
+    # along the right, composed so the scatter keeps the bulk of the figure.
     density_theme <- ggplot2::theme_void() +
       ggplot2::theme(panel.background = ggplot2::element_blank())
     p_top <- ggplot2::ggplot(plot_data,
-                             ggplot2::aes(x = .data$meth_A)) +
+                             ggplot2::aes(x = .data$meth_B)) +
       ggplot2::geom_density(fill = density_color, color = NA,
                             alpha = density_alpha) +
       ggplot2::xlim(0, 1) +
       ggplot2::labs(x = NULL, y = NULL) +
       density_theme
     p_right <- ggplot2::ggplot(plot_data,
-                               ggplot2::aes(x = .data$meth_B)) +
+                               ggplot2::aes(x = .data$meth_A)) +
       ggplot2::geom_density(fill = density_color, color = NA,
                             alpha = density_alpha) +
       ggplot2::xlim(0, 1) +

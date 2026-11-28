@@ -158,6 +158,11 @@ test_that("dotplot/barplot/lollipop draw every input family", {
                   "ggplot")
   expect_s3_class(plot_enrich_lollipop(mk_features_table(),
                                        x_metric = "log10p"), "ggplot")
+  # explicit colour vector drives the value gradient; theme picks the frame
+  expect_s3_class(plot_enrich_dotplot(mk_cp_table(),
+    colors = c("#0000FFFF", "#FFFFFFFF", "#FF0000FF")), "ggplot")
+  expect_s3_class(plot_enrich_dotplot(mk_cp_table(), theme = "classic"),
+                  "ggplot")
 })
 
 test_that("features/GREAT tables fall back from count sizing with a warning", {

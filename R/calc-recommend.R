@@ -57,7 +57,7 @@ mod_capability_catalogue <- function() {
          args = "bam_paths, intervals_bed, labels, predict_dmr",
          when = "aggregate per-BAM modification over BED intervals"),
     list(fun = "dmr_test", role = "stats",
-         args = "segmeth_data, exper, control, min_calls, padj",
+         args = "segmeth_data, exper, control, min_calls, pval_col, pval_cutoff, logfc_col, logfc_cutoff",
          when = "two-sample Fisher DMR test on segmeth output (exper first)"),
     list(fun = "write_wgmeth", role = "stats",
          args = "bam_path, window, min_coverage, output_path, format",

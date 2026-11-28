@@ -1388,8 +1388,10 @@ mcp_tool_test_dmr <- function() {
         mods = mcp_schema_str_array("restrict to these modification types"),
         min_calls = mcp_schema_int("minimum calls per interval", 1, 100000, 1),
         padj_method = mcp_schema_str("p-value adjustment", c("BH", "holm", "hochberg", "hommel", "bonferroni", "BY", "none")),
-        padj = mcp_schema_num("adjusted-p significance threshold", 0, 1, 0.05),
-        min_effect = mcp_schema_num("minimum |effect size|", 0, 1, 1),
+        pval_col = mcp_schema_str("p column driving the group call", c("padj", "pvalue")),
+        pval_cutoff = mcp_schema_num("significance cutoff on pval_col", 0, 1, 0.05),
+        logfc_col = mcp_schema_str("effect column driving the group call", c("log2frac", "log2or")),
+        logfc_cutoff = mcp_schema_num("minimum abs(logfc_col) for up/down", 0, 1000, 1),
         volcano = mcp_schema_bool("also render a volcano plot", FALSE),
         label_top = mcp_schema_int("label the top N volcano points", 0, 50, 0),
         format = mcp_schema_str("artifact format", c("png", "pdf"))),
@@ -1406,8 +1408,10 @@ mcp_tool_test_dmr <- function() {
                  min_calls = mcp_arg_int_opt(args, "min_calls", 1, 100000) %||% 1L,
                  padj_method = mcp_arg_enum_opt(args, "padj_method",
                    c("BH", "holm", "hochberg", "hommel", "bonferroni", "BY", "none")) %||% "BH",
-                 padj = mcp_arg_num_opt(args, "padj", 0, 1) %||% 0.05,
-                 min_effect = mcp_arg_num_opt(args, "min_effect", 0, 1) %||% 1)
+                 pval_col = mcp_arg_enum_opt(args, "pval_col", c("padj", "pvalue")) %||% "padj",
+                 pval_cutoff = mcp_arg_num_opt(args, "pval_cutoff", 0, 1) %||% 0.05,
+                 logfc_col = mcp_arg_enum_opt(args, "logfc_col", c("log2frac", "log2or")) %||% "log2frac",
+                 logfc_cutoff = mcp_arg_num_opt(args, "logfc_cutoff", 0, 1000) %||% 1)
       })
       dmr <- as.data.frame(pw$value)
       art <- mcp_save_table_artifact(session, dmr, "dmr", "DMR test result")

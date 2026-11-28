@@ -87,7 +87,7 @@
  "dmr_test": {
   "example": "dmr_test(segs, \"sample1\", \"sample2\", mods = \"5mC\", min_calls = 5)",
   "kind": "local",
-  "notes": "Two-sample pooled-count Fisher exact tests on predefined intervals. Does not model biological replicate dispersion or discover boundaries. min_effect uses the log2 odds-ratio scale."
+  "notes": "Two-sample pooled-count Fisher exact tests on predefined intervals. Does not model biological replicate dispersion or discover boundaries. The group gate is selectable: pval_col x pval_cutoff and logfc_col x logfc_cutoff (defaults padj < 0.05, |log2frac| >= 1)."
  },
  "enrich_features": {
   "example": "enrich_features(target_annot, annot)",
@@ -322,12 +322,12 @@
  "plot_dmr_heatmap": {
   "example": "plot_dmr_heatmap(dmr)",
   "kind": "local",
-  "notes": "Requires dmr_test() output (group/frac1/frac2). Up block above down block, each sorted by effect size; meth_colors is the diverging low/mid/high ramp; rows past 80 drop their labels."
+  "notes": "Requires dmr_test() output (group/frac1/frac2). Up block above down block, each sorted by effect size; scale = 'row' (default) z-scores each row across the exper/control columns, scale = 'none' keeps raw fractions on meth_range; meth_colors is the diverging low/mid/high ramp."
  },
  "plot_dmr_volcano": {
   "example": "plot_dmr_volcano(dmr, label_top = 0)",
   "kind": "local",
-  "notes": "The effect/p-value columns depend on source format (x_col/y_col). label_top > 0 requires ggrepel; effect_cutoff units must match x_col. ns points draw by default (bg_padj = NULL)."
+  "notes": "The effect/p-value columns depend on source format (logfc_col/pval_col). label_top > 0 requires ggrepel; logfc_cutoff units must match logfc_col. ns points draw by default (bg_padj = NULL). Pre-rename names (x_col/y_col, effect_cutoff/padj_cutoff) redirect with a warning."
  },
  "plot_enrich_barplot": {
   "example": "plot_enrich_barplot(feature_enrichment)",
@@ -412,7 +412,7 @@
  "plot_meth_scatter": {
   "example": "plot_meth_scatter(segs, exper = \"sample1\", control = \"sample2\", show_density = TRUE)",
   "kind": "local",
-  "notes": "Exper first (x axis), control second. colors accepts a palette name or hex vector; dmr_label tags seg_id/seg_name values with repelled labels. show_density composes top/right marginal density panels through patchwork."
+  "notes": "Control on x, exper on y (arguments still take exper first). colors accepts a palette name or hex vector; dmr_label tags seg_id/seg_name values with repelled labels. show_density composes top/right marginal density panels through patchwork."
  },
  "plot_mod_composition": {
   "example": "plot_mod_composition(md_all)",

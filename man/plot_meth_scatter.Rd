@@ -32,7 +32,7 @@ plot_meth_scatter(
 \item{segmeth_data}{data.frame from `run_segmeth()`.}
 
 \item{exper, control}{Sample names; experimental first, control second
-(axis orientation follows: exper on x, control on y).}
+(axis orientation follows: control on x, exper on y).}
 
 \item{mod}{Mod type to compare. `NULL` uses the first detected.}
 

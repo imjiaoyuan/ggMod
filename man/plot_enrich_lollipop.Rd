@@ -12,7 +12,8 @@ plot_enrich_lollipop(
   color_by = c("pvalue", "padj"),
   label_wrap = 38,
   title = NULL,
-  palette = "viridis"
+  colors = "viridis",
+  theme = "bw"
 )
 }
 \arguments{
@@ -35,8 +36,13 @@ when the source has none) or \code{"log10p"} (-log10 pvalue).}
 
 \item{label_wrap}{Wrap term labels at this many characters.}
 
-\item{title, palette}{Passed to the plot title and the viridis colour
-family.}
+\item{title}{Passed to the plot title.}
+
+\item{colors}{Palette name (viridis/mako/...) or explicit colour vector
+for the value gradient.}
+
+\item{theme}{Theme name resolved by [resolve_theme_choice()] (default
+`"bw"` = framed panels).}
 }
 \value{
 ggplot figure with \code{width}/\code{height} attributes.

@@ -11,8 +11,12 @@ dmr_test(
   mods = NULL,
   min_calls = 1L,
   padj_method = "BH",
-  padj = 0.05,
-  min_effect = 1
+  pval_col = "padj",
+  pval_cutoff = 0.05,
+  logfc_col = "log2frac",
+  logfc_cutoff = 1,
+  padj = NULL,
+  min_effect = NULL
 )
 }
 \arguments{
@@ -28,9 +32,24 @@ BOTH samples for the interval to be testable (default: 1)}
 
 \item{padj_method}{Multiple-testing correction, see [stats::p.adjust()]}
 
-\item{padj}{Adjusted-p threshold for significance (default: 0.05)}
+\item{pval_col}{Which p column drives the \code{group} call:
+\code{"padj"} (default) or \code{"pvalue"}.}
 
-\item{min_effect}{Minimum absolute log2OR for significance (default: 1)}
+\item{pval_cutoff}{Significance cutoff on \code{pval_col} (default 0.05).}
+
+\item{logfc_col}{Which effect column drives the \code{group} call:
+\code{"log2frac"} (default; log2 ratio of modified fractions,
+exper/control) or \code{"log2or"} (log2 odds ratio).}
+
+\item{logfc_cutoff}{Minimum absolute \code{logfc_col} for up/down
+(default 1 = 2-fold change). \code{group} is "up" when
+\code{pval_col < pval_cutoff} and \code{logfc_col >= logfc_cutoff},
+"down" mirrored at \code{-logfc_cutoff}, "ns" for tested intervals that
+pass neither gate.}
+
+\item{padj, min_effect}{Deprecated aliases for \code{pval_cutoff} and
+\code{logfc_cutoff}; they redirect with a warning and only apply when
+the new argument was not supplied.}
 }
 \value{
 Long-format data.frame: seg_* columns plus mod, meth1, total1,
@@ -39,7 +58,7 @@ Long-format data.frame: seg_* columns plus mod, meth1, total1,
   `control`. `log2frac` is the log2 ratio of modified fractions
   (exper/control; zero-count sides use the Haldane-Anscombe smoothed
   estimate so the column stays finite). `significant` is the logical
-  padj/min_effect gate; `group` classifies each tested interval as
+  pval/logfc gate; `group` classifies each tested interval as
   "up"/"down"/"ns" (NA when not testable). The sample order is attached as
   attributes `sample1` (exper) and `sample2` (control) for the plotting
   functions. Non-testable intervals carry NA statistics.
