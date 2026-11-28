@@ -263,3 +263,40 @@ test_that("annotate_regions on the mouse Agrp locus", {
   expect_true(all(annot$feature %in% c("Promoter", "5'UTR", "3'UTR", "Exon",
                                        "Intron", "Downstream", "Distal Intergenic")))
 })
+
+# Session cache: a second identical call is a cache hit and must return
+# identical gene models; distinct style/filters get their own cache keys.
+test_that("collect_gtf_genes caches per (file, chromosome, style, filters)", {
+  gtf_cache_clear()
+  regs <- data.frame(region_id = c("a", "b"), chrom = c("chr1", "chr1"),
+                     start = c(2990L, 3490L), end = c(3010L, 3510L),
+                     stringsAsFactors = FALSE)
+  g1 <- collect_gtf_genes(annot_gtf(), regs, verbose = FALSE)
+  expect_identical(length(ls(.gtf_gene_cache)), 1L) # .clock is hidden
+  g2 <- collect_gtf_genes(annot_gtf(), regs, verbose = FALSE)
+  expect_identical(attr(g2, "n_queries"), 1L) # query count unchanged on a hit
+  expect_identical(vapply(g2, function(g) g$gene_id, character(1)),
+                   vapply(g1, function(g) g$gene_id, character(1)))
+  # expand mode opens per-transcript models: its own cache key, and entries
+  # carry the per-isoform $transcripts the collapse entries lack
+  g3 <- collect_gtf_genes(annot_gtf(), regs, verbose = FALSE,
+                          transcript_style = "expand")
+  expect_true(all(vapply(g3, function(g) !is.null(g$transcripts), logical(1))))
+  # biotype filter is part of the key: the lncRNA gene drops out
+  g4 <- collect_gtf_genes(annot_gtf(), regs, verbose = FALSE,
+                          gene_biotype = "protein_coding")
+  expect_false("G3" %in% vapply(g4, function(g) g$gene_id, character(1)))
+  expect_identical(length(ls(.gtf_gene_cache)), 3L)
+  gtf_cache_clear()
+  expect_identical(ls(.gtf_gene_cache), character(0))
+})
+
+test_that("annotate_regions results are identical from a cache hit", {
+  gtf_cache_clear()
+  regs <- data.frame(chrom = "chr1", start = c(1500L, 30400L),
+                     end = c(1600L, 30500L))
+  a1 <- annotate_regions(regs, gtf_file = annot_gtf(), verbose = FALSE)
+  a2 <- annotate_regions(regs, gtf_file = annot_gtf(), verbose = FALSE)
+  expect_identical(a1, a2)
+  gtf_cache_clear()
+})

@@ -1,5 +1,6 @@
 # Region annotation, enrichment and AI
 
+
 Generated from source signatures and R help, with curated examples/caveats.
 Run examples from the repository root after `source("docs/reference-data.R")`.
 That setup reads a bounded local BAM window, creates interval/cache inputs under
@@ -67,7 +68,7 @@ that gene's TSS, genomic feature, and CpG-island context. The annotation is comp
 natively from a GTF (the same file used for gene tracks) and an optional UCSC CpG-island
 BED — no annotation database required.
 
-Source: [R/calc-annotate.R](../../R/calc-annotate.R#L431) · R help: `?annotate_regions` · [Rd source](../../man/annotate_regions.Rd)
+Source: [R/calc-annotate.R](../../R/calc-annotate.R#L517) · R help: `?annotate_regions` · [Rd source](../../man/annotate_regions.Rd)
 
 ```r
 annotate_regions(
@@ -615,7 +616,7 @@ rides along as `attr(p, "enrichment")` and the gene assignment as `attr(p,
 "gene_assignment")`, so every enrichplot visualisation stays reachable
 (`enrichplot::cnetplot(attr(p, "enrichment")$go)` …).
 
-Source: [R/calc-enrich.R](../../R/calc-enrich.R#L593) · R help: `?plot_enrichment` · [Rd source](../../man/plot_enrichment.Rd)
+Source: [R/calc-enrich.R](../../R/calc-enrich.R#L598) · R help: `?plot_enrichment` · [Rd source](../../man/plot_enrichment.Rd)
 
 ```r
 plot_enrichment(
@@ -629,6 +630,8 @@ plot_enrichment(
   style = c("dotplot", "barplot", "lollipop", "enrichplot"),
   ont = "BP",
   pvalue_cutoff = 0.05,
+  colors = "viridis",
+  theme = "bw",
   plot = TRUE,
   ...
 )
@@ -648,6 +651,8 @@ plot_enrichment(
 | `style` | `c("dotplot", "barplot", "lollipop", "enrichplot")` | `"dotplot"` (default) or `"barplot"`/ `"lollipop"` - which native `plot_enrich_*()` figure the one-shot call draws. `"enrichplot"` keeps the old enrichplot::dotplot + graphics::barplot pair for direct comparison (needs the enrichplot package installed). |
 | `ont` | `"BP"` | GO ontology (`"BP"`/`"CC"`/`"MF"`), GO/KEGG only. |
 | `pvalue_cutoff` | `0.05` | Reported-row cutoff: passed to enrichGO()/enrichKEGG(), applied to the returned table for GREAT (whose API has no cutoff). NOTE: clusterProfiler filters on the BH-**adjusted** p, not the raw one, so a term with a tiny raw p can still be dropped here (a single 6.6e-4 hit in a ~250-term test comes out at padj ~0.16); GREAT's table is filtered on the raw `pvalue` column. |
+| `colors` | `"viridis"` | Palette name or explicit colour vector for the value gradient (native styles only; the enrichplot legacy path keeps its own palette). |
+| `theme` | `"bw"` | Theme name resolved by [resolve_theme_choice()] (default `"bw"` = framed panels; native styles only). |
 | `plot` | `TRUE` | Logical; `FALSE` skips drawing and returns NULL with the attributes attached - useful to reuse the result objects directly. |
 | `...` | `forwarded arguments` | Further arguments to the underlying enrich_*() call (`org_db`, `key_type`, `universe`, `rule`, …). |
 
@@ -687,7 +692,7 @@ plot_enrichment(region_df, background = region_df, gtf_file = gtf,
 
 Summarise the feature/CpG distribution of annotated regions
 
-Source: [R/calc-annotate.R](../../R/calc-annotate.R#L553) · R help: `?summarize_region_features` · [Rd source](../../man/summarize_region_features.Rd)
+Source: [R/calc-annotate.R](../../R/calc-annotate.R#L639) · R help: `?summarize_region_features` · [Rd source](../../man/summarize_region_features.Rd)
 
 ```r
 summarize_region_features(annotated, categories = c("feature", "cpg_context"))

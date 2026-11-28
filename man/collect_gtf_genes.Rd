@@ -32,6 +32,9 @@ List of gene entries (as \code{load_gtf_genes()}) with \code{$chrom}
 loading a whole-genome GTF is never necessary: query once per chromosome
 the regions touch. Thousands of scattered regions cost a handful of
 queries instead of one per cluster, and Distal Intergenic stays correct
-because the whole chromosome's genes are in hand.
+because the whole chromosome's genes are in hand. Chromosome-wide parses
+are cached for the session (keys carry the file's mtime/size and the
+style/filters, LRU-capped), so the repeated \code{annotate_regions()} /
+\code{assign_region_genes()} calls of one analysis parse the GTF once.
 }
 \keyword{internal}

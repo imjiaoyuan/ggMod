@@ -1,5 +1,6 @@
 # Themes, export and application entry points
 
+
 Generated from source signatures and R help, with curated examples/caveats.
 Run examples from the repository root after `source("docs/reference-data.R")`.
 That setup reads a bounded local BAM window, creates interval/cache inputs under
@@ -46,7 +47,7 @@ outstanding background workers and exits at EOF. Signals use R's normal
 interrupt/termination behavior. Legacy Content-Length framing is detected from the first
 request and responses use the same transport for the lifetime of the connection.
 
-Source: [R/mcp-protocol.R](../../R/mcp-protocol.R#L296) · R help: `?run_mcp_server` · [Rd source](../../man/run_mcp_server.Rd)
+Source: [R/mcp-protocol.R](../../R/mcp-protocol.R#L300) · R help: `?run_mcp_server` · [Rd source](../../man/run_mcp_server.Rd)
 
 ```r
 run_mcp_server(...)
@@ -72,6 +73,11 @@ Configuration via environment variables:
 
         • `GG_MOD_MCP_ROOTS` optional colon-separated allow-list of directory roots; when
           set, every input and output path must resolve inside one of them
+
+        • `GG_MOD_MCP_API_TOOLS` trim the flat `ggmod_api_*` tool layer for clients that
+          only need the curated tools: `none` drops every api tool, otherwise a
+          comma-separated name allow-list exposes just those; unset or `all` keeps the
+          full reviewed list
 
         • `GG_MOD_MCP_ARTIFACT_DIR` override the default `output/mcp/<timestamp>-<pid>`
           artifact session directory

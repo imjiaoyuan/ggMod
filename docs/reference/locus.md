@@ -1,5 +1,6 @@
 # Locus figures and prepared panels
 
+
 Generated from source signatures and R help, with curated examples/caveats.
 Run examples from the repository root after `source("docs/reference-data.R")`.
 That setup reads a bounded local BAM window, creates interval/cache inputs under
@@ -61,6 +62,8 @@ Add these with + to build tracks:
    layer_mod_link() - genomic-to-mod-space ticks
    layer_bed_annotations() - BED annotation track
 
+
+
 Panel functions
 
 Pre-built panels for standalone use or composition:
@@ -72,7 +75,10 @@ Pre-built panels for standalone use or composition:
    panel_coverage() - coverage track
    panel_genes() - gene models
 
+
+
 Data preparation
+
 
    prepare_per_read_data() - per-read data for layer_read_segments
    create_frequency_data() - binned frequency for layer_frequency_track
@@ -1146,6 +1152,7 @@ read against a common axis; there is no per-track ylim. The coverage band
 is on by default in RNA mode and is switched by `rna_coverage`. With a GTF
 available the two bands are computed over exons only (the mod-link fan is
 skipped entirely in RNA mode - see `show_mod_link`).
+
 
 RNA-only parameters
 

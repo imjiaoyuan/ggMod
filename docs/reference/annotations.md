@@ -1,5 +1,6 @@
 # Annotation catalogue and cache management
 
+
 Generated from source signatures and R help, with curated examples/caveats.
 Run examples from the repository root after `source("docs/reference-data.R")`.
 That setup reads a bounded local BAM window, creates interval/cache inputs under

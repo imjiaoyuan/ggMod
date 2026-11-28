@@ -1,5 +1,6 @@
 # Complete CLI flag specification
 
+
 Generated from the installed mode specifications after checking source API signatures.
 Defaults below are the effective destination defaults of parse_flag_args(),
 including paired positive/negative flags and shared specification groups.

@@ -1,7 +1,8 @@
 # Source modules and internal functions
 
-The package has 65 R source modules and 543 top-level named
-function definitions (131 exported, 412 internal).
+
+The package has 65 R source modules and 550 top-level named
+function definitions (131 exported, 419 internal).
 Anonymous/nested callbacks are implementation details, not additional public APIs.
 The following inventory records module responsibility, static package call
 dependencies, exported interfaces and every internal signature. Internal names
@@ -25,19 +26,23 @@ Source: [R/calc-annotate.R](../../R/calc-annotate.R)
 
 Public API: [annotate_regions](enrichment.md#annotate_regions), [summarize_region_features](enrichment.md#summarize_region_features).
 
-Direct package-call dependencies: `io-bed.R`, `io-dmr.R`, `io-gtf.R`.
+Direct package-call dependencies: `const.R`, `io-bed.R`, `io-dmr.R`, `io-gtf.R`.
 
 | Internal function | Signature | Purpose / documented result |
 |---|---|---|
 | [read_regions_file](../../R/calc-annotate.R#L21) | `read_regions_file(path)` | BED files (plain or gzipped) stream through `read_bed_annotations()`; modkit dmr pair/multi outputs (by their "chrom\tstart\tend\tname\tscore" header or the 14-column headerless schema) parse through `read_modkit_dmr()`; anything else is read as a headered TSV and validated later by `coerce_regions()` (segmeth/dmr_test exports, chrom/start/end tables). |
 | [looks_like_modkit_dmr](../../R/calc-annotate.R#L46) | `looks_like_modkit_dmr(path)` | Strand-aware gene-feature/TSS annotation and CpG-island context assignment with deterministic category precedence |
 | [coerce_regions](../../R/calc-annotate.R#L79) | `coerce_regions(x, dedupe = TRUE)` | Accepts a `dmr_test()`/`run_segmeth()` result (seg_* columns, one row per interval x modification), a data.frame with chrom/start/end (or chr/start/end), or a file path. Long-format inputs are collapsed to unique regions unless `dedupe = FALSE`. |
-| [collect_gtf_genes](../../R/calc-annotate.R#L136) | `collect_gtf_genes(gtf_file, regions, gene_biotype = NULL, exclude_genes = NULL, transcript_style = "collapse", verbose = TRUE)` | `load_gtf_genes()` is window-scoped (one tabix query per call), so loading a whole-genome GTF is never necessary: query once per chromosome the regions touch. Thousands of scattered regions cost a handful of queries instead of one per cluster, and Distal Intergenic stays correct because the whole chromosome's genes are in hand. |
-| [flatten_transcript_entries](../../R/calc-annotate.R#L191) | `flatten_transcript_entries(gene_list)` | Transcript-level annotation: every isoform's TSS opens its own promoter window and exon/intron membership is judged per transcript. This flattens `load_gtf_genes(transcript_style = "expand")` output into feature_intervals-compatible entries that carry the parent gene fields, so the per-transcript promoters feed the same annotation loop. |
-| [utr_intervals](../../R/calc-annotate.R#L228) | `utr_intervals(gene_list, side = c("5", "3"))` | Mirrors the UTR derivation used by the gene-model layer (setdiff of exons vs CDS); the 5'/3' split compares each UTR piece against the CDS extent so mixed exons (CDS + UTR in one exon) land on the right side. Non-coding genes have no UTR rows and fall through to Exon/Intron. |
-| [feature_intervals](../../R/calc-annotate.R#L260) | `feature_intervals(gene_list, class, tss_up, tss_down, downstream)` | Build the interval table for one feature class over all genes |
-| [.empty_intervals](../../R/calc-annotate.R#L311) | `.empty_intervals()` | Strand-aware gene-feature/TSS annotation and CpG-island context assignment with deterministic category precedence |
-| [cpg_contexts](../../R/calc-annotate.R#L325) | `cpg_contexts(region_gr, cpg_file, shore = 2000L, shelf = 2000L)` | Overlap-based precedence Island > Shore > Shelf, with the UCSC convention of 2 kb shores flanking the island and 2 kb shelves flanking the shores. Regions matching nothing are Open Sea and carry the distance to the nearest island. |
+| [gtf_cache_key](../../R/calc-annotate.R#L133) | `gtf_cache_key(gtf_file, chr, transcript_style, gene_biotype, exclude_genes)` | Strand-aware gene-feature/TSS annotation and CpG-island context assignment with deterministic category precedence |
+| [gtf_cache_get](../../R/calc-annotate.R#L144) | `gtf_cache_get(key)` | Strand-aware gene-feature/TSS annotation and CpG-island context assignment with deterministic category precedence |
+| [gtf_cache_put](../../R/calc-annotate.R#L154) | `gtf_cache_put(key, genes)` | Strand-aware gene-feature/TSS annotation and CpG-island context assignment with deterministic category precedence |
+| [gtf_cache_clear](../../R/calc-annotate.R#L167) | `gtf_cache_clear()` | Strand-aware gene-feature/TSS annotation and CpG-island context assignment with deterministic category precedence |
+| [collect_gtf_genes](../../R/calc-annotate.R#L191) | `collect_gtf_genes(gtf_file, regions, gene_biotype = NULL, exclude_genes = NULL, transcript_style = "collapse", verbose = TRUE)` | `load_gtf_genes()` is window-scoped (one tabix query per call), so loading a whole-genome GTF is never necessary: query once per chromosome the regions touch. Thousands of scattered regions cost a handful of queries instead of one per cluster, and Distal Intergenic stays correct because the whole chromosome's genes are in hand. |
+| [flatten_transcript_entries](../../R/calc-annotate.R#L256) | `flatten_transcript_entries(gene_list)` | Transcript-level annotation: every isoform's TSS opens its own promoter window and exon/intron membership is judged per transcript. This flattens `load_gtf_genes(transcript_style = "expand")` output into feature_intervals-compatible entries that carry the parent gene fields, so the per-transcript promoters feed the same annotation loop. |
+| [utr_intervals](../../R/calc-annotate.R#L298) | `utr_intervals(gene_list, side = c("5", "3"))` | Mirrors the UTR derivation used by the gene-model layer (setdiff of exons vs CDS); the 5'/3' split compares each UTR piece against the CDS extent so mixed exons (CDS + UTR in one exon) land on the right side. Non-coding genes have no UTR rows and fall through to Exon/Intron. |
+| [feature_intervals](../../R/calc-annotate.R#L346) | `feature_intervals(gene_list, class, tss_up, tss_down, downstream)` | Build the interval table for one feature class over all genes |
+| [.empty_intervals](../../R/calc-annotate.R#L397) | `.empty_intervals()` | Strand-aware gene-feature/TSS annotation and CpG-island context assignment with deterministic category precedence |
+| [cpg_contexts](../../R/calc-annotate.R#L411) | `cpg_contexts(region_gr, cpg_file, shore = 2000L, shelf = 2000L)` | Overlap-based precedence Island > Shore > Shelf, with the UCSC convention of 2 kb shores flanking the island and 2 kb shelves flanking the shores. Regions matching nothing are Open Sea and carry the distance to the nearest island. |
 
 ## calc-enrich.R
 
@@ -57,7 +62,7 @@ Direct package-call dependencies: `calc-annotate.R`, `const.R`, `pl-themes.R`.
 | [.auto_key_type](../../R/calc-enrich.R#L277) | `.auto_key_type(ids)` | Detect Ensembl vs symbol ids (Ensembl first: symbols never match ^ENS) |
 | [.resolve_org_db](../../R/calc-enrich.R#L285) | `.resolve_org_db(species, org_db)` | Resolve the org.*.eg.db package name from species / direct argument |
 | [.map_to_entrez](../../R/calc-enrich.R#L301) | `.map_to_entrez(ids, key_type, org_db)` | Map ids to ENTREZID through clusterProfiler::bitr with loss accounting |
-| [get_s3_method](../../R/calc-enrich.R#L729) | `get_s3_method(generic, class)` | Locate an S3 method in the package namespaces that register it |
+| [get_s3_method](../../R/calc-enrich.R#L737) | `get_s3_method(generic, class)` | Locate an S3 method in the package namespaces that register it |
 
 ## calc-interpret.R
 
@@ -113,7 +118,7 @@ Direct package-call dependencies: `RcppExports.R`, `const.R`, `io-bam-core.R`, `
 |---|---|---|
 | [mixmodel_gmm](../../R/calc-segmeth.R#L11) | `mixmodel_gmm(fracs, reg_covar = 1e-04, max_iter = 500L, tol = 1e-04)` | Fit 1D Gaussian Mixture Model via EM algorithm |
 | [merge_interval_ranges](../../R/calc-segmeth.R#L26) | `merge_interval_ranges(df, gap = 1000)` | Reduces N individual BAM index lookups to M << N merged region lookups. Reads are later split back to original intervals by start position. |
-| [parse_segmeth_cols](../../R/calc-segmeth.R#L749) | `parse_segmeth_cols(col_names)` | Column format is `{sample}_{mod}_methfrac`. The sample is everything before the last two underscore-separated tokens; the mod is the second-to-last token. |
+| [parse_segmeth_cols](../../R/calc-segmeth.R#L784) | `parse_segmeth_cols(col_names)` | Column format is `{sample}_{mod}_methfrac`. The sample is everything before the last two underscore-separated tokens; the mod is the second-to-last token. |
 
 ## calc-stats.R
 
@@ -125,6 +130,7 @@ Public API: [ks_test_meth](statistics.md#ks_test_meth), [ks_test_segmeth](statis
 
 Direct package-call dependencies: `RcppExports.R`, `calc-segmeth.R`, `const.R`.
 
+
 ## calc-wgmeth.R
 
 Whole-genome/selected-alignment aggregation into headered seven-column BED-style or four-column DSS summaries. Output coordinate conventions differ by format.
@@ -134,6 +140,7 @@ Source: [R/calc-wgmeth.R](../../R/calc-wgmeth.R)
 Public API: [write_wgmeth](statistics.md#write_wgmeth).
 
 Direct package-call dependencies: `RcppExports.R`, `io-dna-bam.R`, `io-rna-bam.R`.
+
 
 ## cli.R
 
@@ -288,6 +295,7 @@ Public API: [read_bed_annotations](readers.md#read_bed_annotations), [read_cytob
 
 Direct package-call dependencies: `RcppExports.R`.
 
+
 ## io-bedmethyl.R
 
 Streams modkit extended bedMethyl with a per-process query cache. Aggregate valid coverage has different evidence and filtering semantics from per-read calls.
@@ -354,6 +362,7 @@ Public API: [read_mod_bam](readers.md#read_mod_bam).
 
 Direct package-call dependencies: `io-bam-core.R`.
 
+
 ## io-extract.R
 
 Streams modkit per-read extract into reads/meth locus lists and caches broad queries. Winning-state probabilities provide bounded competing-state evidence.
@@ -415,6 +424,7 @@ Public API: [summarize_mod_positions](readers.md#summarize_mod_positions), [writ
 
 Direct package-call dependencies: `RcppExports.R`.
 
+
 ## io-parse.R
 
 Region and expression-table parsing plus batched text parser wrappers. Coordinate parsing is shared by plots and entry points.
@@ -472,25 +482,25 @@ Source: [R/mcp-api.R](../../R/mcp-api.R)
 
 This module has no exported functions; it supports the interfaces above.
 
-Direct package-call dependencies: `const.R`, `io-annot.R`, `mcp-artifacts.R`, `mcp-registry.R`, `mcp-tools.R`, `mcp-validate.R`.
+Direct package-call dependencies: `const.R`, `io-annot.R`, `mcp-artifacts.R`, `mcp-protocol.R`, `mcp-registry.R`, `mcp-tools.R`, `mcp-validate.R`.
 
 | Internal function | Signature | Purpose / documented result |
 |---|---|---|
-| [mcp_api_names](../../R/mcp-api.R#L2) | `mcp_api_names()` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
-| [mcp_api_exclusions](../../R/mcp-api.R#L35) | `mcp_api_exclusions()` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
-| [mcp_api_formals](../../R/mcp-api.R#L41) | `mcp_api_formals(name)` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
-| [mcp_api_help](../../R/mcp-api.R#L76) | `mcp_api_help(name)` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
-| [mcp_api_schema](../../R/mcp-api.R#L101) | `mcp_api_schema(name)` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
-| [mcp_api_tools](../../R/mcp-api.R#L148) | `mcp_api_tools()` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
-| [mcp_object_put](../../R/mcp-api.R#L169) | `mcp_object_put(value, session)` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
-| [mcp_object_entry](../../R/mcp-api.R#L184) | `mcp_object_entry(id, session)` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
-| [mcp_decode_value](../../R/mcp-api.R#L194) | `mcp_decode_value(value, session, depth = 0L)` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
-| [mcp_annotation_policy](../../R/mcp-api.R#L228) | `mcp_annotation_policy()` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
-| [mcp_validate_request_paths](../../R/mcp-api.R#L233) | `mcp_validate_request_paths(args, api = NULL)` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
-| [mcp_api_call](../../R/mcp-api.R#L273) | `mcp_api_call(name, args, session)` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
-| [mcp_api_result](../../R/mcp-api.R#L380) | `mcp_api_result(value, name, session, warnings = character())` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
-| [mcp_tool_compose](../../R/mcp-api.R#L427) | `mcp_tool_compose()` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
-| [mcp_tool_object_info](../../R/mcp-api.R#L448) | `mcp_tool_object_info()` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
+| [mcp_api_names](../../R/mcp-api.R#L6) | `mcp_api_names()` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
+| [mcp_api_exclusions](../../R/mcp-api.R#L49) | `mcp_api_exclusions()` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
+| [mcp_api_formals](../../R/mcp-api.R#L55) | `mcp_api_formals(name)` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
+| [mcp_api_help](../../R/mcp-api.R#L90) | `mcp_api_help(name)` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
+| [mcp_api_schema](../../R/mcp-api.R#L132) | `mcp_api_schema(name)` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
+| [mcp_api_tools](../../R/mcp-api.R#L179) | `mcp_api_tools()` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
+| [mcp_object_put](../../R/mcp-api.R#L200) | `mcp_object_put(value, session)` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
+| [mcp_object_entry](../../R/mcp-api.R#L215) | `mcp_object_entry(id, session)` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
+| [mcp_decode_value](../../R/mcp-api.R#L225) | `mcp_decode_value(value, session, depth = 0L)` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
+| [mcp_annotation_policy](../../R/mcp-api.R#L261) | `mcp_annotation_policy()` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
+| [mcp_validate_request_paths](../../R/mcp-api.R#L266) | `mcp_validate_request_paths(args, api = NULL)` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
+| [mcp_api_call](../../R/mcp-api.R#L306) | `mcp_api_call(name, args, session)` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
+| [mcp_api_result](../../R/mcp-api.R#L413) | `mcp_api_result(value, name, session, warnings = character())` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
+| [mcp_tool_compose](../../R/mcp-api.R#L460) | `mcp_tool_compose()` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
+| [mcp_tool_object_info](../../R/mcp-api.R#L481) | `mcp_tool_object_info()` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
 
 ## mcp-artifacts.R
 
@@ -580,7 +590,7 @@ Direct package-call dependencies: `const.R`, `mcp-artifacts.R`, `mcp-jobs.R`, `m
 | [mcp_route](../../R/mcp-protocol.R#L200) | `mcp_route(method, params, id, session)` | JSON-RPC framing, version negotiation, request/notification routing and the stdio server lifecycle |
 | [mcp_handle_notification](../../R/mcp-protocol.R#L229) | `mcp_handle_notification(msg, session)` | JSON-RPC framing, version negotiation, request/notification routing and the stdio server lifecycle |
 | [mcp_server_instructions](../../R/mcp-protocol.R#L242) | `mcp_server_instructions()` | JSON-RPC framing, version negotiation, request/notification routing and the stdio server lifecycle |
-| [mcp_serve_loop](../../R/mcp-protocol.R#L310) | `mcp_serve_loop(session)` | JSON-RPC framing, version negotiation, request/notification routing and the stdio server lifecycle |
+| [mcp_serve_loop](../../R/mcp-protocol.R#L314) | `mcp_serve_loop(session)` | JSON-RPC framing, version negotiation, request/notification routing and the stdio server lifecycle |
 
 ## mcp-registry.R
 
@@ -594,22 +604,22 @@ Direct package-call dependencies: `const.R`, `mcp-api.R`, `mcp-discovery.R`, `mc
 
 | Internal function | Signature | Purpose / documented result |
 |---|---|---|
-| [mcp_registry](../../R/mcp-registry.R#L7) | `mcp_registry()` | Explicit MCP tool allow-list, schema publication, safe dispatch and success/error manifest builders |
-| [mcp_registry_definitions](../../R/mcp-registry.R#L40) | `mcp_registry_definitions()` | Explicit MCP tool allow-list, schema publication, safe dispatch and success/error manifest builders |
-| [mcp_call_tool](../../R/mcp-registry.R#L53) | `mcp_call_tool(name, args, session, wire = FALSE)` | Explicit MCP tool allow-list, schema publication, safe dispatch and success/error manifest builders |
-| [mcp_redact_result](../../R/mcp-registry.R#L102) | `mcp_redact_result(value, explicit_key = NULL)` | Explicit MCP tool allow-list, schema publication, safe dispatch and success/error manifest builders |
-| [mcp_result_ok](../../R/mcp-registry.R#L116) | `mcp_result_ok(content, manifest)` | Explicit MCP tool allow-list, schema publication, safe dispatch and success/error manifest builders |
-| [mcp_result_error](../../R/mcp-registry.R#L124) | `mcp_result_error(code, message, details = NULL)` | Explicit MCP tool allow-list, schema publication, safe dispatch and success/error manifest builders |
-| [mcp_text_content](../../R/mcp-registry.R#L134) | `mcp_text_content(text)` | Explicit MCP tool allow-list, schema publication, safe dispatch and success/error manifest builders |
-| [mcp_image_content](../../R/mcp-registry.R#L135) | `mcp_image_content(path)` | Explicit MCP tool allow-list, schema publication, safe dispatch and success/error manifest builders |
-| [mcp_schema_str](../../R/mcp-registry.R#L150) | `mcp_schema_str(desc, enum = NULL)` | Explicit MCP tool allow-list, schema publication, safe dispatch and success/error manifest builders |
-| [mcp_schema_num](../../R/mcp-registry.R#L155) | `mcp_schema_num(desc, min = NULL, max = NULL, dflt = NULL)` | Explicit MCP tool allow-list, schema publication, safe dispatch and success/error manifest builders |
-| [mcp_schema_int](../../R/mcp-registry.R#L162) | `mcp_schema_int(desc, min = NULL, max = NULL, dflt = NULL)` | Explicit MCP tool allow-list, schema publication, safe dispatch and success/error manifest builders |
-| [mcp_schema_bool](../../R/mcp-registry.R#L169) | `mcp_schema_bool(desc, dflt = NULL)` | Explicit MCP tool allow-list, schema publication, safe dispatch and success/error manifest builders |
-| [mcp_schema_str_array](../../R/mcp-registry.R#L174) | `mcp_schema_str_array(desc, items_enum = NULL)` | Explicit MCP tool allow-list, schema publication, safe dispatch and success/error manifest builders |
-| [mcp_schema_num_array](../../R/mcp-registry.R#L179) | `mcp_schema_num_array(desc, min = NULL, max = NULL)` | Explicit MCP tool allow-list, schema publication, safe dispatch and success/error manifest builders |
-| [mcp_schema_required](../../R/mcp-registry.R#L185) | `mcp_schema_required(props, required)` | Explicit MCP tool allow-list, schema publication, safe dispatch and success/error manifest builders |
-| [mcp_output_schema](../../R/mcp-registry.R#L192) | `mcp_output_schema()` | Explicit MCP tool allow-list, schema publication, safe dispatch and success/error manifest builders |
+| [mcp_registry](../../R/mcp-registry.R#L9) | `mcp_registry()` | Explicit MCP tool allow-list, schema publication, safe dispatch and success/error manifest builders |
+| [mcp_registry_definitions](../../R/mcp-registry.R#L47) | `mcp_registry_definitions()` | Explicit MCP tool allow-list, schema publication, safe dispatch and success/error manifest builders |
+| [mcp_call_tool](../../R/mcp-registry.R#L60) | `mcp_call_tool(name, args, session, wire = FALSE)` | Explicit MCP tool allow-list, schema publication, safe dispatch and success/error manifest builders |
+| [mcp_redact_result](../../R/mcp-registry.R#L109) | `mcp_redact_result(value, explicit_key = NULL)` | Explicit MCP tool allow-list, schema publication, safe dispatch and success/error manifest builders |
+| [mcp_result_ok](../../R/mcp-registry.R#L123) | `mcp_result_ok(content, manifest)` | Explicit MCP tool allow-list, schema publication, safe dispatch and success/error manifest builders |
+| [mcp_result_error](../../R/mcp-registry.R#L131) | `mcp_result_error(code, message, details = NULL)` | Explicit MCP tool allow-list, schema publication, safe dispatch and success/error manifest builders |
+| [mcp_text_content](../../R/mcp-registry.R#L141) | `mcp_text_content(text)` | Explicit MCP tool allow-list, schema publication, safe dispatch and success/error manifest builders |
+| [mcp_image_content](../../R/mcp-registry.R#L142) | `mcp_image_content(path)` | Explicit MCP tool allow-list, schema publication, safe dispatch and success/error manifest builders |
+| [mcp_schema_str](../../R/mcp-registry.R#L157) | `mcp_schema_str(desc, enum = NULL)` | Explicit MCP tool allow-list, schema publication, safe dispatch and success/error manifest builders |
+| [mcp_schema_num](../../R/mcp-registry.R#L162) | `mcp_schema_num(desc, min = NULL, max = NULL, dflt = NULL)` | Explicit MCP tool allow-list, schema publication, safe dispatch and success/error manifest builders |
+| [mcp_schema_int](../../R/mcp-registry.R#L169) | `mcp_schema_int(desc, min = NULL, max = NULL, dflt = NULL)` | Explicit MCP tool allow-list, schema publication, safe dispatch and success/error manifest builders |
+| [mcp_schema_bool](../../R/mcp-registry.R#L176) | `mcp_schema_bool(desc, dflt = NULL)` | Explicit MCP tool allow-list, schema publication, safe dispatch and success/error manifest builders |
+| [mcp_schema_str_array](../../R/mcp-registry.R#L181) | `mcp_schema_str_array(desc, items_enum = NULL)` | Explicit MCP tool allow-list, schema publication, safe dispatch and success/error manifest builders |
+| [mcp_schema_num_array](../../R/mcp-registry.R#L186) | `mcp_schema_num_array(desc, min = NULL, max = NULL)` | Explicit MCP tool allow-list, schema publication, safe dispatch and success/error manifest builders |
+| [mcp_schema_required](../../R/mcp-registry.R#L192) | `mcp_schema_required(props, required)` | Explicit MCP tool allow-list, schema publication, safe dispatch and success/error manifest builders |
+| [mcp_output_schema](../../R/mcp-registry.R#L199) | `mcp_output_schema()` | Explicit MCP tool allow-list, schema publication, safe dispatch and success/error manifest builders |
 
 ## mcp-tools.R
 
@@ -652,11 +662,11 @@ Direct package-call dependencies: `calc-annotate.R`, `calc-enrich.R`, `calc-inte
 | [mcp_read_segmeth_tsv](../../R/mcp-tools.R#L1320) | `mcp_read_segmeth_tsv(path)` | Schema-limited adapters from MCP requests to installed R APIs |
 | [mcp_tool_test_ks](../../R/mcp-tools.R#L1326) | `mcp_tool_test_ks()` | Schema-limited adapters from MCP requests to installed R APIs |
 | [mcp_tool_test_dmr](../../R/mcp-tools.R#L1375) | `mcp_tool_test_dmr()` | Schema-limited adapters from MCP requests to installed R APIs |
-| [mcp_tool_enrich_ontology](../../R/mcp-tools.R#L1440) | `mcp_tool_enrich_ontology()` | Schema-limited adapters from MCP requests to installed R APIs |
-| [mcp_tool_enrich_great](../../R/mcp-tools.R#L1506) | `mcp_tool_enrich_great()` | Schema-limited adapters from MCP requests to installed R APIs |
-| [mcp_tool_plot_enrichment](../../R/mcp-tools.R#L1546) | `mcp_tool_plot_enrichment()` | Schema-limited adapters from MCP requests to installed R APIs |
-| [mcp_tool_list_annotations](../../R/mcp-tools.R#L1613) | `mcp_tool_list_annotations()` | Schema-limited adapters from MCP requests to installed R APIs |
-| [mcp_tool_install_annotation](../../R/mcp-tools.R#L1643) | `mcp_tool_install_annotation()` | Schema-limited adapters from MCP requests to installed R APIs |
+| [mcp_tool_enrich_ontology](../../R/mcp-tools.R#L1444) | `mcp_tool_enrich_ontology()` | Schema-limited adapters from MCP requests to installed R APIs |
+| [mcp_tool_enrich_great](../../R/mcp-tools.R#L1510) | `mcp_tool_enrich_great()` | Schema-limited adapters from MCP requests to installed R APIs |
+| [mcp_tool_plot_enrichment](../../R/mcp-tools.R#L1550) | `mcp_tool_plot_enrichment()` | Schema-limited adapters from MCP requests to installed R APIs |
+| [mcp_tool_list_annotations](../../R/mcp-tools.R#L1617) | `mcp_tool_list_annotations()` | Schema-limited adapters from MCP requests to installed R APIs |
+| [mcp_tool_install_annotation](../../R/mcp-tools.R#L1647) | `mcp_tool_install_annotation()` | Schema-limited adapters from MCP requests to installed R APIs |
 
 ## mcp-validate.R
 
@@ -688,18 +698,20 @@ Direct package-call dependencies: `const.R`, `mcp-protocol.R`.
 | [mcp_check_output_path](../../R/mcp-validate.R#L156) | `mcp_check_output_path(p, what = "output", overwrite = FALSE)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
 | [mcp_arg_str](../../R/mcp-validate.R#L172) | `mcp_arg_str(args, name)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
 | [mcp_arg_str_opt](../../R/mcp-validate.R#L180) | `mcp_arg_str_opt(args, name)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_arg_str_vec](../../R/mcp-validate.R#L188) | `mcp_arg_str_vec(args, name)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_arg_num_opt_vec](../../R/mcp-validate.R#L197) | `mcp_arg_num_opt_vec(args, name)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_arg_num_opt](../../R/mcp-validate.R#L206) | `mcp_arg_num_opt(args, name, min = -Inf, max = Inf)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_arg_int_opt](../../R/mcp-validate.R#L216) | `mcp_arg_int_opt(args, name, min = -.Machine$integer.max, max = .Machine$integer.max)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_arg_bool_opt](../../R/mcp-validate.R#L227) | `mcp_arg_bool_opt(args, name)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_arg_enum_opt](../../R/mcp-validate.R#L243) | `mcp_arg_enum_opt(args, name, choices)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_arg_region](../../R/mcp-validate.R#L254) | `mcp_arg_region(args, name = "region", allow_whole = FALSE)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_arg_mods](../../R/mcp-validate.R#L281) | `mcp_arg_mods(args, name = "mods", rna = FALSE)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_validate_schema](../../R/mcp-validate.R#L296) | `mcp_validate_schema(value, schema, path = "arguments", wire = FALSE)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_validate_nested_regions](../../R/mcp-validate.R#L346) | `mcp_validate_nested_regions(args)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_request_file_budget](../../R/mcp-validate.R#L364) | `mcp_request_file_budget(args)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_with_tool_output](../../R/mcp-validate.R#L387) | `mcp_with_tool_output(fn)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_decode_json_array](../../R/mcp-validate.R#L194) | `mcp_decode_json_array(s, name, strict = TRUE)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_arg_maybe_decode](../../R/mcp-validate.R#L211) | `mcp_arg_maybe_decode(v, name, strict = TRUE)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_arg_str_vec](../../R/mcp-validate.R#L218) | `mcp_arg_str_vec(args, name)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_arg_num_opt_vec](../../R/mcp-validate.R#L227) | `mcp_arg_num_opt_vec(args, name)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_arg_num_opt](../../R/mcp-validate.R#L236) | `mcp_arg_num_opt(args, name, min = -Inf, max = Inf)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_arg_int_opt](../../R/mcp-validate.R#L246) | `mcp_arg_int_opt(args, name, min = -.Machine$integer.max, max = .Machine$integer.max)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_arg_bool_opt](../../R/mcp-validate.R#L257) | `mcp_arg_bool_opt(args, name)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_arg_enum_opt](../../R/mcp-validate.R#L273) | `mcp_arg_enum_opt(args, name, choices)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_arg_region](../../R/mcp-validate.R#L284) | `mcp_arg_region(args, name = "region", allow_whole = FALSE)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_arg_mods](../../R/mcp-validate.R#L311) | `mcp_arg_mods(args, name = "mods", rna = FALSE)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_validate_schema](../../R/mcp-validate.R#L326) | `mcp_validate_schema(value, schema, path = "arguments", wire = FALSE)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_validate_nested_regions](../../R/mcp-validate.R#L376) | `mcp_validate_nested_regions(args)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_request_file_budget](../../R/mcp-validate.R#L394) | `mcp_request_file_budget(args)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_with_tool_output](../../R/mcp-validate.R#L417) | `mcp_with_tool_output(fn)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
 
 ## mod-classify.R
 
@@ -808,6 +820,7 @@ Public API: [plot_composite](summaries.md#plot_composite).
 
 Direct package-call dependencies: `RcppExports.R`, `const.R`, `io-bam-core.R`, `mod-motif.R`, `pl-themes.R`, `xfm-modspace.R`, `xfm-smooth.R`.
 
+
 ## pl-dmr.R
 
 Source-aware DMR volcano and annotation-category bar figures. Effect scales and significance availability follow imported result semantics.
@@ -817,6 +830,7 @@ Source: [R/pl-dmr.R](../../R/pl-dmr.R)
 Public API: [plot_dmr_volcano](summaries.md#plot_dmr_volcano), [plot_dmr_heatmap](summaries.md#plot_dmr_heatmap), [plot_annotation_bar](summaries.md#plot_annotation_bar).
 
 Direct package-call dependencies: `calc-annotate.R`, `const.R`, `pl-themes.R`.
+
 
 ## pl-enrich.R
 
@@ -830,10 +844,11 @@ Direct package-call dependencies: `const.R`, `pl-themes.R`.
 
 | Internal function | Signature | Purpose / documented result |
 |---|---|---|
-| [.enrich_as_table](../../R/pl-enrich.R#L28) | `.enrich_as_table(x)` | One internal shape for all sources: `data.frame(ID, description, gene_ratio, count, fold, pvalue, padj)` where `gene_ratio` is the numeric k/n. clusterProfiler rows keep their GeneRatio string as the display form; GREAT/feature tables derive counts from their own columns. Adds a `.source` attribute naming the detected input kind. |
-| [.enrich_select_terms](../../R/pl-enrich.R#L104) | `.enrich_select_terms(tab, terms, n_terms)` | `terms` matches against BOTH the ID and description columns (case-insensitive, exact or regex - an exact hit wins; no hit stops with the valid choices listed, mirroring how canonical_mod_names() behaves). NULL keeps the top `n_terms` by pvalue. |
-| [.enrich_wrap_labels](../../R/pl-enrich.R#L135) | `.enrich_wrap_labels(x, width = 38)` | Long description labels: wrap at a width, keeping plots legible |
-| [.enrich_x_values](../../R/pl-enrich.R#L148) | `.enrich_x_values(tab, x_metric)` | "fold" (fold enrichment, NA-free; falls back to -log10 p when the source carries no fold column - GREAT covers it) or "-log10(p)". |
+| [.enrich_gradient_colors](../../R/pl-enrich.R#L30) | `.enrich_gradient_colors(colors, n = 10)` | The value gradients (pvalue/padj ramp) accept either a palette name (resolved through [palette_colors()]) or an explicit colour vector used verbatim as gradient stops; NULL falls back to viridis. |
+| [.enrich_as_table](../../R/pl-enrich.R#L51) | `.enrich_as_table(x)` | One internal shape for all sources: `data.frame(ID, description, gene_ratio, count, fold, pvalue, padj)` where `gene_ratio` is the numeric k/n. clusterProfiler rows keep their GeneRatio string as the display form; GREAT/feature tables derive counts from their own columns. Adds a `.source` attribute naming the detected input kind. |
+| [.enrich_select_terms](../../R/pl-enrich.R#L127) | `.enrich_select_terms(tab, terms, n_terms)` | `terms` matches against BOTH the ID and description columns (case-insensitive, exact or regex - an exact hit wins; no hit stops with the valid choices listed, mirroring how canonical_mod_names() behaves). NULL keeps the top `n_terms` by pvalue. |
+| [.enrich_wrap_labels](../../R/pl-enrich.R#L158) | `.enrich_wrap_labels(x, width = 38)` | Long description labels: wrap at a width, keeping plots legible |
+| [.enrich_x_values](../../R/pl-enrich.R#L171) | `.enrich_x_values(tab, x_metric)` | "fold" (fold enrichment, NA-free; falls back to -log10 p when the source carries no fold column - GREAT covers it) or "-log10(p)". |
 
 ## pl-haplotype.R
 
@@ -845,6 +860,7 @@ Public API: [plot_haplotype](summaries.md#plot_haplotype).
 
 Direct package-call dependencies: `calc-segmeth.R`, `pl-themes.R`.
 
+
 ## pl-heatmap.R
 
 Interval-by-sample methylation heatmaps with coverage filters and optional row/column clustering.
@@ -854,6 +870,7 @@ Source: [R/pl-heatmap.R](../../R/pl-heatmap.R)
 Public API: [plot_meth_heatmap](summaries.md#plot_meth_heatmap).
 
 Direct package-call dependencies: `calc-segmeth.R`, `pl-themes.R`.
+
 
 ## pl-link.R
 
@@ -931,6 +948,7 @@ Public API: [plot_metagene_genes](summaries.md#plot_metagene_genes).
 
 Direct package-call dependencies: `RcppExports.R`, `const.R`, `pl-themes.R`.
 
+
 ## pl-motif.R
 
 Standalone linear directional motif glyphs or rectangles, with strand splitting and per-file labels.
@@ -940,6 +958,7 @@ Source: [R/pl-motif.R](../../R/pl-motif.R)
 Public API: [plot_motif](browsers.md#plot_motif).
 
 Direct package-call dependencies: `const.R`, `io-gtf.R`, `pl-bed.R`, `pl-bigwig.R`, `pl-themes.R`.
+
 
 ## pl-multiomics.R
 
@@ -1009,6 +1028,7 @@ Public API: [plot_meth_scatter](summaries.md#plot_meth_scatter), [plot_scatter](
 
 Direct package-call dependencies: `calc-segmeth.R`, `const.R`, `pl-themes.R`.
 
+
 ## pl-scoredist.R
 
 BAM-derived probability density and threshold reference lines. n_sample is currently forwarded as a read cap.
@@ -1019,6 +1039,7 @@ Public API: [plot_scoredist](summaries.md#plot_scoredist).
 
 Direct package-call dependencies: `const.R`, `io-dna-bam.R`, `pl-themes.R`.
 
+
 ## pl-segplot.R
 
 Interval methylation strip/violin/ridge/combined views, category labels and coverage filtering.
@@ -1028,6 +1049,7 @@ Source: [R/pl-segplot.R](../../R/pl-segplot.R)
 Public API: [plot_segplot](summaries.md#plot_segplot).
 
 Direct package-call dependencies: `calc-segmeth.R`, `const.R`, `pl-themes.R`.
+
 
 ## pl-themes.R
 
@@ -1095,6 +1117,7 @@ Source: [R/pl-track-smooth.R](../../R/pl-track-smooth.R)
 
 Public API: [layer_mod_link](layers.md#layer_mod_link), [layer_smoothed_frequency](layers.md#layer_smoothed_frequency), [layer_raw_probability](layers.md#layer_raw_probability), [layer_smoothed_heatmap](layers.md#layer_smoothed_heatmap).
 
+
 ## proc-phasing.R
 
 Scans pre-existing HP/PS tags and forms haplotype/phase-set sample groups. Missing/untagged reads follow explicit keep/drop rules.
@@ -1122,6 +1145,7 @@ Source: [R/proc-pipeline.R](../../R/proc-pipeline.R)
 Public API: [run_pipeline](transforms.md#run_pipeline).
 
 Direct package-call dependencies: `io-dna-bam.R`, `io-modcalls.R`, `io-modpos.R`.
+
 
 ## RcppExports.R
 
@@ -1196,6 +1220,7 @@ Source: [R/xfm-modspace.R](../../R/xfm-modspace.R)
 Public API: [to_mod_space](transforms.md#to_mod_space), [build_mod_space_map](transforms.md#build_mod_space_map), [mod_to_genomic](transforms.md#mod_to_genomic), [build_mod_space_link_data](transforms.md#build_mod_space_link_data), [mod_frame_x](transforms.md#mod_frame_x), [auto_mod_space](transforms.md#auto_mod_space), [subsample_mod_space](transforms.md#subsample_mod_space).
 
 Direct package-call dependencies: `RcppExports.R`.
+
 
 ## xfm-smooth.R
 

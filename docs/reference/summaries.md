@@ -1,5 +1,6 @@
 # QC, interval and metagene figures
 
+
 Generated from source signatures and R help, with curated examples/caveats.
 Run examples from the repository root after `source("docs/reference-data.R")`.
 That setup reads a bounded local BAM window, creates interval/cache inputs under
@@ -91,7 +92,7 @@ Plots the category distribution of a `summarize_region_features()` table (or an
 `annotate_regions()` result, summarised first) as a horizontal bar chart, one facet per
 category column (feature / cpg_context / …).
 
-Source: [R/pl-dmr.R](../../R/pl-dmr.R#L495) · R help: `?plot_annotation_bar` · [Rd source](../../man/plot_annotation_bar.Rd)
+Source: [R/pl-dmr.R](../../R/pl-dmr.R#L538) · R help: `?plot_annotation_bar` · [Rd source](../../man/plot_annotation_bar.Rd)
 
 ```r
 plot_annotation_bar(
@@ -336,7 +337,7 @@ fraction with a diverging red-white-blue ramp. Rows are grouped into an up block
 down block (dmr_test() `group` column), each sorted by effect size so the ramp runs
 top-to-bottom.
 
-Source: [R/pl-dmr.R](../../R/pl-dmr.R#L354) · R help: `?plot_dmr_heatmap` · [Rd source](../../man/plot_dmr_heatmap.Rd)
+Source: [R/pl-dmr.R](../../R/pl-dmr.R#L369) · R help: `?plot_dmr_heatmap` · [Rd source](../../man/plot_dmr_heatmap.Rd)
 
 ```r
 plot_dmr_heatmap(
@@ -347,6 +348,7 @@ plot_dmr_heatmap(
   meth_colors = c("#E64B35FF", "#FFFFFF", "#4DBBD5FF"),
   meth_range = c(0, 1),
   meth_alpha = 0.5,
+  scale = c("row", "none"),
   group_show = c("up", "down"),
   show_labels = TRUE,
   theme = "bw",
@@ -364,8 +366,9 @@ plot_dmr_heatmap(
 | `exper_col` | `"frac1"` | Columns holding the experimental/control methylation fractions (defaults `frac1`/`frac2`). |
 | `control_col` | `"frac2"` | Columns holding the experimental/control methylation fractions (defaults `frac1`/`frac2`). |
 | `meth_colors` | `c("#E64B35FF", "#FFFFFF", "#4DBBD5FF")` | Diverging ramp: low, middle, high methylation. |
-| `meth_range` | `c(0, 1)` | Fill scale limits (default the full 0-1). |
+| `meth_range` | `c(0, 1)` | Fill scale limits for `scale = "none"` (default the full 0-1). Ignored under `scale = "row"`, which uses a symmetric z-score range around 0. |
 | `meth_alpha` | `0.5` | Tile transparency (default 0.5). |
+| `scale` | `c("row", "none")` | Row standardisation: `"row"` (default) z-scores each row across the exper/control columns so small-but-consistent contrasts read as loudly as large ones; `"none"` plots the raw modified fractions on `meth_range`. |
 | `group_show` | `c("up", "down")` | Which `group` classes to draw, in display order (default up block above down block). A table without a `group` column draws every row as one block. |
 | `show_labels` | `TRUE` | Label rows with `seg_name`/`seg_id`; rows beyond 80 fall back to an unlabelled axis (too dense to read). |
 | `theme` | `"bw"` | Theme name resolved by [resolve_theme_choice()]. |
@@ -378,7 +381,7 @@ A ggplot object with attributes `width` and `height`.
 
 ### Use and limits
 
-Requires dmr_test() output (group/frac1/frac2). Up block above down block, each sorted by effect size; meth_colors is the diverging low/mid/high ramp; rows past 80 drop their labels.
+Requires dmr_test() output (group/frac1/frac2). Up block above down block, each sorted by effect size; scale = 'row' (default) z-scores each row across the exper/control columns, scale = 'none' keeps raw fractions on meth_range; meth_colors is the diverging low/mid/high ramp.
 
 Direct checks in this function (literal message parts; values may be appended):
 
@@ -407,16 +410,16 @@ Significant points (where the column exists) colour by direction; the rest rende
 clearly visible grey background cloud - by default ALL points are drawn, including the
 null regions a significant-only figure would misread as "everything is DMR".
 
-Source: [R/pl-dmr.R](../../R/pl-dmr.R#L70) · R help: `?plot_dmr_volcano` · [Rd source](../../man/plot_dmr_volcano.Rd)
+Source: [R/pl-dmr.R](../../R/pl-dmr.R#L74) · R help: `?plot_dmr_volcano` · [Rd source](../../man/plot_dmr_volcano.Rd)
 
 ```r
 plot_dmr_volcano(
   dmr_data,
   mods = NULL,
-  x_col = NULL,
-  y_col = NULL,
-  effect_cutoff = 1,
-  padj_cutoff = 0.05,
+  logfc_col = NULL,
+  pval_col = NULL,
+  logfc_cutoff = 1,
+  pval_cutoff = 0.05,
   bg_padj = NULL,
   label_top = 0,
   label_width = 24,
@@ -440,10 +443,10 @@ plot_dmr_volcano(
 |---|---|---|
 | `dmr_data` | `required` | DMR result: a `dmr_test()` / `read_modkit_dmr()` / `read_modkit_segments()` data.frame. |
 | `mods` | `NULL` | Modification types to show (NULL = all). |
-| `x_col` | `NULL` | Override the auto-detected effect/significance columns (must exist in `dmr_data`); `y_col = "pvalue"` plots raw p-values instead of adjusted ones. |
-| `y_col` | `NULL` | Override the auto-detected effect/significance columns (must exist in `dmr_data`); `y_col = "pvalue"` plots raw p-values instead of adjusted ones. |
-| `effect_cutoff` | `1` | Absolute effect-size cutoff drawn as vertical dashed lines and used to gate up/down (default 1 = the \|log2OR\| scale of `dmr_test()`; pass 0.1 for modkit fraction-difference tables). Applies to whichever column `x_col` selected. |
-| `padj_cutoff` | `0.05` | Significance cutoff drawn as a horizontal dashed line on the -log10 scale (default 0.05). Applies to whichever column `y_col` selected. Ignored when the y axis carries no p-values. |
+| `logfc_col` | `NULL` | Override the auto-detected effect/significance columns (must exist in `dmr_data`); `pval_col = "pvalue"` plots raw p-values instead of adjusted ones. Auto-detection prefers `log2frac`/`padj` (the `dmr_test()` defaults) and falls back to `log2or`/`diff_frac` for modkit tables. |
+| `pval_col` | `NULL` | Override the auto-detected effect/significance columns (must exist in `dmr_data`); `pval_col = "pvalue"` plots raw p-values instead of adjusted ones. Auto-detection prefers `log2frac`/`padj` (the `dmr_test()` defaults) and falls back to `log2or`/`diff_frac` for modkit tables. |
+| `logfc_cutoff` | `1` | Absolute effect-size cutoff drawn as vertical dashed lines and used to gate up/down (default 1 = the \|log2\| scale of `dmr_test()`; pass 0.1 for modkit fraction-difference tables). Applies to whichever column `logfc_col` selected. |
+| `pval_cutoff` | `0.05` | Significance cutoff drawn as a horizontal dashed line on the -log10 scale (default 0.05). Applies to whichever column `pval_col` selected. Ignored when the y axis carries no p-values. |
 | `bg_padj` | `NULL` | Points above this adjusted-p threshold are thinned to the background cloud (default NULL = draw everything, so the null regions stay visible). Pass e.g. 0.9 to thin the null cloud of a 100k-site file. |
 | `label_top` | `0` | Label the top `n` significant points by effect size with their `name`/`region_id` (default 0 = none). Requires the `ggrepel` namespace at draw time when n > 0. |
 | `label_width` | `24` | Length at which labels are truncated (default 24). |
@@ -457,7 +460,7 @@ plot_dmr_volcano(
 | `theme` | `"bw"` | Theme name resolved by [resolve_theme_choice()] (default `"bw"` = framed panels). |
 | `width` | `7` | Figure size in inches. |
 | `height` | `6` | Figure size in inches. |
-| `...` | `forwarded arguments` | Deprecated argument names redirect with a warning: `effect_col`/`padj_col` to `x_col`/`y_col`, `min_effect` to `effect_cutoff`, `alpha` to `padj_cutoff`, `max_padj` to `bg_padj`, `label_max` to `label_width`, `palette` to `colors`. |
+| `...` | `forwarded arguments` | Deprecated argument names redirect with a warning: `effect_col`/`x_col` to `logfc_col`, `padj_col`/`y_col` to `pval_col`, `min_effect`/`effect_cutoff` to `logfc_cutoff`, `alpha`/`padj_cutoff` to `pval_cutoff`, `max_padj` to `bg_padj`, `label_max` to `label_width`, `palette` to `colors`. |
 
 ### Return value
 
@@ -465,12 +468,12 @@ A ggplot object with attributes `width` and `height`.
 
 ### Use and limits
 
-The effect/p-value columns depend on source format (x_col/y_col). label_top > 0 requires ggrepel; effect_cutoff units must match x_col. ns points draw by default (bg_padj = NULL).
+The effect/p-value columns depend on source format (logfc_col/pval_col). label_top > 0 requires ggrepel; logfc_cutoff units must match logfc_col. ns points draw by default (bg_padj = NULL). Pre-rename names (x_col/y_col, effect_cutoff/padj_cutoff) redirect with a warning.
 
 Direct checks in this function (literal message parts; values may be appended):
 
 - Error: dmr_data must be a non-empty DMR result data.frame
-- Error: no effect column found (log2or/log2frac/diff_frac/effect_size)
+- Error: no effect column found (log2frac/log2or/diff_frac/effect_size)
 - Error: no rows match mods = ' ... '
 - Error: effect column ' ... ' holds no finite values
 - Error: no plottable points after filtering
@@ -489,7 +492,7 @@ plot_dmr_volcano(dmr, label_top = 0)
 Horizontal bars ordered by the x metric; bar fill maps the same colour scale as
 `plot_enrich_dotplot`. Same input family and `terms =`/`n_terms =` selection semantics.
 
-Source: [R/pl-enrich.R](../../R/pl-enrich.R#L292) · R help: `?plot_enrich_barplot` · [Rd source](../../man/plot_enrich_barplot.Rd)
+Source: [R/pl-enrich.R](../../R/pl-enrich.R#L319) · R help: `?plot_enrich_barplot` · [Rd source](../../man/plot_enrich_barplot.Rd)
 
 ```r
 plot_enrich_barplot(
@@ -501,7 +504,8 @@ plot_enrich_barplot(
   label_wrap = 38,
   show_counts = TRUE,
   title = NULL,
-  palette = "viridis"
+  colors = "viridis",
+  theme = "bw"
 )
 ```
 
@@ -516,8 +520,9 @@ plot_enrich_barplot(
 | `color_by` | `c("pvalue", "padj")` | `"pvalue"` or `"padj"` for the colour gradient. |
 | `label_wrap` | `38` | Wrap term labels at this many characters. |
 | `show_counts` | `TRUE` | Append "(k/n)" gene counts to the bar labels when the source carries them (clusterProfiler/features shapes). |
-| `title` | `NULL` | Passed to the plot title and the viridis colour family. |
-| `palette` | `"viridis"` | Passed to the plot title and the viridis colour family. |
+| `title` | `NULL` | Passed to the plot title. |
+| `colors` | `"viridis"` | Palette name (viridis/mako/...) or explicit colour vector for the value gradient. |
+| `theme` | `"bw"` | Theme name resolved by [resolve_theme_choice()] (default `"bw"` = framed panels). |
 
 ### Return value
 
@@ -546,7 +551,7 @@ fold enrichment (or -log10 p), bubble size = gene count, bubble colour = pvalue 
 Accepts an `enrich_go()` / `enrich_kegg()` result object (or its data.frame), an
 `enrich_great()` stacked table, or an `enrich_features()` table.
 
-Source: [R/pl-enrich.R](../../R/pl-enrich.R#L202) · R help: `?plot_enrich_dotplot` · [Rd source](../../man/plot_enrich_dotplot.Rd)
+Source: [R/pl-enrich.R](../../R/pl-enrich.R#L228) · R help: `?plot_enrich_dotplot` · [Rd source](../../man/plot_enrich_dotplot.Rd)
 
 ```r
 plot_enrich_dotplot(
@@ -558,7 +563,8 @@ plot_enrich_dotplot(
   size_by = c("count", "ratio"),
   label_wrap = 38,
   title = NULL,
-  palette = "viridis",
+  colors = "viridis",
+  theme = "bw",
   label_terms = FALSE
 )
 ```
@@ -574,8 +580,9 @@ plot_enrich_dotplot(
 | `color_by` | `c("pvalue", "padj")` | `"pvalue"` or `"padj"` for the colour gradient. |
 | `size_by` | `c("count", "ratio")` | `"count"` (gene count) or `"ratio"` (gene ratio); features/GREAT tables without counts fall back to `"ratio"` with a warning. |
 | `label_wrap` | `38` | Wrap term labels at this many characters. |
-| `title` | `NULL` | Passed to the plot title and the viridis colour family. |
-| `palette` | `"viridis"` | Passed to the plot title and the viridis colour family. |
+| `title` | `NULL` | Passed to the plot title. |
+| `colors` | `"viridis"` | Palette name (viridis/mako/...) or explicit colour vector for the value gradient. |
+| `theme` | `"bw"` | Theme name resolved by [resolve_theme_choice()] (default `"bw"` = framed panels). |
 | `label_terms` | `FALSE` | Label each bubble with its (wrapped) term text at the row's left instead of drawing a y axis - the compact variant figures use; keep FALSE (axis labels) for the familiar look. |
 
 ### Return value
@@ -606,10 +613,18 @@ membership), terms on the y axis, a filled cell where a gene belongs to a term. 
 result object that still carries the geneID column (clusterProfiler shapes) -
 GREAT/features tables have no gene lists and stop with a message.
 
-Source: [R/pl-enrich.R](../../R/pl-enrich.R#L422) · R help: `?plot_enrich_genes` · [Rd source](../../man/plot_enrich_genes.Rd)
+Source: [R/pl-enrich.R](../../R/pl-enrich.R#L451) · R help: `?plot_enrich_genes` · [Rd source](../../man/plot_enrich_genes.Rd)
 
 ```r
-plot_enrich_genes(x, terms = NULL, n_terms = 10, max_genes = 30, title = NULL)
+plot_enrich_genes(
+  x,
+  terms = NULL,
+  n_terms = 10,
+  max_genes = 30,
+  title = NULL,
+  colors = "viridis",
+  theme = "bw"
+)
 ```
 
 ### Parameters
@@ -621,6 +636,8 @@ plot_enrich_genes(x, terms = NULL, n_terms = 10, max_genes = 30, title = NULL)
 | `n_terms` | `10` | Top-N cutoff by pvalue when `terms` is NULL. |
 | `max_genes` | `30` | Cap the gene columns (top rows by term count, then alphabetical); gene labels rotate 90 degrees. |
 | `title` | `NULL` | Plot title. |
+| `colors` | `"viridis"` | Palette name (viridis/mako/...) or explicit colour vector for the value gradient. |
+| `theme` | `"bw"` | Theme name resolved by [resolve_theme_choice()] (default `"bw"` = framed panels). |
 
 ### Return value
 
@@ -650,7 +667,7 @@ Stem + tip variant of the dotplot (clusterProfiler has no direct equivalent; it 
 better than bubbles when counts are similar). Same input family and selection semantics
 as `plot_enrich_dotplot`.
 
-Source: [R/pl-enrich.R](../../R/pl-enrich.R#L358) · R help: `?plot_enrich_lollipop` · [Rd source](../../man/plot_enrich_lollipop.Rd)
+Source: [R/pl-enrich.R](../../R/pl-enrich.R#L386) · R help: `?plot_enrich_lollipop` · [Rd source](../../man/plot_enrich_lollipop.Rd)
 
 ```r
 plot_enrich_lollipop(
@@ -661,7 +678,8 @@ plot_enrich_lollipop(
   color_by = c("pvalue", "padj"),
   label_wrap = 38,
   title = NULL,
-  palette = "viridis"
+  colors = "viridis",
+  theme = "bw"
 )
 ```
 
@@ -675,8 +693,9 @@ plot_enrich_lollipop(
 | `x_metric` | `c("fold", "log10p")` | `"fold"` (fold enrichment; falls back to -log10 p when the source has none) or `"log10p"` (-log10 pvalue). |
 | `color_by` | `c("pvalue", "padj")` | `"pvalue"` or `"padj"` for the colour gradient. |
 | `label_wrap` | `38` | Wrap term labels at this many characters. |
-| `title` | `NULL` | Passed to the plot title and the viridis colour family. |
-| `palette` | `"viridis"` | Passed to the plot title and the viridis colour family. |
+| `title` | `NULL` | Passed to the plot title. |
+| `colors` | `"viridis"` | Palette name (viridis/mako/...) or explicit colour vector for the value gradient. |
+| `theme` | `"bw"` | Theme name resolved by [resolve_theme_choice()] (default `"bw"` = framed panels). |
 
 ### Return value
 
@@ -1141,8 +1160,8 @@ plot_meth_scatter(
 | Parameter | Default | Meaning |
 |---|---|---|
 | `segmeth_data` | `required` | data.frame from `run_segmeth()`. |
-| `exper` | `required` | Sample names; experimental first, control second (axis orientation follows: exper on x, control on y). |
-| `control` | `required` | Sample names; experimental first, control second (axis orientation follows: exper on x, control on y). |
+| `exper` | `required` | Sample names; experimental first, control second (axis orientation follows: control on x, exper on y). |
+| `control` | `required` | Sample names; experimental first, control second (axis orientation follows: control on x, exper on y). |
 | `mod` | `NULL` | Mod type to compare. `NULL` uses the first detected. |
 | `highlight_dmr` | `TRUE` | Colour/size points by DMR status (requires `_dmr` columns). |
 | `min_calls` | `10` | Minimum total calls per interval in both samples. |
@@ -1169,7 +1188,7 @@ A ggplot object (a patchwork when `show_density=TRUE`) with attributes `width` a
 
 ### Use and limits
 
-Exper first (x axis), control second. colors accepts a palette name or hex vector; dmr_label tags seg_id/seg_name values with repelled labels. show_density composes top/right marginal density panels through patchwork.
+Control on x, exper on y (arguments still take exper first). colors accepts a palette name or hex vector; dmr_label tags seg_id/seg_name values with repelled labels. show_density composes top/right marginal density panels through patchwork.
 
 Direct checks in this function (literal message parts; values may be appended):
 
@@ -1411,7 +1430,7 @@ plot_mod_landscape(md)
 Renamed for clarity: the function draws a methylation-vs-methylation scatter of two
 samples. Old argument names (`sampleA`, `sampleB`, `palette`) redirect with a warning.
 
-Source: [R/pl-scatter.R](../../R/pl-scatter.R#L248) · R help: `?plot_scatter` · [Rd source](../../man/plot_scatter.Rd)
+Source: [R/pl-scatter.R](../../R/pl-scatter.R#L250) · R help: `?plot_scatter` · [Rd source](../../man/plot_scatter.Rd)
 
 ```r
 plot_scatter(...)

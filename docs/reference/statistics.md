@@ -1,5 +1,6 @@
 # Aggregation and statistics
 
+
 Generated from source signatures and R help, with curated examples/caveats.
 Run examples from the repository root after `source("docs/reference-data.R")`.
 That setup reads a bounded local BAM window, creates interval/cache inputs under
@@ -14,7 +15,7 @@ Each modification type is tested independently, so 5mC and 5hmC (h vs m) get sep
 statistics. The first sample is the experimental condition, the second the control:
 positive effects mean the experimental sample is more modified.
 
-Source: [R/calc-segmeth.R](../../R/calc-segmeth.R#L661) · R help: `?dmr_test` · [Rd source](../../man/dmr_test.Rd)
+Source: [R/calc-segmeth.R](../../R/calc-segmeth.R#L673) · R help: `?dmr_test` · [Rd source](../../man/dmr_test.Rd)
 
 ```r
 dmr_test(
@@ -24,8 +25,12 @@ dmr_test(
   mods = NULL,
   min_calls = 1L,
   padj_method = "BH",
-  padj = 0.05,
-  min_effect = 1
+  pval_col = "padj",
+  pval_cutoff = 0.05,
+  logfc_col = "log2frac",
+  logfc_cutoff = 1,
+  padj = NULL,
+  min_effect = NULL
 )
 ```
 
@@ -39,8 +44,12 @@ dmr_test(
 | `mods` | `NULL` | Modification types to test (NULL = all found) |
 | `min_calls` | `1L` | Minimum total calls (modified + canonical) per interval in BOTH samples for the interval to be testable (default: 1) |
 | `padj_method` | `"BH"` | Multiple-testing correction, see [stats::p.adjust()] |
-| `padj` | `0.05` | Adjusted-p threshold for significance (default: 0.05) |
-| `min_effect` | `1` | Minimum absolute log2OR for significance (default: 1) |
+| `pval_col` | `"padj"` | Which p column drives the `group` call: `"padj"` (default) or `"pvalue"`. |
+| `pval_cutoff` | `0.05` | Significance cutoff on `pval_col` (default 0.05). |
+| `logfc_col` | `"log2frac"` | Which effect column drives the `group` call: `"log2frac"` (default; log2 ratio of modified fractions, exper/control) or `"log2or"` (log2 odds ratio). |
+| `logfc_cutoff` | `1` | Minimum absolute `logfc_col` for up/down (default 1 = 2-fold change). `group` is "up" when `pval_col < pval_cutoff` and `logfc_col >= logfc_cutoff`, "down" mirrored at `-logfc_cutoff`, "ns" for tested intervals that pass neither gate. |
+| `padj` | `NULL` | Deprecated aliases for `pval_cutoff` and `logfc_cutoff`; they redirect with a warning and only apply when the new argument was not supplied. |
+| `min_effect` | `NULL` | Deprecated aliases for `pval_cutoff` and `logfc_cutoff`; they redirect with a warning and only apply when the new argument was not supplied. |
 
 ### Return value
 
@@ -48,19 +57,21 @@ Long-format data.frame: seg_* columns plus mod, meth1, total1, meth2, total2, fr
 frac2, diff_frac, log2frac, log2or, pvalue, padj, significant and group. 1/frac1 always
 refer to `exper`, 2/frac2 to `control`. `log2frac` is the log2 ratio of modified
 fractions (exper/control; zero-count sides use the Haldane-Anscombe smoothed estimate so
-the column stays finite). `significant` is the logical padj/min_effect gate; `group`
+the column stays finite). `significant` is the logical pval/logfc gate; `group`
 classifies each tested interval as "up"/"down"/"ns" (NA when not testable). The sample
 order is attached as attributes `sample1` (exper) and `sample2` (control) for the
 plotting functions. Non-testable intervals carry NA statistics.
 
 ### Use and limits
 
-Two-sample pooled-count Fisher exact tests on predefined intervals. Does not model biological replicate dispersion or discover boundaries. min_effect uses the log2 odds-ratio scale.
+Two-sample pooled-count Fisher exact tests on predefined intervals. Does not model biological replicate dispersion or discover boundaries. The group gate is selectable: pval_col x pval_cutoff and logfc_col x logfc_cutoff (defaults padj < 0.05, |log2frac| >= 1).
 
 Direct checks in this function (literal message parts; values may be appended):
 
 - Error: sample ' ... ' not found in segmeth columns; available:
 - Error: no comparable modification columns found for samples ... /
+- Warning: dmr_test(padj = ) is deprecated; use pval_cutoff =
+- Warning: dmr_test(min_effect = ) is deprecated; use logfc_cutoff =
 
 Checks performed by called readers/helpers may produce additional diagnostics.
 

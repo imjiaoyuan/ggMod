@@ -2,7 +2,7 @@
 % Please edit documentation in R/calc-annotate.R
 \name{utr_intervals}
 \alias{utr_intervals}
-\title{UTR intervals per gene (exon \\ CDS, split by side)}
+\title{UTR intervals per gene (exon \ CDS, split by side)}
 \usage{
 utr_intervals(gene_list, side = c("5", "3"))
 }
@@ -19,5 +19,12 @@ Mirrors the UTR derivation used by the gene-model layer (setdiff of exons
 vs CDS); the 5'/3' split compares each UTR piece against the CDS extent so
 mixed exons (CDS + UTR in one exon) land on the right side. Non-coding
 genes have no UTR rows and fall through to Exon/Intron.
+}
+\details{
+The subtraction runs as ONE GRanges::setdiff() with the gene index riding
+in the seqnames slot, so it subtracts only within-gene pieces while
+staying at C speed. The previous per-gene IRanges::setdiff() loop spent
+~5 s per side on a 3-chromosome human gene set purely on S4 dispatch -
+the batch call is ~10x faster and bit-identical on the result.
 }
 \keyword{internal}

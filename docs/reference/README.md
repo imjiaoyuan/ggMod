@@ -1,5 +1,6 @@
 # Function reference
 
+
 This index covers all **131 exported functions**. Each card has the full
 source signature, one row per formal parameter, return contract, usage limits
 and a curated example. Read [shared data/result contracts](../contracts.md) first.

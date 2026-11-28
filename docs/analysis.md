@@ -208,6 +208,10 @@ ga <- assign_region_genes(dmr_res, gtf_file = gtf, background = all_intervals)
 
 Long-format inputs like `dmr_test()` output (one row per interval and modification) are deduplicated to unique regions automatically; pass `dedupe = FALSE` for per-row annotation. `feature` follows the standard precedence (Promoter > 5'UTR > 3'UTR > Exon > Intron > Downstream > Distal Intergenic) with strand-aware promoter windows (`tss_up`/`tss_down`, default −2000/+1000; `promoter_level = "transcript"` opens one window per isoform instead of one per gene), and `cpg_context` classifies Island / N_Shore / S_Shore / N_Shelf / S_Shelf / Open Sea with `cpg_dist` to the nearest island.
 
+Comparing fractions with ChIPseeker: `annotatePeak()` opens its promoter window per transcript by default (`level = "transcript"`) and its TxDb annotations carry more transcripts than an Ensembl GTF, so both widen promoter coverage. Use `promoter_level = "transcript"` — the same semantics — when comparing numbers against ChIPseeker; expect the promoter share to rise accordingly. On a chr2/13/17 hg38 CpG-island set the two levels annotate ~67% (gene) vs ~80% (transcript) of islands as Promoter, bracketing ChIPseeker's ~70% on the same regions — differences of this size reflect the annotation level, not a bug, and the transcript level also costs several times the gene-level GTF parse (every isoform is modelled).
+
+GTF parsing is cached per session: the repeated calls of the chain above (`annotate_regions()` on the DMRs and on the background, `assign_region_genes()`, `plot_enrichment()`) share one parse per (GTF, chromosome, promoter level, filters) combination, and a regenerated GTF file invalidates its cache entries automatically.
+
 GO, KEGG and GREAT enrichment are optional extensions: they activate only when clusterProfiler (plus the species' org.*.eg.db) or rGREAT happen to be installed, and otherwise stop with the exact manual install command, none of them is a ggMod dependency and nothing is ever auto-installed.
 
 ```r
