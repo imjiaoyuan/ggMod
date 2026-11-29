@@ -15,7 +15,7 @@ Each modification type is tested independently, so 5mC and 5hmC (h vs m) get sep
 statistics. The first sample is the experimental condition, the second the control:
 positive effects mean the experimental sample is more modified.
 
-Source: [R/calc-segmeth.R](../../R/calc-segmeth.R#L673) · R help: `?dmr_test` · [Rd source](../../man/dmr_test.Rd)
+Source: [R/calc-segmeth.R](../../R/calc-segmeth.R#L693) · R help: `?dmr_test` · [Rd source](../../man/dmr_test.Rd)
 
 ```r
 dmr_test(
@@ -211,7 +211,7 @@ methylation_entropy(md5, k = 4L, mod = "5mC")
 
 Run segmeth: aggregate methylation over BED intervals
 
-Source: [R/calc-segmeth.R](../../R/calc-segmeth.R#L106) · R help: `?run_segmeth` · [Rd source](../../man/run_segmeth.Rd)
+Source: [R/calc-segmeth.R](../../R/calc-segmeth.R#L109) · R help: `?run_segmeth` · [Rd source](../../man/run_segmeth.Rd)
 
 ```r
 run_segmeth(
@@ -229,7 +229,8 @@ run_segmeth(
   dmr_mindiff = 0.3,
   pairwise_test = FALSE,
   verbose = TRUE,
-  rna_mode = FALSE,
+  RNA_mode = FALSE,
+  ...,
   gtf_file = NULL
 )
 ```
@@ -252,8 +253,9 @@ run_segmeth(
 | `dmr_mindiff` | `0.3` | Minimum raw difference for DMR (default: 0.3) |
 | `pairwise_test` | `FALSE` | If TRUE, run a two-sample DMR test (Fisher exact + effect size via [dmr_test()]) between the first two samples and append `dmr_{mod}_log2or\|_pvalue\|_padj\|_sig` columns per modification type. Requires exactly 2 samples. |
 | `verbose` | `TRUE` | Print progress (default: TRUE) |
-| `rna_mode` | `FALSE` | If `TRUE`, read BAMs as RNA modifications via `read_rna_bam` (renames mod codes to `m6A`/`m5C`/..., aggregates per-interval in R via `findOverlaps` instead of the DNA C batch path). |
-| `gtf_file` | `NULL` | Optional bgzip+tabix GTF; when `rna_mode = TRUE` and supplied, calls are filtered to exon regions before aggregation. |
+| `RNA_mode` | `FALSE` | If `TRUE`, read BAMs as RNA modifications via `read_rna_bam` (renames mod codes to `m6A`/`m5C`/..., aggregates per-interval in R via `findOverlaps` instead of the DNA C batch path). |
+| `...` | `forwarded arguments` | Deprecated RNA-family spellings (`rna_mode` etc.) still arrive here and redirect to the capitalised name with a warning; anything else is reported as an unknown argument. |
+| `gtf_file` | `NULL` | Optional bgzip+tabix GTF; when `RNA_mode = TRUE` and supplied, calls are filtered to exon regions before aggregation. |
 
 ### Return value
 
@@ -275,6 +277,8 @@ Direct checks in this function (literal message parts; values may be appended):
 - Error: BED file not found:
 - Error: No valid BED intervals found in: ... Expected BED3+ format: chrom start end [name]
 - Error: pairwise_test requires exactly 2 samples, got
+- Warning: ` ... ` is deprecated; use ` ... `.
+- Warning: Ignoring unknown run_segmeth argument(s):
 - Warning: interval(s) had reads but no MM/ML tags and ... were skipped (counts left at zero):
 
 Checks performed by called readers/helpers may produce additional diagnostics.
@@ -337,7 +341,7 @@ summarize_read_mods(md5)
 
 Write segmeth results to TSV
 
-Source: [R/calc-segmeth.R](../../R/calc-segmeth.R#L619) · R help: `?write_segmeth` · [Rd source](../../man/write_segmeth.Rd)
+Source: [R/calc-segmeth.R](../../R/calc-segmeth.R#L639) · R help: `?write_segmeth` · [Rd source](../../man/write_segmeth.Rd)
 
 ```r
 write_segmeth(segmeth_data, output_path)
@@ -369,7 +373,7 @@ write_segmeth(segs, file.path(ref_output, "segmeth.tsv"))
 Reads BAM MM/ML tags genome-wide and writes per-site methylation counts in bedMethyl or
 DSS format. Uses `C_aggregate_mod_counts` for high-performance aggregation.
 
-Source: [R/calc-wgmeth.R](../../R/calc-wgmeth.R#L30) · R help: `?write_wgmeth` · [Rd source](../../man/write_wgmeth.Rd)
+Source: [R/calc-wgmeth.R](../../R/calc-wgmeth.R#L33) · R help: `?write_wgmeth` · [Rd source](../../man/write_wgmeth.Rd)
 
 ```r
 write_wgmeth(
@@ -383,7 +387,8 @@ write_wgmeth(
   region = NULL,
   format = c("bedmethyl", "dss"),
   output_path = NULL,
-  rna_mode = FALSE,
+  RNA_mode = FALSE,
+  ...,
   gtf_file = NULL
 )
 ```
@@ -402,8 +407,9 @@ write_wgmeth(
 | `region` | `NULL` | One or more genomic regions "chr:start-end" restricting the indexed scan; see `read_mod_bam()`. |
 | `format` | `c("bedmethyl", "dss")` | Output format: "bedmethyl" or "dss" |
 | `output_path` | `NULL` | Optional file path for output TSV. If NULL, returns data.frame. |
-| `rna_mode` | `FALSE` | If `TRUE`, read as RNA modifications (renames mod codes to `m6A`/`m5C`/..., uses `read_rna_bam`) instead of the default DNA reader. |
-| `gtf_file` | `NULL` | Optional bgzip+tabix GTF; when `rna_mode = TRUE` and supplied, calls are filtered to exon regions before aggregation. |
+| `RNA_mode` | `FALSE` | If `TRUE`, read as RNA modifications (renames mod codes to `m6A`/`m5C`/..., uses `read_rna_bam`) instead of the default DNA reader. |
+| `...` | `forwarded arguments` | Deprecated RNA-family spellings (`rna_mode` etc.) still arrive here and redirect to the capitalised name with a warning; anything else is reported as an unknown argument. |
+| `gtf_file` | `NULL` | Optional bgzip+tabix GTF; when `RNA_mode = TRUE` and supplied, calls are filtered to exon regions before aggregation. |
 
 ### Return value
 
@@ -416,6 +422,8 @@ Returns the table invisibly. The bedmethyl option is a headered seven-column ggM
 Direct checks in this function (literal message parts; values may be appended):
 
 - Error: No modification data found in BAM
+- Warning: ` ... ` is deprecated; use ` ... `.
+- Warning: Ignoring unknown write_wgmeth argument(s):
 
 Checks performed by called readers/helpers may produce additional diagnostics.
 

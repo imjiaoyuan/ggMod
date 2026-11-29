@@ -12,7 +12,8 @@ plot_mod_composition(
   mod_colors = NULL,
   sample_alpha = 1,
   label_min = 0.05,
-  rna_mode = FALSE
+  RNA_mode = FALSE,
+  ...
 )
 }
 \arguments{
@@ -45,8 +46,12 @@ grey #999999}
 \item{label_min}{Inside-label floor as a segment fraction (default 0.05);
 thinner segments move their percentage label outside the rim}
 
-\item{rna_mode}{If TRUE, display shared DNA mod names with RNA naming
+\item{RNA_mode}{If TRUE, display shared DNA mod names with RNA naming
 (6mA as m6A, 5mC as m5C); unambiguous names are unchanged.}
+
+\item{...}{Deprecated RNA-family spellings (`rna_mode` etc.) still arrive
+here and redirect to the capitalised name with a warning; anything else
+is reported as an unknown argument.}
 }
 \value{
 A ggplot object

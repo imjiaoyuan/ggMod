@@ -13,7 +13,7 @@ test_that("every export is mapped and every public formal has a schema property"
     f <- setdiff(names(formals(get(n, asNamespace("ggMod")))), c("...", ".return_panels"))
     expect_true(all(f %in% names(mcp_api_schema(n)$properties)), info = n)
   }
-  expect_true(all(c("read_marker_size", "can_thresh", "rna_coverage") %in%
+  expect_true(all(c("read_marker_size", "can_thresh", "RNA_coverage") %in%
     names(mcp_api_schema("plot_locus")$properties)))
   expect_true("bw_files" %in% names(mcp_api_schema("plot_bigwig_grid")$properties))
   expect_true("mods" %in% names(mcp_api_schema("plot_multiomics")$properties))

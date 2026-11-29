@@ -16,7 +16,8 @@ plot_summary_composite(
   chart_type = "donut",
   prob_binwidth = 0.02,
   theme = "classic",
-  rna_mode = FALSE,
+  RNA_mode = FALSE,
+  ...,
   output_dir = NULL
 )
 }
@@ -53,8 +54,12 @@ passed to every panel.}
 \item{theme}{Theme name passed to every panel: classic (default, framed),
 bw, minimal, gray, dark, light, void, nanopre, track, chrom}
 
-\item{rna_mode}{If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display
+\item{RNA_mode}{If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display
 under their RNA names (`m6A`/`m5C`) in every panel.}
+
+\item{...}{Deprecated RNA-family spellings (`rna_mode` etc.) still arrive
+here and redirect to the capitalised name with a warning; anything else
+is reported as an unknown argument.}
 
 \item{output_dir}{Output directory for PDFs. If NULL, returns grob without saving.}
 }

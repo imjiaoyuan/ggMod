@@ -38,7 +38,7 @@ shared_specs <- function() {
       "[legacy] Shorthand for --meth-thresh"
     ),
     flag_spec(
-      "--rna", "rna_mode", "flag", FALSE,
+      "--rna", "RNA_mode", "flag", FALSE,
       "RNA modification mode (uses RNA mod naming: m6A, m5C, etc.)"
     )
   )
@@ -508,55 +508,55 @@ locus_specs <- function() {
       "Draw the per-sample coverage panel",
       category = "Panels"
     ),
-    flag_spec("--rna-coverage", "rna_coverage", "flag", NULL,
+    flag_spec("--rna-coverage", "RNA_coverage", "flag", NULL,
       "Draw the RNA coverage band (RNA mode: on by default)",
       category = "Panels"
     ),
-    flag_spec("--no-rna-coverage", "rna_coverage", "neg_flag", NULL,
+    flag_spec("--no-rna-coverage", "RNA_coverage", "neg_flag", NULL,
       "Hide the RNA coverage band (frequency band stays)",
       category = "Panels"
     ),
-    flag_spec("--rna-cov-ylim", "rna_cov_ylim", "num_list", NULL,
+    flag_spec("--rna-cov-ylim", "RNA_cov_ylim", "num_list", NULL,
       "RNA coverage band y-axis window c(min, max); falls back to --coverage-ylim",
       category = "Panels"
     ),
-    flag_spec("--show-mod-freq", "show_mod_freq", "flag", NULL,
+    flag_spec("--show-mod-freq", "Show_mod_freq", "flag", NULL,
       "Draw the per-mod frequency peak panel (0-1). RNA mode: on by default",
       category = "Panels"
     ),
-    flag_spec("--freq-mincalls", "freq_mincalls", "int", 5L,
+    flag_spec("--freq-mincalls", "Freq_mincalls", "int", 5L,
       "Min calls backing a frequency site; lower-count sites are dropped",
       validate = c(0, 100000), category = "Panels"
     ),
-    flag_spec("--freq-linewidth", "freq_linewidth", "num", 0.4,
+    flag_spec("--freq-linewidth", "Freq_linewidth", "num", 0.4,
       "Frequency line/stem width (the bar style uses --freq-barwidth)",
       validate = c(0, 10), category = "Panels"
     ),
-    flag_spec("--freq-barwidth", "freq_barwidth", "num", NULL,
+    flag_spec("--freq-barwidth", "Freq_barwidth", "num", NULL,
       "Frequency bar thickness in points (bar style; default sizes bars from the site pitch)",
       validate = c(0, 40), category = "Panels"
     ),
-    flag_spec("--freq-alpha", "freq_alpha", "num", 0.85,
+    flag_spec("--freq-alpha", "Freq_alpha", "num", 0.85,
       "Frequency line transparency",
       validate = c(0, 1), category = "Panels"
     ),
-    flag_spec("--freq-style", "freq_style", "str", NULL,
+    flag_spec("--freq-style", "Freq_style", "str", NULL,
       "Frequency drawing style: bar (default, one bar per site), spike (stems), heatmap",
       validate = c("bar", "spike", "heatmap"), category = "Panels"
     ),
-    flag_spec("--freq-ylim", "freq_ylim", "num_list", NULL,
+    flag_spec("--freq-ylim", "Freq_ylim", "num_list", NULL,
       "Frequency band y-axis window c(min, max) shared by every RNA track",
       category = "Panels"
     ),
-    flag_spec("--freq-color-by", "freq_color_by", "str", NULL,
+    flag_spec("--freq-color-by", "Freq_color_by", "str", NULL,
       "Frequency line colour: sample (single-mod default) or mod",
       validate = c("sample", "mod"), category = "Panels"
     ),
-    flag_spec("--read-splice", "read_splice", "flag", FALSE,
+    flag_spec("--read-splice", "Read_splice", "flag", FALSE,
       "Splice-aware read backbones (exon blocks + intron connectors). RNA mode: on by default",
       category = "Panels"
     ),
-    flag_spec("--no-read-splice", "read_splice", "neg_flag", FALSE,
+    flag_spec("--no-read-splice", "Read_splice", "neg_flag", FALSE,
       "Straight start-to-end read backbones (DNA default)",
       category = "Panels"
     ),
@@ -1001,7 +1001,7 @@ locus_specs <- function() {
       "Min mapping quality",
       validate = c(0, 60), category = "Advanced"
     ),
-    flag_spec("--no-exon-filter", "exon_filter", "neg_flag", TRUE,
+    flag_spec("--no-exon-filter", "Exon_filter", "neg_flag", TRUE,
       "Disable RNA exon-only mark filtering (gene track unaffected)",
       category = "Advanced"
     ),
@@ -2024,7 +2024,7 @@ parse_segmeth_args <- function(args) {
     dmr_minratio = opt$dmr_minratio,
     dmr_maxoverlap = opt$dmr_maxoverlap,
     dmr_mindiff = opt$dmr_mindiff,
-    rna_mode = isTRUE(opt$rna_mode),
+    RNA_mode = isTRUE(opt$RNA_mode),
     gtf_file = opt$gtf_file
   )
   params$output <- output
@@ -2139,7 +2139,7 @@ parse_wgmeth_args <- function(args) {
     chroms       = opt$chroms,
     region        = opt$region,
     format       = if (isTRUE(opt$dss)) "dss" else "bedmethyl",
-    rna_mode     = isTRUE(opt$rna_mode),
+    RNA_mode     = isTRUE(opt$RNA_mode),
     gtf_file     = opt$gtf_file
   )
   params$output <- output

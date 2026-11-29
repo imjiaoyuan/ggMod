@@ -513,25 +513,25 @@ test_that("group_by region honours a region column in the data", {
   expect_setequal(as.character(unique(p$data$chr)), c("L1", "L2"))
 })
 
-# ── rna_mode ──
+# ── RNA_mode ──
 
-test_that("rna_mode renames DNA-ambiguous mods to RNA names", {
+test_that("RNA_mode renames DNA-ambiguous mods to RNA names", {
   d <- make_mod_data()
-  p <- plot_mod_frequency(d, rna_mode = TRUE)
+  p <- plot_mod_frequency(d, RNA_mode = TRUE)
   built <- ggplot2::ggplot_build(p)
   mods <- as.character(unique(built$data[[1]]$fill %||% built$data[[1]]$group))
   # check through the data instead: the factor levels actually drawn
   expect_false(any(d$mod_name %in% c("6mA", "5mC")) &&
                  length(unique(d$mod_name)) != 2)
-  p2 <- plot_mod_frequency(d, rna_mode = TRUE)
+  p2 <- plot_mod_frequency(d, RNA_mode = TRUE)
   expect_s3_class(p2, "ggplot")
 })
 
-test_that("rna_mode relabels composition legend and density facets", {
+test_that("RNA_mode relabels composition legend and density facets", {
   d <- make_mod_data()
-  expect_s3_class(plot_mod_composition(d, rna_mode = TRUE), "ggplot")
-  expect_s3_class(plot_mod_density(d, rna_mode = TRUE), "ggplot")
-  expect_s3_class(plot_cooccurrence(d, rna_mode = TRUE), "ggplot")
+  expect_s3_class(plot_mod_composition(d, RNA_mode = TRUE), "ggplot")
+  expect_s3_class(plot_mod_density(d, RNA_mode = TRUE), "ggplot")
+  expect_s3_class(plot_cooccurrence(d, RNA_mode = TRUE), "ggplot")
 })
 
 test_that("qc_check_columns stops with the missing column names", {
@@ -544,12 +544,12 @@ test_that("qc_check_columns stops with the missing column names", {
 
 # ── plot_summary_composite ──
 
-test_that("composite genomic branch threads rna_mode into its panels", {
+test_that("composite genomic branch threads RNA_mode into its panels", {
   d <- make_mod_data(40)
   d$pos <- as.integer(seq(1000, by = 500, length.out = 40))
   expect_s3_class(
     plot_summary_composite(d, type = "genomic", chrom = "chr1",
-                           rna_mode = TRUE),
+                           RNA_mode = TRUE),
     "ggplot")
 })
 

@@ -132,7 +132,7 @@
     "write_segmeth",
     "write_wgmeth"
   ],
-  "formal_parameter_rows": 1363,
+  "formal_parameter_rows": 1377,
   "r_modules": [
     "R/RcppExports.R",
     "R/calc-annotate.R",

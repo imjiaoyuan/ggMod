@@ -1055,7 +1055,7 @@ run_locus <- function(s, cache) {
         gtf_file = gtf_or_null(s),
         gene_biotype = csv_or_null(s$gene_biotype),
         exclude_genes = csv_or_null(s$exclude_genes),
-        rna_mode = isTRUE(s$rna_mode),
+        RNA_mode = isTRUE(s$rna_mode),
         meth_thresh = s$meth_thresh, can_thresh = s$can_thresh,
         smooth_func = s$smooth_func,
         smooth_window_size = sw_size,
@@ -1069,10 +1069,10 @@ run_locus <- function(s, cache) {
         show_read_lines = isTRUE(s$show_read),
         show_canonical = isTRUE(s$show_canonical),
         show_ambiguous = isTRUE(s$show_ambiguous),
-        exon_filter = isTRUE(s$exon_filter),
+        Exon_filter = isTRUE(s$exon_filter),
         show_mod_link = isTRUE(s$show_link),
         show_coverage = isTRUE(s$show_coverage),
-        rna_coverage = if (isTRUE(s$rna_mode)) isTRUE(s$show_coverage) else NULL,
+        RNA_coverage = if (isTRUE(s$rna_mode)) isTRUE(s$show_coverage) else NULL,
         show_mod_prob = isTRUE(s$show_mod_prob),
         mod_prob_label = str_or_null(s$mod_prob_label),
         mod_prob_size = num_or_null(s$mod_prob_size),
@@ -1081,14 +1081,14 @@ run_locus <- function(s, cache) {
         show_meth_heatmap = isTRUE(s$show_meth_heatmap),
         meth_ht_color = csv_or_null(s$meth_ht_color),
         meth_ht_range = num_pair_or_null(s$meth_ht_range),
-        show_mod_freq = mod_freq_on(s),
-        freq_mincalls = as.integer(s$freq_mincalls %||% 5L),
-        freq_linewidth = s$freq_linewidth %||% 0.4,
-        freq_barwidth = num_or_null(s$freq_barwidth),
-        freq_alpha = s$freq_alpha %||% 0.85,
-        freq_style = str_or_null(s$freq_style),
-        freq_color_by = str_or_null(s$freq_color_by),
-        read_splice = if (is.na(s$read_splice %||% NA)) NULL else isTRUE(s$read_splice),
+        Show_mod_freq = mod_freq_on(s),
+        Freq_mincalls = as.integer(s$freq_mincalls %||% 5L),
+        Freq_linewidth = s$freq_linewidth %||% 0.4,
+        Freq_barwidth = num_or_null(s$freq_barwidth),
+        Freq_alpha = s$freq_alpha %||% 0.85,
+        Freq_style = str_or_null(s$freq_style),
+        Freq_color_by = str_or_null(s$freq_color_by),
+        Read_splice = if (is.na(s$read_splice %||% NA)) NULL else isTRUE(s$read_splice),
         read_flags = split_csv(s$read_flags %||% "primary"),
         merge_mates = !identical(s$merge_mates %||% TRUE, FALSE),
         min_mods_calls = as.integer(s$min_mods_calls %||% 0L),
@@ -1109,7 +1109,7 @@ run_locus <- function(s, cache) {
         gtf_file = gtf_or_null(s),
         gene_biotype = csv_or_null(s$gene_biotype),
         exclude_genes = csv_or_null(s$exclude_genes),
-        rna_mode = isTRUE(s$rna_mode),
+        RNA_mode = isTRUE(s$rna_mode),
         meth_thresh = s$meth_thresh, can_thresh = s$can_thresh,
         smooth_func = s$smooth_func,
         smooth_window_size = sw_size,
@@ -1123,10 +1123,10 @@ run_locus <- function(s, cache) {
         show_read_lines = isTRUE(s$show_read),
         show_canonical = isTRUE(s$show_canonical),
         show_ambiguous = isTRUE(s$show_ambiguous),
-        exon_filter = isTRUE(s$exon_filter),
+        Exon_filter = isTRUE(s$exon_filter),
         show_mod_link = isTRUE(s$show_link),
         show_coverage = isTRUE(s$show_coverage),
-        rna_coverage = if (isTRUE(s$rna_mode)) isTRUE(s$show_coverage) else NULL,
+        RNA_coverage = if (isTRUE(s$rna_mode)) isTRUE(s$show_coverage) else NULL,
         show_mod_prob = isTRUE(s$show_mod_prob),
         mod_prob_label = str_or_null(s$mod_prob_label),
         mod_prob_size = num_or_null(s$mod_prob_size),
@@ -1135,14 +1135,14 @@ run_locus <- function(s, cache) {
         show_meth_heatmap = isTRUE(s$show_meth_heatmap),
         meth_ht_color = csv_or_null(s$meth_ht_color),
         meth_ht_range = num_pair_or_null(s$meth_ht_range),
-        show_mod_freq = mod_freq_on(s),
-        freq_mincalls = as.integer(s$freq_mincalls %||% 5L),
-        freq_linewidth = s$freq_linewidth %||% 0.4,
-        freq_barwidth = num_or_null(s$freq_barwidth),
-        freq_alpha = s$freq_alpha %||% 0.85,
-        freq_style = str_or_null(s$freq_style),
-        freq_color_by = str_or_null(s$freq_color_by),
-        read_splice = if (is.na(s$read_splice %||% NA)) NULL else isTRUE(s$read_splice),
+        Show_mod_freq = mod_freq_on(s),
+        Freq_mincalls = as.integer(s$freq_mincalls %||% 5L),
+        Freq_linewidth = s$freq_linewidth %||% 0.4,
+        Freq_barwidth = num_or_null(s$freq_barwidth),
+        Freq_alpha = s$freq_alpha %||% 0.85,
+        Freq_style = str_or_null(s$freq_style),
+        Freq_color_by = str_or_null(s$freq_color_by),
+        Read_splice = if (is.na(s$read_splice %||% NA)) NULL else isTRUE(s$read_splice),
         read_flags = split_csv(s$read_flags %||% "primary"),
         merge_mates = !identical(s$merge_mates %||% TRUE, FALSE),
         min_mods_calls = as.integer(s$min_mods_calls %||% 0L),
@@ -1208,7 +1208,7 @@ run_multiomics <- function(s) {
   mods <- if (nzchar(s$mods %||% "")) strsplit(s$mods, ",")[[1]] else NULL
   locus_args <- list(
     mods = mods,
-    rna_mode = isTRUE(s$rna_mode),
+    RNA_mode = isTRUE(s$rna_mode),
     meth_thresh = s$meth_thresh, can_thresh = s$can_thresh,
     min_mapq = s$min_mapq %||% 0L,
     bam_colors = resolve_sample_colors(s)
@@ -1702,31 +1702,31 @@ run_qc <- function(s) {
     plot <- switch(s$qc_plot,
       "composition" = ggMod::plot_summary_composite(md, type = "composition",
                        sample_colors = qc_sc, sample_alpha = qc_alpha,
-                       mod_colors = qc_mc, rna_mode = qc_rna),
+                       mod_colors = qc_mc, RNA_mode = qc_rna),
       "genomic"     = ggMod::plot_summary_composite(md, type = "genomic",
                        chrom = if (nzchar(s$qc_chrom %||% "")) s$qc_chrom else NULL,
                        bin_width = s$bin_width, sample_colors = qc_sc,
-                       sample_alpha = qc_alpha, rna_mode = qc_rna),
+                       sample_alpha = qc_alpha, RNA_mode = qc_rna),
       "frequency"   = if (!is.null(qc_grp)) {
                 ggMod::plot_mod_frequency(md,
                        calls_show = .qc_calls_tokens(s$qc_calls_show),
                        group_by = "region", regions = qc_grp,
                        sample_colors = qc_sc, sample_alpha = qc_alpha,
-                       rna_mode = qc_rna)
+                       RNA_mode = qc_rna)
               } else {
                 ggMod::plot_mod_frequency(md,
                        calls_show = .qc_calls_tokens(s$qc_calls_show),
                        sample_colors = qc_sc, sample_alpha = qc_alpha,
-                       rna_mode = qc_rna)
+                       RNA_mode = qc_rna)
               },
 
       "density"     = ggMod::plot_mod_density(md, sample_colors = qc_sc,
-                       sample_alpha = qc_alpha, rna_mode = qc_rna),
+                       sample_alpha = qc_alpha, RNA_mode = qc_rna),
       "landscape"   = ggMod::plot_mod_landscape(md, bin_width = s$bin_width,
                        sample_colors = qc_sc, sample_alpha = qc_alpha,
-                       rna_mode = qc_rna),
+                       RNA_mode = qc_rna),
       "metagene"    = ggMod::plot_metagene(md, sample_colors = qc_sc,
-                       sample_alpha = qc_alpha, rna_mode = qc_rna),
+                       sample_alpha = qc_alpha, RNA_mode = qc_rna),
       stop("Unknown QC plot type")
     )
     plot
@@ -1868,7 +1868,7 @@ build_locus_code <- function(s) {
     if (nzchar(s$exclude_genes %||% ""))
       paste0("exclude_genes = ", qq(trimws(s$exclude_genes))),
     if (nzchar(s$mods %||% "")) paste0("mods = ", qq(s$mods)),
-    if (isTRUE(s$rna_mode)) "rna_mode = TRUE",
+    if (isTRUE(s$rna_mode)) "RNA_mode = TRUE",
     paste0("meth_thresh = ", s$meth_thresh),
     paste0("can_thresh = ", s$can_thresh),
     paste0("min_mapq = ", s$min_mapq),
@@ -1896,7 +1896,7 @@ build_locus_code <- function(s) {
     if (!isTRUE(s$show_read)) "show_read_lines = FALSE",
     if (!isTRUE(s$show_canonical)) "show_canonical = FALSE",
     if (isTRUE(s$show_ambiguous)) "show_ambiguous = TRUE",
-    if (!isTRUE(s$exon_filter)) "exon_filter = FALSE",
+    if (!isTRUE(s$exon_filter)) "Exon_filter = FALSE",
     if (!isTRUE(s$show_link)) "show_mod_link = FALSE",
     if (isTRUE(s$show_mod_prob)) "show_mod_prob = TRUE",
     if (isTRUE(s$show_mod_prob) && length(num_or_null(s$mod_prob_size)))
@@ -1918,35 +1918,35 @@ build_locus_code <- function(s) {
     if (isTRUE(s$show_coverage)) "show_coverage = TRUE",
     # RNA figures draw the coverage band by default; an unchecked Coverage
     # pill has to say so explicitly or a re-run would bring the band back.
-    if (isTRUE(s$rna_mode) && !isTRUE(s$show_coverage)) "rna_coverage = FALSE",
+    if (isTRUE(s$rna_mode) && !isTRUE(s$show_coverage)) "RNA_coverage = FALSE",
     # NA state = "unset": only forward an explicit TRUE/FALSE, and the numeric
     # styling only when they differ from the library defaults
-    if (identical(s$show_mod_freq, FALSE)) "show_mod_freq = FALSE"
-    else if (isTRUE(s$show_mod_freq)) "show_mod_freq = TRUE",
+    if (identical(s$show_mod_freq, FALSE)) "Show_mod_freq = FALSE"
+    else if (isTRUE(s$show_mod_freq)) "Show_mod_freq = TRUE",
     if (!identical(s$show_mod_freq, FALSE) &&
         !identical(as.integer(s$freq_mincalls %||% 5L), 5L))
-      paste0("freq_mincalls = ", as.integer(s$freq_mincalls)),
+      paste0("Freq_mincalls = ", as.integer(s$freq_mincalls)),
     if (!identical(s$show_mod_freq, FALSE) &&
         !identical(s$freq_linewidth %||% 0.4, 0.4))
-      paste0("freq_linewidth = ", s$freq_linewidth),
+      paste0("Freq_linewidth = ", s$freq_linewidth),
     if (!identical(s$show_mod_freq, FALSE) &&
         length(num_or_null(s$freq_barwidth)))
-      paste0("freq_barwidth = ", num_or_null(s$freq_barwidth)),
+      paste0("Freq_barwidth = ", num_or_null(s$freq_barwidth)),
     if (!identical(s$show_mod_freq, FALSE) &&
         !identical(s$freq_alpha %||% 0.85, 0.85))
-      paste0("freq_alpha = ", s$freq_alpha),
+      paste0("Freq_alpha = ", s$freq_alpha),
     if (!identical(s$show_mod_freq, FALSE) &&
         length(str_or_null(s$freq_style)))
-      paste0("freq_style = ", qq(s$freq_style)),
+      paste0("Freq_style = ", qq(s$freq_style)),
     if (!identical(s$show_mod_freq, FALSE) &&
         length(str_or_null(s$freq_color_by)))
-      paste0("freq_color_by = ", qq(s$freq_color_by)),
+      paste0("Freq_color_by = ", qq(s$freq_color_by)),
     # NA = unset (library defaults: TRUE in RNA, FALSE in DNA); an explicit
     # value is emitted whenever it differs from the resolved RNA default —
-    # a plain FALSE in RNA mode needs `read_splice = FALSE` to hold.
+    # a plain FALSE in RNA mode needs `Read_splice = FALSE` to hold.
     if (!is.na(s$read_splice %||% NA) &&
         !identical(isTRUE(s$read_splice), isTRUE(s$rna_mode)))
-      paste0("read_splice = ", isTRUE(s$read_splice)),
+      paste0("Read_splice = ", isTRUE(s$read_splice)),
     if (!identical(s$color_preset, "default"))
       paste0("bam_colors = ggMod::palette_colors(", qqq(s$color_preset), ", ",
              length(s$bam_files), ")")
@@ -2167,7 +2167,7 @@ build_qc_code <- function(s) {
            paste(paste0('\"', names(mc), '\" = \"', unname(mc), '\"'), collapse = ", "), ")")
   } else ""
   # generated code must reproduce what the session actually ran
-  rna_expr <- if (isTRUE(s$rna_mode)) "rna_mode = TRUE" else ""
+  rna_expr <- if (isTRUE(s$rna_mode)) "RNA_mode = TRUE" else ""
   join_args <- function(...) {
     parts <- c(...)
     parts <- parts[nzchar(parts)]
@@ -2269,7 +2269,7 @@ build_multiomics_code <- function(s) {
   # Reads-block settings ride along inside locus_args, exactly as the run does.
   locus_args <- c(
     if (nzchar(s$mods %||% "")) paste0("mods = ", qq(s$mods)),
-    if (isTRUE(s$rna_mode)) "rna_mode = TRUE",
+    if (isTRUE(s$rna_mode)) "RNA_mode = TRUE",
     paste0("meth_thresh = ", s$meth_thresh),
     paste0("can_thresh = ", s$can_thresh),
     if (!identical(as.numeric(s$min_mapq %||% 0), 0))

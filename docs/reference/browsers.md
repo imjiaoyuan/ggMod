@@ -876,7 +876,7 @@ Common parameters are exposed directly; everything else goes through the passthr
 lists or `...`:
 
         • `...` and `locus_args` - forwarded to `plot_locus()` (`mods`, thresholds,
-          `show_*`, `max_reads`, `rna_mode`, `raster_reads`, `raster_dpi`, ...).
+          `show_*`, `max_reads`, `RNA_mode`, `raster_reads`, `raster_dpi`, ...).
           `chr_axis`, `cytoband_file`, the shared highlight family and `width` are owned
           by the browser: passing them in `locus_args` warns and the composer's value
           wins (each block's theme is its own since the unified one was dropped - set it

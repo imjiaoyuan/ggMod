@@ -302,7 +302,7 @@ fatal errors.
   — single-letter `m`/`a` OR numeric ChEBI such as `17596`), plus `RNA_NAMES`/`NAME_TO_CODE` for
   RNA or ambiguous mods; `.onLoad` pushes the mapping to C via `C_set_mod_mapping`. Unregistered
   codes are **silently dropped** on the C path. Letter codes `a`/`m` are DNA/RNA-shared;
-  `rna_mode = TRUE` selects RNA names (`m6A`/`m5C`).
+  `RNA_mode = TRUE` selects RNA names (`m6A`/`m5C`).
 - **GTF columns**: `C_parse_gtf_lines` appends `transcript_id` (index 8) and `gene_biotype`
   (index 9) as trailing columns; `C_merge_gtf_exons` reads columns positionally 0–7
   (`C_group_gtf_transcripts` reads 0–8). Keep appended columns after the 0–7 core.
@@ -426,7 +426,7 @@ limitsize = FALSE)`. Multi-panel composition via `patchwork`; QC composites via
   frame, bold name in the label column and an in-frame `[min-max]` range label in its top-left
   corner (the bigwig `show_ylim` convention — a gutter ladder collided at the shared lane
   boundaries), all sharing ONE y scale per band (fixed 0–1 for freq;
-  `rna_cov_ylim` → `coverage_ylim` → 0 and global max, for coverage). Coverage depth is
+  `RNA_cov_ylim` → `coverage_ylim` → 0 and global max, for coverage). Coverage depth is
   **CIGAR-aware** (`calculate_bam_coverage()` scans `cigar` and calls `C_cigar_depth_at`: M/=/X/D
   blocks paint, `N`/`I`/`S`/`H` do not — verifying against `samtools depth -J` must match base for
   base). Depth keeps the same `read_flags` classes the reads panel draws (`calculate_bam_coverage()`
@@ -434,13 +434,13 @@ limitsize = FALSE)`. Multi-panel composition via `patchwork`; QC composites via
   exclude them). The old `POS + qwidth` span reported depth only around read starts, so exons showed a
   lone bar and spliced reads covered only their first exon; the grid is laid out over the drawn
   window (not the exon union) so the bar pitch matches the panel's binning. The RNA coverage band
-  is ON by default and switched by `rna_coverage` (it used to be dragged in by `show_mod_freq`,
+  is ON by default and switched by `RNA_coverage` (it used to be dragged in by `Show_mod_freq`,
   which made `show_coverage = FALSE` look ignored); the webui Coverage pill follows the same
   default per mode. The frequency band draws per-site BARS
-  (`freq_style = "bar"`, the default in DNA and RNA; `"spike"` stems and `"heatmap"` strips stay
+  (`Freq_style = "bar"`, the default in DNA and RNA; `"spike"` stems and `"heatmap"` strips stay
   available; the old `"line"` curve is retired and resolves to bars with a warning) — a site is a
-  measurement, so nothing is drawn between two sites. Bar thickness is `freq_barwidth` in POINTS
-  (`freq_linewidth` is a stroke width and cannot size a rect). The left gutter (tick marks,
+  measurement, so nothing is drawn between two sites. Bar thickness is `Freq_barwidth` in POINTS
+  (`Freq_linewidth` is a stroke width and cannot size a rect). The left gutter (tick marks,
   ladder labels, panel names) is drawn as data layers left of the frame, so it is sized in POINTS
   from the plot width (`plot_w * 72 - margins`), not as a share of the span — a share stretched
   the panel and drifted the names off the frame as the region grew. `panel_*()` take a `gutter`

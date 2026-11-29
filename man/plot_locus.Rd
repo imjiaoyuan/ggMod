@@ -43,7 +43,7 @@ plot_locus(
   newstyle_meth_shape = 19L,
   newstyle_unmeth_shape = 1L,
   show_read_lines = TRUE,
-  read_splice = NULL,
+  Read_splice = NULL,
   read_line_type = "solid",
   read_linewidth = 0.7,
   read_line_color = NULL,
@@ -80,23 +80,23 @@ plot_locus(
   show_meth_heatmap = FALSE,
   meth_ht_color = NULL,
   meth_ht_range = NULL,
-  show_mod_freq = NULL,
-  freq_mincalls = 5L,
-  freq_linewidth = 0.4,
-  freq_barwidth = NULL,
-  freq_alpha = 0.85,
-  freq_style = NULL,
-  freq_color_by = NULL,
-  freq_ylim = NULL,
-  freq_ht_color = NULL,
-  freq_ht_range = c(0, 1),
+  Show_mod_freq = NULL,
+  Freq_mincalls = 5L,
+  Freq_linewidth = 0.4,
+  Freq_barwidth = NULL,
+  Freq_alpha = 0.85,
+  Freq_style = NULL,
+  Freq_color_by = NULL,
+  Freq_ylim = NULL,
+  Freq_ht_color = NULL,
+  Freq_ht_range = NULL,
   show_coverage = FALSE,
-  rna_coverage = NULL,
+  RNA_coverage = NULL,
   coverage_bams = NULL,
   coverage_style = NULL,
   coverage_smooth = 3,
   coverage_ylim = NULL,
-  rna_cov_ylim = NULL,
+  RNA_cov_ylim = NULL,
   coverage_ylim_log = FALSE,
   coverage_nbins = 500L,
   coverage_linetype = "solid",
@@ -165,8 +165,8 @@ plot_locus(
   variant_size = 4,
   extract_files = NULL,
   bedmethyl_files = NULL,
-  rna_mode = FALSE,
-  exon_filter = TRUE,
+  RNA_mode = FALSE,
+  Exon_filter = TRUE,
   max_reads = NULL,
   theme = c("classic", "bw", "minimal", "gray", "dark", "light", "void", "nanopre",
     "track", "chrom"),
@@ -191,7 +191,7 @@ case-insensitively against the registry, so `"6mA"`, `"6ma"`, `"m6A"`
 (RNA naming), raw SAM codes (`"m"`, `"a"`, `"21839"`) and synonyms
 (`"Inosine"`, `"pseU"`) all resolve. DNA names: 5mC, 5hmC, 5fC, 5caC,
 5hmU, 5fU, 5caU, 6mA, 8oxoG, Xao, 4mC, Inosine, pseU, 2OmeC, 2OmeA,
-2OmeG, 2OmeU; with `rna_mode = TRUE` ambiguous codes display as RNA
+2OmeG, 2OmeU; with `RNA_mode = TRUE` ambiguous codes display as RNA
 names (m6A, m5C).}
 
 \item{meth_thresh}{Probability threshold for modified calls (0-1). Either a
@@ -317,10 +317,10 @@ mode (default 1, hollow circle).}
 
 \item{show_read_lines}{Draw read backbone lines.}
 
-\item{read_splice}{**RNA only** - draw spliced reads as thick exon blocks
+\item{Read_splice}{**RNA only** - draw spliced reads as thick exon blocks
 joined by thin connectors (see above). DNA alignments are contiguous, so
-there is nothing to splice: under `rna_mode = FALSE` the argument is
-ignored and an explicit `read_splice = TRUE` warns.}
+there is nothing to splice: under `RNA_mode = FALSE` the argument is
+ignored and an explicit `Read_splice = TRUE` warns.}
 
 \item{read_line_type}{Read backbone line type: `"solid"`, `"dashed"`,
 `"dotted"`, `"dotdash"`, `"longdash"` or `"twodash"` (applied to the
@@ -424,7 +424,7 @@ probability encoded as alpha; a value fixes one alpha for every dot.}
 \item{mod_prob_label}{Label for the probability panel. `NULL` uses "LLR/Prob".}
 
 \item{show_meth_smooth}{Show smoothed frequency panel. Defaults to
-\code{TRUE} for DNA and \code{FALSE} in `rna_mode` (RNA modifications are
+\code{TRUE} for DNA and \code{FALSE} in `RNA_mode` (RNA modifications are
 discrete sites, drawn directly as per-read marks; smoothing is
 meaningless and DNA-only).}
 
@@ -482,30 +482,30 @@ scale at `c(0, 1)`; on a low-methylation or single-mod track that range
 flattens every difference away, so set e.g. `c(0, 0.2)`. Values outside
 the range are squished to the end colours rather than dropped.}
 
-\item{show_mod_freq}{Draw the methylation-frequency panel (per
+\item{Show_mod_freq}{Draw the methylation-frequency panel (per
 sample/mod). Defaults `TRUE` in RNA mode (when the smoothed panel is
 off) and `FALSE` in DNA.}
 
-\item{freq_mincalls}{Minimum calls (modified + canonical, per sample per
+\item{Freq_mincalls}{Minimum calls (modified + canonical, per sample per
 mod) backing a site; sites below it are dropped from the frequency band
 (default 5 - sparse RNA sites otherwise read as 0/1 noise). `NULL`/`0`
 keeps every site.}
 
-\item{freq_linewidth}{Frequency line/stem width (default 0.4; the `"bar"`
-style sizes its bars with `freq_barwidth` instead - a rect has no stroke
+\item{Freq_linewidth}{Frequency line/stem width (default 0.4; the `"bar"`
+style sizes its bars with `Freq_barwidth` instead - a rect has no stroke
 width to scale).}
 
-\item{freq_barwidth}{Thickness of the `freq_style = "bar"` bars, in POINTS
+\item{Freq_barwidth}{Thickness of the `Freq_style = "bar"` bars, in POINTS
 (device-independent - the same visual width at any `width`/`dpi`). `NULL`
 (default) derives the width from the site pitch (half the median gap,
 capped at 2% of the view), so dense tracks draw thin bars and isolated
-sites stay visible. A bar is a rectangle, so `freq_linewidth` - a stroke
-width - has no say in it; raise `freq_barwidth` to fatten the bars (e.g.
+sites stay visible. A bar is a rectangle, so `Freq_linewidth` - a stroke
+width - has no say in it; raise `Freq_barwidth` to fatten the bars (e.g.
 `3`) or lower it to thin them (e.g. `0.5`).}
 
-\item{freq_alpha}{Frequency line transparency (default 0.85).}
+\item{Freq_alpha}{Frequency line transparency (default 0.85).}
 
-\item{freq_style}{Frequency drawing style. `"bar"` (default) draws each
+\item{Freq_style}{Frequency drawing style. `"bar"` (default) draws each
 site as its own narrow bar rising from the baseline - per-site values are
 measurements, so nothing is drawn between two sites; `"spike"` draws a
 vertical stem per site (the same idea, a thinner mark); `"heatmap"` draws
@@ -520,23 +520,26 @@ in-frame `[min-max]` label in the top-left corner (the bigwig
 `show_ylim` convention - a gutter ladder collided at the shared lane
 boundaries).}
 
-\item{freq_color_by}{Colour key of the frequency panel. RNA-mode default
+\item{Freq_color_by}{Colour key of the frequency panel. RNA-mode default
 (`"sample"` for single-mod input) - one mod would paint every sample the
 same registry colour; the DNA default is `"mod"`.}
 
-\item{freq_ylim}{Frequency band y-axis window `c(min, max)`, applied to
+\item{Freq_ylim}{Frequency band y-axis window `c(min, max)`, applied to
 every track of the RNA comparison stack (a band-level knob - there is
 no per-track ylim). `NULL` follows the smooth band's `meth_ylim` window
 (0-1 by default). This window is what each lane's in-frame `[min-max]`
-range label prints. Heatmap colourbar breaks follow `freq_ht_range`.}
+range label prints. Heatmap colourbar breaks follow `Freq_ht_range`.}
 
-\item{freq_ht_color}{Two or more colours for the `freq_style = "heatmap"`
+\item{Freq_ht_color}{Two or more colours for the `Freq_style = "heatmap"`
 fill gradient (default the smoothed-heatmap ramp). Ignored by the bar
 and spike styles.}
 
-\item{freq_ht_range}{Authoritative fill limits for the heatmap colourbar
-`c(min, max)` (default `c(0, 1)`), like `meth_ht_range`; values outside
-are squished.}
+\item{Freq_ht_range}{Authoritative fill limits for the heatmap colourbar
+`c(min, max)`; values outside are squished. `NULL` (default) auto-scales
+to the drawn data - 0 to the lanes' 90th-percentile level rounded up at
+0.05 granularity
+(RNA m6A fractions sit below ~0.15, where the old fixed `c(0, 1)` read
+every tile as one flat pale colour).}
 
 \item{show_coverage}{Draw the coverage panel (default FALSE in DNA mode -
 opt in). With BAM input, coverage defaults to one line per
@@ -545,9 +548,9 @@ pileup counts. The panel is always the bottom track of the stack. In
 RNA mode the panel splits into ONE bigwig/ribbon track per
 sample on a single shared depth scale (see `coverage_ylim`), computed
 over exons only when a GTF is available, and it defaults ON - see
-`rna_coverage` to turn it off.}
+`RNA_coverage` to turn it off.}
 
-\item{rna_coverage}{**RNA only** - draw the coverage band in `rna_mode`
+\item{RNA_coverage}{**RNA only** - draw the coverage band in `RNA_mode`
 (default `TRUE`). The RNA figure used to draw coverage implicitly,
 piggybacked on the frequency panel, which left no way to switch it off;
 `FALSE` drops the band (and its panel slot) while keeping the frequency
@@ -579,9 +582,9 @@ data maximum; `NA` in either slot leaves that end automatic. Tick lines
 with numeric labels are drawn in the left gutter. In RNA mode this one
 range is the SHARED scale behind every per-sample coverage track (a
 comparison needs a common axis; per-track ylim is not exposed), and
-`rna_cov_ylim` overrides it there.}
+`RNA_cov_ylim` overrides it there.}
 
-\item{rna_cov_ylim}{**RNA only** - depth window `c(min, max)` of the RNA
+\item{RNA_cov_ylim}{**RNA only** - depth window `c(min, max)` of the RNA
 coverage band; falls back to `coverage_ylim` when `NULL`. Same semantics
 as `coverage_ylim` (one range shared by every per-sample track).}
 
@@ -849,17 +852,17 @@ mostly `0.00` plots near zero however many positions it holds - check
 looks lower than expected. Codes may be letters (`m`/`h`/`a`) or numeric
 ChEBI IDs (`27551` = 5mC, `76792` = 5hmC); `mods = "5mC"` matches both.}
 
-\item{rna_mode}{Read BAMs as RNA modifications via [read_rna_bam()]:
+\item{RNA_mode}{Read BAMs as RNA modifications via [read_rna_bam()]:
 renames mod codes to m6A/m5C/..., enables exon-only GTF filtering, and
 turns the smoothed panel off by default (RNA mods are discrete sites,
 drawn directly as per-read marks; pass `show_meth_smooth = TRUE` to
 override).}
 
-\item{exon_filter}{**RNA only** - with `rna_mode` and a `gtf_file`, keep
+\item{Exon_filter}{**RNA only** - with `RNA_mode` and a `gtf_file`, keep
 only modification calls inside annotated exons (default). `FALSE`
 disables the mark filter; the gene track is drawn from the GTF either
 way. DNA mode has no exon concept (genomic DNA is contiguous), so a
-non-default `exon_filter = FALSE` under `rna_mode = FALSE` warns.}
+non-default `Exon_filter = FALSE` under `RNA_mode = FALSE` warns.}
 
 \item{max_reads}{Cap on reads drawn in the reads panel per sample. `NULL`
 (default) draws all. Subsampling is uniform at random over the sample's
@@ -928,21 +931,21 @@ In RNA mode the frequency and coverage bands render as COMPARISON stacks:
 one track per (sample, mod) pair in the frequency band and one track per
 sample in the coverage band, each with its own frame and bold name in the
 label column. All tracks within a band share ONE y scale - the fixed 0-1
-fraction for frequency, one depth window for coverage (`rna_cov_ylim`,
+fraction for frequency, one depth window for coverage (`RNA_cov_ylim`,
 else `coverage_ylim`, otherwise 0 to the global data maximum) - so heights
 read against a common axis; there is no per-track ylim. The coverage band
-is on by default in RNA mode and is switched by `rna_coverage`. With a GTF
+is on by default in RNA mode and is switched by `RNA_coverage`. With a GTF
 available the two bands are computed over exons only (the mod-link fan is
 skipped entirely in RNA mode - see `show_mod_link`).
 }
 
 \section{RNA-only parameters}{
 
-`exon_filter`, `read_splice`, `rna_coverage` and `rna_cov_ylim` are
+`Exon_filter`, `Read_splice`, `RNA_coverage` and `RNA_cov_ylim` are
 RNA-only (marked **RNA only** above):
 they exist because RNA alignments splice and RNA modification analysis is
 scoped to exons, neither of which applies to contiguous genomic DNA. Used
-with `rna_mode = FALSE` they draw a `warning()` naming the parameter; the
+with `RNA_mode = FALSE` they draw a `warning()` naming the parameter; the
 value is ignored and the DNA behaviour is unchanged. The remaining
 RNA/DNA differences below are *defaults*, not RNA-only params - passing
 them explicitly is meaningful in both modes.

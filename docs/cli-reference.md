@@ -265,7 +265,7 @@ Genome-browser gene track: `arrow_size` scales the strand chevrons overall (heig
 | `--variant-size` | num | 4 | Size of variant markers |
 
 The CLI has a positive `--show-mod-freq` flag but no `--no-show-mod-freq` flag;
-use `plot_locus(show_mod_freq = FALSE)` in R to explicitly disable the RNA default.
+use `plot_locus(Show_mod_freq = FALSE)` in R to explicitly disable the RNA default.
 
 ### Additional panel styling
 

@@ -7,9 +7,9 @@
 Every reader and plot shares one registry (`const.R`) keyed by the SAM/MM mod-code token, and you select types with display names via `mods =`. The names are case-sensitive canonical tokens in the readers; `plot_locus()` additionally resolves them case-insensitively and accepts raw SAM codes (`"m"`, `"a"`, `"21839"`) and synonyms (`"Inosine"`, `"pseU"`, `"m6A"`), so `mods = "6mA"`, `"6ma"`, `"a"` and `"m6A"` all resolve, and an unknown name warns with the valid list instead of silently plotting nothing:
 
 - DNA: `5mC 5hmC 5fC 5caC 5hmU 5fU 5caU 6mA 8oxoG Xao 4mC Inosine pseU 2OmeC 2OmeA 2OmeG 2OmeU`
-- RNA (`rna_mode = TRUE`; ambiguous letter codes flip meaning): `m6A m5C Inosine pseU 2OmeC 2OmeA 2OmeG 2OmeU`
+- RNA (`RNA_mode = TRUE`; ambiguous letter codes flip meaning): `m6A m5C Inosine pseU 2OmeC 2OmeA 2OmeG 2OmeU`
 
-The single-letter codes `a`/`m` are DNA/RNA-shared: A+a is 6mA in DNA but m6A in RNA, C+m is 5mC in DNA but m5C in RNA, `rna_mode` decides which name you see. Numeric ChEBI codes (`21839` = 4mC, `17596` = Inosine, `17802` = pseU, `19228`/`69426`/`19229`/`19227` = 2OmeC/A/G/U) are unambiguous. In RNA mode the smoothed panel is off by default, RNA modifications are discrete sites, so per-read marks draw directly and a smoothed frequency curve would be misleading (DNA plots keep it; pass `show_meth_smooth = TRUE` to force it back on).
+The single-letter codes `a`/`m` are DNA/RNA-shared: A+a is 6mA in DNA but m6A in RNA, C+m is 5mC in DNA but m5C in RNA, `RNA_mode` decides which name you see. Numeric ChEBI codes (`21839` = 4mC, `17596` = Inosine, `17802` = pseU, `19228`/`69426`/`19229`/`19227` = 2OmeC/A/G/U) are unambiguous. In RNA mode the smoothed panel is off by default, RNA modifications are discrete sites, so per-read marks draw directly and a smoothed frequency curve would be misleading (DNA plots keep it; pass `show_meth_smooth = TRUE` to force it back on).
 
 The full registry table (MM token, ChEBI id, reference base), the dual-threshold call classification and what the locus "marks" counter includes are documented in [modifications.md](modifications.md).
 
@@ -19,7 +19,7 @@ Dorado/guppy basecalls with `MM`/`ML` tags: `MM` lists per-strand modification d
 
 ### RNA modification BAMs
 
-Same MM/ML format, different naming: `A+a` becomes `m6A` (not `6mA`), `C+m` becomes `m5C`, plus `Inosine`, `pseU`, `2OmeC`. `rna_mode = TRUE` (or `read_rna_bam()`) switches naming, colours, and enables exon-only filtering via `gtf_file` (RNA reads align across introns, so calls inside introns are dropped before plotting).
+Same MM/ML format, different naming: `A+a` becomes `m6A` (not `6mA`), `C+m` becomes `m5C`, plus `Inosine`, `pseU`, `2OmeC`. `RNA_mode = TRUE` (or `read_rna_bam()`) switches naming, colours, and enables exon-only filtering via `gtf_file` (RNA reads align across introns, so calls inside introns are dropped before plotting).
 
 ### C/T substitution BAMs (WGBS / EM-seq)
 
@@ -109,7 +109,7 @@ exporting an exact window. Plotting functions clip their displayed data.
 | `duplex` | `"all"` | Dorado `dx` tag selection: `"duplex"` (dx == 1) or `"simplex"` |
 | `verbose` | `TRUE` | Progress messages |
 
-`read_rna_bam()` takes the same arguments plus `gtf_file` and `exon_filter = TRUE` (keep only exon calls), and renames mods to RNA conventions:
+`read_rna_bam()` takes the same arguments plus `gtf_file` and `Exon_filter = TRUE` (keep only exon calls), and renames mods to RNA conventions:
 
 ```r
 rna <- read_rna_bam("sample1_rna.bam", chroms = "chr20",
@@ -396,4 +396,4 @@ assigns non-overlapping annotation rows. `new_modcalls()` / `new_modpos()` tag a
 validate tables before cache writing. Prefer explicit
 `read_mod_bam()` → `write_modcalls()` → `summarize_mod_positions()` calls to the
 deprecated `run_pipeline()` wrapper. `plot_locus_dna()` and `plot_locus_rna()` are
-convenience wrappers; `plot_locus(rna_mode = ...)` exposes the shared API.
+convenience wrappers; `plot_locus(RNA_mode = ...)` exposes the shared API.

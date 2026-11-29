@@ -37,7 +37,7 @@ Direct package-call dependencies: `const.R`, `io-bed.R`, `io-dmr.R`, `io-gtf.R`.
 | [gtf_cache_get](../../R/calc-annotate.R#L144) | `gtf_cache_get(key)` | Strand-aware gene-feature/TSS annotation and CpG-island context assignment with deterministic category precedence |
 | [gtf_cache_put](../../R/calc-annotate.R#L154) | `gtf_cache_put(key, genes)` | Strand-aware gene-feature/TSS annotation and CpG-island context assignment with deterministic category precedence |
 | [gtf_cache_clear](../../R/calc-annotate.R#L167) | `gtf_cache_clear()` | Strand-aware gene-feature/TSS annotation and CpG-island context assignment with deterministic category precedence |
-| [collect_gtf_genes](../../R/calc-annotate.R#L191) | `collect_gtf_genes(gtf_file, regions, gene_biotype = NULL, exclude_genes = NULL, transcript_style = "collapse", verbose = TRUE)` | `load_gtf_genes()` is window-scoped (one tabix query per call), so loading a whole-genome GTF is never necessary: query once per chromosome the regions touch. Thousands of scattered regions cost a handful of queries instead of one per cluster, and Distal Intergenic stays correct because the whole chromosome's genes are in hand. |
+| [collect_gtf_genes](../../R/calc-annotate.R#L191) | `collect_gtf_genes(gtf_file, regions, gene_biotype = NULL, exclude_genes = NULL, transcript_style = "collapse", verbose = TRUE)` | `load_gtf_genes()` is window-scoped (one tabix query per call), so loading a whole-genome GTF is never necessary: query once per chromosome the regions touch. Thousands of scattered regions cost a handful of queries instead of one per cluster, and Distal Intergenic stays correct because the whole chromosome's genes are in hand. Chromosome-wide parses are cached for the session (keys carry the file's mtime/size and the style/filters, LRU-capped), so the repeated `annotate_regions()` / `assign_region_genes()` calls of one analysis parse the GTF once. |
 | [flatten_transcript_entries](../../R/calc-annotate.R#L256) | `flatten_transcript_entries(gene_list)` | Transcript-level annotation: every isoform's TSS opens its own promoter window and exon/intron membership is judged per transcript. This flattens `load_gtf_genes(transcript_style = "expand")` output into feature_intervals-compatible entries that carry the parent gene fields, so the per-transcript promoters feed the same annotation loop. |
 | [utr_intervals](../../R/calc-annotate.R#L298) | `utr_intervals(gene_list, side = c("5", "3"))` | Mirrors the UTR derivation used by the gene-model layer (setdiff of exons vs CDS); the 5'/3' split compares each UTR piece against the CDS extent so mixed exons (CDS + UTR in one exon) land on the right side. Non-coding genes have no UTR rows and fall through to Exon/Intron. |
 | [feature_intervals](../../R/calc-annotate.R#L346) | `feature_intervals(gene_list, class, tss_up, tss_down, downstream)` | Build the interval table for one feature class over all genes |
@@ -118,7 +118,7 @@ Direct package-call dependencies: `RcppExports.R`, `const.R`, `io-bam-core.R`, `
 |---|---|---|
 | [mixmodel_gmm](../../R/calc-segmeth.R#L11) | `mixmodel_gmm(fracs, reg_covar = 1e-04, max_iter = 500L, tol = 1e-04)` | Fit 1D Gaussian Mixture Model via EM algorithm |
 | [merge_interval_ranges](../../R/calc-segmeth.R#L26) | `merge_interval_ranges(df, gap = 1000)` | Reduces N individual BAM index lookups to M << N merged region lookups. Reads are later split back to original intervals by start position. |
-| [parse_segmeth_cols](../../R/calc-segmeth.R#L784) | `parse_segmeth_cols(col_names)` | Column format is `{sample}_{mod}_methfrac`. The sample is everything before the last two underscore-separated tokens; the mod is the second-to-last token. |
+| [parse_segmeth_cols](../../R/calc-segmeth.R#L804) | `parse_segmeth_cols(col_names)` | Column format is `{sample}_{mod}_methfrac`. The sample is everything before the last two underscore-separated tokens; the mod is the second-to-last token. |
 
 ## calc-stats.R
 
@@ -310,7 +310,7 @@ Direct package-call dependencies: `RcppExports.R`, `const.R`.
 |---|---|---|
 | [bedmethyl_mod_codes](../../R/io-bedmethyl.R#L10) | `bedmethyl_mod_codes(mods)` | Accepts any alias — DNA names ("5mC","6mA","4mC"), RNA names ("m6A","m5C", "Inosine","pseU","2OmeC"), or raw codes ("m","a","17802") — and returns the canonical code token used in bedMethyl column 4. Used to drive the mod filter. |
 | [bedmethyl_past_region](../../R/io-bedmethyl.R#L37) | `bedmethyl_past_region(line, chrom, end)` | Streams modkit extended bedMethyl with a per-process query cache |
-| [bedmethyl_read_raw](../../R/io-bedmethyl.R#L156) | `bedmethyl_read_raw(path, chrom, start, end, chunk_size = 100000L)` | Streams modkit extended bedMethyl with a per-process query cache |
+| [bedmethyl_read_raw](../../R/io-bedmethyl.R#L175) | `bedmethyl_read_raw(path, chrom, start, end, chunk_size = 100000L)` | Streams modkit extended bedMethyl with a per-process query cache |
 
 ## io-bigwig.R
 
@@ -376,8 +376,8 @@ Direct package-call dependencies: `RcppExports.R`, `const.R`, `io-bedmethyl.R`, 
 | Internal function | Signature | Purpose / documented result |
 |---|---|---|
 | [extract_col_idx](../../R/io-extract.R#L16) | `extract_col_idx(header_line)` | Streams modkit per-read extract into reads/meth locus lists and caches broad queries |
-| [extract_coverage](../../R/io-extract.R#L212) | `extract_coverage(reads_df, start, end, n_bins = 500L, log = FALSE, positions = NULL)` | Streams modkit per-read extract into reads/meth locus lists and caches broad queries |
-| [extract_read_raw](../../R/io-extract.R#L263) | `extract_read_raw(path, chrom, start, end)` | Streams modkit per-read extract into reads/meth locus lists and caches broad queries |
+| [extract_coverage](../../R/io-extract.R#L232) | `extract_coverage(reads_df, start, end, n_bins = 500L, log = FALSE, positions = NULL)` | Streams modkit per-read extract into reads/meth locus lists and caches broad queries |
+| [extract_read_raw](../../R/io-extract.R#L283) | `extract_read_raw(path, chrom, start, end)` | Streams modkit per-read extract into reads/meth locus lists and caches broad queries |
 
 ## io-gtf.R
 
@@ -454,8 +454,8 @@ Direct package-call dependencies: `RcppExports.R`, `const.R`, `io-bam-core.R`, `
 | Internal function | Signature | Purpose / documented result |
 |---|---|---|
 | [rna_mod_name](../../R/io-rna-bam.R#L21) | `rna_mod_name(code)` | Maps single-letter SAM mod codes to RNA modification names. Naming follows RNA community conventions (e.g. m6A, m5C, pseU). |
-| [load_exon_regions](../../R/io-rna-bam.R#L157) | `load_exon_regions(gtf_file, chroms = NULL)` | Load exon regions from a GTF file using the package's C-based GTF parser |
-| [filter_to_exons](../../R/io-rna-bam.R#L203) | `filter_to_exons(mod_data, exon_regions)` | Filter modification calls to exon regions using GenomicRanges overlap |
+| [load_exon_regions](../../R/io-rna-bam.R#L177) | `load_exon_regions(gtf_file, chroms = NULL)` | Load exon regions from a GTF file using the package's C-based GTF parser |
+| [filter_to_exons](../../R/io-rna-bam.R#L223) | `filter_to_exons(mod_data, exon_regions)` | Filter modification calls to exon regions using GenomicRanges overlap |
 
 ## io-vcf.R
 
@@ -901,26 +901,26 @@ Direct package-call dependencies: `RcppExports.R`, `const.R`, `io-agbam.R`, `io-
 
 | Internal function | Signature | Purpose / documented result |
 |---|---|---|
-| [fmt_range](../../R/pl-locus.R#L4389) | `fmt_range(v)` | Locus input orchestration, read layout, band allocation and panel layer builders |
-| [freq_bar_width](../../R/pl-locus.R#L4398) | `freq_bar_width(x, span)` | Locus input orchestration, read layout, band allocation and panel layer builders |
-| [freq_site_bars](../../R/pl-locus.R#L4412) | `freq_site_bars(d, col, y0, x_col, span, alpha = 0.85, bar_w = NULL)` | Locus input orchestration, read layout, band allocation and panel layer builders |
-| [freq_heatmap_cells](../../R/pl-locus.R#L4429) | `freq_heatmap_cells(d, x_col, xlim)` | Locus input orchestration, read layout, band allocation and panel layer builders |
-| [panel_phasediff](../../R/pl-locus.R#L4840) | `panel_phasediff(diff_data, r_start, r_end, yb, yt, phasediff_h, frame_xlim = NULL, hilites = NULL, highlight_alpha = 0.25, x_col = "genomic_pos", labels = NULL, colors = NULL, phased_linewidth = 1, phasediff_alpha = 0.85, ymin = 0, ymax = 1, gutter = NULL, track_labels = NULL, no_text = FALSE, panel_label_size = 3.5)` | Panel: phasediff - HP1 vs HP2 methylation difference curve One curve per HP-paired virtual-sample group: the pointwise difference of the two haplotypes' smoothed methylation curves, drawn with the pair's sample colour (overridden by `phase_colors` when given). Drawn below the smooth panel; the y window is the fraction range the caller maps the curve onto (the smooth panel's window, or a `phasediff_ylim` override). |
-| [panel_variants](../../R/pl-locus.R#L5001) | `panel_variants(variants, r_start, r_end, yb, yt, variants_h, frame_xlim = NULL, hilites = NULL, highlight_alpha = 0.25, two_rows = FALSE, variant_size = 4, band_mm = NULL, gutter = NULL, track_labels = NULL, no_text = FALSE, panel_label_size = 3.5)` | Locus input orchestration, read layout, band allocation and panel layer builders |
-| [strand_linetype](../../R/pl-locus.R#L5528) | `strand_linetype(label, base = "solid")` | Locus input orchestration, read layout, band allocation and panel layer builders |
-| [resolve_variant_shape](../../R/pl-locus.R#L6826) | `resolve_variant_shape(val)` | Locus input orchestration, read layout, band allocation and panel layer builders |
-| [parse_locus_highlights](../../R/pl-locus.R#L6841) | `parse_locus_highlights(highlight_regions = NULL, highlight_color = "#FFE066", chrom = NULL, r_start = NULL, r_end = NULL)` | Locus input orchestration, read layout, band allocation and panel layer builders |
-| [build_locus_link_data](../../R/pl-locus.R#L6926) | `build_locus_link_data(mod_map, show_mod_link, y_modlink_base, modlink_h, GAP, r_start, r_end)` | Locus input orchestration, read layout, band allocation and panel layer builders |
-| [coverage_to_mod_space](../../R/pl-locus.R#L6951) | `coverage_to_mod_space(cov_data, mod_map, max_rank, r_start, r_end)` | Locus input orchestration, read layout, band allocation and panel layer builders |
-| [locus_gutter_x](../../R/pl-locus.R#L6975) | `locus_gutter_x(frac, frame_xlim = NULL, r_start, r_end)` | Locus input orchestration, read layout, band allocation and panel layer builders |
-| [spread_track_labels](../../R/pl-locus.R#L6996) | `spread_track_labels(y, band, lab_in)` | Locus input orchestration, read layout, band allocation and panel layer builders |
-| [clip_panels_to_xlim](../../R/pl-locus.R#L7018) | `clip_panels_to_xlim(x_axis_limits, eff_xlim, smooth_data, combined_meth, coverage_data, gene_model, diff_data = NULL)` | Locus input orchestration, read layout, band allocation and panel layer builders |
-| [thresh_for](../../R/pl-locus.R#L7075) | `thresh_for(thresh, mod_name)` | Locus input orchestration, read layout, band allocation and panel layer builders |
-| [loosest_meth_thresh](../../R/pl-locus.R#L7086) | `loosest_meth_thresh(thresh)` | Locus input orchestration, read layout, band allocation and panel layer builders |
-| [loosest_can_thresh](../../R/pl-locus.R#L7091) | `loosest_can_thresh(thresh)` | Locus input orchestration, read layout, band allocation and panel layer builders |
-| [recode_calls_by_mod](../../R/pl-locus.R#L7100) | `recode_calls_by_mod(md, meth_thresh, can_thresh, show_ambiguous)` | Locus input orchestration, read layout, band allocation and panel layer builders |
-| [parse_cigar_ops](../../R/pl-locus.R#L7126) | `parse_cigar_ops(cigar)` | Locus input orchestration, read layout, band allocation and panel layer builders |
-| [merge_mod_colors](../../R/pl-locus.R#L7137) | `merge_mod_colors(defaults, mod_colors)` | Locus input orchestration, read layout, band allocation and panel layer builders |
+| [fmt_range](../../R/pl-locus.R#L4448) | `fmt_range(v)` | Locus input orchestration, read layout, band allocation and panel layer builders |
+| [freq_bar_width](../../R/pl-locus.R#L4461) | `freq_bar_width(x, span)` | Locus input orchestration, read layout, band allocation and panel layer builders |
+| [freq_site_bars](../../R/pl-locus.R#L4475) | `freq_site_bars(d, col, y0, x_col, span, alpha = 0.85, bar_w = NULL)` | Locus input orchestration, read layout, band allocation and panel layer builders |
+| [freq_heatmap_cells](../../R/pl-locus.R#L4513) | `freq_heatmap_cells(d, x_col, xlim, min_tile = NULL)` | Locus input orchestration, read layout, band allocation and panel layer builders |
+| [panel_phasediff](../../R/pl-locus.R#L4964) | `panel_phasediff(diff_data, r_start, r_end, yb, yt, phasediff_h, frame_xlim = NULL, hilites = NULL, highlight_alpha = 0.25, x_col = "genomic_pos", labels = NULL, colors = NULL, phased_linewidth = 1, phasediff_alpha = 0.85, ymin = 0, ymax = 1, gutter = NULL, track_labels = NULL, no_text = FALSE, panel_label_size = 3.5)` | Panel: phasediff - HP1 vs HP2 methylation difference curve One curve per HP-paired virtual-sample group: the pointwise difference of the two haplotypes' smoothed methylation curves, drawn with the pair's sample colour (overridden by `phase_colors` when given). Drawn below the smooth panel; the y window is the fraction range the caller maps the curve onto (the smooth panel's window, or a `phasediff_ylim` override). |
+| [panel_variants](../../R/pl-locus.R#L5125) | `panel_variants(variants, r_start, r_end, yb, yt, variants_h, frame_xlim = NULL, hilites = NULL, highlight_alpha = 0.25, two_rows = FALSE, variant_size = 4, band_mm = NULL, gutter = NULL, track_labels = NULL, no_text = FALSE, panel_label_size = 3.5)` | Locus input orchestration, read layout, band allocation and panel layer builders |
+| [strand_linetype](../../R/pl-locus.R#L5652) | `strand_linetype(label, base = "solid")` | Locus input orchestration, read layout, band allocation and panel layer builders |
+| [resolve_variant_shape](../../R/pl-locus.R#L6950) | `resolve_variant_shape(val)` | Locus input orchestration, read layout, band allocation and panel layer builders |
+| [parse_locus_highlights](../../R/pl-locus.R#L6965) | `parse_locus_highlights(highlight_regions = NULL, highlight_color = "#FFE066", chrom = NULL, r_start = NULL, r_end = NULL)` | Locus input orchestration, read layout, band allocation and panel layer builders |
+| [build_locus_link_data](../../R/pl-locus.R#L7050) | `build_locus_link_data(mod_map, show_mod_link, y_modlink_base, modlink_h, GAP, r_start, r_end)` | Locus input orchestration, read layout, band allocation and panel layer builders |
+| [coverage_to_mod_space](../../R/pl-locus.R#L7075) | `coverage_to_mod_space(cov_data, mod_map, max_rank, r_start, r_end)` | Locus input orchestration, read layout, band allocation and panel layer builders |
+| [locus_gutter_x](../../R/pl-locus.R#L7099) | `locus_gutter_x(frac, frame_xlim = NULL, r_start, r_end)` | Locus input orchestration, read layout, band allocation and panel layer builders |
+| [spread_track_labels](../../R/pl-locus.R#L7120) | `spread_track_labels(y, band, lab_in)` | Locus input orchestration, read layout, band allocation and panel layer builders |
+| [clip_panels_to_xlim](../../R/pl-locus.R#L7142) | `clip_panels_to_xlim(x_axis_limits, eff_xlim, smooth_data, combined_meth, coverage_data, gene_model, diff_data = NULL)` | Locus input orchestration, read layout, band allocation and panel layer builders |
+| [thresh_for](../../R/pl-locus.R#L7199) | `thresh_for(thresh, mod_name)` | Locus input orchestration, read layout, band allocation and panel layer builders |
+| [loosest_meth_thresh](../../R/pl-locus.R#L7210) | `loosest_meth_thresh(thresh)` | Locus input orchestration, read layout, band allocation and panel layer builders |
+| [loosest_can_thresh](../../R/pl-locus.R#L7215) | `loosest_can_thresh(thresh)` | Locus input orchestration, read layout, band allocation and panel layer builders |
+| [recode_calls_by_mod](../../R/pl-locus.R#L7224) | `recode_calls_by_mod(md, meth_thresh, can_thresh, show_ambiguous)` | Locus input orchestration, read layout, band allocation and panel layer builders |
+| [parse_cigar_ops](../../R/pl-locus.R#L7250) | `parse_cigar_ops(cigar)` | Locus input orchestration, read layout, band allocation and panel layer builders |
+| [merge_mod_colors](../../R/pl-locus.R#L7261) | `merge_mod_colors(defaults, mod_colors)` | Locus input orchestration, read layout, band allocation and panel layer builders |
 
 ## pl-metagene-heatmap.R
 
@@ -994,7 +994,7 @@ Direct package-call dependencies: `RcppExports.R`, `calc-segmeth.R`, `const.R`, 
 | [qc_calls_ylabel](../../R/pl-qc.R#L208) | `qc_calls_ylabel(keep)` | Call composition, probability density, genomic/read-position summaries, co-occurrence and multi-sample QC composition |
 | [qc_call_colors](../../R/pl-qc.R#L220) | `qc_call_colors(calls)` | Call composition, probability density, genomic/read-position summaries, co-occurrence and multi-sample QC composition |
 | [qc_check_alpha](../../R/pl-qc.R#L229) | `qc_check_alpha(sample_alpha)` | Call composition, probability density, genomic/read-position summaries, co-occurrence and multi-sample QC composition |
-| [qc_rename_mods](../../R/pl-qc.R#L241) | `qc_rename_mods(mods, rna_mode = FALSE)` | Call composition, probability density, genomic/read-position summaries, co-occurrence and multi-sample QC composition |
+| [qc_rename_mods](../../R/pl-qc.R#L241) | `qc_rename_mods(mods, RNA_mode = FALSE)` | Call composition, probability density, genomic/read-position summaries, co-occurrence and multi-sample QC composition |
 | [qc_check_columns](../../R/pl-qc.R#L250) | `qc_check_columns(df, needed, what = "mod_data")` | Call composition, probability density, genomic/read-position summaries, co-occurrence and multi-sample QC composition |
 | [qc_mod_palette](../../R/pl-qc.R#L262) | `qc_mod_palette()` | Call composition, probability density, genomic/read-position summaries, co-occurrence and multi-sample QC composition |
 | [qc_mod_colors](../../R/pl-qc.R#L270) | `qc_mod_colors(mods, mod_colors = NULL)` | Call composition, probability density, genomic/read-position summaries, co-occurrence and multi-sample QC composition |

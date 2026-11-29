@@ -61,19 +61,19 @@ a listed flag does not bypass those checks.
 | `--skip-align-plot` | `skip_align_plot` | `flag` | `NULL` | `NULL` | [deprecated] Hide the read alignment panel; use --no-mod-align |
 | `--coverage-bams` | `coverage_bams` | `str` | `NULL` | `NULL` | Coverage track BAM(s); omit to use the sample BAMs (one line per sample) |
 | `--show-coverage` | `show_coverage` | `flag` | `FALSE` | `NULL` | Draw the per-sample coverage panel |
-| `--rna-coverage` | `rna_coverage` | `flag` | `NULL` | `NULL` | Draw the RNA coverage band (RNA mode: on by default) |
-| `--no-rna-coverage` | `rna_coverage` | `neg_flag` | `NULL` | `NULL` | Hide the RNA coverage band (frequency band stays) |
-| `--rna-cov-ylim` | `rna_cov_ylim` | `num_list` | `NULL` | `NULL` | RNA coverage band y-axis window c(min, max); falls back to --coverage-ylim |
-| `--show-mod-freq` | `show_mod_freq` | `flag` | `NULL` | `NULL` | Draw the per-mod frequency peak panel (0-1). RNA mode: on by default |
-| `--freq-mincalls` | `freq_mincalls` | `int` | `5` | `c(0, 100000)` | Min calls backing a frequency site; lower-count sites are dropped |
-| `--freq-linewidth` | `freq_linewidth` | `num` | `0.4` | `c(0, 10)` | Frequency line/stem width (the bar style uses --freq-barwidth) |
-| `--freq-barwidth` | `freq_barwidth` | `num` | `NULL` | `c(0, 40)` | Frequency bar thickness in points (bar style; default sizes bars from the site pitch) |
-| `--freq-alpha` | `freq_alpha` | `num` | `0.85` | `c(0, 1)` | Frequency line transparency |
-| `--freq-style` | `freq_style` | `str` | `NULL` | `c("bar", "spike", "heatmap")` | Frequency drawing style: bar (default, one bar per site), spike (stems), heatmap |
-| `--freq-ylim` | `freq_ylim` | `num_list` | `NULL` | `NULL` | Frequency band y-axis window c(min, max) shared by every RNA track |
-| `--freq-color-by` | `freq_color_by` | `str` | `NULL` | `c("sample", "mod")` | Frequency line colour: sample (single-mod default) or mod |
-| `--read-splice` | `read_splice` | `flag` | `FALSE` | `NULL` | Splice-aware read backbones (exon blocks + intron connectors). RNA mode: on by default |
-| `--no-read-splice` | `read_splice` | `neg_flag` | `FALSE` | `NULL` | Straight start-to-end read backbones (DNA default) |
+| `--rna-coverage` | `RNA_coverage` | `flag` | `NULL` | `NULL` | Draw the RNA coverage band (RNA mode: on by default) |
+| `--no-rna-coverage` | `RNA_coverage` | `neg_flag` | `NULL` | `NULL` | Hide the RNA coverage band (frequency band stays) |
+| `--rna-cov-ylim` | `RNA_cov_ylim` | `num_list` | `NULL` | `NULL` | RNA coverage band y-axis window c(min, max); falls back to --coverage-ylim |
+| `--show-mod-freq` | `Show_mod_freq` | `flag` | `NULL` | `NULL` | Draw the per-mod frequency peak panel (0-1). RNA mode: on by default |
+| `--freq-mincalls` | `Freq_mincalls` | `int` | `5` | `c(0, 100000)` | Min calls backing a frequency site; lower-count sites are dropped |
+| `--freq-linewidth` | `Freq_linewidth` | `num` | `0.4` | `c(0, 10)` | Frequency line/stem width (the bar style uses --freq-barwidth) |
+| `--freq-barwidth` | `Freq_barwidth` | `num` | `NULL` | `c(0, 40)` | Frequency bar thickness in points (bar style; default sizes bars from the site pitch) |
+| `--freq-alpha` | `Freq_alpha` | `num` | `0.85` | `c(0, 1)` | Frequency line transparency |
+| `--freq-style` | `Freq_style` | `str` | `NULL` | `c("bar", "spike", "heatmap")` | Frequency drawing style: bar (default, one bar per site), spike (stems), heatmap |
+| `--freq-ylim` | `Freq_ylim` | `num_list` | `NULL` | `NULL` | Frequency band y-axis window c(min, max) shared by every RNA track |
+| `--freq-color-by` | `Freq_color_by` | `str` | `NULL` | `c("sample", "mod")` | Frequency line colour: sample (single-mod default) or mod |
+| `--read-splice` | `Read_splice` | `flag` | `FALSE` | `NULL` | Splice-aware read backbones (exon blocks + intron connectors). RNA mode: on by default |
+| `--no-read-splice` | `Read_splice` | `neg_flag` | `FALSE` | `NULL` | Straight start-to-end read backbones (DNA default) |
 | `--log-coverage` | `coverage_ylim_log` | `flag` | `FALSE` | `NULL` | Log-transform coverage |
 | `--mod-prob-label` / `--raw-signal-label` | `mod_prob_label` | `str` | `NULL` | `NULL` | Probability panel y-axis label (unset = the sample name) |
 | `--mod-prob-size` | `mod_prob_size` | `num` | `NULL` | `c(0, 20)` | Probability dot size (default 0.6) |
@@ -181,14 +181,14 @@ a listed flag does not bypass those checks.
 | `--show-unphased` | `show_unphased` | `flag` | `FALSE` | `NULL` | Include unphased (HP=0) reads |
 | `--include-unphased` | `show_unphased` | `flag` | `FALSE` | `NULL` | (deprecated, use --show-unphased) Include unphased reads |
 | `--min-mapq` | `min_mapq` | `int` | `0` | `c(0, 60)` | Min mapping quality |
-| `--no-exon-filter` | `exon_filter` | `neg_flag` | `TRUE` | `NULL` | Disable RNA exon-only mark filtering (gene track unaffected) |
+| `--no-exon-filter` | `Exon_filter` | `neg_flag` | `TRUE` | `NULL` | Disable RNA exon-only mark filtering (gene track unaffected) |
 | `--min-calls-per-read` | `min_mods_calls` | `int` | `0` | `c(0, 1000000)` | Min mod calls per read (0 keeps zero-call reads) |
 | `--keep-read-flags` | `read_flags` | `str_list` | `"primary"` | `NULL` | Alignment classes kept in the reads panel, from primary duplicate secondary supplementary |
 | `--no-merge-mates` | `merge_mates` | `neg_flag` | `TRUE` | `NULL` | Draw each alignment record on its own row (skip mate merging) |
 | `--min-mod-frac` | `min_mods_frac` | `num` | `NULL` | `c(0, 1)` | Min modified fraction per read |
 | `--max-mod-frac` | `max_mods_frac` | `num` | `NULL` | `c(0, 1)` | Max modified fraction per read |
 | `--min-prob` | `min_prob` | `num` | `NULL` | `NULL` | [legacy] Shorthand for --meth-thresh |
-| `--rna` | `rna_mode` | `flag` | `FALSE` | `NULL` | RNA modification mode (uses RNA mod naming: m6A, m5C, etc.) |
+| `--rna` | `RNA_mode` | `flag` | `FALSE` | `NULL` | RNA modification mode (uses RNA mod naming: m6A, m5C, etc.) |
 
 ## segmeth
 
@@ -200,7 +200,7 @@ a listed flag does not bypass those checks.
 | `--meth-thresh` | `meth_thresh` | `num` | `0.8` | `c(0, 1)` | Modified threshold |
 | `--can-thresh` | `can_thresh` | `num` | `0.8` | `c(0, 1)` | Canonical threshold |
 | `--min-prob` | `min_prob` | `num` | `NULL` | `NULL` | [legacy] Shorthand for --meth-thresh |
-| `--rna` | `rna_mode` | `flag` | `FALSE` | `NULL` | RNA modification mode (uses RNA mod naming: m6A, m5C, etc.) |
+| `--rna` | `RNA_mode` | `flag` | `FALSE` | `NULL` | RNA modification mode (uses RNA mod naming: m6A, m5C, etc.) |
 | `--labels` | `labels` | `str_list` | `NULL` | `NULL` | Sample labels |
 | `--max-reads` | `max_reads` | `int` | `NULL` | `c(1, 10000000)` | Max reads per interval |
 | `--predict-dmr` | `predict_dmr` | `flag` | `FALSE` | `NULL` | Predict differentially methylated regions |
@@ -220,7 +220,7 @@ a listed flag does not bypass those checks.
 | `--meth-thresh` | `meth_thresh` | `num` | `0.8` | `c(0, 1)` | Modified threshold |
 | `--can-thresh` | `can_thresh` | `num` | `0.8` | `c(0, 1)` | Canonical threshold |
 | `--min-prob` | `min_prob` | `num` | `NULL` | `NULL` | [legacy] Shorthand for --meth-thresh |
-| `--rna` | `rna_mode` | `flag` | `FALSE` | `NULL` | RNA modification mode (uses RNA mod naming: m6A, m5C, etc.) |
+| `--rna` | `RNA_mode` | `flag` | `FALSE` | `NULL` | RNA modification mode (uses RNA mod naming: m6A, m5C, etc.) |
 | `--window` | `window` | `int` | `1` | `c(1, 10000000)` | Window size for binning |
 | `--min-coverage` | `min_coverage` | `int` | `1` | `c(1, 1000000)` | Min coverage per site |
 | `--chroms` | `chroms` | `str_list` | `NULL` | `NULL` | Chromosomes to process |
@@ -383,19 +383,19 @@ a listed flag does not bypass those checks.
 | `--skip-align-plot` | `skip_align_plot` | `flag` | `NULL` | `NULL` | [deprecated] Hide the read alignment panel; use --no-mod-align |
 | `--coverage-bams` | `coverage_bams` | `str` | `NULL` | `NULL` | Coverage track BAM(s); omit to use the sample BAMs (one line per sample) |
 | `--show-coverage` | `show_coverage` | `flag` | `FALSE` | `NULL` | Draw the per-sample coverage panel |
-| `--rna-coverage` | `rna_coverage` | `flag` | `NULL` | `NULL` | Draw the RNA coverage band (RNA mode: on by default) |
-| `--no-rna-coverage` | `rna_coverage` | `neg_flag` | `NULL` | `NULL` | Hide the RNA coverage band (frequency band stays) |
-| `--rna-cov-ylim` | `rna_cov_ylim` | `num_list` | `NULL` | `NULL` | RNA coverage band y-axis window c(min, max); falls back to --coverage-ylim |
-| `--show-mod-freq` | `show_mod_freq` | `flag` | `NULL` | `NULL` | Draw the per-mod frequency peak panel (0-1). RNA mode: on by default |
-| `--freq-mincalls` | `freq_mincalls` | `int` | `5` | `c(0, 100000)` | Min calls backing a frequency site; lower-count sites are dropped |
-| `--freq-linewidth` | `freq_linewidth` | `num` | `0.4` | `c(0, 10)` | Frequency line/stem width (the bar style uses --freq-barwidth) |
-| `--freq-barwidth` | `freq_barwidth` | `num` | `NULL` | `c(0, 40)` | Frequency bar thickness in points (bar style; default sizes bars from the site pitch) |
-| `--freq-alpha` | `freq_alpha` | `num` | `0.85` | `c(0, 1)` | Frequency line transparency |
-| `--freq-style` | `freq_style` | `str` | `NULL` | `c("bar", "spike", "heatmap")` | Frequency drawing style: bar (default, one bar per site), spike (stems), heatmap |
-| `--freq-ylim` | `freq_ylim` | `num_list` | `NULL` | `NULL` | Frequency band y-axis window c(min, max) shared by every RNA track |
-| `--freq-color-by` | `freq_color_by` | `str` | `NULL` | `c("sample", "mod")` | Frequency line colour: sample (single-mod default) or mod |
-| `--read-splice` | `read_splice` | `flag` | `FALSE` | `NULL` | Splice-aware read backbones (exon blocks + intron connectors). RNA mode: on by default |
-| `--no-read-splice` | `read_splice` | `neg_flag` | `FALSE` | `NULL` | Straight start-to-end read backbones (DNA default) |
+| `--rna-coverage` | `RNA_coverage` | `flag` | `NULL` | `NULL` | Draw the RNA coverage band (RNA mode: on by default) |
+| `--no-rna-coverage` | `RNA_coverage` | `neg_flag` | `NULL` | `NULL` | Hide the RNA coverage band (frequency band stays) |
+| `--rna-cov-ylim` | `RNA_cov_ylim` | `num_list` | `NULL` | `NULL` | RNA coverage band y-axis window c(min, max); falls back to --coverage-ylim |
+| `--show-mod-freq` | `Show_mod_freq` | `flag` | `NULL` | `NULL` | Draw the per-mod frequency peak panel (0-1). RNA mode: on by default |
+| `--freq-mincalls` | `Freq_mincalls` | `int` | `5` | `c(0, 100000)` | Min calls backing a frequency site; lower-count sites are dropped |
+| `--freq-linewidth` | `Freq_linewidth` | `num` | `0.4` | `c(0, 10)` | Frequency line/stem width (the bar style uses --freq-barwidth) |
+| `--freq-barwidth` | `Freq_barwidth` | `num` | `NULL` | `c(0, 40)` | Frequency bar thickness in points (bar style; default sizes bars from the site pitch) |
+| `--freq-alpha` | `Freq_alpha` | `num` | `0.85` | `c(0, 1)` | Frequency line transparency |
+| `--freq-style` | `Freq_style` | `str` | `NULL` | `c("bar", "spike", "heatmap")` | Frequency drawing style: bar (default, one bar per site), spike (stems), heatmap |
+| `--freq-ylim` | `Freq_ylim` | `num_list` | `NULL` | `NULL` | Frequency band y-axis window c(min, max) shared by every RNA track |
+| `--freq-color-by` | `Freq_color_by` | `str` | `NULL` | `c("sample", "mod")` | Frequency line colour: sample (single-mod default) or mod |
+| `--read-splice` | `Read_splice` | `flag` | `FALSE` | `NULL` | Splice-aware read backbones (exon blocks + intron connectors). RNA mode: on by default |
+| `--no-read-splice` | `Read_splice` | `neg_flag` | `FALSE` | `NULL` | Straight start-to-end read backbones (DNA default) |
 | `--log-coverage` | `coverage_ylim_log` | `flag` | `FALSE` | `NULL` | Log-transform coverage |
 | `--mod-prob-label` / `--raw-signal-label` | `mod_prob_label` | `str` | `NULL` | `NULL` | Probability panel y-axis label (unset = the sample name) |
 | `--mod-prob-size` | `mod_prob_size` | `num` | `NULL` | `c(0, 20)` | Probability dot size (default 0.6) |
@@ -499,7 +499,7 @@ a listed flag does not bypass those checks.
 | `--show-unphased` | `show_unphased` | `flag` | `FALSE` | `NULL` | Include unphased (HP=0) reads |
 | `--include-unphased` | `show_unphased` | `flag` | `FALSE` | `NULL` | (deprecated, use --show-unphased) Include unphased reads |
 | `--min-mapq` | `min_mapq` | `int` | `0` | `c(0, 60)` | Min mapping quality |
-| `--no-exon-filter` | `exon_filter` | `neg_flag` | `TRUE` | `NULL` | Disable RNA exon-only mark filtering (gene track unaffected) |
+| `--no-exon-filter` | `Exon_filter` | `neg_flag` | `TRUE` | `NULL` | Disable RNA exon-only mark filtering (gene track unaffected) |
 | `--min-calls-per-read` | `min_mods_calls` | `int` | `0` | `c(0, 1000000)` | Min mod calls per read (0 keeps zero-call reads) |
 | `--keep-read-flags` | `read_flags` | `str_list` | `"primary"` | `NULL` | Alignment classes kept in the reads panel, from primary duplicate secondary supplementary |
 | `--no-merge-mates` | `merge_mates` | `neg_flag` | `TRUE` | `NULL` | Draw each alignment record on its own row (skip mate merging) |

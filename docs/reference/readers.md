@@ -141,7 +141,7 @@ calculate_bam_coverage(bam, "chr17", 31278000, 31338000, n_bins = 50)
 Discards all cached bedMethyl reads populated by `read_bedmethyl` (when `cache = TRUE`).
 Call this if the underlying `.bedMethyl.gz` files change during a session.
 
-Source: [R/io-bedmethyl.R](../../R/io-bedmethyl.R#L147) · R help: `?clear_bedmethyl_cache` · [Rd source](../../man/clear_bedmethyl_cache.Rd)
+Source: [R/io-bedmethyl.R](../../R/io-bedmethyl.R#L166) · R help: `?clear_bedmethyl_cache` · [Rd source](../../man/clear_bedmethyl_cache.Rd)
 
 ```r
 clear_bedmethyl_cache()
@@ -172,7 +172,7 @@ clear_bedmethyl_cache()
 Discards all cached reads populated by `read_modkit_extract()` (when `cache = TRUE`).
 Call this if the underlying extract `.txt.gz` files change during a session.
 
-Source: [R/io-extract.R](../../R/io-extract.R#L252) · R help: `?clear_extract_cache` · [Rd source](../../man/clear_extract_cache.Rd)
+Source: [R/io-extract.R](../../R/io-extract.R#L272) · R help: `?clear_extract_cache` · [Rd source](../../man/clear_extract_cache.Rd)
 
 ```r
 clear_extract_cache()
@@ -466,7 +466,7 @@ counts filtered to a chromosome/region and modification type(s). Parsing happens
 (`C_parse_bedmethyl_lines`); R streams the `.gz` in chunks and stops early once past the
 region, so memory stays bounded even on multi-GB whole-chromosome files.
 
-Source: [R/io-bedmethyl.R](../../R/io-bedmethyl.R#L97) · R help: `?read_bedmethyl` · [Rd source](../../man/read_bedmethyl.Rd)
+Source: [R/io-bedmethyl.R](../../R/io-bedmethyl.R#L100) · R help: `?read_bedmethyl` · [Rd source](../../man/read_bedmethyl.Rd)
 
 ```r
 read_bedmethyl(
@@ -478,7 +478,8 @@ read_bedmethyl(
   min_coverage = 1L,
   chunk_size = 100000L,
   cache = TRUE,
-  rna_mode = FALSE
+  RNA_mode = FALSE,
+  ...
 )
 ```
 
@@ -494,7 +495,8 @@ read_bedmethyl(
 | `min_coverage` | `1L` | Minimum `valid_coverage` to keep a position (default 1). |
 | `chunk_size` | `100000L` | Lines read per stream chunk (default 100000). |
 | `cache` | `TRUE` | If `TRUE` (default), memoise the broad read per file+region so repeated calls skip re-streaming. See `clear_bedmethyl_cache`. |
-| `rna_mode` | `FALSE` | If TRUE, the DNA/RNA-ambiguous codes `a`/`m` display as their RNA names (`m6A`/`m5C`); numeric codes are unchanged. Forwarded from [plot_locus()] when `-rna`/`rna_mode = TRUE`. |
+| `RNA_mode` | `FALSE` | If TRUE, the DNA/RNA-ambiguous codes `a`/`m` display as their RNA names (`m6A`/`m5C`); numeric codes are unchanged. Forwarded from [plot_locus()] when `-rna`/`RNA_mode = TRUE`. |
+| `...` | `forwarded arguments` | Deprecated RNA-family spellings (`rna_mode` etc.) still arrive here and redirect to the capitalised name with a warning; anything else is reported as an unknown argument. |
 
 ### Return value
 
@@ -526,6 +528,8 @@ Direct checks in this function (literal message parts; values may be appended):
 
 - Error: bedMethyl file not found:
 - Error: Invalid region: start= ... end=
+- Warning: ` ... ` is deprecated; use ` ... `.
+- Warning: Ignoring unknown read_bedmethyl argument(s):
 
 Checks performed by called readers/helpers may produce additional diagnostics.
 
@@ -904,7 +908,7 @@ so column-order changes across modkit versions are tolerated. C streams the enti
 and retains only rows in the requested region; extract rows need not be
 coordinate-sorted.
 
-Source: [R/io-extract.R](../../R/io-extract.R#L99) · R help: `?read_modkit_extract` · [Rd source](../../man/read_modkit_extract.Rd)
+Source: [R/io-extract.R](../../R/io-extract.R#L102) · R help: `?read_modkit_extract` · [Rd source](../../man/read_modkit_extract.Rd)
 
 ```r
 read_modkit_extract(
@@ -916,7 +920,8 @@ read_modkit_extract(
   meth_thresh = 0.8,
   can_thresh = 0.8,
   cache = TRUE,
-  rna_mode = FALSE,
+  RNA_mode = FALSE,
+  ...,
   keep_ambiguous = FALSE
 )
 ```
@@ -933,7 +938,8 @@ read_modkit_extract(
 | `meth_thresh` | `0.8` | Probability at or above which a mod-code call counts as modified. A scalar or a named vector keyed by modification name. |
 | `can_thresh` | `0.8` | Probability at or above which the complementary call counts as canonical (code rows: `call_prob <= 1 - can_thresh`; canonical rows and competing modifications: `call_prob >= can_thresh`). A scalar or a named vector keyed by modification name. |
 | `cache` | `TRUE` | If `TRUE` (default), memoise the broad read per file+region. |
-| `rna_mode` | `FALSE` | If TRUE, the DNA/RNA-ambiguous codes `a`/`m` display as their RNA names (`m6A`/`m5C`). Forwarded from [plot_locus()]. |
+| `RNA_mode` | `FALSE` | If TRUE, the DNA/RNA-ambiguous codes `a`/`m` display as their RNA names (`m6A`/`m5C`). Forwarded from [plot_locus()]. |
+| `...` | `forwarded arguments` | Deprecated RNA-family spellings (`rna_mode` etc.) still arrive here and redirect to the capitalised name with a warning; anything else is reported as an unknown argument. |
 | `keep_ambiguous` | `FALSE` | If TRUE, keep between-threshold calls as `call == "ambiguous"` instead of dropping them. Forwarded from [plot_locus()] when `show_ambiguous = TRUE`. |
 
 ### Return value
@@ -977,6 +983,8 @@ Direct checks in this function (literal message parts; values may be appended):
 
 - Error: modkit extract file not found:
 - Error: Invalid region: start= ... end=
+- Warning: ` ... ` is deprecated; use ` ... `.
+- Warning: Ignoring unknown read_modkit_extract argument(s):
 
 Checks performed by called readers/helpers may produce additional diagnostics.
 
@@ -1075,7 +1083,7 @@ Reads nanopore RNA BAM MM/ML tags and returns per-call modification data with
 RNA-specific naming.  When a GTF file is provided, modification calls are filtered to
 exon regions.
 
-Source: [R/io-rna-bam.R](../../R/io-rna-bam.R#L48) · R help: `?read_rna_bam` · [Rd source](../../man/read_rna_bam.Rd)
+Source: [R/io-rna-bam.R](../../R/io-rna-bam.R#L51) · R help: `?read_rna_bam` · [Rd source](../../man/read_rna_bam.Rd)
 
 ```r
 read_rna_bam(
@@ -1091,7 +1099,8 @@ read_rna_bam(
   duplex = c("all", "duplex", "simplex"),
   sample_labels = NULL,
   gtf_file = NULL,
-  exon_filter = TRUE,
+  Exon_filter = TRUE,
+  ...,
   verbose = TRUE
 )
 ```
@@ -1112,7 +1121,8 @@ read_rna_bam(
 | `duplex` | `c("all", "duplex", "simplex")` | Dorado duplex read selection via the `dx` tag: "all" (default), "duplex" (dx == 1 only) or "simplex" (everything else). No effect on BAMs without the tag. |
 | `sample_labels` | `NULL` | Sample display names, one per path, used when several paths are stacked (NULL = path names or file basenames) |
 | `gtf_file` | `NULL` | Optional GTF/GFF file for exon filtering. |
-| `exon_filter` | `TRUE` | If TRUE and `gtf_file` is provided, keep only modifications that fall within annotated exons. |
+| `Exon_filter` | `TRUE` | If TRUE and `gtf_file` is provided, keep only modifications that fall within annotated exons. |
+| `...` | `forwarded arguments` | Deprecated RNA-family spellings (`rna_mode` etc.) still arrive here and redirect to the capitalised name with a warning; anything else is reported as an unknown argument. |
 | `verbose` | `TRUE` | Print progress information |
 
 ### Return value
@@ -1127,6 +1137,8 @@ Requires a real RNA modification BAM. The RNA naming mode and exon filtering do 
 Direct checks in this function (literal message parts; values may be appended):
 
 - Error: BAM file not found:
+- Warning: ` ... ` is deprecated; use ` ... `.
+- Warning: Ignoring unknown read_rna_bam argument(s):
 
 Checks performed by called readers/helpers may produce additional diagnostics.
 

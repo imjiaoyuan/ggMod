@@ -147,16 +147,16 @@ test_that("coverage panel is drawn below the frequency panel", {
   expect_lt(max(cov_y), min(smooth_y))
 })
 
-test_that("rna_coverage switches the RNA coverage band", {
+test_that("RNA_coverage switches the RNA coverage band", {
   skip_if_not(has_test_data, "Test BAM files not available")
   region <- "chr8:105535000-105570000"
   has_band <- function(p) "coverage" %in% names(p$panels)
-  # RNA draws the depth band by default and `rna_coverage = FALSE` drops it
+  # RNA draws the depth band by default and `RNA_coverage = FALSE` drops it
   # (it used to come along with the frequency panel, with no switch at all).
   expect_true(has_band(plot_locus(NC_BAM, region = region, mods = "m6A",
-                                  rna_mode = TRUE, .return_panels = TRUE)))
+                                  RNA_mode = TRUE, .return_panels = TRUE)))
   expect_false(has_band(plot_locus(NC_BAM, region = region, mods = "m6A",
-                                   rna_mode = TRUE, rna_coverage = FALSE,
+                                   RNA_mode = TRUE, RNA_coverage = FALSE,
                                    .return_panels = TRUE)))
   # DNA keeps the opt-in `show_coverage`
   expect_false(has_band(plot_locus(NC_BAM, region = region, mods = "5mC",
@@ -164,7 +164,7 @@ test_that("rna_coverage switches the RNA coverage band", {
   expect_true(has_band(plot_locus(NC_BAM, region = region, mods = "5mC",
                                   show_coverage = TRUE,
                                   .return_panels = TRUE)))
-  # rna_cov_ylim is the RNA depth window: a two-sample RNA figure stacks one
+  # RNA_cov_ylim is the RNA depth window: a two-sample RNA figure stacks one
   # coverage lane per sample and prints the SHARED window as a "[min-max]"
   # label in each lane, so the label proves the cap.
   ptfe <- sub("PTFE_NC_", "PTFE_400_merge_", NC_BAM)
@@ -175,19 +175,19 @@ test_that("rna_coverage switches the RNA coverage band", {
     labs[grepl("^\\[.*\\]$", labs)]
   }
   cov_lanes <- function(ylim) lane_range(plot_locus(c(NC_BAM, ptfe),
-    region = region, mods = "m6A", rna_mode = TRUE, rna_cov_ylim = ylim,
+    region = region, mods = "m6A", RNA_mode = TRUE, RNA_cov_ylim = ylim,
     max_reads = 5))
   expect_true("[0-10]" %in% cov_lanes(c(0, 10)))
   expect_true("[0-25]" %in% cov_lanes(c(0, 25)))
   # ... and it is the RNA override of `coverage_ylim`
   expect_true("[0-7]" %in% lane_range(plot_locus(c(NC_BAM, ptfe),
-    region = region, mods = "m6A", rna_mode = TRUE,
-    coverage_ylim = c(0, 7), rna_cov_ylim = c(0, 7), max_reads = 5)))
-  # rna_cov_ylim is RNA-only: DNA warns instead of silently using it
+    region = region, mods = "m6A", RNA_mode = TRUE,
+    coverage_ylim = c(0, 7), RNA_cov_ylim = c(0, 7), max_reads = 5)))
+  # RNA_cov_ylim is RNA-only: DNA warns instead of silently using it
   expect_warning(
-    plot_locus(NC_BAM, region = region, mods = "5mC", rna_cov_ylim = c(0, 5),
+    plot_locus(NC_BAM, region = region, mods = "5mC", RNA_cov_ylim = c(0, 5),
                max_reads = 5),
-    "rna_cov_ylim.*RNA-only")
+    "RNA_cov_ylim.*RNA-only")
 })
 
 test_that("read_line_type reaches the read backbones", {
@@ -251,11 +251,11 @@ test_that("frequency band draws per-site bars, never connectors", {
     expect_false("GeomSegment" %in% bars)
     # The retired "line" style warns and falls back to bars, never a curve.
     retired <- suppressWarnings(site_geoms(panel_mod_freq(
-      fr, 1000, 9000, 0, 1, 1, freq_style = "line", split_tracks = split)))
+      fr, 1000, 9000, 0, 1, 1, Freq_style = "line", split_tracks = split)))
     expect_true("GeomRect" %in% retired)
     expect_false("GeomLine" %in% retired)
   }
-  expect_warning(panel_mod_freq(fr, 1000, 9000, 0, 1, 1, freq_style = "line"),
+  expect_warning(panel_mod_freq(fr, 1000, 9000, 0, 1, 1, Freq_style = "line"),
                  "retired")
   # bar thickness is the caller's point width (converted to x units upstream);
   # a NULL bar_w keeps the pitch-derived auto width
@@ -445,7 +445,7 @@ test_that("plot_locus argument order follows the 27-9-18 final list", {
     "ambig_size", "ambig_color", "ambig_alpha", "read_newstyle",
     "newstyle_mark_size", "newstyle_mark_alpha", "newstyle_meth_fill",
     "newstyle_unmeth_fill", "newstyle_meth_shape", "newstyle_unmeth_shape",
-    "show_read_lines", "read_splice", "read_line_type", "read_linewidth",
+    "show_read_lines", "Read_splice", "read_line_type", "read_linewidth",
     "read_line_color",
     "read_line_alpha", "raster_reads", "raster_dpi",
     "min_mapq", "read_flags", "merge_mates", "min_mods_calls", "min_mods_coverage",
@@ -456,11 +456,11 @@ test_that("plot_locus argument order follows the 27-9-18 final list", {
     "meth_ylim", "smooth_func", "smooth_linewidth", "smooth_line_alpha",
     "smooth_window_size", "smooth_window_step", "meth_smooth_csv",
     "show_meth_heatmap", "meth_ht_color", "meth_ht_range",
-    "show_mod_freq", "freq_mincalls", "freq_linewidth", "freq_barwidth",
-    "freq_alpha", "freq_style", "freq_color_by", "freq_ylim", "freq_ht_color",
-    "freq_ht_range", "show_coverage",
-    "rna_coverage", "coverage_bams", "coverage_style", "coverage_smooth",
-    "coverage_ylim", "rna_cov_ylim", "coverage_ylim_log",
+    "Show_mod_freq", "Freq_mincalls", "Freq_linewidth", "Freq_barwidth",
+    "Freq_alpha", "Freq_style", "Freq_color_by", "Freq_ylim", "Freq_ht_color",
+    "Freq_ht_range", "show_coverage",
+    "RNA_coverage", "coverage_bams", "coverage_style", "coverage_smooth",
+    "coverage_ylim", "RNA_cov_ylim", "coverage_ylim_log",
     "coverage_nbins", "coverage_linetype", "coverage_linewidth",
     "panel_ratios", "panel_label_size", "gutter_labels", "chr_axis", "cytoband_file",
     "chr_ticklabels_pos", "x_axis_pos", "x_axis_label", "x_axis_limits",
@@ -478,7 +478,7 @@ test_that("plot_locus argument order follows the 27-9-18 final list", {
     "show_phaseset", "show_unphased",
     "vcf_file", "variant_type", "variant_shape", "variant_split",
     "variant_palette", "variant_size",
-    "extract_files", "bedmethyl_files", "rna_mode", "exon_filter",
+    "extract_files", "bedmethyl_files", "RNA_mode", "Exon_filter",
     "max_reads", "theme", "width", "height", "...",
     # `.return_panels` is the composer hook: it sits AFTER `...` (naming-only
     # argument) exactly as in plot_bigwig(), so a caller can never shift it by
@@ -519,12 +519,12 @@ test_that("chr_axis = ideogram stacks the cytoband strip on top", {
 })
 
 test_that("plot_locus_dna / plot_locus_rna forward to plot_locus", {
-  # gxh 26-9-10: named DNA/RNA entry points instead of the rna_mode boolean.
-  # Thin wrappers: the rna_mode folding warns before plot_locus() rejects the
+  # gxh 26-9-10: named DNA/RNA entry points instead of the RNA_mode boolean.
+  # Thin wrappers: the RNA_mode folding warns before plot_locus() rejects the
   # empty input, proving both wrappers route through the shared body.
-  expect_error(expect_warning(plot_locus_dna(rna_mode = TRUE), "rna_mode"),
+  expect_error(expect_warning(plot_locus_dna(RNA_mode = TRUE), "RNA_mode"),
                "Region required")
-  expect_error(expect_warning(plot_locus_rna(rna_mode = FALSE), "rna_mode"),
+  expect_error(expect_warning(plot_locus_rna(RNA_mode = FALSE), "RNA_mode"),
                "Region required")
   # rna wrapper forces the RNA naming registry: m6A stays m6A instead of
   # resolving to the DNA name 6mA
@@ -787,10 +787,10 @@ freq_site_colour <- function(l) {
   if (inherits(l$geom, "GeomRect")) l$aes_params$fill else l$aes_params$colour
 }
 
-test_that("show_mod_freq draws the frequency panel with fixed mod colours", {
+test_that("Show_mod_freq draws the frequency panel with fixed mod colours", {
   skip_if_not(has_test_data, "Test BAM files not available")
   band <- freq_band(NC_BAM, region = "chr8:105535000-105570000", mods = "5mC",
-                    show_mod_freq = TRUE)
+                    Show_mod_freq = TRUE)
   lines <- freq_line_layers(band)
   expect_gt(length(lines), 0)
   # no mapped colour scale of its own — fixed per-mod colours from the reads
@@ -801,21 +801,21 @@ test_that("show_mod_freq draws the frequency panel with fixed mod colours", {
   }, logical(1))))
 })
 
-test_that("show_mod_freq = FALSE and default DNA keep the panel off", {
+test_that("Show_mod_freq = FALSE and default DNA keep the panel off", {
   skip_if_not(has_test_data, "Test BAM files not available")
   loc <- plot_locus(NC_BAM, region = "chr8:105535000-105570000", mods = "5mC",
-                    show_mod_freq = FALSE, .return_panels = TRUE)
+                    Show_mod_freq = FALSE, .return_panels = TRUE)
   expect_false("freq" %in% names(loc$panels))
   loc2 <- plot_locus(NC_BAM, region = "chr8:105535000-105570000", mods = "5mC",
                      .return_panels = TRUE)
   expect_false("freq" %in% names(loc2$panels))
 })
 
-test_that("freq_mincalls drops low-count sites", {
+test_that("Freq_mincalls drops low-count sites", {
   skip_if_not(has_test_data, "Test BAM files not available")
   n_pts <- function(mc) {
     band <- freq_band(NC_BAM, region = "chr8:105535000-105570000",
-      mods = "5mC", show_mod_freq = TRUE, freq_mincalls = mc)
+      mods = "5mC", Show_mod_freq = TRUE, Freq_mincalls = mc)
     sum(vapply(freq_line_layers(band), function(l) nrow(l$data), numeric(1)))
   }
   expect_gt(n_pts(9), 0)
@@ -874,4 +874,26 @@ test_that("the 60 kb walkthrough window reads the full read set", {
   p <- plot_locus(OD_BAMS[1], region = OD_WIDE_REGION, mods = "5mC",
                   max_reads = 40)
   expect_s3_class(p, "ggplot")
+})
+
+test_that("RNA-family renames redirect through ... with a deprecation warning", {
+  # The dots redirect runs before any input validation, so a missing BAM keeps
+  # the test self-contained: the warning must fire ahead of the file error.
+  expect_warning(
+    try(plot_locus("/definitely/not/here.bam", region = "chr1:1-2000",
+                   rna_mode = TRUE, freq_style = "heatmap", freq_ylim = c(0, 1)),
+        silent = TRUE),
+    "`rna_mode` is deprecated; use `RNA_mode`"
+  )
+  # New names are silent formals: no dots warning on this path.
+  wts <- character(0)
+  withCallingHandlers(
+    try(plot_locus("/definitely/not/here.bam", region = "chr1:1-2000",
+                   RNA_mode = TRUE, Freq_style = "heatmap", Freq_ylim = c(0, 1)),
+        silent = TRUE),
+    warning = function(w) {
+      wts <<- c(wts, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    })
+  expect_false(any(grepl("deprecated", wts)))
 })

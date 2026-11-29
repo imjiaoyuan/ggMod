@@ -239,7 +239,7 @@ plot_mod_frequency(md, sample = "facet",
 
 ### RNA naming
 
-Every QC plot function takes `rna_mode = TRUE` to display the RNA-ambiguous
+Every QC plot function takes `RNA_mode = TRUE` to display the RNA-ambiguous
 modifications under their RNA names (`m6A`/`m5C` instead of the DNA
 `6mA`/`5mC`); `read_rna_bam()` output already carries the RNA names, but frames
 read through `read_mod_bam()` need the flag to label RNA figures correctly.

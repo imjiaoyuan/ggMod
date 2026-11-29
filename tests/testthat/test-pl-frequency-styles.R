@@ -8,8 +8,8 @@ test_that("frequency heatmap preserves dense high values and missing gaps", {
   for (split in c(FALSE, TRUE)) {
     for (window in list(c(0, 1), c(0, 0.1))) {
       p <- ggplot2::ggplot() + panel_mod_freq(
-        fr, 100, 1000, 0, 1, 1, freq_style = "heatmap",
-        split_tracks = split, freq_ht_color = ramp, freq_ht_range = window)
+        fr, 100, 1000, 0, 1, 1, Freq_style = "heatmap",
+        split_tracks = split, Freq_ht_color = ramp, Freq_ht_range = window)
       built <- ggplot2::ggplot_build(p)
       scale <- built$plot$scales$get_scales("fill")
       # A value above the colour window saturates at the high endpoint.
@@ -37,8 +37,8 @@ test_that("spike uses stems with the same frequencies and lanes as bars", {
   for (split in c(FALSE, TRUE)) {
     build <- function(style, linewidth = 0.4) {
       p <- ggplot2::ggplot() + panel_mod_freq(
-        fr, 0, 1000, 0, 1, 1, freq_style = style, split_tracks = split,
-        freq_linewidth = linewidth, bar_w = 10)
+        fr, 0, 1000, 0, 1, 1, Freq_style = style, split_tracks = split,
+        Freq_linewidth = linewidth, bar_w = 10)
       Filter(function(d) nrow(d) == 3L, ggplot2::ggplot_build(p)$data)
     }
     bars <- build("bar")

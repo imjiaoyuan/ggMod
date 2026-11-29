@@ -101,12 +101,12 @@ The per-sample progress line from `plot_locus()`, e.g. `197 reads, 5170 marks, 4
 
 Because ambiguous calls count too, lowering `meth_thresh` (say 0.8 → 0.1) does not change the mark total on current versions; it only reclassifies the middle band from gray (ambiguous) to modified. On versions before ambiguous calls were kept, the same change raised the count because calls previously dropped in (0.2, 0.8) were suddenly retained.
 
-## rna_mode specifics
+## RNA_mode specifics
 
-`rna_mode = TRUE` (CLI `--rna`) changes more than the display names:
+`RNA_mode = TRUE` (CLI `--rna`) changes more than the display names:
 
 - the ambiguous letter codes display as RNA names (`m6A`, `m5C`) and the   colour/shape tables switch to the RNA variants
-- GTF gene models can be filtered to exonic calls (`exon_filter = TRUE`,   default on), because RNA reads align spliced and per-base marks outside   exons are usually uninformative
+- GTF gene models can be filtered to exonic calls (`Exon_filter = TRUE`,   default on), because RNA reads align spliced and per-base marks outside   exons are usually uninformative
 - the smoothed panel defaults off (RNA modifications are discrete sites;   pass `show_meth_smooth = TRUE` to force it back), and DNA-only machinery such   as CpG motif filtering does not apply
 
 ## Adding a new mod type

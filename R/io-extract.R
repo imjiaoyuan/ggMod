@@ -78,7 +78,7 @@ extract_col_idx <- function(header_line) {
 #'   rows and competing modifications: `call_prob >= can_thresh`). A scalar
 #'   or a named vector keyed by modification name.
 #' @param cache If `TRUE` (default), memoise the broad read per file+region.
-#' @param rna_mode If TRUE, the DNA/RNA-ambiguous codes `a`/`m` display as
+#' @param RNA_mode If TRUE, the DNA/RNA-ambiguous codes `a`/`m` display as
 #'   their RNA names (`m6A`/`m5C`). Forwarded from [plot_locus()].
 #' @param keep_ambiguous If TRUE, keep between-threshold calls as
 #'   `call == "ambiguous"` instead of dropping them. Forwarded from
@@ -96,9 +96,13 @@ extract_col_idx <- function(header_line) {
 #' x <- read_modkit_extract("sample_extract_calls.txt.gz", "chr1",
 #'                          3000000, 3050000, mods = "5mC")
 #' }
+#' @param ... Deprecated RNA-family spellings (`rna_mode` etc.) still arrive
+#'   here and redirect to the capitalised name with a warning; anything else
+#'   is reported as an unknown argument.
 read_modkit_extract <- function(path, chrom, start, end, mods = NULL,
                                 meth_thresh = 0.8, can_thresh = 0.8,
-                                cache = TRUE, rna_mode = FALSE,
+                                cache = TRUE, RNA_mode = FALSE,
+                                ...,
                                 keep_ambiguous = FALSE) {
   if (!file.exists(path)) stop("modkit extract file not found: ", path)
   start <- as.integer(start)
@@ -106,6 +110,22 @@ read_modkit_extract <- function(path, chrom, start, end, mods = NULL,
   if (is.na(start) || is.na(end) || end < start) {
     stop("Invalid region: start=", start, " end=", end)
   }
+
+  # RNA-family rename redirect (gxh 26-11-29): the old lower-case spellings
+  # keep resolving through `...` with a deprecation warning.
+  dots_rna <- list(...)
+  dots_rna <- dots_rna[!vapply(dots_rna, is.null, logical(1))]
+  rna_renamed <- c(rna_mode = "RNA_mode")
+  rna_old <- intersect(names(dots_rna), names(rna_renamed))
+  for (nm in rna_old)
+    warning("`", nm, "` is deprecated; use `", rna_renamed[[nm]], "`.",
+            call. = FALSE)
+  if (length(rna_old) && !"RNA_mode" %in% names(match.call())[-1])
+    RNA_mode <- dots_rna[[rna_old[1L]]]
+  dots_rna[rna_old] <- NULL
+  if (length(dots_rna))
+    warning("Ignoring unknown read_modkit_extract argument(s): ",
+            paste(names(dots_rna), collapse = ", "), call. = FALSE)
 
   key <- paste(path, chrom, start, end, sep = "\t")
   if (isTRUE(cache) && exists(key, envir = extract_cache, inherits = FALSE)) {
@@ -137,7 +157,7 @@ read_modkit_extract <- function(path, chrom, start, end, mods = NULL,
   normal_codes <- unname(mod_name_to_code(rm$call_code))
   known <- !is.na(normal_codes)
   rm$call_code[known] <- normal_codes[known]
-  file_names <- mod_code_to_name(rm$call_code, rna_mode)
+  file_names <- mod_code_to_name(rm$call_code, RNA_mode)
   dash <- rm$call_code == "-"
   present <- if (is.null(mods)) setdiff(unique(rm$call_code), "-") else
     unique(unname(mod_name_to_code(mods)))
@@ -165,7 +185,7 @@ read_modkit_extract <- function(path, chrom, start, end, mods = NULL,
   for (cd in present[!is.na(base_of[present])]) {
     mi <- which(rm$canonical_base == base_of[[cd]] & rm$call_code != cd)
     if (!length(mi)) next
-    keep <- rm$call_prob[mi] >= thresh_for(can_thresh, mod_code_to_name(cd, rna_mode))
+    keep <- rm$call_prob[mi] >= thresh_for(can_thresh, mod_code_to_name(cd, RNA_mode))
     mi <- mi[keep]
     if (!length(mi)) next
     parts[[length(parts) + 1L]] <- data.frame(
@@ -179,7 +199,7 @@ read_modkit_extract <- function(path, chrom, start, end, mods = NULL,
     meth <- meth[!duplicated(meth[, c("id", "pos", "mod_code")]), , drop = FALSE]
   }
 
-  meth$mod_name <- mod_code_to_name(meth$mod_code, rna_mode)
+  meth$mod_name <- mod_code_to_name(meth$mod_code, RNA_mode)
   unk <- is.na(meth$mod_name)
   meth$mod_name[unk] <- meth$mod_code[unk]
   meth <- meth[, c("id", "pos", "call", "mod_name", "probability", "mod_code")]

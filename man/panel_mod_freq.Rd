@@ -16,17 +16,18 @@ panel_mod_freq(
   highlight_alpha = 0.25,
   x_col = "genomic_pos",
   mod_colors = MOD_COLORS,
-  freq_linewidth = 0.4,
-  freq_alpha = 0.85,
+  Freq_linewidth = 0.4,
+  Freq_alpha = 0.85,
   bar_w = NULL,
-  freq_style = c("bar", "spike", "heatmap"),
-  freq_color_by = c("mod", "sample"),
+  Freq_style = c("bar", "spike", "heatmap"),
+  Freq_color_by = c("mod", "sample"),
   sample_colors = NULL,
   labels = NULL,
-  freq_ylim = NULL,
-  freq_ht_color = c("#FFF7EC", "#E8E8FF", "#1A1A6B"),
-  freq_ht_range = c(0, 1),
+  Freq_ylim = NULL,
+  Freq_ht_color = c("#FFF7EC", "#E8E8FF", "#1A1A6B"),
+  Freq_ht_range = c(0, 1),
   line_breaks = NULL,
+  min_tile = NULL,
   gutter = NULL,
   split_tracks = FALSE,
   track_labels = NULL,
@@ -55,31 +56,39 @@ sits below the mod-link fan, i.e. in mod space); `"genomic_pos"` default.}
 
 \item{mod_colors}{Mod-name-to-colour vector (the reads panel's own scale).}
 
-\item{freq_linewidth, freq_alpha}{Line/stem styling.}
+\item{Freq_linewidth, Freq_alpha}{Line/stem styling.}
 
 \item{bar_w}{Bar thickness in x units (the drawn column's units) for
-`freq_style = "bar"`; `NULL` derives it from the site pitch. Callers
+`Freq_style = "bar"`; `NULL` derives it from the site pitch. Callers
 scaling a POINT width to the band must convert it themselves - the panel
 has no device geometry.}
 
-\item{freq_style}{`"bar"` one narrow bar per site (default), `"spike"`
+\item{Freq_style}{`"bar"` one narrow bar per site (default), `"spike"`
 vertical stems, `"heatmap"` a tile matrix over mod x site. The retired
 `"line"` style resolves to `"bar"` with a warning.}
 
-\item{freq_color_by}{Colour lines by `"mod"` or `"sample"`.}
+\item{Freq_color_by}{Colour lines by `"mod"` or `"sample"`.}
 
-\item{sample_colors}{Named per-sample colours for `freq_color_by =
+\item{sample_colors}{Named per-sample colours for `Freq_color_by =
 "sample"`; `NULL` falls back to the default palette.}
 
 \item{labels}{Named panel labels overriding the sample/mod defaults.}
 
-\item{freq_ylim}{Frequency y-axis range `c(min, max)`; `NULL` is automatic.}
+\item{Freq_ylim}{Frequency y-axis range `c(min, max)`; `NULL` is automatic.}
 
-\item{freq_ht_color, freq_ht_range}{Heatmap-mode colour gradient and its
+\item{Freq_ht_color, Freq_ht_range}{Heatmap-mode colour gradient and its
 value range.}
 
 \item{line_breaks}{Retired with the `"line"` style (kept so old callers
 still match the signature); ignored.}
+
+\item{min_tile}{Smallest worth-drawing heat-strip tile width in x units;
+lanes whose per-site tiles would fall below it (a dense RNA transcript
+has a call on every covered A) are downsampled into adjacent bins of
+this width, each drawn at the bin's mean fraction (the browser-standard
+quantitative downsample - a max would chase small-depth noise and
+saturate narrow `Freq_ht_range` ramps). `NULL` derives it from the
+drawn span (~1.3 pt of display width).}
 
 \item{gutter}{Left-gutter offsets (tick marks, ladder labels, panel names) -
 see [panel_smooth()].}

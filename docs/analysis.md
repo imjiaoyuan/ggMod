@@ -51,7 +51,7 @@ segs <- run_segmeth(c(ont_b13, ont_b14), "output/docs/regions.bed",
 | `dmr_maxoverlap` | `0.15` | Max GMM component overlap fraction |
 | `dmr_mindiff` | `0.3` | Min raw difference between component means |
 | `pairwise_test` | `FALSE` | Run Fisher-exact two-sample test per interval |
-| `rna_mode`, `gtf_file` | `FALSE`, `NULL` | RNA naming + exon-only filtering |
+| `RNA_mode`, `gtf_file` | `FALSE`, `NULL` | RNA naming + exon-only filtering |
 
 Intervals within `gap = 1000` bp are merged into one `scanBam` query (`merge_interval_ranges()`) and split back afterwards, N index lookups become M ≪ N. With `predict_dmr = TRUE`, per-read methylation fractions per interval are fitted with a 1-D Gaussian mixture (`mixmodel_gmm`, EM in C) and an interval is a predicted DMR when the components separate on all of `minreads`/`minratio`/`maxoverlap`/`mindiff`. `write_segmeth(segs, path)` dumps the TSV. Intervals whose scanned reads lack
 MM/ML tags produce a warning and retain zero counts; these are unobserved calls,

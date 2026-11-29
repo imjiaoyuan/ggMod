@@ -1,4 +1,4 @@
-context("RNA BAM I/O and rna_mode")
+context("RNA BAM I/O and RNA_mode")
 
 # RNA BAM fixtures: no real RNA BAM ships with the repo, but the MM/ML tag
 # format is identical to DNA, so the DNA caps_MM_ML BAM exercises the RNA code
@@ -65,46 +65,46 @@ test_that("filter_to_exons restricts calls to exon intervals", {
   }
 })
 
-test_that("plot_locus renders in rna_mode without crashing", {
+test_that("plot_locus renders in RNA_mode without crashing", {
   fx <- rna_fixtures()
   skip_if(is.null(fx), "test BAM not available")
-  p <- plot_locus(fx$bam, region = fx$region, rna_mode = TRUE, mods = "m5C")
+  p <- plot_locus(fx$bam, region = fx$region, RNA_mode = TRUE, mods = "m5C")
   expect_s3_class(p, "ggplot")
   # DNA mode is unaffected (regression guard)
   p_dna <- plot_locus(fx$bam, region = fx$region, mods = "5mC")
   expect_s3_class(p_dna, "ggplot")
 })
 
-test_that("plot_locus rna_mode + gtf renders (chr-column regression)", {
+test_that("plot_locus RNA_mode + gtf renders (chr-column regression)", {
   fx <- rna_fixtures()
   skip_if(is.null(fx), "test BAM/GTF not available")
   # Regression: process_locus_chunk_full returns no `chr` column, so the exon
   # filter crashed with a GRanges seqnames-length error. Setting meth_df$chr
   # before filter_to_exons fixes it.
-  p <- plot_locus(fx$bam, region = fx$region, rna_mode = TRUE,
+  p <- plot_locus(fx$bam, region = fx$region, RNA_mode = TRUE,
                   mods = "m5C", gtf_file = fx$gtf)
   expect_s3_class(p, "ggplot")
 })
 
-test_that("plot_locus exon_filter = FALSE disables RNA mark filtering", {
+test_that("plot_locus Exon_filter = FALSE disables RNA mark filtering", {
   fx <- rna_fixtures()
   skip_if(is.null(fx), "test BAM/GTF not available")
-  p_off <- plot_locus(fx$bam, region = fx$region, rna_mode = TRUE,
-                      mods = "m5C", gtf_file = fx$gtf, exon_filter = FALSE)
+  p_off <- plot_locus(fx$bam, region = fx$region, RNA_mode = TRUE,
+                      mods = "m5C", gtf_file = fx$gtf, Exon_filter = FALSE)
   expect_s3_class(p_off, "ggplot")
   # exon filtering message only prints when the filter is active
   # (testthat intercepts message(); capture_messages is the test-aware way)
   msg <- capture_messages(
-    p_on <- plot_locus(fx$bam, region = fx$region, rna_mode = TRUE,
+    p_on <- plot_locus(fx$bam, region = fx$region, RNA_mode = TRUE,
                        mods = "m5C", gtf_file = fx$gtf))
   expect_s3_class(p_on, "ggplot")
   expect_true(any(grepl("RNA exon filtering", msg)))
 })
 
-test_that("run_segmeth rna_mode produces per-interval RNA-name columns", {
+test_that("run_segmeth RNA_mode produces per-interval RNA-name columns", {
   fx <- rna_fixtures()
   skip_if(is.null(fx), "test BAM/BED not available")
-  res <- run_segmeth(fx$bam, fx$bed, rna_mode = TRUE, mods = "m5C", verbose = FALSE)
+  res <- run_segmeth(fx$bam, fx$bed, RNA_mode = TRUE, mods = "m5C", verbose = FALSE)
   expect_s3_class(res, "data.frame")
   expect_true(any(grepl("_m5C_methfrac$", names(res))))
   # Absolute counts are sane (position-based: no read-span inflation)
@@ -112,10 +112,10 @@ test_that("run_segmeth rna_mode produces per-interval RNA-name columns", {
   expect_true(all(res[[meth_col]] >= 0))
 })
 
-test_that("write_wgmeth rna_mode emits RNA-named bedMethyl rows", {
+test_that("write_wgmeth RNA_mode emits RNA-named bedMethyl rows", {
   fx <- rna_fixtures()
   skip_if(is.null(fx), "test BAM not available")
-  out <- write_wgmeth(fx$bam, chroms = "chr19", rna_mode = TRUE, mods = "m5C")
+  out <- write_wgmeth(fx$bam, chroms = "chr19", RNA_mode = TRUE, mods = "m5C")
   expect_s3_class(out, "data.frame")
   expect_true(all(out$mod_name == "m5C"))
   expect_true(all(c("chrom", "start", "end", "mod_name", "meth_frac") %in% names(out)))
@@ -125,7 +125,8 @@ test_that("canonical_mod_names resolves case-insensitive synonyms and codes", {
   expect_equal(canonical_mod_names(c("6ma", "5hmC", "m6A")), c("6mA", "5hmC", "6mA"))
   # raw SAM codes and numeric ChEBI tokens
   expect_equal(canonical_mod_names(c("m", "21839")), c("5mC", "4mC"))
-  # rna_mode flips ambiguous letter codes to RNA names
+  # RNA_mode flips ambiguous letter codes to RNA names
+  # (the low-level plumbing helper keeps the rna_mode spelling)
   expect_equal(canonical_mod_names(c("m6A", "m"), rna_mode = TRUE), c("m6A", "m5C"))
   # unknown names warn and pass through unchanged
   expect_warning(out <- canonical_mod_names("brdU"), "Unknown modification")
@@ -133,12 +134,12 @@ test_that("canonical_mod_names resolves case-insensitive synonyms and codes", {
   expect_null(canonical_mod_names(NULL))
 })
 
-test_that("plot_locus rna_mode defaults the smooth panel off", {
+test_that("plot_locus RNA_mode defaults the smooth panel off", {
   fx <- rna_fixtures()
   skip_if(is.null(fx), "test BAM not available")
-  p_rna <- plot_locus(fx$bam, region = fx$region, gtf_file = fx$gtf, rna_mode = TRUE,
+  p_rna <- plot_locus(fx$bam, region = fx$region, gtf_file = fx$gtf, RNA_mode = TRUE,
                       max_reads = 50)
-  p_off <- plot_locus(fx$bam, region = fx$region, gtf_file = fx$gtf, rna_mode = TRUE,
+  p_off <- plot_locus(fx$bam, region = fx$region, gtf_file = fx$gtf, RNA_mode = TRUE,
                       show_meth_smooth = FALSE, max_reads = 50)
   # default == explicitly off (the smooth panel is what changes figure height)
   expect_equal(attr(p_rna, "height"), attr(p_off, "height"))
@@ -148,7 +149,7 @@ test_that("plot_locus rna_mode defaults the smooth panel off", {
   # height no longer distinguishes them; .return_panels names the bands.
   bands_of <- function(p) {
     loc <- plot_locus(p$bam, region = fx$region, gtf_file = fx$gtf,
-      rna_mode = TRUE, max_reads = 50, show_meth_smooth = p$smooth,
+      RNA_mode = TRUE, max_reads = 50, show_meth_smooth = p$smooth,
       .return_panels = TRUE)
     names(loc$panels)
   }

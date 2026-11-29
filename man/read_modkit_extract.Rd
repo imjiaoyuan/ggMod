@@ -13,7 +13,8 @@ read_modkit_extract(
   meth_thresh = 0.8,
   can_thresh = 0.8,
   cache = TRUE,
-  rna_mode = FALSE,
+  RNA_mode = FALSE,
+  ...,
   keep_ambiguous = FALSE
 )
 }
@@ -40,8 +41,12 @@ or a named vector keyed by modification name.}
 
 \item{cache}{If `TRUE` (default), memoise the broad read per file+region.}
 
-\item{rna_mode}{If TRUE, the DNA/RNA-ambiguous codes `a`/`m` display as
+\item{RNA_mode}{If TRUE, the DNA/RNA-ambiguous codes `a`/`m` display as
 their RNA names (`m6A`/`m5C`). Forwarded from [plot_locus()].}
+
+\item{...}{Deprecated RNA-family spellings (`rna_mode` etc.) still arrive
+here and redirect to the capitalised name with a warning; anything else
+is reported as an unknown argument.}
 
 \item{keep_ambiguous}{If TRUE, keep between-threshold calls as
 `call == "ambiguous"` instead of dropping them. Forwarded from

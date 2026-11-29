@@ -67,7 +67,7 @@ panel_reads(
   panel_label_size = 2.8,
   raster_reads = FALSE,
   raster_dpi = 300,
-  read_splice = FALSE
+  Read_splice = FALSE
 )
 }
 \arguments{
@@ -177,7 +177,7 @@ a bitmap; see [plot_locus()].}
 
 \item{raster_dpi}{Raster resolution in dots per inch.}
 
-\item{read_splice}{Draw spliced reads as thick exon blocks joined by thin
+\item{Read_splice}{Draw spliced reads as thick exon blocks joined by thin
 intron lines.}
 }
 \value{

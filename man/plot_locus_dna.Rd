@@ -10,7 +10,7 @@ plot_locus_dna(...)
 plot_locus_rna(...)
 }
 \arguments{
-\item{...}{All [plot_locus()] arguments except `rna_mode`.}
+\item{...}{All [plot_locus()] arguments except `RNA_mode`.}
 }
 \value{
 A ggplot object with attributes `width` and `height` (see
@@ -18,31 +18,31 @@ A ggplot object with attributes `width` and `height` (see
 }
 \description{
 gxh 26-9-10 review: split the DNA and RNA read-level viewers into named
-entry points instead of a boolean `rna_mode` flag. Both forward `...` to
+entry points instead of a boolean `RNA_mode` flag. Both forward `...` to
 [plot_locus()] - the implementation, CLI flags and webui codegen all stay
 in the one function, so the wrappers can never drift from it.
 }
 \details{
 `plot_locus_dna()` is the default behaviour (CpG-style DNA
 modifications, smoothed-frequency panel on). `plot_locus_rna()` sets
-`rna_mode = TRUE`: mod codes rename to m6A/m5C/..., the RNA colour/shape
+`RNA_mode = TRUE`: mod codes rename to m6A/m5C/..., the RNA colour/shape
 registries apply, exon-only GTF filtering turns on, and the smoothed panel
 defaults OFF (RNA mods are discrete sites; pass `show_meth_smooth = TRUE` to
 force it back on).
 }
 \section{RNA-mode differences}{
 
-What changes under `rna_mode = TRUE` (each overridden by passing the
+What changes under `RNA_mode = TRUE` (each overridden by passing the
 argument explicitly):
 
 | Parameter | DNA default | RNA default | Why |
 |---|---|---|---|
 | `show_meth_smooth` | `TRUE` | `FALSE` | RNA mods are discrete sparse sites; a smoothed curve misleads |
-| `show_mod_freq` | `FALSE` | `TRUE` | per-modification frequency panel replaces the smooth track |
-| `freq_style` | `"bar"` | `"bar"` | a frequency site is a measurement, so each one draws its own bar; `"spike"`/`"heatmap"` stay available, the old `"line"` is retired (gxh 26-10-21) |
-| `freq_color_by` | `"mod"` (multi-mod) | `"sample"` (single-mod) | one mod would paint every sample the same registry colour |
-| `read_splice` | `FALSE` | `TRUE` | reads bridge introns; backbones split into exon blocks + thin connectors |
-| `rna_coverage` | - | `TRUE` | the RNA figure draws a CIGAR-aware depth band; `FALSE` drops it (`coverage_ylim`/`rna_cov_ylim` set its window) |
+| `Show_mod_freq` | `FALSE` | `TRUE` | per-modification frequency panel replaces the smooth track |
+| `Freq_style` | `"bar"` | `"bar"` | a frequency site is a measurement, so each one draws its own bar; `"spike"`/`"heatmap"` stay available, the old `"line"` is retired (gxh 26-10-21) |
+| `Freq_color_by` | `"mod"` (multi-mod) | `"sample"` (single-mod) | one mod would paint every sample the same registry colour |
+| `Read_splice` | `FALSE` | `TRUE` | reads bridge introns; backbones split into exon blocks + thin connectors |
+| `RNA_coverage` | - | `TRUE` | the RNA figure draws a CIGAR-aware depth band; `FALSE` drops it (`coverage_ylim`/`RNA_cov_ylim` set its window) |
 
 DNA parameters with no RNA meaning (accepted but unused - do not set
 them in RNA mode): `motif`/`motif_size` (CpG-context filtering is
@@ -51,8 +51,8 @@ DNA-only), `show_meth_heatmap`/`meth_ht_color`/`meth_ht_range`
 coverage panel (`show_coverage`, `coverage_*`) works in both modes, its
 depth comes from the CIGAR-aligned blocks (so spliced reads cover each of
 their exons), and in RNA it aggregates over exons and is switched by
-`rna_coverage` / `rna_cov_ylim`. Conversely `exon_filter`, `read_splice`,
-`rna_coverage` and `rna_cov_ylim` are RNA-only - see the RNA-only
+`RNA_coverage` / `RNA_cov_ylim`. Conversely `Exon_filter`, `Read_splice`,
+`RNA_coverage` and `RNA_cov_ylim` are RNA-only - see the RNA-only
 parameters section on [plot_locus()].
 }
 

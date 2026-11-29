@@ -12,7 +12,8 @@ plot_mod_landscape(
   sample_colors = NULL,
   sample_alpha = 1,
   theme = "classic",
-  rna_mode = FALSE
+  RNA_mode = FALSE,
+  ...
 )
 }
 \arguments{
@@ -37,8 +38,12 @@ scales the line/point transparency}
 \item{theme}{Theme name: classic (default, framed), bw, minimal, gray,
 dark, light, void, nanopre, track, chrom}
 
-\item{rna_mode}{If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display
+\item{RNA_mode}{If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display
 under their RNA names (`m6A`/`m5C`); unambiguous names are unchanged}
+
+\item{...}{Deprecated RNA-family spellings (`rna_mode` etc.) still arrive
+here and redirect to the capitalised name with a warning; anything else
+is reported as an unknown argument.}
 }
 \value{
 A ggplot object

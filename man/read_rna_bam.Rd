@@ -17,7 +17,8 @@ read_rna_bam(
   duplex = c("all", "duplex", "simplex"),
   sample_labels = NULL,
   gtf_file = NULL,
-  exon_filter = TRUE,
+  Exon_filter = TRUE,
+  ...,
   verbose = TRUE
 )
 }
@@ -54,8 +55,12 @@ paths are stacked (NULL = path names or file basenames)}
 
 \item{gtf_file}{Optional GTF/GFF file for exon filtering.}
 
-\item{exon_filter}{If TRUE and \code{gtf_file} is provided, keep only
+\item{Exon_filter}{If TRUE and \code{gtf_file} is provided, keep only
 modifications that fall within annotated exons.}
+
+\item{...}{Deprecated RNA-family spellings (`rna_mode` etc.) still arrive
+here and redirect to the capitalised name with a warning; anything else
+is reported as an unknown argument.}
 
 \item{verbose}{Print progress information}
 }

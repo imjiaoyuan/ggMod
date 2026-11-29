@@ -39,19 +39,23 @@ rna_mod_name <- function(code) {
 #' @param sample_labels Sample display names, one per path, used when several
 #'   paths are stacked (NULL = path names or file basenames)
 #' @param gtf_file Optional GTF/GFF file for exon filtering.
-#' @param exon_filter If TRUE and \code{gtf_file} is provided, keep only
+#' @param Exon_filter If TRUE and \code{gtf_file} is provided, keep only
 #'   modifications that fall within annotated exons.
 #' @return A data.frame with columns: read_id, chr, pos, strand, read_pos,
 #'   mod_name, call, probability, mod_code
 #' @seealso [read_mod_bam()], [plot_locus()]
 #' @export
+#' @param ... Deprecated RNA-family spellings (`rna_mode` etc.) still arrive
+#'   here and redirect to the capitalised name with a warning; anything else
+#'   is reported as an unknown argument.
 read_rna_bam <- function(bam_path, chroms = NULL, region = NULL, max_reads = NULL,
                          meth_thresh = 0.8, can_thresh = 0.8,
                          mods = NULL, keep_ambiguous = FALSE,
                          min_mapq = 0L,
                          duplex = c("all", "duplex", "simplex"),
                          sample_labels = NULL,
-                         gtf_file = NULL, exon_filter = TRUE,
+                         gtf_file = NULL, Exon_filter = TRUE,
+                         ...,
                          verbose = TRUE) {
   # Vector dispatch — see read_mod_bam(); the stacked frame carries the same
   # `sample` column the QC family splits on
@@ -62,13 +66,29 @@ read_rna_bam <- function(bam_path, chroms = NULL, region = NULL, max_reads = NUL
       mods = mods, keep_ambiguous = keep_ambiguous,
       min_mapq = min_mapq, duplex = duplex,
       sample_labels = sample_labels,
-      gtf_file = gtf_file, exon_filter = exon_filter,
+      gtf_file = gtf_file, Exon_filter = Exon_filter,
       verbose = verbose))
   }
   bam_path <- as.character(bam_path)
   if (is.na(bam_path) || !file.exists(bam_path)) {
     stop("BAM file not found: ", bam_path)
   }
+
+  # RNA-family rename redirect (gxh 26-11-29): the old lower-case spellings
+  # keep resolving through `...` with a deprecation warning.
+  dots_rna <- list(...)
+  dots_rna <- dots_rna[!vapply(dots_rna, is.null, logical(1))]
+  rna_renamed <- c(rna_mode = "RNA_mode")
+  rna_old <- intersect(names(dots_rna), names(rna_renamed))
+  for (nm in rna_old)
+    warning("`", nm, "` is deprecated; use `", rna_renamed[[nm]], "`.",
+            call. = FALSE)
+  if (length(rna_old) && !"RNA_mode" %in% names(match.call())[-1])
+    RNA_mode <- dots_rna[[rna_old[1L]]]
+  dots_rna[rna_old] <- NULL
+  if (length(dots_rna))
+    warning("Ignoring unknown read_rna_bam argument(s): ",
+            paste(names(dots_rna), collapse = ", "), call. = FALSE)
 
   assert_bam_index(bam_path)
   duplex <- match.arg(duplex)
@@ -91,7 +111,7 @@ read_rna_bam <- function(bam_path, chroms = NULL, region = NULL, max_reads = NUL
   # (not per scanBam chunk) and scope the scan to the queried chroms
   exon_regions <- NULL
   exon_gr <- NULL
-  if (!is.null(gtf_file) && exon_filter) {
+  if (!is.null(gtf_file) && Exon_filter) {
     if (verbose) message("Loading exon annotations from: ", gtf_file)
     exon_regions <- load_exon_regions(gtf_file, chroms = chroms)
     exon_gr <- if (!is.null(exon_regions)) {

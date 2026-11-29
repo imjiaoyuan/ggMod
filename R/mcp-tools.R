@@ -267,7 +267,7 @@ mcp_tool_plot_locus <- function() {
         read_flags = mcp_schema_str_array("read flag keep-list",
           c("primary", "duplicate", "secondary", "supplementary")),
         show_coverage = mcp_schema_bool("draw the coverage panel", TRUE),
-        show_mod_freq = mcp_schema_bool("draw the per-site frequency panel", TRUE),
+        Show_mod_freq = mcp_schema_bool("draw the per-site frequency panel", TRUE),
         show_meth_smooth = mcp_schema_bool("draw the smoothed methylation curve", NULL),
         show_mod_link = mcp_schema_bool("draw the mod-link fan", TRUE),
         show_mod_prob = mcp_schema_bool("draw the raw probability panel", FALSE),
@@ -276,7 +276,7 @@ mcp_tool_plot_locus <- function() {
         gene_biotype = mcp_schema_str_array("gene biotype keep-list (e.g. protein_coding)"),
         exclude_genes = mcp_schema_str("regex of gene names/IDs to drop from the gene model (e.g. ^Gm[0-9]+$)"),
         transcript_style = mcp_schema_str("multi-transcript display", c("collapse", "expand")),
-        freq_style = mcp_schema_str("frequency band style", c("bar", "spike", "heatmap")),
+        Freq_style = mcp_schema_str("frequency band style", c("bar", "spike", "heatmap")),
         theme = mcp_schema_str("ggplot theme", c("classic", "bw", "minimal", "gray", "dark", "light", "void", "nanopre", "track", "chrom")),
         format = mcp_schema_str("artifact format", c("png", "pdf"))),
       list("region")),
@@ -317,7 +317,7 @@ mcp_tool_plot_locus <- function() {
           bam_labels = mcp_arg_str_vec(args, "bam_labels"),
           meth_thresh = mcp_arg_num_opt(args, "meth_thresh", 0, 1) %||% 0.8,
           max_reads = max_reads,
-          rna_mode = isTRUE(mcp_arg_bool_opt(args, "rna")),
+          RNA_mode = isTRUE(mcp_arg_bool_opt(args, "rna")),
           show_canonical = mcp_arg_bool_opt(args, "show_canonical") %||% TRUE,
           smooth_func = mcp_arg_enum_opt(args, "smooth_func",
             c("hanning", "hamming", "bartlett", "blackman", "flat")) %||% "hanning",
@@ -337,7 +337,7 @@ mcp_tool_plot_locus <- function() {
           min_mapq = mcp_arg_int_opt(args, "min_mapq", 0, 255) %||% 0L,
           read_flags = mcp_arg_str_vec(args, "read_flags") %||% "primary",
           show_coverage = mcp_arg_bool_opt(args, "show_coverage") %||% TRUE,
-          show_mod_freq = mcp_arg_bool_opt(args, "show_mod_freq") %||% TRUE,
+          Show_mod_freq = mcp_arg_bool_opt(args, "Show_mod_freq") %||% TRUE,
           show_meth_smooth = mcp_arg_bool_opt(args, "show_meth_smooth"),
           show_mod_link = mcp_arg_bool_opt(args, "show_mod_link") %||% TRUE,
           show_mod_prob = isTRUE(mcp_arg_bool_opt(args, "show_mod_prob")),
@@ -347,7 +347,7 @@ mcp_tool_plot_locus <- function() {
           exclude_genes = mcp_arg_str_opt(args, "exclude_genes"),
           transcript_style = mcp_arg_enum_opt(args, "transcript_style",
             c("collapse", "expand")),
-          freq_style = mcp_arg_enum_opt(args, "freq_style",
+          Freq_style = mcp_arg_enum_opt(args, "Freq_style",
             c("bar", "spike", "heatmap")),
           theme = mcp_arg_enum_opt(args, "theme",
             c("classic", "bw", "minimal", "gray", "dark", "light", "void",
@@ -482,7 +482,7 @@ mcp_tool_read_modifications <- function() {
         pw <- mcp_with_captured_warnings(function()
           read_bedmethyl(bmf, reg$chrom, reg$start, reg$end, mods = mods,
                          min_coverage = mcp_arg_int_opt(args, "min_coverage", 1, 100000) %||% 1L,
-                         rna_mode = isTRUE(mcp_arg_bool_opt(args, "rna"))))
+                         RNA_mode = isTRUE(mcp_arg_bool_opt(args, "rna"))))
         md <- pw$value
         if (is.null(md) || nrow(md) == 0L)
           mcp_bad(paste0("no bedMethyl positions found in ", reg$string,
@@ -808,7 +808,7 @@ mcp_tool_run_segmeth <- function() {
           meth_thresh = mcp_arg_num_opt(args, "meth_thresh", 0, 1) %||% 0.8,
           max_reads = mcp_arg_int_opt(args, "max_reads", 1, mcp_limits()$max_reads) %||% mcp_limits()$max_reads,
           predict_dmr = isTRUE(mcp_arg_bool_opt(args, "predict_dmr")),
-          rna_mode = isTRUE(mcp_arg_bool_opt(args, "rna")),
+          RNA_mode = isTRUE(mcp_arg_bool_opt(args, "rna")),
           verbose = FALSE))
       seg <- pw$value
       art <- mcp_save_table_artifact(session, seg, "segmeth", "segmeth table")
@@ -1066,7 +1066,7 @@ mcp_tool_write_wgmeth <- function() {
           window = mcp_arg_int_opt(args, "window", 1, 1000000) %||% 1L,
           min_coverage = mcp_arg_int_opt(args, "min_coverage", 1, 1000) %||% 1L,
           region = reg, format = fmt, output_path = out,
-          rna_mode = isTRUE(mcp_arg_bool_opt(args, "rna"))))
+          RNA_mode = isTRUE(mcp_arg_bool_opt(args, "rna"))))
       entry <- mcp_artifact_entry(out, paste0("wgmeth ", fmt))
       n <- 0
       # a failed stat is a real failure: let file.size errors propagate

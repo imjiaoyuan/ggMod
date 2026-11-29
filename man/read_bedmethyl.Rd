@@ -13,7 +13,8 @@ read_bedmethyl(
   min_coverage = 1L,
   chunk_size = 100000L,
   cache = TRUE,
-  rna_mode = FALSE
+  RNA_mode = FALSE,
+  ...
 )
 }
 \arguments{
@@ -36,9 +37,13 @@ DNA (`"5mC"`,`"5hmC"`,`"4mC"`,`"6mA"`), RNA (`"m6A"`,`"m5C"`,`"Inosine"`,
 \item{cache}{If `TRUE` (default), memoise the broad read per file+region so
 repeated calls skip re-streaming. See \code{\link{clear_bedmethyl_cache}}.}
 
-\item{rna_mode}{If TRUE, the DNA/RNA-ambiguous codes `a`/`m` display as their
+\item{RNA_mode}{If TRUE, the DNA/RNA-ambiguous codes `a`/`m` display as their
 RNA names (`m6A`/`m5C`); numeric codes are unchanged. Forwarded from
-[plot_locus()] when `--rna`/`rna_mode = TRUE`.}
+[plot_locus()] when `--rna`/`RNA_mode = TRUE`.}
+
+\item{...}{Deprecated RNA-family spellings (`rna_mode` etc.) still arrive
+here and redirect to the capitalised name with a warning; anything else
+is reported as an unknown argument.}
 }
 \value{
 A data.frame (class `c("modpos","data.frame")`) with columns:

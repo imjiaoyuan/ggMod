@@ -90,11 +90,11 @@ merge_interval_ranges <- function(df, gap = 1000) {
 #'   effect size via [dmr_test()]) between the first two samples and append
 #'   \code{dmr_{mod}_log2or|_pvalue|_padj|_sig} columns per modification type.
 #'   Requires exactly 2 samples.
-#' @param rna_mode If \code{TRUE}, read BAMs as RNA modifications via
+#' @param RNA_mode If \code{TRUE}, read BAMs as RNA modifications via
 #'   \code{\link{read_rna_bam}} (renames mod codes to \code{m6A}/\code{m5C}/...,
 #'   aggregates per-interval in R via \code{findOverlaps} instead of the DNA C
 #'   batch path).
-#' @param gtf_file Optional bgzip+tabix GTF; when \code{rna_mode = TRUE} and
+#' @param gtf_file Optional bgzip+tabix GTF; when \code{RNA_mode = TRUE} and
 #'   supplied, calls are filtered to exon regions before aggregation.
 #'
 #' @return data.frame with segmeth columns. When \code{predict_dmr = TRUE},
@@ -103,6 +103,9 @@ merge_interval_ranges <- function(df, gap = 1000) {
 #'
 #' @seealso [write_segmeth()], [plot_segplot()], [write_wgmeth()]
 #' @export
+#' @param ... Deprecated RNA-family spellings (`rna_mode` etc.) still arrive
+#'   here and redirect to the capitalised name with a warning; anything else
+#'   is reported as an unknown argument.
 run_segmeth <- function(
   bam_paths, intervals_bed,
   labels = NULL, mods = NULL,
@@ -113,9 +116,26 @@ run_segmeth <- function(
   dmr_maxoverlap = 0.15, dmr_mindiff = 0.3,
   pairwise_test = FALSE,
   verbose = TRUE,
-  rna_mode = FALSE,
+  RNA_mode = FALSE,
+  ...,
   gtf_file = NULL
 ) {
+  # RNA-family rename redirect (gxh 26-11-29): the old lower-case spellings
+  # keep resolving through `...` with a deprecation warning.
+  dots_rna <- list(...)
+  dots_rna <- dots_rna[!vapply(dots_rna, is.null, logical(1))]
+  rna_renamed <- c(rna_mode = "RNA_mode")
+  rna_old <- intersect(names(dots_rna), names(rna_renamed))
+  for (nm in rna_old)
+    warning("`", nm, "` is deprecated; use `", rna_renamed[[nm]], "`.",
+            call. = FALSE)
+  if (length(rna_old) && !"RNA_mode" %in% names(match.call())[-1])
+    RNA_mode <- dots_rna[[rna_old[1L]]]
+  dots_rna[rna_old] <- NULL
+  if (length(dots_rna))
+    warning("Ignoring unknown run_segmeth argument(s): ",
+            paste(names(dots_rna), collapse = ", "), call. = FALSE)
+
   if (!file.exists(intervals_bed)) stop("BED file not found: ", intervals_bed)
 
   labels <- labels %||% default_labels(bam_paths)
@@ -149,7 +169,7 @@ run_segmeth <- function(
   # Determine mod names from data
   mod_names <- mods
   if (is.null(mod_names)) {
-    if (rna_mode) {
+    if (RNA_mode) {
       # RNA: read_rna_bam renames mod codes to m6A/m5C/..., so detection yields
       # RNA names directly.
       md0 <- read_rna_bam(bam_paths[1],
@@ -258,7 +278,7 @@ run_segmeth <- function(
     # ---- RNA mode: read_rna_bam + findOverlaps aggregation. Fills the same
     # result columns + DMR store as the DNA path, then `next`s past the DNA
     # C-batch block below. ----
-    if (rna_mode) {
+    if (RNA_mode) {
       # Per-chromosome regions from the BED intervals themselves: tighter than
       # whole-chromosome chroms on multi-chromosome BEDs, same result set.
       bed_regions <- vapply(split(result, result$seg_chrom), function(d)

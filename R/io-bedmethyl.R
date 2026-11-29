@@ -79,9 +79,9 @@ bedmethyl_past_region <- function(line, chrom, end) {
 #'   DNA (`"5mC"`,`"5hmC"`,`"4mC"`,`"6mA"`), RNA (`"m6A"`,`"m5C"`,`"Inosine"`,
 #'   `"pseU"`,`"2OmeC"`), or raw code (`"m"`,`"a"`,`"17802"`). NULL = all.
 #' @param min_coverage Minimum `valid_coverage` to keep a position (default 1).
-#' @param rna_mode If TRUE, the DNA/RNA-ambiguous codes `a`/`m` display as their
+#' @param RNA_mode If TRUE, the DNA/RNA-ambiguous codes `a`/`m` display as their
 #'   RNA names (`m6A`/`m5C`); numeric codes are unchanged. Forwarded from
-#'   [plot_locus()] when `--rna`/`rna_mode = TRUE`.
+#'   [plot_locus()] when `--rna`/`RNA_mode = TRUE`.
 #' @param chunk_size Lines read per stream chunk (default 100000).
 #' @param cache If `TRUE` (default), memoise the broad read per file+region so
 #'   repeated calls skip re-streaming. See \code{\link{clear_bedmethyl_cache}}.
@@ -94,9 +94,28 @@ bedmethyl_past_region <- function(line, chrom, end) {
 #' df <- read_bedmethyl("sample.bedMethyl.gz", "chr1", 3000000, 3050000,
 #'                      mods = "5mC")
 #' }
+#' @param ... Deprecated RNA-family spellings (`rna_mode` etc.) still arrive
+#'   here and redirect to the capitalised name with a warning; anything else
+#'   is reported as an unknown argument.
 read_bedmethyl <- function(path, chrom, start, end, mods = NULL,
                            min_coverage = 1L, chunk_size = 100000L,
-                           cache = TRUE, rna_mode = FALSE) {
+                           cache = TRUE, RNA_mode = FALSE, ...) {
+  # RNA-family rename redirect (gxh 26-11-29): the old lower-case spellings
+  # keep resolving through `...` with a deprecation warning.
+  dots_rna <- list(...)
+  dots_rna <- dots_rna[!vapply(dots_rna, is.null, logical(1))]
+  rna_renamed <- c(rna_mode = "RNA_mode")
+  rna_old <- intersect(names(dots_rna), names(rna_renamed))
+  for (nm in rna_old)
+    warning("`", nm, "` is deprecated; use `", rna_renamed[[nm]], "`.",
+            call. = FALSE)
+  if (length(rna_old) && !"RNA_mode" %in% names(match.call())[-1])
+    RNA_mode <- dots_rna[[rna_old[1L]]]
+  dots_rna[rna_old] <- NULL
+  if (length(dots_rna))
+    warning("Ignoring unknown read_bedmethyl argument(s): ",
+            paste(names(dots_rna), collapse = ", "), call. = FALSE)
+
   if (!file.exists(path)) stop("bedMethyl file not found: ", path)
   start <- as.integer(start)
   end <- as.integer(end)
@@ -105,8 +124,8 @@ read_bedmethyl <- function(path, chrom, start, end, mods = NULL,
   }
 
   # Memoised broad read (all mods, min_coverage = 1) per file + region. The cache
-  # holds raw mod_code (rna_mode-agnostic); rna_mode only affects display name
-  # resolution below, so the key needs no rna_mode.
+  # holds raw mod_code (RNA_mode-agnostic); RNA_mode only affects display name
+  # resolution below, so the key needs no RNA_mode.
   key <- paste(path, chrom, start, end, sep = "\t")
   if (isTRUE(cache) && exists(key, envir = bedmethyl_cache, inherits = FALSE)) {
     out <- bedmethyl_cache[[key]]
@@ -115,14 +134,14 @@ read_bedmethyl <- function(path, chrom, start, end, mods = NULL,
     if (isTRUE(cache)) bedmethyl_cache[[key]] <- out
   }
 
-  # Filter by mod (on the raw code — rna_mode-independent) then coverage.
+  # Filter by mod (on the raw code — RNA_mode-independent) then coverage.
   if (!is.null(mods))
     out <- out[out$mod_code %in% bedmethyl_mod_codes(mods), , drop = FALSE]
   if (!is.null(out) && min_coverage > 1L)
     out <- out[out$coverage >= min_coverage, , drop = FALSE]
 
   # Resolve the display name from the code (DNA- or RNA-aware) and drop the code.
-  out$mod_name <- mod_code_to_name(out$mod_code, rna_mode)
+  out$mod_name <- mod_code_to_name(out$mod_code, RNA_mode)
   unk <- is.na(out$mod_name)
   out$mod_name[unk] <- out$mod_code[unk]
   out <- out[, c("chr", "pos", "mod_name", "n_modified", "n_canonical",
@@ -180,8 +199,8 @@ bedmethyl_read_raw <- function(path, chrom, start, end, chunk_size = 100000L) {
     return(empty)
   }
 
-  # Keep the raw mod_code; read_bedmethyl() resolves the display name (rna_mode-
-  # aware) after filtering. Cache therefore stays rna_mode-agnostic.
+  # Keep the raw mod_code; read_bedmethyl() resolves the display name (RNA_mode-
+  # aware) after filtering. Cache therefore stays RNA_mode-agnostic.
   out <- do.call(rbind, chunks)
   out <- out[, c("chr", "pos", "mod_code", "n_modified", "n_canonical",
                  "n_total", "meth_frac", "coverage")]

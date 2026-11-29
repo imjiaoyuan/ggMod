@@ -15,7 +15,8 @@ write_wgmeth(
   region = NULL,
   format = c("bedmethyl", "dss"),
   output_path = NULL,
-  rna_mode = FALSE,
+  RNA_mode = FALSE,
+  ...,
   gtf_file = NULL
 )
 }
@@ -41,11 +42,15 @@ indexed scan; see \code{\link[=read_mod_bam]{read_mod_bam()}}.}
 
 \item{output_path}{Optional file path for output TSV. If NULL, returns data.frame.}
 
-\item{rna_mode}{If \code{TRUE}, read as RNA modifications (renames mod codes
+\item{RNA_mode}{If \code{TRUE}, read as RNA modifications (renames mod codes
 to \code{m6A}/\code{m5C}/..., uses \code{\link{read_rna_bam}}) instead of
 the default DNA reader.}
 
-\item{gtf_file}{Optional bgzip+tabix GTF; when \code{rna_mode = TRUE} and
+\item{...}{Deprecated RNA-family spellings (`rna_mode` etc.) still arrive
+here and redirect to the capitalised name with a warning; anything else
+is reported as an unknown argument.}
+
+\item{gtf_file}{Optional bgzip+tabix GTF; when \code{RNA_mode = TRUE} and
 supplied, calls are filtered to exon regions before aggregation.}
 }
 \value{

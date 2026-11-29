@@ -236,10 +236,10 @@ qc_check_alpha <- function(sample_alpha) {
 
 # RNA/DNA display names. read_rna_bam() already names ambiguous letter codes
 # m6A/m5C, but RNA data read through read_mod_bam() (or older frames) carries
-# the DNA names 6mA/5mC -- rna_mode = TRUE renames them so RNA figures never
+# the DNA names 6mA/5mC -- RNA_mode = TRUE renames them so RNA figures never
 # label a modification with the DNA convention. Unambiguous names pass through.
-qc_rename_mods <- function(mods, rna_mode = FALSE) {
-  if (!isTRUE(rna_mode)) return(mods)
+qc_rename_mods <- function(mods, RNA_mode = FALSE) {
+  if (!isTRUE(RNA_mode)) return(mods)
   rename <- c(`6mA` = "m6A", `5mC` = "m5C")
   hit <- rename[as.character(mods)]
   ifelse(is.na(hit), as.character(mods), unname(hit))
@@ -443,12 +443,15 @@ qc_comp_xlim <- function(chart_type) {
 #' @param sample When the data carries multiple samples (`sample` column):
 #'   `"dodge"` groups bars side by side, `"stack"` stacks them, `"facet"`
 #'   facets one panel per sample, `NULL` (single-sample data) ignores it
-#' @param rna_mode If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display
+#' @param RNA_mode If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display
 #'   under their RNA names (`m6A`/`m5C`); unambiguous names are unchanged
 #' @param theme Theme name: classic (default, framed), bw, minimal, gray,
 #'   dark, light, void, nanopre, track, chrom
 #' @return A ggplot object
 #' @export
+#' @param ... Deprecated RNA-family spellings (`rna_mode` etc.) still arrive
+#'   here and redirect to the capitalised name with a warning; anything else
+#'   is reported as an unknown argument.
 plot_mod_frequency <- function(mod_data, calls_show = "modified",
                                top_n = NULL,
                                group_by = c("chrom", "region"),
@@ -456,13 +459,29 @@ plot_mod_frequency <- function(mod_data, calls_show = "modified",
                                sample = c("dodge", "stack", "facet", NULL),
                                sample_labels = NULL, sample_colors = NULL,
                                sample_alpha = 1, theme = "classic",
-                               rna_mode = FALSE) {
+                               RNA_mode = FALSE, ...) {
+  # RNA-family rename redirect (gxh 26-11-29): the old lower-case spellings
+  # keep resolving through `...` with a deprecation warning.
+  dots_rna <- list(...)
+  dots_rna <- dots_rna[!vapply(dots_rna, is.null, logical(1))]
+  rna_renamed <- c(rna_mode = "RNA_mode")
+  rna_old <- intersect(names(dots_rna), names(rna_renamed))
+  for (nm in rna_old)
+    warning("`", nm, "` is deprecated; use `", rna_renamed[[nm]], "`.",
+            call. = FALSE)
+  if (length(rna_old) && !"RNA_mode" %in% names(match.call())[-1])
+    RNA_mode <- dots_rna[[rna_old[1L]]]
+  dots_rna[rna_old] <- NULL
+  if (length(dots_rna))
+    warning("Ignoring unknown plot_mod_frequency argument(s): ",
+            paste(names(dots_rna), collapse = ", "), call. = FALSE)
+
   group_by <- match.arg(group_by)
   sample <- match.arg(sample)
   alpha <- qc_check_alpha(sample_alpha)
   df <- as.data.frame(mod_data)
   df <- qc_apply_sample_labels(df, sample_labels)
-  df$mod_name <- qc_rename_mods(df$mod_name, rna_mode)
+  df$mod_name <- qc_rename_mods(df$mod_name, RNA_mode)
   qc_check_columns(df, c("chr", "call", "mod_name"))
 
   keep <- qc_resolve_calls(calls_show, unique(as.character(df$call)))
@@ -570,21 +589,40 @@ plot_mod_frequency <- function(mod_data, calls_show = "modified",
 #' @param can_thresh Canonical base probability threshold used when the data
 #'   was read (default: 0.8, matching read_mod_bam()); marks the canonical
 #'   cutoff at `1 - can_thresh` with a dashed line
-#' @param rna_mode If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display
+#' @param RNA_mode If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display
 #'   under their RNA names (`m6A`/`m5C`); unambiguous names are unchanged
 #' @param theme Theme name: classic (default, framed), bw, minimal, gray,
 #'   dark, light, void, nanopre, track, chrom
 #' @return A ggplot object
 #' @export
+#' @param ... Deprecated RNA-family spellings (`rna_mode` etc.) still arrive
+#'   here and redirect to the capitalised name with a warning; anything else
+#'   is reported as an unknown argument.
 plot_mod_density <- function(mod_data, separate = TRUE,
                              sample_labels = NULL, sample_colors = NULL,
                              sample_alpha = 1, prob_binwidth = 0.02,
                              meth_thresh = 0.8, can_thresh = 0.8,
-                             theme = "classic", rna_mode = FALSE) {
+                             theme = "classic", RNA_mode = FALSE, ...) {
+  # RNA-family rename redirect (gxh 26-11-29): the old lower-case spellings
+  # keep resolving through `...` with a deprecation warning.
+  dots_rna <- list(...)
+  dots_rna <- dots_rna[!vapply(dots_rna, is.null, logical(1))]
+  rna_renamed <- c(rna_mode = "RNA_mode")
+  rna_old <- intersect(names(dots_rna), names(rna_renamed))
+  for (nm in rna_old)
+    warning("`", nm, "` is deprecated; use `", rna_renamed[[nm]], "`.",
+            call. = FALSE)
+  if (length(rna_old) && !"RNA_mode" %in% names(match.call())[-1])
+    RNA_mode <- dots_rna[[rna_old[1L]]]
+  dots_rna[rna_old] <- NULL
+  if (length(dots_rna))
+    warning("Ignoring unknown plot_mod_density argument(s): ",
+            paste(names(dots_rna), collapse = ", "), call. = FALSE)
+
   alpha <- qc_check_alpha(sample_alpha)
   df <- as.data.frame(mod_data)
   df <- qc_apply_sample_labels(df, sample_labels)
-  df$mod_name <- qc_rename_mods(df$mod_name, rna_mode)
+  df$mod_name <- qc_rename_mods(df$mod_name, RNA_mode)
   qc_check_columns(df, c("probability", "mod_name"))
   df$mod_name <- factor(df$mod_name,
     levels = intersect(names(qc_mod_palette()), unique(df$mod_name))
@@ -711,15 +749,34 @@ plot_mod_density <- function(mod_data, separate = TRUE,
 #' @param sample_alpha Segment opacity in [0, 1] (default 1 = opaque)
 #' @param label_min Inside-label floor as a segment fraction (default 0.05);
 #'   thinner segments move their percentage label outside the rim
-#' @param rna_mode If TRUE, display shared DNA mod names with RNA naming
+#' @param RNA_mode If TRUE, display shared DNA mod names with RNA naming
 #'   (6mA as m6A, 5mC as m5C); unambiguous names are unchanged.
 #' @return A ggplot object
 #' @export
+#' @param ... Deprecated RNA-family spellings (`rna_mode` etc.) still arrive
+#'   here and redirect to the capitalised name with a warning; anything else
+#'   is reported as an unknown argument.
 plot_mod_composition <- function(mod_data, calls_show = "modified",
                                  chart_type = c("donut", "pie"),
                                  sample_labels = NULL, mod_colors = NULL,
                                  sample_alpha = 1, label_min = 0.05,
-                                 rna_mode = FALSE) {
+                                 RNA_mode = FALSE, ...) {
+  # RNA-family rename redirect (gxh 26-11-29): the old lower-case spellings
+  # keep resolving through `...` with a deprecation warning.
+  dots_rna <- list(...)
+  dots_rna <- dots_rna[!vapply(dots_rna, is.null, logical(1))]
+  rna_renamed <- c(rna_mode = "RNA_mode")
+  rna_old <- intersect(names(dots_rna), names(rna_renamed))
+  for (nm in rna_old)
+    warning("`", nm, "` is deprecated; use `", rna_renamed[[nm]], "`.",
+            call. = FALSE)
+  if (length(rna_old) && !"RNA_mode" %in% names(match.call())[-1])
+    RNA_mode <- dots_rna[[rna_old[1L]]]
+  dots_rna[rna_old] <- NULL
+  if (length(dots_rna))
+    warning("Ignoring unknown plot_mod_composition argument(s): ",
+            paste(names(dots_rna), collapse = ", "), call. = FALSE)
+
   chart_type <- match.arg(chart_type)
   alpha <- qc_check_alpha(sample_alpha)
   if (!is.numeric(label_min) || length(label_min) != 1L ||
@@ -728,7 +785,7 @@ plot_mod_composition <- function(mod_data, calls_show = "modified",
   }
   df <- as.data.frame(mod_data)
   df <- qc_apply_sample_labels(df, sample_labels)
-  df$mod_name <- qc_rename_mods(df$mod_name, rna_mode)
+  df$mod_name <- qc_rename_mods(df$mod_name, RNA_mode)
   qc_check_columns(df, c("call", "mod_name"))
 
   keep <- qc_resolve_calls(calls_show, unique(as.character(df$call)))
@@ -911,20 +968,39 @@ plot_mod_composition <- function(mod_data, calls_show = "modified",
 #'   `sample_labels` is given); single-sample data keeps the mod colours
 #' @param sample_alpha Overall layer opacity in [0, 1] (default 1 = opaque);
 #'   scales the line/point transparency
-#' @param rna_mode If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display
+#' @param RNA_mode If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display
 #'   under their RNA names (`m6A`/`m5C`); unambiguous names are unchanged
 #' @param theme Theme name: classic (default, framed), bw, minimal, gray,
 #'   dark, light, void, nanopre, track, chrom
 #' @return A ggplot object
 #' @export
+#' @param ... Deprecated RNA-family spellings (`rna_mode` etc.) still arrive
+#'   here and redirect to the capitalised name with a warning; anything else
+#'   is reported as an unknown argument.
 plot_mod_landscape <- function(mod_data, bin_width = 1e5, chroms = NULL,
                                sample_labels = NULL, sample_colors = NULL,
                                sample_alpha = 1, theme = "classic",
-                               rna_mode = FALSE) {
+                               RNA_mode = FALSE, ...) {
+  # RNA-family rename redirect (gxh 26-11-29): the old lower-case spellings
+  # keep resolving through `...` with a deprecation warning.
+  dots_rna <- list(...)
+  dots_rna <- dots_rna[!vapply(dots_rna, is.null, logical(1))]
+  rna_renamed <- c(rna_mode = "RNA_mode")
+  rna_old <- intersect(names(dots_rna), names(rna_renamed))
+  for (nm in rna_old)
+    warning("`", nm, "` is deprecated; use `", rna_renamed[[nm]], "`.",
+            call. = FALSE)
+  if (length(rna_old) && !"RNA_mode" %in% names(match.call())[-1])
+    RNA_mode <- dots_rna[[rna_old[1L]]]
+  dots_rna[rna_old] <- NULL
+  if (length(dots_rna))
+    warning("Ignoring unknown plot_mod_landscape argument(s): ",
+            paste(names(dots_rna), collapse = ", "), call. = FALSE)
+
   alpha <- qc_check_alpha(sample_alpha)
   df <- as.data.frame(mod_data)
   df <- qc_apply_sample_labels(df, sample_labels)
-  df$mod_name <- qc_rename_mods(df$mod_name, rna_mode)
+  df$mod_name <- qc_rename_mods(df$mod_name, RNA_mode)
   qc_check_columns(df, c("chr", "pos", "mod_name"))
 
   if (!is.null(chroms)) {
@@ -1014,23 +1090,42 @@ plot_mod_landscape <- function(mod_data, bin_width = 1e5, chroms = NULL,
 #'   `sample_labels` is given); single-sample data keeps the mod colours
 #' @param sample_alpha Overall layer opacity in [0, 1] (default 1 = opaque);
 #'   every layer multiplies its designed default by it.
-#' @param rna_mode If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display
+#' @param RNA_mode If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display
 #'   under their RNA names (`m6A`/`m5C`); unambiguous names are unchanged
 #' @param theme Theme name: classic (default, framed), bw, minimal, gray,
 #'   dark, light, void, nanopre, track, chrom
 #' @return A ggplot object
 #' @export
+#' @param ... Deprecated RNA-family spellings (`rna_mode` etc.) still arrive
+#'   here and redirect to the capitalised name with a warning; anything else
+#'   is reported as an unknown argument.
 plot_genome_track <- function(mod_data, chrom, start = NULL, end = NULL,
                               bin_width = 200, smooth_method = c("loess", "none"),
                               smooth_span = 0.1, sample_labels = NULL,
                               sample_colors = NULL, sample_alpha = 1,
-                              theme = "classic", rna_mode = FALSE) {
+                              theme = "classic", RNA_mode = FALSE, ...) {
+  # RNA-family rename redirect (gxh 26-11-29): the old lower-case spellings
+  # keep resolving through `...` with a deprecation warning.
+  dots_rna <- list(...)
+  dots_rna <- dots_rna[!vapply(dots_rna, is.null, logical(1))]
+  rna_renamed <- c(rna_mode = "RNA_mode")
+  rna_old <- intersect(names(dots_rna), names(rna_renamed))
+  for (nm in rna_old)
+    warning("`", nm, "` is deprecated; use `", rna_renamed[[nm]], "`.",
+            call. = FALSE)
+  if (length(rna_old) && !"RNA_mode" %in% names(match.call())[-1])
+    RNA_mode <- dots_rna[[rna_old[1L]]]
+  dots_rna[rna_old] <- NULL
+  if (length(dots_rna))
+    warning("Ignoring unknown plot_genome_track argument(s): ",
+            paste(names(dots_rna), collapse = ", "), call. = FALSE)
+
   smooth_method <- match.arg(smooth_method)
   alpha <- qc_check_alpha(sample_alpha)
 
   df <- as.data.frame(mod_data)
   df <- qc_apply_sample_labels(df, sample_labels)
-  df$mod_name <- qc_rename_mods(df$mod_name, rna_mode)
+  df$mod_name <- qc_rename_mods(df$mod_name, RNA_mode)
   qc_check_columns(df, c("chr", "pos", "mod_name"))
   if (nrow(df) == 0) stop("No data for chromosome: ", chrom)
 
@@ -1131,19 +1226,38 @@ plot_genome_track <- function(mod_data, chrom, start = NULL, end = NULL,
 #'   `sample_labels` is given); single-sample data ignores it
 #' @param sample_alpha Overall layer opacity in [0, 1] (default 1 = opaque);
 #'   scales the line/point/ribbon transparency
-#' @param rna_mode If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display
+#' @param RNA_mode If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display
 #'   under their RNA names (`m6A`/`m5C`); unambiguous names are unchanged
 #' @param theme Theme name: classic (default, framed), bw, minimal, gray,
 #'   dark, light, void, nanopre, track, chrom
 #' @return A ggplot object
 #' @export
+#' @param ... Deprecated RNA-family spellings (`rna_mode` etc.) still arrive
+#'   here and redirect to the capitalised name with a warning; anything else
+#'   is reported as an unknown argument.
 plot_metagene <- function(mod_data, n_bins = 50, sample_labels = NULL,
                           sample_colors = NULL, sample_alpha = 1,
-                          theme = "classic", rna_mode = FALSE) {
+                          theme = "classic", RNA_mode = FALSE, ...) {
+  # RNA-family rename redirect (gxh 26-11-29): the old lower-case spellings
+  # keep resolving through `...` with a deprecation warning.
+  dots_rna <- list(...)
+  dots_rna <- dots_rna[!vapply(dots_rna, is.null, logical(1))]
+  rna_renamed <- c(rna_mode = "RNA_mode")
+  rna_old <- intersect(names(dots_rna), names(rna_renamed))
+  for (nm in rna_old)
+    warning("`", nm, "` is deprecated; use `", rna_renamed[[nm]], "`.",
+            call. = FALSE)
+  if (length(rna_old) && !"RNA_mode" %in% names(match.call())[-1])
+    RNA_mode <- dots_rna[[rna_old[1L]]]
+  dots_rna[rna_old] <- NULL
+  if (length(dots_rna))
+    warning("Ignoring unknown plot_metagene argument(s): ",
+            paste(names(dots_rna), collapse = ", "), call. = FALSE)
+
   alpha <- qc_check_alpha(sample_alpha)
   df <- as.data.frame(mod_data)
   df <- qc_apply_sample_labels(df, sample_labels)
-  df$mod_name <- qc_rename_mods(df$mod_name, rna_mode)
+  df$mod_name <- qc_rename_mods(df$mod_name, RNA_mode)
   qc_check_columns(df, c("read_id", "read_pos", "mod_name"))
   df$mod_name <- factor(df$mod_name,
     levels = intersect(names(qc_mod_palette()), unique(df$mod_name))
@@ -1232,7 +1346,7 @@ plot_metagene <- function(mod_data, n_bins = 50, sample_labels = NULL,
 #'   `sample_labels` is given); single-sample data ignores it
 #' @param sample_alpha Bar opacity in [0, 1] (default 1 = opaque; the bar
 #'   design value is 0.85)
-#' @param rna_mode If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display
+#' @param RNA_mode If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display
 #'   under their RNA names (`m6A`/`m5C`); unambiguous names are unchanged
 #' @param theme Theme name: classic (default, framed), bw, minimal, gray,
 #'   dark, light, void, nanopre, track, chrom
@@ -1240,14 +1354,33 @@ plot_metagene <- function(mod_data, n_bins = 50, sample_labels = NULL,
 #'   "Other" (default 12)
 #' @return A ggplot object
 #' @export
+#' @param ... Deprecated RNA-family spellings (`rna_mode` etc.) still arrive
+#'   here and redirect to the capitalised name with a warning; anything else
+#'   is reported as an unknown argument.
 plot_cooccurrence <- function(mod_data, sample_labels = NULL,
                               sample_colors = NULL, sample_alpha = 1,
                               theme = "classic", max_sets = 12,
-                              rna_mode = FALSE) {
+                              RNA_mode = FALSE, ...) {
+  # RNA-family rename redirect (gxh 26-11-29): the old lower-case spellings
+  # keep resolving through `...` with a deprecation warning.
+  dots_rna <- list(...)
+  dots_rna <- dots_rna[!vapply(dots_rna, is.null, logical(1))]
+  rna_renamed <- c(rna_mode = "RNA_mode")
+  rna_old <- intersect(names(dots_rna), names(rna_renamed))
+  for (nm in rna_old)
+    warning("`", nm, "` is deprecated; use `", rna_renamed[[nm]], "`.",
+            call. = FALSE)
+  if (length(rna_old) && !"RNA_mode" %in% names(match.call())[-1])
+    RNA_mode <- dots_rna[[rna_old[1L]]]
+  dots_rna[rna_old] <- NULL
+  if (length(dots_rna))
+    warning("Ignoring unknown plot_cooccurrence argument(s): ",
+            paste(names(dots_rna), collapse = ", "), call. = FALSE)
+
   alpha <- qc_check_alpha(sample_alpha)
   df <- as.data.frame(mod_data)
   df <- qc_apply_sample_labels(df, sample_labels)
-  df$mod_name <- qc_rename_mods(df$mod_name, rna_mode)
+  df$mod_name <- qc_rename_mods(df$mod_name, RNA_mode)
   qc_check_columns(df, c("read_id", "mod_name"))
 
   by_sample <- "sample" %in% names(df) && length(unique(df$sample)) > 1
@@ -1571,7 +1704,7 @@ arrange_plots <- function(plots, ncol = 2, nrow = NULL, design = NULL,
 #'   (see [plot_mod_composition()]).
 #' @param chart_type "donut" (default) or "pie" for the composition panel
 #'   (see [plot_mod_composition()]).
-#' @param rna_mode If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display
+#' @param RNA_mode If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display
 #'   under their RNA names (`m6A`/`m5C`) in every panel.
 #' @param theme Theme name passed to every panel: classic (default, framed),
 #'   bw, minimal, gray, dark, light, void, nanopre, track, chrom
@@ -1579,15 +1712,35 @@ arrange_plots <- function(plots, ncol = 2, nrow = NULL, design = NULL,
 #' @return A patchwork wrapped composition; also saves PDFs to
 #'   \code{output_dir} if provided.
 #' @export
+#' @param ... Deprecated RNA-family spellings (`rna_mode` etc.) still arrive
+#'   here and redirect to the capitalised name with a warning; anything else
+#'   is reported as an unknown argument.
 plot_summary_composite <- function(
   mod_data,
   type = c("composition", "genomic"),
   chrom = NULL, bin_width = 1e5,
   sample_labels = NULL, sample_colors = NULL, sample_alpha = 1,
   mod_colors = NULL, chart_type = "donut", prob_binwidth = 0.02,
-  theme = "classic", rna_mode = FALSE,
+  theme = "classic", RNA_mode = FALSE,
+  ...,
   output_dir = NULL
 ) {
+  # RNA-family rename redirect (gxh 26-11-29): the old lower-case spellings
+  # keep resolving through `...` with a deprecation warning.
+  dots_rna <- list(...)
+  dots_rna <- dots_rna[!vapply(dots_rna, is.null, logical(1))]
+  rna_renamed <- c(rna_mode = "RNA_mode")
+  rna_old <- intersect(names(dots_rna), names(rna_renamed))
+  for (nm in rna_old)
+    warning("`", nm, "` is deprecated; use `", rna_renamed[[nm]], "`.",
+            call. = FALSE)
+  if (length(rna_old) && !"RNA_mode" %in% names(match.call())[-1])
+    RNA_mode <- dots_rna[[rna_old[1L]]]
+  dots_rna[rna_old] <- NULL
+  if (length(dots_rna))
+    warning("Ignoring unknown plot_summary_composite argument(s): ",
+            paste(names(dots_rna), collapse = ", "), call. = FALSE)
+
   type <- match.arg(type)
   alpha <- qc_check_alpha(sample_alpha)
 
@@ -1598,16 +1751,16 @@ plot_summary_composite <- function(
   if (type == "composition") {
     p1 <- plot_mod_composition(mod_data, chart_type = chart_type,
                                sample_labels = sample_labels,
-                               mod_colors = mod_colors, sample_alpha = alpha, rna_mode = rna_mode)
+                               mod_colors = mod_colors, sample_alpha = alpha, RNA_mode = RNA_mode)
     p2 <- plot_mod_density(mod_data, sample_labels = sample_labels,
                            sample_colors = sample_colors, sample_alpha = alpha,
-                           prob_binwidth = prob_binwidth, theme = theme, rna_mode = rna_mode)
+                           prob_binwidth = prob_binwidth, theme = theme, RNA_mode = RNA_mode)
     p3 <- plot_cooccurrence(mod_data, sample_labels = sample_labels,
                             sample_colors = sample_colors, sample_alpha = alpha,
-                            theme = theme, rna_mode = rna_mode)
+                            theme = theme, RNA_mode = RNA_mode)
     p4 <- plot_metagene(mod_data, sample_labels = sample_labels,
                         sample_colors = sample_colors, sample_alpha = alpha,
-                        theme = theme, rna_mode = rna_mode)
+                        theme = theme, RNA_mode = RNA_mode)
     grob <- arrange_plots(list(p1, p2, p3, p4),
       design = c("AB", "CD")
     )
@@ -1643,17 +1796,17 @@ plot_summary_composite <- function(
       chrom = chrom,
       start = reg_start, end = reg_end,
       sample_labels = sample_labels, sample_colors = sample_colors,
-      sample_alpha = alpha, theme = theme, rna_mode = rna_mode
+      sample_alpha = alpha, theme = theme, RNA_mode = RNA_mode
     )
     p2 <- plot_mod_landscape(mod_data, bin_width = bin_width,
                              sample_labels = sample_labels,
                              sample_colors = sample_colors,
                              sample_alpha = alpha, theme = theme,
-                             rna_mode = rna_mode)
+                             RNA_mode = RNA_mode)
     p3 <- plot_mod_frequency(mod_data, sample_labels = sample_labels,
                              sample_colors = sample_colors,
                              sample_alpha = alpha, theme = theme,
-                             rna_mode = rna_mode)
+                             RNA_mode = RNA_mode)
 
     grob <- arrange_plots(list(p1, p2, p3),
       design = c("AC", "BB")

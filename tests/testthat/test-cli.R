@@ -200,12 +200,12 @@ test_that("link and heatmap flags map to plot_bigwig parameters", {
 test_that("locus specs expose ambiguous/exon-filter flags matching plot_locus", {
   sp <- Filter(function(x) !is.null(x$dest), locus_specs())
   dests <- vapply(sp, function(x) x$dest, character(1))
-  new_dests <- c("show_ambiguous", "exon_filter", "ambig_shape",
+  new_dests <- c("show_ambiguous", "Exon_filter", "ambig_shape",
                  "ambig_color", "ambig_size", "ambig_alpha")
   expect_true(all(new_dests %in% dests))
   # defaults: FALSE / TRUE / #999999 / NULL / 0.5 (26-9-10: ambiguous off by default)
   expect_equal(sp[[which(dests == "show_ambiguous")[1]]]$default, FALSE)
-  expect_equal(sp[[which(dests == "exon_filter")]]$default, TRUE)
+  expect_equal(sp[[which(dests == "Exon_filter")]]$default, TRUE)
   expect_equal(sp[[which(dests == "ambig_shape")]]$default, NULL)
   expect_equal(sp[[which(dests == "ambig_color")]]$default, "#999999")
   expect_equal(sp[[which(dests == "ambig_size")]]$default, NULL)

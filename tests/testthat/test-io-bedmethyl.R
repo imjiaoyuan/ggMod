@@ -92,7 +92,7 @@ test_that("read_bedmethyl streams a .gz and maps codes to mod names", {
   expect_equal(sort(df_all$mod_name), c("5hmC", "5mC", "6mA"))
 })
 
-test_that("read_bedmethyl resolves RNA numeric codes and rna_mode names", {
+test_that("read_bedmethyl resolves RNA numeric codes and RNA_mode names", {
   tmp <- tempfile(fileext = ".bedMethyl.gz")
   write_bedmethyl(tmp, c(
     bm_row("chr1", 999L, "a",     10, 90, 9, 1),
@@ -101,7 +101,7 @@ test_that("read_bedmethyl resolves RNA numeric codes and rna_mode names", {
   ))
   on.exit(unlink(tmp), add = TRUE)
 
-  # Numeric ChEBI codes resolve by RNA name (unambiguous, rna_mode-independent)
+  # Numeric ChEBI codes resolve by RNA name (unambiguous, RNA_mode-independent)
   expect_equal(read_bedmethyl(tmp, "chr1", 1000L, 2000L, mods = "Inosine")$mod_name,
                "Inosine")
   expect_equal(read_bedmethyl(tmp, "chr1", 1000L, 2000L, mods = "pseU")$mod_name,
@@ -110,11 +110,11 @@ test_that("read_bedmethyl resolves RNA numeric codes and rna_mode names", {
   expect_equal(read_bedmethyl(tmp, "chr1", 1000L, 2000L, mods = "17802")$mod_name,
                "pseU")
 
-  # DNA/RNA-ambiguous "a": display name follows rna_mode
+  # DNA/RNA-ambiguous "a": display name follows RNA_mode
   expect_equal(read_bedmethyl(tmp, "chr1", 1000L, 2000L, mods = "6mA")$mod_name,
                "6mA")
   expect_equal(read_bedmethyl(tmp, "chr1", 1000L, 2000L,
-                              mods = "m6A", rna_mode = TRUE)$mod_name, "m6A")
+                              mods = "m6A", RNA_mode = TRUE)$mod_name, "m6A")
 })
 
 test_that("read_bedmethyl returns empty (0-row) frame for an empty region", {

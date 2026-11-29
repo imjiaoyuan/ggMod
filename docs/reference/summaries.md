@@ -12,7 +12,7 @@ Example labels describe prerequisites, not a claim that optional services were t
 Uses base grid to build a composite grob - no extra package dependencies. Returns a gTree
 that `grid.draw()` can render, compatible with `ggplot2::ggsave()`.
 
-Source: [R/pl-qc.R](../../R/pl-qc.R#L1498) · R help: `?arrange_plots` · [Rd source](../../man/arrange_plots.Rd)
+Source: [R/pl-qc.R](../../R/pl-qc.R#L1631) · R help: `?arrange_plots` · [Rd source](../../man/arrange_plots.Rd)
 
 ```r
 arrange_plots(plots, ncol = 2, nrow = NULL, design = NULL, widths = NULL, heights = NULL)
@@ -223,7 +223,7 @@ plot_composite("sample.bam", "TE.intervals.bed", "genome.fa", "TE.consensus.fa")
 
 One bar per distinct modification COMBINATION carried by a read.
 
-Source: [R/pl-qc.R](../../R/pl-qc.R#L1243) · R help: `?plot_cooccurrence` · [Rd source](../../man/plot_cooccurrence.Rd)
+Source: [R/pl-qc.R](../../R/pl-qc.R#L1360) · R help: `?plot_cooccurrence` · [Rd source](../../man/plot_cooccurrence.Rd)
 
 ```r
 plot_cooccurrence(
@@ -233,7 +233,8 @@ plot_cooccurrence(
   sample_alpha = 1,
   theme = "classic",
   max_sets = 12,
-  rna_mode = FALSE
+  RNA_mode = FALSE,
+  ...
 )
 ```
 
@@ -247,7 +248,8 @@ plot_cooccurrence(
 | `sample_alpha` | `1` | Bar opacity in [0, 1] (default 1 = opaque; the bar design value is 0.85) |
 | `theme` | `"classic"` | Theme name: classic (default, framed), bw, minimal, gray, dark, light, void, nanopre, track, chrom |
 | `max_sets` | `12` | Number of combination bars kept before the rest fold into "Other" (default 12) |
-| `rna_mode` | `FALSE` | If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display under their RNA names (`m6A`/`m5C`); unambiguous names are unchanged |
+| `RNA_mode` | `FALSE` | If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display under their RNA names (`m6A`/`m5C`); unambiguous names are unchanged |
+| `...` | `forwarded arguments` | Deprecated RNA-family spellings (`rna_mode` etc.) still arrive here and redirect to the capitalised name with a warning; anything else is reported as an unknown argument. |
 
 ### Return value
 
@@ -263,6 +265,13 @@ The bar label prints the mod names, e.g. "5mC+6mA", together with the read count
 share of all reads. Combinations beyond `max_sets` by read count fold into a trailing
 "Other" bar whose label reports how many combination sets were folded.
 
+Direct checks in this function (literal message parts; values may be appended):
+
+- Warning: ` ... ` is deprecated; use ` ... `.
+- Warning: Ignoring unknown plot_cooccurrence argument(s):
+
+Checks performed by called readers/helpers may produce additional diagnostics.
+
 ### Example (local)
 
 ```r
@@ -275,7 +284,7 @@ Computes pairwise Pearson or Spearman correlations between samples using per-int
 methylation fractions, then renders a correlation heatmap. Useful for QC: biological
 replicates should cluster together.
 
-Source: [R/pl-qc.R](../../R/pl-qc.R#L1403) · R help: `?plot_correlation` · [Rd source](../../man/plot_correlation.Rd)
+Source: [R/pl-qc.R](../../R/pl-qc.R#L1536) · R help: `?plot_correlation` · [Rd source](../../man/plot_correlation.Rd)
 
 ```r
 plot_correlation(
@@ -721,7 +730,7 @@ plot_enrich_lollipop(feature_enrichment)
 
 Plot modification track for a genomic region
 
-Source: [R/pl-qc.R](../../R/pl-qc.R#L1023) · R help: `?plot_genome_track` · [Rd source](../../man/plot_genome_track.Rd)
+Source: [R/pl-qc.R](../../R/pl-qc.R#L1102) · R help: `?plot_genome_track` · [Rd source](../../man/plot_genome_track.Rd)
 
 ```r
 plot_genome_track(
@@ -736,7 +745,8 @@ plot_genome_track(
   sample_colors = NULL,
   sample_alpha = 1,
   theme = "classic",
-  rna_mode = FALSE
+  RNA_mode = FALSE,
+  ...
 )
 ```
 
@@ -755,7 +765,8 @@ plot_genome_track(
 | `sample_colors` | `NULL` | Named colour vector for the `sample` levels (default: `palette_colors("Set1", n)`; matched against the RENAMED levels when `sample_labels` is given); single-sample data keeps the mod colours |
 | `sample_alpha` | `1` | Overall layer opacity in [0, 1] (default 1 = opaque); every layer multiplies its designed default by it. |
 | `theme` | `"classic"` | Theme name: classic (default, framed), bw, minimal, gray, dark, light, void, nanopre, track, chrom |
-| `rna_mode` | `FALSE` | If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display under their RNA names (`m6A`/`m5C`); unambiguous names are unchanged |
+| `RNA_mode` | `FALSE` | If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display under their RNA names (`m6A`/`m5C`); unambiguous names are unchanged |
+| `...` | `forwarded arguments` | Deprecated RNA-family spellings (`rna_mode` etc.) still arrive here and redirect to the capitalised name with a warning; anything else is reported as an unknown argument. |
 
 ### Return value
 
@@ -770,6 +781,8 @@ Direct checks in this function (literal message parts; values may be appended):
 - Error: No data for chromosome:
 - Error: No data in specified region
 - Error: No modification calls with known mod names in region
+- Warning: ` ... ` is deprecated; use ` ... `.
+- Warning: Ignoring unknown plot_genome_track argument(s):
 - Warning: plot_genome_track(): dropped ... call(s) with unregistered mod names
 
 Checks performed by called readers/helpers may produce additional diagnostics.
@@ -857,7 +870,7 @@ plot_haplotype(segs, segs, label_a = "demo_A", label_b = "demo_B")
 
 Plot global modification profile along reads
 
-Source: [R/pl-qc.R](../../R/pl-qc.R#L1140) · R help: `?plot_metagene` · [Rd source](../../man/plot_metagene.Rd)
+Source: [R/pl-qc.R](../../R/pl-qc.R#L1238) · R help: `?plot_metagene` · [Rd source](../../man/plot_metagene.Rd)
 
 ```r
 plot_metagene(
@@ -867,7 +880,8 @@ plot_metagene(
   sample_colors = NULL,
   sample_alpha = 1,
   theme = "classic",
-  rna_mode = FALSE
+  RNA_mode = FALSE,
+  ...
 )
 ```
 
@@ -881,7 +895,8 @@ plot_metagene(
 | `sample_colors` | `NULL` | Named colour vector for the `sample` levels (combine_mod_data() input; matched against the RENAMED levels when `sample_labels` is given); single-sample data ignores it |
 | `sample_alpha` | `1` | Overall layer opacity in [0, 1] (default 1 = opaque); scales the line/point/ribbon transparency |
 | `theme` | `"classic"` | Theme name: classic (default, framed), bw, minimal, gray, dark, light, void, nanopre, track, chrom |
-| `rna_mode` | `FALSE` | If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display under their RNA names (`m6A`/`m5C`); unambiguous names are unchanged |
+| `RNA_mode` | `FALSE` | If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display under their RNA names (`m6A`/`m5C`); unambiguous names are unchanged |
+| `...` | `forwarded arguments` | Deprecated RNA-family spellings (`rna_mode` etc.) still arrive here and redirect to the capitalised name with a warning; anything else is reported as an unknown argument. |
 
 ### Return value
 
@@ -890,6 +905,13 @@ A ggplot object
 ### Use and limits
 
 Relative modification profile along reads; this differs from gene-body metagene analysis.
+
+Direct checks in this function (literal message parts; values may be appended):
+
+- Warning: ` ... ` is deprecated; use ` ... `.
+- Warning: Ignoring unknown plot_metagene argument(s):
+
+Checks performed by called readers/helpers may produce additional diagnostics.
 
 ### Example (local)
 
@@ -1216,7 +1238,7 @@ percentage at two decimals (1.86 segments keep an exact share instead of vanishi
 rounded 0 Labels sit inside the segment where they fit (fraction >= `label_min`) and
 outside the rim with a leader line otherwise - never dropped.
 
-Source: [R/pl-qc.R](../../R/pl-qc.R#L718) · R help: `?plot_mod_composition` · [Rd source](../../man/plot_mod_composition.Rd)
+Source: [R/pl-qc.R](../../R/pl-qc.R#L759) · R help: `?plot_mod_composition` · [Rd source](../../man/plot_mod_composition.Rd)
 
 ```r
 plot_mod_composition(
@@ -1227,7 +1249,8 @@ plot_mod_composition(
   mod_colors = NULL,
   sample_alpha = 1,
   label_min = 0.05,
-  rna_mode = FALSE
+  RNA_mode = FALSE,
+  ...
 )
 ```
 
@@ -1242,7 +1265,8 @@ plot_mod_composition(
 | `mod_colors` | `NULL` | Optional named colour vector overriding the mod palette (names = mod names, e.g. `c("5mC" = "#ff7f0e")`); also fixes the segment stacking order to the named order; mods without an entry fall back to grey #999999 |
 | `sample_alpha` | `1` | Segment opacity in [0, 1] (default 1 = opaque) |
 | `label_min` | `0.05` | Inside-label floor as a segment fraction (default 0.05); thinner segments move their percentage label outside the rim |
-| `rna_mode` | `FALSE` | If TRUE, display shared DNA mod names with RNA naming (6mA as m6A, 5mC as m5C); unambiguous names are unchanged. |
+| `RNA_mode` | `FALSE` | If TRUE, display shared DNA mod names with RNA naming (6mA as m6A, 5mC as m5C); unambiguous names are unchanged. |
+| `...` | `forwarded arguments` | Deprecated RNA-family spellings (`rna_mode` etc.) still arrive here and redirect to the capitalised name with a warning; anything else is reported as an unknown argument. |
 
 ### Return value
 
@@ -1255,6 +1279,8 @@ Call composition by modification/class, with one ring per sample. This is not th
 Direct checks in this function (literal message parts; values may be appended):
 
 - Error: label_min must be a single number in [0, 1]
+- Warning: ` ... ` is deprecated; use ` ... `.
+- Warning: Ignoring unknown plot_mod_composition argument(s):
 
 Checks performed by called readers/helpers may produce additional diagnostics.
 
@@ -1272,7 +1298,7 @@ percentage of calls per `prob_binwidth` (default 0.02), rather than probability 
 Smoothing preserves the total binned percentage within each sample/modification, stays
 nonnegative, and is restricted to [0, 1]. Peaks may be lower than the raw bin counts.
 
-Source: [R/pl-qc.R](../../R/pl-qc.R#L579) · R help: `?plot_mod_density` · [Rd source](../../man/plot_mod_density.Rd)
+Source: [R/pl-qc.R](../../R/pl-qc.R#L601) · R help: `?plot_mod_density` · [Rd source](../../man/plot_mod_density.Rd)
 
 ```r
 plot_mod_density(
@@ -1285,7 +1311,8 @@ plot_mod_density(
   meth_thresh = 0.8,
   can_thresh = 0.8,
   theme = "classic",
-  rna_mode = FALSE
+  RNA_mode = FALSE,
+  ...
 )
 ```
 
@@ -1302,7 +1329,8 @@ plot_mod_density(
 | `meth_thresh` | `0.8` | Modified base probability threshold used when the data was read (default: 0.8, matching read_mod_bam()); marks the modified cutoff with a dashed line |
 | `can_thresh` | `0.8` | Canonical base probability threshold used when the data was read (default: 0.8, matching read_mod_bam()); marks the canonical cutoff at `1 - can_thresh` with a dashed line |
 | `theme` | `"classic"` | Theme name: classic (default, framed), bw, minimal, gray, dark, light, void, nanopre, track, chrom |
-| `rna_mode` | `FALSE` | If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display under their RNA names (`m6A`/`m5C`); unambiguous names are unchanged |
+| `RNA_mode` | `FALSE` | If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display under their RNA names (`m6A`/`m5C`); unambiguous names are unchanged |
+| `...` | `forwarded arguments` | Deprecated RNA-family spellings (`rna_mode` etc.) still arrive here and redirect to the capitalised name with a warning; anything else is reported as an unknown argument. |
 
 ### Return value
 
@@ -1311,6 +1339,13 @@ A ggplot object
 ### Use and limits
 
 Retain ambiguous calls when inspecting the full probability distribution. Calls discarded during reading cannot reappear in the density.
+
+Direct checks in this function (literal message parts; values may be appended):
+
+- Warning: ` ... ` is deprecated; use ` ... `.
+- Warning: Ignoring unknown plot_mod_density argument(s):
+
+Checks performed by called readers/helpers may produce additional diagnostics.
 
 ### Example (local)
 
@@ -1325,7 +1360,7 @@ several call classes selected via `calls_show`, each chromosome gets one side-by
 per class (red = modified, blue = canonical, grey = ambiguous) and per-sample data facets
 one panel per sample.
 
-Source: [R/pl-qc.R](../../R/pl-qc.R#L452) · R help: `?plot_mod_frequency` · [Rd source](../../man/plot_mod_frequency.Rd)
+Source: [R/pl-qc.R](../../R/pl-qc.R#L455) · R help: `?plot_mod_frequency` · [Rd source](../../man/plot_mod_frequency.Rd)
 
 ```r
 plot_mod_frequency(
@@ -1339,7 +1374,8 @@ plot_mod_frequency(
   sample_colors = NULL,
   sample_alpha = 1,
   theme = "classic",
-  rna_mode = FALSE
+  RNA_mode = FALSE,
+  ...
 )
 ```
 
@@ -1357,7 +1393,8 @@ plot_mod_frequency(
 | `sample_colors` | `NULL` | Named colour vector for the `sample` levels (default: `palette_colors("Set1", n)`; matched against the RENAMED levels when `sample_labels` is given); single-sample data ignores it |
 | `sample_alpha` | `1` | Overall layer opacity in [0, 1] (default 1 = opaque); shared by every QC plot |
 | `theme` | `"classic"` | Theme name: classic (default, framed), bw, minimal, gray, dark, light, void, nanopre, track, chrom |
-| `rna_mode` | `FALSE` | If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display under their RNA names (`m6A`/`m5C`); unambiguous names are unchanged |
+| `RNA_mode` | `FALSE` | If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display under their RNA names (`m6A`/`m5C`); unambiguous names are unchanged |
+| `...` | `forwarded arguments` | Deprecated RNA-family spellings (`rna_mode` etc.) still arrive here and redirect to the capitalised name with a warning; anything else is reported as an unknown argument. |
 
 ### Return value
 
@@ -1369,6 +1406,8 @@ Counts requested call classes (modified by default) by chromosome or named regio
 
 Direct checks in this function (literal message parts; values may be appended):
 
+- Warning: ` ... ` is deprecated; use ` ... `.
+- Warning: Ignoring unknown plot_mod_frequency argument(s):
 - Warning: dropped ... call(s) outside every region
 
 Checks performed by called readers/helpers may produce additional diagnostics.
@@ -1383,7 +1422,7 @@ plot_mod_frequency(md)
 
 Plot modification landscape across chromosomes
 
-Source: [R/pl-qc.R](../../R/pl-qc.R#L920) · R help: `?plot_mod_landscape` · [Rd source](../../man/plot_mod_landscape.Rd)
+Source: [R/pl-qc.R](../../R/pl-qc.R#L980) · R help: `?plot_mod_landscape` · [Rd source](../../man/plot_mod_landscape.Rd)
 
 ```r
 plot_mod_landscape(
@@ -1394,7 +1433,8 @@ plot_mod_landscape(
   sample_colors = NULL,
   sample_alpha = 1,
   theme = "classic",
-  rna_mode = FALSE
+  RNA_mode = FALSE,
+  ...
 )
 ```
 
@@ -1409,7 +1449,8 @@ plot_mod_landscape(
 | `sample_colors` | `NULL` | Named colour vector for the `sample` levels (default: `palette_colors("Set1", n)`; matched against the RENAMED levels when `sample_labels` is given); single-sample data keeps the mod colours |
 | `sample_alpha` | `1` | Overall layer opacity in [0, 1] (default 1 = opaque); scales the line/point transparency |
 | `theme` | `"classic"` | Theme name: classic (default, framed), bw, minimal, gray, dark, light, void, nanopre, track, chrom |
-| `rna_mode` | `FALSE` | If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display under their RNA names (`m6A`/`m5C`); unambiguous names are unchanged |
+| `RNA_mode` | `FALSE` | If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display under their RNA names (`m6A`/`m5C`); unambiguous names are unchanged |
+| `...` | `forwarded arguments` | Deprecated RNA-family spellings (`rna_mode` etc.) still arrive here and redirect to the capitalised name with a warning; anything else is reported as an unknown argument. |
 
 ### Return value
 
@@ -1418,6 +1459,13 @@ A ggplot object
 ### Use and limits
 
 Binned genomic call landscape; the magnitude depends on retained calls and sampling. Match bin_width and filters across samples.
+
+Direct checks in this function (literal message parts; values may be appended):
+
+- Warning: ` ... ` is deprecated; use ` ... `.
+- Warning: Ignoring unknown plot_mod_landscape argument(s):
+
+Checks performed by called readers/helpers may produce additional diagnostics.
 
 ### Example (local)
 
@@ -1592,7 +1640,7 @@ plot_segplot(segs, type = "strip")
 
 Produces two composite figures:
 
-Source: [R/pl-qc.R](../../R/pl-qc.R#L1582) · R help: `?plot_summary_composite` · [Rd source](../../man/plot_summary_composite.Rd)
+Source: [R/pl-qc.R](../../R/pl-qc.R#L1718) · R help: `?plot_summary_composite` · [Rd source](../../man/plot_summary_composite.Rd)
 
 ```r
 plot_summary_composite(
@@ -1607,7 +1655,8 @@ plot_summary_composite(
   chart_type = "donut",
   prob_binwidth = 0.02,
   theme = "classic",
-  rna_mode = FALSE,
+  RNA_mode = FALSE,
+  ...,
   output_dir = NULL
 )
 ```
@@ -1627,7 +1676,8 @@ plot_summary_composite(
 | `chart_type` | `"donut"` | "donut" (default) or "pie" for the composition panel (see [plot_mod_composition()]). |
 | `prob_binwidth` | `0.02` | Probability bin width passed to the density panel (default: 0.02, see [plot_mod_density()]). |
 | `theme` | `"classic"` | Theme name passed to every panel: classic (default, framed), bw, minimal, gray, dark, light, void, nanopre, track, chrom |
-| `rna_mode` | `FALSE` | If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display under their RNA names (`m6A`/`m5C`) in every panel. |
+| `RNA_mode` | `FALSE` | If TRUE, DNA-ambiguous mod names (`6mA`/`5mC`) display under their RNA names (`m6A`/`m5C`) in every panel. |
+| `...` | `forwarded arguments` | Deprecated RNA-family spellings (`rna_mode` etc.) still arrive here and redirect to the capitalised name with a warning; anything else is reported as an unknown argument. |
 | `output_dir` | `NULL` | Output directory for PDFs. If NULL, returns grob without saving. |
 
 ### Return value
@@ -1661,6 +1711,8 @@ Additional R help details:
 Direct checks in this function (literal message parts; values may be appended):
 
 - Error: plot_summary_composite(): no positioned calls for chromosome " ... " -- cannot derive a genomic window
+- Warning: ` ... ` is deprecated; use ` ... `.
+- Warning: Ignoring unknown plot_summary_composite argument(s):
 
 Checks performed by called readers/helpers may produce additional diagnostics.
 

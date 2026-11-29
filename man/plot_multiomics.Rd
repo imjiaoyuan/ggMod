@@ -130,7 +130,7 @@ passthrough lists or \code{...}:
 \itemize{
   \item \code{...} and \code{locus_args} - forwarded to
     \code{\link{plot_locus}()} (\code{mods}, thresholds, \code{show_*},
-    \code{max_reads}, \code{rna_mode}, \code{raster_reads},
+    \code{max_reads}, \code{RNA_mode}, \code{raster_reads},
     \code{raster_dpi}, ...). \code{chr_axis}, \code{cytoband_file},
     the shared highlight family and \code{width} are owned by the
     browser: passing them in \code{locus_args} warns and the composer's

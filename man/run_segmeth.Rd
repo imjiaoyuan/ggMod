@@ -19,7 +19,8 @@ run_segmeth(
   dmr_mindiff = 0.3,
   pairwise_test = FALSE,
   verbose = TRUE,
-  rna_mode = FALSE,
+  RNA_mode = FALSE,
+  ...,
   gtf_file = NULL
 )
 }
@@ -55,12 +56,16 @@ Requires exactly 2 samples.}
 
 \item{verbose}{Print progress (default: TRUE)}
 
-\item{rna_mode}{If \code{TRUE}, read BAMs as RNA modifications via
+\item{RNA_mode}{If \code{TRUE}, read BAMs as RNA modifications via
 \code{\link{read_rna_bam}} (renames mod codes to \code{m6A}/\code{m5C}/...,
 aggregates per-interval in R via \code{findOverlaps} instead of the DNA C
 batch path).}
 
-\item{gtf_file}{Optional bgzip+tabix GTF; when \code{rna_mode = TRUE} and
+\item{...}{Deprecated RNA-family spellings (`rna_mode` etc.) still arrive
+here and redirect to the capitalised name with a warning; anything else
+is reported as an unknown argument.}
+
+\item{gtf_file}{Optional bgzip+tabix GTF; when \code{RNA_mode = TRUE} and
 supplied, calls are filtered to exon regions before aggregation.}
 }
 \value{
