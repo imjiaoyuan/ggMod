@@ -131,7 +131,7 @@ plot_metagene_heatmap("output/docs/getting-started.modcalls",
 
 ![Per-gene gene-body methylation heatmap](assets/metagene-heatmap.webp)
 
-Gene rows bin from 2 kb upstream of the TSS to 2 kb downstream of the TES. The profile-curve variant and the per-gene heatmap are both in [other plots](other-plots.md#metagene).
+Gene rows bin from 2 kb upstream of the TSS to 2 kb downstream of the TES. The profile-curve variant and the per-gene heatmap are both in [other plots](other-plots.md#gene-body-metagene).
 
 ## Whole-genome layout
 

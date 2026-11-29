@@ -1,12 +1,21 @@
 # Aggregation and statistics
 
-## Aggregation and statistics
+Per-read plots answer "which reads carry what, where"; this page turns the same
+per-call data into condition-level statements: interval methylation and
+genome-wide export, two-sample tests (DMR, Kolmogorov–Smirnov), per-read
+summaries and entropy, then region annotation, enrichment and the optional AI
+layers (interpretation of finished tables, orchestration of a whole analysis).
+Everything here consumes the reader output described in [input data and
+readers](input-data.md); figures live in [other plots](other-plots.md).
 
-`run_segmeth()` aggregates per-call data over BED intervals, every modification call counts only in the interval containing its genomic position, while reads overlap-assign to each interval they span:
+## Aggregate methylation per interval
 
-For a runnable local example, follow [the interval walkthrough](test-data.md#interval-analysis-from-the-existing-bams),
-which creates `output/docs/regions.bed` and `segs` from ONT barcodes 13/14.
-Run that walkthrough once before the following examples; it creates the interval BED.
+`run_segmeth()` pools calls over a BED of intervals. The counting rule is
+per call, not per read: each modification call contributes only to the interval
+containing its genomic position, while a read overlap-assigns to every interval
+it spans. A runnable local example is [the interval
+walkthrough](test-data.md#interval-analysis-from-the-existing-bams); run it
+once before the examples below — it creates `output/docs/regions.bed`.
 
 ```r
 segs <- run_segmeth(c(ont_b13, ont_b14), "output/docs/regions.bed",
@@ -37,6 +46,11 @@ segs <- run_segmeth(c(ont_b13, ont_b14), "output/docs/regions.bed",
             0.2747664
 ```
 
+Read the table as one row per interval with a `<sample>_<mod>_*` column block
+per sample: call counts (`_meth_calls` / `_unmeth_calls`), reads observed and
+the fraction `_methfrac = meth_calls / (meth_calls + unmeth_calls)`. Ambiguous
+calls never enter the denominator. `write_segmeth(segs, path)` dumps the TSV.
+
 | Argument | Default | Meaning / implementation |
 |---|---|---|
 | `bam_paths` | (none) | BAM files, one per sample |
@@ -53,11 +67,21 @@ segs <- run_segmeth(c(ont_b13, ont_b14), "output/docs/regions.bed",
 | `pairwise_test` | `FALSE` | Run Fisher-exact two-sample test per interval |
 | `RNA_mode`, `gtf_file` | `FALSE`, `NULL` | RNA naming + exon-only filtering |
 
-Intervals within `gap = 1000` bp are merged into one `scanBam` query (`merge_interval_ranges()`) and split back afterwards, N index lookups become M ≪ N. With `predict_dmr = TRUE`, per-read methylation fractions per interval are fitted with a 1-D Gaussian mixture (`mixmodel_gmm`, EM in C) and an interval is a predicted DMR when the components separate on all of `minreads`/`minratio`/`maxoverlap`/`mindiff`. `write_segmeth(segs, path)` dumps the TSV. Intervals whose scanned reads lack
-MM/ML tags produce a warning and retain zero counts; these are unobserved calls,
-not evidence for an unmethylated state.
+Intervals within `gap = 1000` bp are merged into one `scanBam` query
+(`merge_interval_ranges()`) and split back afterwards, so N index lookups
+become M ≪ N. With `predict_dmr = TRUE`, per-read methylation fractions per
+interval are fitted with a 1-D Gaussian mixture (`mixmodel_gmm`, EM in C); an
+interval is a predicted DMR when the components separate on all of
+`minreads`/`minratio`/`maxoverlap`/`mindiff`. This detects within-interval
+bimodality — a different criterion from two-sample significance below.
+Intervals whose scanned reads lack MM/ML tags produce a warning and retain
+zero counts: these are unobserved calls, not evidence for an unmethylated
+state.
 
-`write_wgmeth()` walks a whole BAM and writes per-site (or `window`-binned) aggregate methylation:
+## Export genome-wide methylation
+
+`write_wgmeth()` walks a whole BAM and writes per-site (or `window`-binned)
+aggregate methylation:
 
 ```r
 write_wgmeth(bam, mods = "5mC", region = region, min_coverage = 3,
@@ -73,11 +97,15 @@ write_wgmeth(bam, mods = "5mC", region = region, min_coverage = 3,
 
 The seven-column bedMethyl-style export uses 0-based half-open coordinates.
 It is not modkit's extended pileup format and cannot be passed directly to
-`read_bedmethyl()`. `format = "dss"` emits 1-based DSS-ready columns instead (chr, pos, N, X). Returns the data.frame invisibly.
+`read_bedmethyl()`. `format = "dss"` emits 1-based DSS-ready columns instead
+(chr, pos, N, X). Returns the data.frame invisibly.
 
-### Statistics
+## Statistics
 
-`dmr_test()`, two-sample Fisher exact (batched in C) with effect sizes:
+### DMR testing
+
+`dmr_test()` compares two samples per interval with a Fisher exact test
+(batched in C) and attaches effect sizes:
 
 ```r
 dm <- dmr_test(segs, exper = "sample1", control = "sample2",
@@ -102,20 +130,51 @@ dm <- dmr_test(segs, exper = "sample1", control = "sample2",
 -0.05177025 0.74389104 0.9015587       FALSE     ns
 ```
 
-`dmr_test()` tests predefined intervals using pooled call counts; it does not
-discover genome-wide boundaries or model biological replicate dispersion.
-The GMM `predict_dmr` switch detects within-interval bimodality, a different
-criterion from two-sample significance.
+`exper` is the experimental sample and `control` the reference, so positive
+effects mean the experimental sample is more modified. Each modification type
+is tested independently (5mC and 5hmC get separate rows). Two effect columns
+exist on purpose: `log2frac` is the log2 ratio of modified fractions
+(exper/control, smoothed where a fraction is 0) and reads directly; `log2or`
+is the log odds ratio of the meth/(1−meth) proportions between groups, which
+weights coverage and backs the Fisher test. The
+`group` gate is selectable: `pval_col` (`"padj"`/`"pvalue"`, default
+`"padj"`) against `pval_cutoff` (0.05) and `logfc_col` (`"log2frac"` /
+`"log2or"`, default `"log2frac"`) against `logfc_cutoff` (1 = 2-fold) decide
+`significant` and `group` (`up` / `down` / `ns`, NA for untestable
+intervals). The old `padj`/`min_effect` names still work as deprecated
+aliases.
 
-Each mod type is tested independently (5mC and 5hmC get separate rows). `exper` is the experimental sample, `control` the reference: positive effects mean the experimental sample is more modified. The `group` gate is selectable: `pval_col` (`"padj"`/`"pvalue"`, default `"padj"`) against `pval_cutoff` (0.05) and `logfc_col` (`"log2frac"`/`"log2or"`, default `"log2frac"`) against `logfc_cutoff` (1 = 2-fold) decide `significant` and the `group` column (`up` / `down` / `ns`, NA for untestable intervals). The old `padj`/`min_effect` names still work as deprecated aliases. `log2frac` is the log2 ratio of modified fractions (exper/control, smoothed where a fraction is 0) — a more intuitive companion to the Fisher-test `log2or`, which is the log odds ratio (meth/(1−meth) between groups) and therefore weights coverage.
+`dmr_test()` tests predefined intervals using pooled call counts. It does not
+discover genome-wide boundaries or model biological replicate dispersion; the
+GMM `predict_dmr` switch above answers a different question (within-interval
+bimodality).
 
-Two summary figures consume the `dmr_test()` table: `plot_dmr_volcano()` (effect vs significance; `logfc_col`/`pval_col` select the columns, `colors` takes an up/down/ns hex vector, `bg_padj = NULL` by default so the null cloud stays drawn and the figure cannot be misread as all-DMR) and `plot_dmr_heatmap()` (one row per DMR, exper/control columns, up block above down block via `group_show`; `scale = "row"` — the default — z-scores each row so contrasts read clearly, `scale = "none"` plots raw fractions on `meth_range`). Rendered from the ONT barcode walkthrough over 1-kb bins:
+Two summary figures consume the `dmr_test()` table. `plot_dmr_volcano()`
+plots effect against significance; `logfc_col`/`pval_col` select the columns,
+`colors` takes an up/down/ns hex vector, and `bg_padj = NULL` by default keeps
+the null cloud drawn so the figure cannot be misread as all-DMR.
+`plot_dmr_heatmap()` draws one row per DMR with the exper/control columns, up
+block above down block (`group_show`); `scale = "row"` (the default)
+z-scores each row so contrasts read clearly, `scale = "none"` plots raw
+fractions on `meth_range`. Rendered from the ONT barcode walkthrough over
+1-kb bins:
 
 ![DMR volcano over the ONT walkthrough bins](assets/dmr-volcano.webp)
 
+Read the volcano as: x = effect size (log2 fraction ratio by default), y =
+−log10 significance, blue points pass both gates, the grey cloud does not.
+The heatmap shows the same intervals as rows (up block, then down block) and
+the two samples as columns, row-standardised so a strong colour step between
+columns is the DMR signal.
+
 ![DMR methylation heatmap over the significant bins](assets/dmr-heatmap.webp)
 
-`ks_test_meth()` / `ks_test_segmeth()`, two-sample Kolmogorov-Smirnov in C (statistic matches `stats::ks.test`; p-value asymptotic):
+### Kolmogorov–Smirnov tests
+
+`ks_test_meth()` / `ks_test_segmeth()` run a two-sample Kolmogorov–Smirnov
+test in C (statistic matches `stats::ks.test`; p-value asymptotic). Use them
+to ask whether the whole distribution of per-interval methylation shifted,
+complementing the per-interval DMR gate:
 
 ```r
 a <- segs$sample1_5mC_methfrac[segs$sample1_5mC_meth_calls >= 5]
@@ -124,8 +183,8 @@ ks_test_meth(a, b)                       # two numeric vectors
 ks_test_segmeth(segs, "sample1", "sample2")   # per mod on a segmeth frame
 ```
 
-The first call filters intervals by modified-call count; the wrapper below uses
-its own default inclusion rules, so its sample sizes can differ.
+The first call filters intervals by modified-call count; the wrapper below
+uses its own default inclusion rules, so its sample sizes can differ.
 
 ```text
 $statistic
@@ -144,7 +203,11 @@ $n2
 1 5mC       0.1 0.9250857 60 60
 ```
 
-`summarize_read_mods()` counts per read (in C) and aggregates per mod:
+### Per-read summaries and entropy
+
+`summarize_read_mods()` counts calls per read (in C) and aggregates per
+modification type — the check for how many reads actually carry the
+modification:
 
 ```r
 md <- read_mod_bam(bam, region = region, mods = "5mC", verbose = FALSE)
@@ -164,7 +227,10 @@ reads (first two):
  0.3132530
 ```
 
-`methylation_entropy()` computes methylation entropy over k-CpG haplotype blocks (Shannon entropy of the 2^k methylation patterns, C kernel):
+`methylation_entropy()` computes methylation entropy over k-CpG haplotype
+blocks: the Shannon entropy of the 2^k methylation patterns (C kernel).
+Low entropy at sufficient depth means reads agree; high entropy means
+stochastic or mixed methylation at neighbouring sites:
 
 ```r
 e <- methylation_entropy(md, k = 4L)   # by_strand = TRUE splits +/-
@@ -180,9 +246,14 @@ e <- methylation_entropy(md, k = 4L)   # by_strand = TRUE splits +/-
 
 `by_strand = TRUE` splits +/− strands into separate blocks.
 
-## Region annotation and DMR enrichment
+## Region annotation and enrichment
 
-Once you have a set of differential regions, the native post-processing chain answers "where do they sit and what are they near": gene-feature annotation, hypergeometric feature enrichment, region-to-gene assignment and an optional AI interpretation. Everything in this section runs on the same GTF you already use for gene tracks, plus an optional UCSC CpG-island BED; no annotation database is required.
+Once a set of differential regions exists, the native post-processing chain
+answers "where do they sit and what are they near": gene-feature annotation,
+hypergeometric feature enrichment, region-to-gene assignment and an optional
+AI interpretation. The chain runs on the same GTF already used for gene
+tracks, plus an optional UCSC CpG-island BED; no annotation database is
+required.
 
 ```r
 # annotate a dmr_test() result (or any BED): nearest gene, signed TSS
@@ -202,17 +273,41 @@ enr <- enrich_features(annot, bg)
 ga <- assign_region_genes(dmr_res, gtf_file = gtf, background = all_intervals)
 ```
 
-`summarize_region_features()` prints the feature/CpG distribution, and `plot_annotation_bar()` draws it:
+`summarize_region_features()` prints the feature/CpG distribution, and
+`plot_annotation_bar()` draws it:
 
 ![Region annotation feature and CpG-context bars](assets/annotation-bar.webp)
 
-Long-format inputs like `dmr_test()` output (one row per interval and modification) are deduplicated to unique regions automatically; pass `dedupe = FALSE` for per-row annotation. `feature` follows the standard precedence (Promoter > 5'UTR > 3'UTR > Exon > Intron > Downstream > Distal Intergenic) with strand-aware promoter windows (`tss_up`/`tss_down`, default −2000/+1000; `promoter_level = "transcript"` opens one window per isoform instead of one per gene), and `cpg_context` classifies Island / N_Shore / S_Shore / N_Shelf / S_Shelf / Open Sea with `cpg_dist` to the nearest island.
+Long-format inputs like `dmr_test()` output (one row per interval and
+modification) are deduplicated to unique regions automatically; pass
+`dedupe = FALSE` for per-row annotation. `feature` follows the standard
+precedence (Promoter > 5'UTR > 3'UTR > Exon > Intron > Downstream > Distal
+Intergenic) with strand-aware promoter windows (`tss_up`/`tss_down`, default
+−2000/+1000; `promoter_level = "transcript"` opens one window per isoform
+instead of one per gene), and `cpg_context` classifies Island / N_Shore /
+S_Shore / N_Shelf / S_Shelf / Open Sea with `cpg_dist` to the nearest island.
 
-Comparing fractions with ChIPseeker: `annotatePeak()` opens its promoter window per transcript by default (`level = "transcript"`) and its TxDb annotations carry more transcripts than an Ensembl GTF, so both widen promoter coverage. Use `promoter_level = "transcript"` — the same semantics — when comparing numbers against ChIPseeker; expect the promoter share to rise accordingly. On a chr2/13/17 hg38 CpG-island set the two levels annotate ~67% (gene) vs ~80% (transcript) of islands as Promoter, bracketing ChIPseeker's ~70% on the same regions — differences of this size reflect the annotation level, not a bug, and the transcript level also costs several times the gene-level GTF parse (every isoform is modelled).
+Comparing fractions with ChIPseeker: `annotatePeak()` opens its promoter
+window per transcript by default (`level = "transcript"`) and its TxDb
+annotations carry more transcripts than an Ensembl GTF, so both widen
+promoter coverage. Use `promoter_level = "transcript"` — the same semantics —
+when comparing numbers against ChIPseeker, and expect the promoter share to
+rise accordingly. On a chr2/13/17 hg38 CpG-island set the two levels annotate
+~67% (gene) vs ~80% (transcript) of islands as Promoter, bracketing
+ChIPseeker's ~70% on the same regions — differences of this size reflect the
+annotation level, not a bug. The transcript level also costs several times
+the gene-level GTF parse (every isoform is modelled).
 
-GTF parsing is cached per session: the repeated calls of the chain above (`annotate_regions()` on the DMRs and on the background, `assign_region_genes()`, `plot_enrichment()`) share one parse per (GTF, chromosome, promoter level, filters) combination, and a regenerated GTF file invalidates its cache entries automatically.
+GTF parsing is cached per session: the repeated calls of the chain above
+(`annotate_regions()` on the DMRs and on the background,
+`assign_region_genes()`, `plot_enrichment()`) share one parse per (GTF,
+chromosome, promoter level, filters) combination, and a regenerated GTF file
+invalidates its cache entries automatically.
 
-GO, KEGG and GREAT enrichment are optional extensions: they activate only when clusterProfiler (plus the species' org.*.eg.db) or rGREAT happen to be installed, and otherwise stop with the exact manual install command, none of them is a ggMod dependency and nothing is ever auto-installed.
+GO, KEGG and GREAT enrichment are optional extensions: they activate only
+when clusterProfiler (plus the species' org.*.eg.db) or rGREAT happen to be
+installed, and otherwise stop with the exact manual install command. None of
+them is a ggMod dependency and nothing is ever auto-installed.
 
 ```r
 ego  <- enrich_go(ga$targets, universe = ga$universe, species = "mouse")
@@ -247,7 +342,12 @@ plot_enrich_dotplot(gr,  x_metric = "log10p", color_by = "padj")
 plot_enrich_barplot(enr)
 ```
 
-The features-table figures below come from 20 narrow tiles in the ONT chr17 window tested against the full window's 1-kb-bin background:
+The features-table figures below come from 20 narrow tiles in the ONT chr17
+window tested against the full window's 1-kb-bin background. Read them as:
+dotplot bubbles positioned by `x_metric`, sized by gene ratio (count when the
+table carries clusterProfiler geneID counts), filled by significance;
+barplot/lollipop length encodes `x_metric`; the membership grid shows which
+genes drive each term.
 
 ![Feature enrichment dotplot](assets/enrich-dotplot.webp)
 
@@ -262,11 +362,21 @@ When clusterProfiler IS installed, its own `enrichplot::dotplot()` /
 `cnetplot()` etc. stay usable directly on the object returned by
 `plot_enrichment(..., plot = FALSE)`.
 
-`interpret_enrichment()` bundles the tables above into one capped prompt and returns a markdown interpretation from a single non-streaming LLM call. It speaks the Anthropic Messages API or any OpenAI-compatible endpoint, and uses whichever HTTP client is already on the system (httr2, httr, or curl + jsonlite). Only summary statistics leave the machine, and a privacy notice prints before every call.
+### AI interpretation
 
-### Configuring the AI endpoint
+`interpret_enrichment()` bundles the tables above into one capped prompt and
+returns a markdown interpretation from a single non-streaming LLM call. It
+speaks the Anthropic Messages API or any OpenAI-compatible endpoint, and uses
+whichever HTTP client is already on the system (httr2, httr, or curl +
+jsonlite). Only summary statistics leave the machine, and a privacy notice
+prints before every call.
 
-The API key is deliberately read from environment variables only, never from a CLI flag or a webui field, so it cannot leak into shell history or logs. Resolution order: explicit function argument > environment variable > default.
+#### Configuring the AI endpoint
+
+The API key is deliberately read from environment variables only, never from
+a CLI flag or a webui field, so it cannot leak into shell history or logs.
+Resolution order: explicit function argument > environment variable >
+default.
 
 | Variable | Purpose | Default |
 |----------|---------|---------|
@@ -275,9 +385,16 @@ The API key is deliberately read from environment variables only, never from a C
 | `GG_MOD_AI_BASE_URL` | API endpoint (proxies / OpenAI-compatible services) | the provider's official URL |
 | `GG_MOD_AI_MODEL` | Model name | `claude-opus-5` / `gpt-4o` |
 
-When `GG_MOD_AI_API_KEY` is unset, the provider-native `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` is used as fallback, so an existing official key works without extra setup.
+When `GG_MOD_AI_API_KEY` is unset, the provider-native `ANTHROPIC_API_KEY` or
+`OPENAI_API_KEY` is used as fallback, so an existing official key works
+without extra setup.
 
-The persistent place for these is `~/.Renviron` (one `NAME=value` per line; `usethis::edit_r_environ()` opens it); restart the R session afterwards, or call `readRenviron("~/.Renviron")`. For a single session, `Sys.setenv(GG_MOD_AI_API_KEY = "sk-...")` also works, and `interpret_enrichment(..., api_key = "sk-...")` passes one ad hoc without touching the environment.
+The persistent place for these is `~/.Renviron` (one `NAME=value` per line;
+`usethis::edit_r_environ()` opens it); restart the R session afterwards, or
+call `readRenviron("~/.Renviron")`. For a single session,
+`Sys.setenv(GG_MOD_AI_API_KEY = "sk-...")` also works, and
+`interpret_enrichment(..., api_key = "sk-...")` passes one ad hoc without
+touching the environment.
 
 ```bash
 # Anthropic official (defaults need nothing but the key)
@@ -303,7 +420,8 @@ ai_complete("Reply with exactly the word: ok", max_tokens = 64)
 # with the exact variable names to set
 ```
 
-In the web interface the Provider and Model fields mirror `--ai-provider` / `--ai-model`; the key still comes from the environment only.
+In the web interface the Provider and Model fields mirror `--ai-provider` /
+`--ai-model`; the key still comes from the environment only.
 
 ```r
 md <- interpret_enrichment(annotated = annot, feature_enrichment = enr,
@@ -312,7 +430,11 @@ md <- interpret_enrichment(annotated = annot, feature_enrichment = enr,
 writeLines(md, "interpretation.md")
 ```
 
-The CLI wraps the whole chain: `annotate` writes one TSV, `enrich` fans out into `<stem>_feature_enrichment.tsv`, `_gene_targets.tsv`, `_go.tsv`, `_kegg.tsv`, `_great.tsv` and `_interpretation.md` (only the pieces you ask for), and accepts the previous annotate TSV as input so the annotation step runs once.
+The CLI wraps the whole chain: `annotate` writes one TSV, `enrich` fans out
+into `<stem>_feature_enrichment.tsv`, `_gene_targets.tsv`, `_go.tsv`,
+`_kegg.tsv`, `_great.tsv` and `_interpretation.md` (only the pieces you ask
+for), and accepts the previous annotate TSV as input so the annotation step
+runs once.
 
 ```bash
 Rscript ggMod.R annotate dmr.bed --gtf mm10.gtf.gz --cpg cpgIslandExt.bed \
@@ -325,9 +447,10 @@ Rscript ggMod.R enrich annotated.tsv --gtf mm10.gtf.gz \
 ## AI analysis orchestration
 
 One level above interpretation: instead of reading finished result tables,
-`plan_analysis()` reads the DATA INVENTORY (file paths, sizes, assay labels — never file
-contents) plus the analysis GOAL and orchestrates — which ggMod functions to run, in what
-order, with which arguments, ending in a runnable R script skeleton.
+`plan_analysis()` reads the DATA INVENTORY (file paths, sizes, assay labels —
+never file contents) plus the analysis GOAL and orchestrates — which ggMod
+functions to run, in what order, with which arguments, ending in a runnable R
+script skeleton.
 
 ```r
 plan <- plan_analysis(
@@ -345,20 +468,22 @@ writeLines(plan$script, "plan.R")   # runnable skeleton: parse -> QC -> locus ->
                                   # segmeth -> DMR -> annotate -> enrich
 ```
 
-The inventory can also be a plain character vector of paths (kinds are guessed from
-extensions); `assay` labels (`dna_bam`/`rna_bam`/`bedmethyl`/`bigwig`/`gtf`/`bed`/`extract`)
-sharpen the recommendation when extensions are ambiguous. The model may only recommend
-functions from the built-in capability catalogue (unknown names are dropped with a warning)
-and must return strict JSON (strategy/steps/script/caveats); a missing script is synthesised
-from the steps it did give.
+The inventory can also be a plain character vector of paths (kinds are
+guessed from extensions); `assay` labels
+(`dna_bam`/`rna_bam`/`bedmethyl`/`bigwig`/`gtf`/`bed`/`extract`) sharpen the
+recommendation when extensions are ambiguous. The model may only recommend
+functions from the built-in capability catalogue (unknown names are dropped
+with a warning) and must return strict JSON (strategy/steps/script/caveats);
+a missing script is synthesised from the steps it did give.
 
-`ai = FALSE` (CLI `--no-ai`, no key needed) builds the deterministic heuristic plan locally
-from the inventory file kinds — the same skeleton the AI path is asked to improve on. The AI
-endpoint and key use the same `ai_config()` resolution as `interpret_enrichment()` above.
+`ai = FALSE` (CLI `--no-ai`, no key needed) builds the deterministic
+heuristic plan locally from the inventory file kinds — the same skeleton the
+AI path is asked to improve on. The AI endpoint and key use the same
+`ai_config()` resolution as `interpret_enrichment()` above.
 
-The CLI exposes it as `recommend`; the webui enrich tab has an "AI plan" view (goal box +
-data-file uploads). On AI failure the webui degrades to the heuristic plan with a warning
-instead of erroring.
+The CLI exposes it as `recommend`; the webui enrich tab has an "AI plan" view
+(goal box + data-file uploads). On AI failure the webui degrades to the
+heuristic plan with a warning instead of erroring.
 
 ```bash
 Rscript ggMod.R recommend ko.bam,wt.bam,genes.gtf.gz,regions.bed \
@@ -369,11 +494,11 @@ Rscript ggMod.R recommend ko.bam,wt.bam,genes.gtf.gz,regions.bed \
 
 ## Region objects and annotation cache
 
-`as_regions()` normalises BED/TSV paths or data.frames into `region_id`, `chrom`,
-`start`, `end` (1-based inclusive), deduplicating repeated regions by default.
-`new_regions()` constructs that class from an already normalised data.frame.
-Use the same genome, coordinate conversion and annotation settings for targets
-and their assayed background.
+`as_regions()` normalises BED/TSV paths or data.frames into `region_id`,
+`chrom`, `start`, `end` (1-based inclusive), deduplicating repeated regions
+by default. `new_regions()` constructs that class from an already normalised
+data.frame. Use the same genome, coordinate conversion and annotation
+settings for targets and their assayed background.
 
 ```r
 source("docs/example-data.R")
@@ -384,5 +509,6 @@ list_annotations()                    # catalogue and local installation status
 # cached_gtf <- annotation_path("hg38") # resolve an installed annotation
 ```
 
-`print_annotations()` formats catalogue rows; `annotation_path()` resolves cached
-files and does not download them. A custom local GTF needs no catalogue install.
+`print_annotations()` formats catalogue rows; `annotation_path()` resolves
+cached files and does not download them. A custom local GTF needs no
+catalogue install.

@@ -1,8 +1,13 @@
 # Data requirements
 
-All ten CLI modes are listed below. Use paths from [curated local test data](test-data.md)
-for a runnable walkthrough. `sample*` filenames describe user-supplied data.
-R region strings are 1-based inclusive; BED input coordinates are 0-based half-open.
+This page is the input checklist per mode: find your workflow below, gather what
+its table asks for, and run. The chemistry-level question — which reader for
+which file — is answered by the decision table in [input data and
+readers](input-data.md#which-reader-for-your-file); format details and return
+shapes live on the same page. Use paths from [curated local test
+data](test-data.md) for a runnable walkthrough. `sample*` filenames describe
+user-supplied data. R region strings are 1-based inclusive; BED input
+coordinates are 0-based half-open.
 
 ## Locus (default)
 

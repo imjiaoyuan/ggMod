@@ -1,7 +1,7 @@
 #' Integrated genome-browser view: bigWig tracks + nanopore read methylation
 #'
-#' Stacks \code{\link{plot_bigwig}()} (chromosome ideogram -> gene models ->
-#' bigWig signal -> BED / link / motif tracks) on top of
+#' Stacks \code{\link{plot_bigwig}()} (chromosome ideogram -> bigWig signal ->
+#' BED / link / motif tracks -> gene models) on top of
 #' \code{\link{plot_locus}()} (reads -> mod-link -> raw probability -> smoothed
 #' frequency -> coverage) over one shared region. Both blocks keep their own
 #' function as the single source of truth for data handling and styling - the
@@ -10,7 +10,7 @@
 #'
 #' The two blocks are assembled as a SINGLE-LEVEL patchwork: both are built
 #' with their internal \code{.return_panels = TRUE} hooks and every track
-#' band (ideogram -> genes -> signal -> reads -> ... -> coverage) enters one
+#' band (ideogram -> signal -> ... -> gene -> reads -> ... -> coverage) enters one
 #' \code{wrap_plots()} call, all carrying the same coordinate window (the
 #' locus block is rendered first and its resolved \code{eff_xlim} becomes
 #' the bigWig block's \code{region}). Same-shaped panels

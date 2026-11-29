@@ -790,8 +790,8 @@ plot_motif(mouse_motif, region = "chr17:50277393-50295620", motif_strand = "both
 
 ## plot_multiomics
 
-Stacks `plot_bigwig()` (chromosome ideogram -> gene models -> bigWig signal -> BED / link
-/ motif tracks) on top of `plot_locus()` (reads -> mod-link -> raw probability ->
+Stacks `plot_bigwig()` (chromosome ideogram -> bigWig signal -> BED / link / motif tracks
+-> gene models) on top of `plot_locus()` (reads -> mod-link -> raw probability ->
 smoothed frequency -> coverage) over one shared region. Both blocks keep their own
 function as the single source of truth for data handling and styling - the browser only
 fixes the panel order, de-duplicates the region label / x-axis and aligns the two stacks.
@@ -853,8 +853,8 @@ The local human BAMs and mouse bigWigs must not be combined. A two-block figure 
 Additional R help details:
 
 The two blocks are assembled as a SINGLE-LEVEL patchwork: both are built with their
-internal `.return_panels = TRUE` hooks and every track band (ideogram -> genes -> signal
--> reads -> ... -> coverage) enters one `wrap_plots()` call, all carrying the same
+internal `.return_panels = TRUE` hooks and every track band (ideogram -> signal -> ... ->
+gene -> reads -> ... -> coverage) enters one `wrap_plots()` call, all carrying the same
 coordinate window (the locus block is rendered first and its resolved `eff_xlim` becomes
 the bigWig block's `region`). Same-shaped panels make patchwork merge their layouts, so
 the panel columns of the two blocks coincide EXACTLY and a shared highlight rectangle

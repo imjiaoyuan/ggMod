@@ -1,8 +1,40 @@
 # Per-read locus plots
 
-## Per-read locus plots: `plot_locus()`
+`plot_locus()` is the figure this package is built around: one genomic window,
+one row per read, every modification call marked, and aggregate bands
+(smoothed frequency, coverage) underneath on the same x axis. Use it when the
+question is which reads carry what, where — split by sample, strand, haplotype
+or variant allele. The generated parameter tables live in
+[reference/locus.md](reference/locus.md); the curated tables at the bottom of
+this page collect implementation caveats that the reference does not carry.
 
-The locus plot is a stack of up to nine panels over one genomic region: gene model, variant strip, per-read marks, mod-space link, raw probabilities, smoothed methylation fraction, mod-frequency, coverage and the HP1-vs-HP2 difference; only the panels the data and switches ask for are drawn. Reads are packed by an interval-packing algorithm in C (`pack.c`): they are sorted by alignment start, then placed on the first row whose previous read ends before the new one starts (first-fit), so overlapping reads stack without gaps. Row 1 is the bottom row and samples stack bottom-up (sample 1 lowest).
+## Read the figure
+
+The figure is a stack of up to nine panels over one region; only the panels
+the data and switches ask for are drawn. Top to bottom:
+
+| Panel | Shows | Reading |
+|---|---|---|
+| Gene model | genes from the GTF, browser style | context; a gene clipped at a view edge keeps its backbone running to the edge |
+| Variant strip | VCF records above the reads (one row per sample; HP1/HP2 rows when phased) | which allele each read may carry |
+| Reads | one row per read; filled marks = called modification, hollow = canonical, gray dots = ambiguous (`show_ambiguous`) | methylation per molecule; backbone colour = sample |
+| Mod link | thin connectors from each called site down to the lower bands | the bridge between genomic and mod-space x axes; every connector ends on the curve point it describes |
+| Raw probability | one dot per call, height = ML probability | the confidence behind each mark |
+| Smoothed | per-site modified fraction, window-averaged | the methylation profile; masked low-coverage sites are `NA`, not zero |
+| Mod frequency | per-site bars/spikes/heatmap | the same fraction unsmoothed |
+| Coverage | CIGAR-aware depth | how much evidence backs the bands |
+| Phasediff | pointwise HP1 − HP2 difference | allele-specific methylation |
+
+One x position is the same genomic base in every panel; below the link fan
+the x axis is mod space (the rank of called sites), so dense CpG stretches
+get the width they deserve.
+
+## How reads are packed
+
+Reads are packed by an interval-packing algorithm in C (`pack.c`): they are
+sorted by alignment start, then placed on the first row whose previous read
+ends before the new one starts (first-fit), so overlapping reads stack without
+gaps. Row 1 is the bottom row and samples stack bottom-up (sample 1 lowest).
 
 Before packing, three opt-out-able prefilters trim the reads panel: duplicate/secondary/supplementary records are dropped (`read_flags = "primary"`), a read pair's records merge into one fragment row spanning min(start)..max(end) (`merge_mates = FALSE` draws every record on its own row), and `min_mapq` (default 0) drops low-quality alignments. `min_mods_calls` (default 0, keep every read) additionally hides reads carrying fewer modification calls than the threshold; `min_mods_calls = 1` drops zero-call backbones that would burn a packing row without carrying per-read information. With uniform short-read data (EM-seq/WGBS ~100 bp reads at even coverage) the prefilters change the texture: fragments are on average longer (a pair spans the insert) and the panel reads as irregularly stacked molecules instead of uniform horizontal stripes. Reads are NOT ordered by methylation, strand or any biological state.
 

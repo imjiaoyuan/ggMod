@@ -7,7 +7,7 @@ ggMod renders base-modification landscapes from long-read sequencing data: one r
 * [Getting started](get-started.md): what ggMod is for, installation, and a figure-first tour of every core use case
 * [Curated local test data](test-data.md): real paths, shared setup, example windows and interval analysis
 * [Data requirements](data-requirements.md): input files needed for each mode
-* [Input data and readers](input-data.md): supported formats (BAM MM/ML, RNA, C/T, bedMethyl, modkit extract), the reader API, `.modcalls`/`.modpos` intermediates, call classification, motifs and mod-space transforms
+* [Input data and readers](input-data.md): which reader for which file, supported formats (BAM MM/ML, RNA, C/T, bedMethyl, modkit extract), the reader API, `.modcalls`/`.modpos` intermediates, call classification, motifs and mod-space transforms
 * [Locus plots](locus-plots.md): `plot_locus()` in depth: every panel, phasing, strand/variant splitting, RNA mode, the full parameter reference
 * [bigWig browser](bigwig-browser.md): `plot_bigwig()` signal tracks, heatmap mode, BED/link/motif panels, the ideogram chromosome axis, the full parameter reference
 * [MultiOmics browser](multiomics.md): integrated signal/read plots and per-block settings

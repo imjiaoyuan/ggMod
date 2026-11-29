@@ -1,8 +1,23 @@
 # bigWig browser
 
-## bigWig browser: `plot_bigwig()`
+`plot_bigwig()` renders aggregate signal: each bigWig becomes a horizontal
+ribbon track with its own y-scale, with the gene track, BED peaks, chromatin
+links, motif sites and the ideogram chromosome axis stacking around them. Use
+it for ChIP/coverage/modification-signal tracks, or any interval + score data
+that fits a browser view. Decoding is native (`bigwig.c`, direct binary parse,
+rtracklayer is not used). Generated parameter tables:
+[reference/browsers.md](reference/browsers.md#plot_bigwig); the curated tables
+at the bottom of this page collect implementation caveats.
 
-Each bigWig becomes a horizontal ribbon track with its own y-scale, optional gene track below/above, BED peaks and chromatin-link arcs. Decoding is native (`bigwig.c`, direct binary parse, rtracklayer is not used).
+## Read the figure
+
+Top to bottom: the ideogram strip (`chr_axis = "ideogram"`), one filled ribbon
+per bigWig (`bw_order` sets top-to-bottom display order; each track prints its
+y window as `[low-high]` text), one slim row per BED file, one arc row per
+link file, one chevron row per motif file, and the gene panel last
+(`gene_track_pos = "top"` moves it above the signals). One x position is the
+same genomic base in every panel, and `y_scale = "fixed"` makes ribbon heights
+comparable across tracks.
 
 The examples use the GSE242515 H3K4me3 tracks from the repository's test data (`RS2`/`RS4`/`RS8`,
 mm10, chr1 peaks) with the mm10 Ensembl GTF; other file names stand for your own
