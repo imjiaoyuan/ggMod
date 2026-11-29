@@ -19,3 +19,13 @@ docs/audit-report.md
 # WebUI runtime artifacts
 inst/webui/output/
 inst/webui/Rplots.pdf
+
+# shinyapps deploy working area
+deploy/bundle/
+deploy/fixtures/
+deploy/prebuilt/
+
+# local session artifacts
+.yak/
+.dsh-im/
+prof.out

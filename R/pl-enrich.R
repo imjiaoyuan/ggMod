@@ -27,6 +27,7 @@
 #' @param n Number of stops to interpolate for a palette name.
 #' @return Character vector of colour stops.
 #' @keywords internal
+#' @noRd
 .enrich_gradient_colors <- function(colors, n = 10) {
   if (is.null(colors) || !length(colors)) colors <- "viridis"
   if (!is.character(colors)) {
