@@ -159,8 +159,8 @@
 .enrich_wrap_labels <- function(x, width = 38) {
   vapply(x, function(s) {
     s <- gsub("_", " ", s)
-    ifelse(nchar(s) <= width, s, gsub(paste0("(.{1,", width, "})(\\s|$)"),
-                                      "\\1\n", s))
+    ifelse(nchar(s) <= width, s,
+           trimws(gsub(paste0("(.{1,", width, "})(\\s|$)"), "\\1\n", s)))
   }, character(1), USE.NAMES = FALSE)
 }
 
@@ -213,8 +213,8 @@
 #' @param theme Theme name resolved by [resolve_theme_choice()] (default
 #'   `"bw"` = framed panels).
 #' @param label_terms Label each bubble with its (wrapped) term text in a
-#'   left gutter sized to the longest label, right-aligned against the data's
-#'   left edge (no bubble overlap, identical point coordinates to
+#'   left gutter sized to the longest wrapped line, right-aligned clear of
+#'   the largest bubble (no bubble overlap, identical point coordinates to
 #'   `label_terms = FALSE`) instead of drawing a y axis - the compact variant
 #'   figures use; keep FALSE (axis labels) for the familiar look.
 #' @return ggplot figure with \code{width}/\code{height} attributes (pass to
@@ -273,9 +273,13 @@ plot_enrich_dotplot <- function(x,
                                      colour = .data$col), alpha = 0.9) +
     ggplot2::scale_colour_gradientn(
       colours = pal, name = if (color_by == "pvalue") "pvalue" else "padj",
+      breaks = scales::breaks_pretty(3),
       guide = ggplot2::guide_colourbar(title.position = "top",
-                                       barwidth = 6, barheight = 0.8)) +
-    ggplot2::scale_size_continuous(range = c(2.5, 7.5), name = size_name) +
+        theme = ggplot2::theme(legend.key.width = grid::unit(4.5, "cm"),
+                               legend.key.height = grid::unit(0.6, "cm")))) +
+    ggplot2::scale_size_continuous(range = c(2.5, 7.5), name = size_name,
+      guide = ggplot2::guide_legend(title.position = "top",
+        theme = ggplot2::theme(legend.key.height = grid::unit(0.6, "cm")))) +
     ggplot2::scale_y_continuous(
       breaks = y_seq,
       labels = if (label_terms) rep("", nrow(sel)) else labs) +
@@ -291,25 +295,30 @@ plot_enrich_dotplot <- function(x,
                    legend.position = "bottom",
                    panel.grid.major.y = ggplot2::element_line(
                      colour = "grey90", linewidth = 0.3))
+  # Visual width of a wrapped label is its widest LINE, not its nchar total;
+  # drives both the gutter estimate and the figure width.
+  L <- max(vapply(strsplit(labs, "\n", fixed = TRUE),
+                  function(l) max(nchar(l)), numeric(1)))
   if (label_terms) {
-    # Reserve a left label gutter sized from the longest wrapped label
-    # (device-aware: the width attr below is this function's own estimate)
-    # and right-align the labels inside it, ending at the data's left edge -
+    # Reserve a left label gutter sized from the longest wrapped line and
+    # right-align the labels just past the largest bubble's left edge -
     # identical point coordinates as label_terms = FALSE, no bubble overlap.
     # (Labels drawn AT min(x) crashed into the smallest bubbles and the -0.5
-    # expand_limits shifted the whole x axis, gxh 26-11-29.)
-    L <- max(nchar(labs))
+    # expand_limits shifted the whole x axis, gxh 26-11-29; the bubble-radius
+    # margin keeps the min(x) bubble clear of its own label, gxh 26-11-29.)
     width_in <- 4.2 + 0.09 * L
     panel_pt <- max(width_in * 72 * 0.8, 60)
     char_pt <- 2.6 * ggplot2::.pt * 0.52
-    band <- diff(range(x_vals)) * (L * char_pt) /
-      max(panel_pt - L * char_pt, 1) * 1.08
+    span <- diff(range(x_vals))
+    band <- span * (L * char_pt) / max(panel_pt - L * char_pt, 1) * 1.08
+    # bubble radius in x units: the size scale tops at 7.5 mm diameter
+    bm <- (7.5 / 2) * ggplot2::.pt * (span + band) / panel_pt
     p <- p +
-      ggplot2::annotate("text", x = min(x_vals) - band * 0.015, y = y_seq,
+      ggplot2::annotate("text", x = min(x_vals) - bm - band * 0.01, y = y_seq,
                         label = labs, hjust = 1, vjust = 0.5, size = 2.6) +
-      ggplot2::expand_limits(x = min(x_vals) - band)
+      ggplot2::expand_limits(x = min(x_vals) - bm - band)
   }
-  attr(p, "width") <- 4.2 + 0.09 * max(nchar(labs))
+  attr(p, "width") <- 4.2 + 0.09 * L
   attr(p, "height") <- max(3, 1.1 + 0.32 * nrow(sel))
   p
 }
@@ -366,8 +375,10 @@ plot_enrich_barplot <- function(x,
                       orientation = "y") +
     ggplot2::scale_fill_gradientn(
       colours = pal, name = if (color_by == "pvalue") "pvalue" else "padj",
+      breaks = scales::breaks_pretty(3),
       guide = ggplot2::guide_colourbar(title.position = "top",
-                                       barwidth = 6, barheight = 0.8)) +
+        theme = ggplot2::theme(legend.key.width = grid::unit(4.5, "cm"),
+                               legend.key.height = grid::unit(0.6, "cm")))) +
     ggplot2::scale_y_continuous(breaks = y_seq, labels = labs) +
     ggplot2::scale_x_continuous(expand = ggplot2::expansion(mult = c(0, .08))) +
     ggplot2::labs(
@@ -428,8 +439,10 @@ plot_enrich_lollipop <- function(x,
                         alpha = 0.9) +
     ggplot2::scale_colour_gradientn(
       colours = pal, name = if (color_by == "pvalue") "pvalue" else "padj",
+      breaks = scales::breaks_pretty(3),
       guide = ggplot2::guide_colourbar(title.position = "top",
-                                       barwidth = 6, barheight = 0.8)) +
+        theme = ggplot2::theme(legend.key.width = grid::unit(4.5, "cm"),
+                               legend.key.height = grid::unit(0.6, "cm")))) +
     ggplot2::scale_y_continuous(breaks = y_seq, labels = labs) +
     ggplot2::scale_x_continuous(expand = ggplot2::expansion(mult = c(0, .08))) +
     ggplot2::labs(

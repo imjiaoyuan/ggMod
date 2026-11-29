@@ -501,7 +501,7 @@ plot_dmr_volcano(dmr, label_top = 0)
 Horizontal bars ordered by the x metric; bar fill maps the same colour scale as
 `plot_enrich_dotplot`. Same input family and `terms =`/`n_terms =` selection semantics.
 
-Source: [R/pl-enrich.R](../../R/pl-enrich.R#L333) · R help: `?plot_enrich_barplot` · [Rd source](../../man/plot_enrich_barplot.Rd)
+Source: [R/pl-enrich.R](../../R/pl-enrich.R#L340) · R help: `?plot_enrich_barplot` · [Rd source](../../man/plot_enrich_barplot.Rd)
 
 ```r
 plot_enrich_barplot(
@@ -592,7 +592,7 @@ plot_enrich_dotplot(
 | `title` | `NULL` | Passed to the plot title. |
 | `colors` | `"viridis"` | Palette name (viridis/mako/...) or explicit colour vector for the value gradient. |
 | `theme` | `"bw"` | Theme name resolved by [resolve_theme_choice()] (default `"bw"` = framed panels). |
-| `label_terms` | `FALSE` | Label each bubble with its (wrapped) term text in a left gutter sized to the longest label, right-aligned against the data's left edge (no bubble overlap, identical point coordinates to `label_terms = FALSE`) instead of drawing a y axis - the compact variant figures use; keep FALSE (axis labels) for the familiar look. |
+| `label_terms` | `FALSE` | Label each bubble with its (wrapped) term text in a left gutter sized to the longest wrapped line, right-aligned clear of the largest bubble (no bubble overlap, identical point coordinates to `label_terms = FALSE`) instead of drawing a y axis - the compact variant figures use; keep FALSE (axis labels) for the familiar look. |
 
 ### Return value
 
@@ -622,7 +622,7 @@ membership), terms on the y axis, a filled cell where a gene belongs to a term. 
 result object that still carries the geneID column (clusterProfiler shapes) -
 GREAT/features tables have no gene lists and stop with a message.
 
-Source: [R/pl-enrich.R](../../R/pl-enrich.R#L465) · R help: `?plot_enrich_genes` · [Rd source](../../man/plot_enrich_genes.Rd)
+Source: [R/pl-enrich.R](../../R/pl-enrich.R#L476) · R help: `?plot_enrich_genes` · [Rd source](../../man/plot_enrich_genes.Rd)
 
 ```r
 plot_enrich_genes(
@@ -676,7 +676,7 @@ Stem + tip variant of the dotplot (clusterProfiler has no direct equivalent; it 
 better than bubbles when counts are similar). Same input family and selection semantics
 as `plot_enrich_dotplot`.
 
-Source: [R/pl-enrich.R](../../R/pl-enrich.R#L400) · R help: `?plot_enrich_lollipop` · [Rd source](../../man/plot_enrich_lollipop.Rd)
+Source: [R/pl-enrich.R](../../R/pl-enrich.R#L409) · R help: `?plot_enrich_lollipop` · [Rd source](../../man/plot_enrich_lollipop.Rd)
 
 ```r
 plot_enrich_lollipop(
