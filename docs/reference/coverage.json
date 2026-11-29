@@ -132,7 +132,7 @@
     "write_segmeth",
     "write_wgmeth"
   ],
-  "formal_parameter_rows": 1377,
+  "formal_parameter_rows": 1378,
   "r_modules": [
     "R/RcppExports.R",
     "R/calc-annotate.R",
@@ -212,6 +212,7 @@
     ".empty_intervals",
     ".enrich_as_table",
     ".enrich_gradient_colors",
+    ".enrich_p_scale",
     ".enrich_select_terms",
     ".enrich_wrap_labels",
     ".enrich_x_values",

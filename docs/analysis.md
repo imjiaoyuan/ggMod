@@ -156,7 +156,10 @@ the null cloud drawn so the figure cannot be misread as all-DMR.
 `plot_dmr_heatmap()` draws one row per DMR with the exper/control columns, up
 block above down block (`group_show`); `scale = "row"` (the default)
 z-scores each row so contrasts read clearly, `scale = "none"` plots raw
-fractions on `meth_range`. Rendered from the ONT barcode walkthrough over
+fractions on `meth_range`. Tables taller than 80 rows fall back to an
+unlabelled axis; `dmr_labels = c(...)` picks rows by `seg_name`/`seg_id` to
+label explicitly (only those rows labelled, the 80-row budget waived).
+Rendered from the ONT barcode walkthrough over
 1-kb bins:
 
 ![DMR volcano over the ONT walkthrough bins](assets/dmr-volcano.webp)
@@ -345,7 +348,10 @@ plot_enrich_barplot(enr)
 The features-table figures below come from 20 narrow tiles in the ONT chr17
 window tested against the full window's 1-kb-bin background. Read them as:
 dotplot bubbles positioned by `x_metric`, sized by gene ratio (count when the
-table carries clusterProfiler geneID counts), filled by significance;
+table carries clusterProfiler geneID counts), filled by significance — the
+p-value colour scale maps on the log10 scale, so the colourbar reads the
+actual values in scientific notation (1e-09, 1e-06, …) and strong terms keep
+distinct colours across orders-of-magnitude spreads;
 barplot/lollipop length encodes `x_metric`; the membership grid shows which
 genes drive each term.
 

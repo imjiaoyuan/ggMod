@@ -347,6 +347,23 @@ test_that("plot_dmr_heatmap groups up/down with exper/control columns", {
   expect_true(max(hn$data$value, na.rm = TRUE) <= 1)
   expect_error(plot_dmr_heatmap(dt, meth_colors = c("#000000", "#FFFFFF")),
                "three colours")
+  # dmr_labels picks rows by seg_name/seg_id (kept rows here: s1 up, s3 down;
+  # s2/s4 are ns); unmatched entries warn
+  expect_s3_class(plot_dmr_heatmap(dt, mod = "5mC", dmr_labels = "s1"),
+                  "ggplot")
+  expect_warning(hw <- plot_dmr_heatmap(dt, mod = "5mC",
+                                        dmr_labels = c("s1", "zz")),
+                 "match no row")
+  expect_s3_class(hw, "ggplot")
+  expect_warning(hx <- plot_dmr_heatmap(dt, mod = "5mC", dmr_labels = "zz"),
+                 "no entry matches")
+  expect_s3_class(hx, "ggplot")
+  # a picked row keeps its label; the other rows label blank
+  hp <- plot_dmr_heatmap(dt, mod = "5mC", dmr_labels = "s1")
+  ys <- Filter(function(s) "y" %in% s$aesthetics, hp$scales$scales)[[1]]
+  lab <- ys$labels(as.character(seq_len(nrow(hp$data) / 2L)))
+  expect_identical(unname(lab)[1], "s1")
+  expect_true(all(is.na(unname(lab)[-1])))
 })
 
 test_that("plot_annotation_bar summarises and draws", {

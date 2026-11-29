@@ -1,8 +1,8 @@
 # Source modules and internal functions
 
 
-The package has 65 R source modules and 550 top-level named
-function definitions (131 exported, 419 internal).
+The package has 65 R source modules and 551 top-level named
+function definitions (131 exported, 420 internal).
 Anonymous/nested callbacks are implementation details, not additional public APIs.
 The following inventory records module responsibility, static package call
 dependencies, exported interfaces and every internal signature. Internal names
@@ -848,7 +848,8 @@ Direct package-call dependencies: `const.R`, `pl-themes.R`.
 | [.enrich_as_table](../../R/pl-enrich.R#L52) | `.enrich_as_table(x)` | One internal shape for all sources: `data.frame(ID, description, gene_ratio, count, fold, pvalue, padj)` where `gene_ratio` is the numeric k/n. clusterProfiler rows keep their GeneRatio string as the display form; GREAT/feature tables derive counts from their own columns. Adds a `.source` attribute naming the detected input kind. |
 | [.enrich_select_terms](../../R/pl-enrich.R#L128) | `.enrich_select_terms(tab, terms, n_terms)` | `terms` matches against BOTH the ID and description columns (case-insensitive, exact or regex - an exact hit wins; no hit stops with the valid choices listed, mirroring how canonical_mod_names() behaves). NULL keeps the top `n_terms` by pvalue. |
 | [.enrich_wrap_labels](../../R/pl-enrich.R#L159) | `.enrich_wrap_labels(x, width = 38)` | Long description labels: wrap at a width, keeping plots legible |
-| [.enrich_x_values](../../R/pl-enrich.R#L172) | `.enrich_x_values(tab, x_metric)` | "fold" (fold enrichment, NA-free; falls back to -log10 p when the source carries no fold column - GREAT covers it) or "-log10(p)". |
+| [.enrich_p_scale](../../R/pl-enrich.R#L177) | `.enrich_p_scale(pal, color_by, aesthetics = "colour")` | pvalue/padj columns span orders of magnitude (1e-9 ... 1e-2), so the mapping runs on the log10 scale and the colourbar is labelled with the actual values in scientific notation. Linear "pretty" breaks over such a range printed meaningless 0.002/0.004 ticks while every strong term sat indistinguishably at the gradient's first colour (gxh 26-11-30). The transform is monotonic, so the direction is unchanged: low p still maps to the palette's first colour. |
+| [.enrich_x_values](../../R/pl-enrich.R#L195) | `.enrich_x_values(tab, x_metric)` | "fold" (fold enrichment, NA-free; falls back to -log10 p when the source carries no fold column - GREAT covers it) or "-log10(p)". |
 
 ## pl-haplotype.R
 

@@ -15,6 +15,7 @@ plot_dmr_heatmap(
   scale = c("row", "none"),
   group_show = c("up", "down"),
   show_labels = TRUE,
+  dmr_labels = NULL,
   theme = "bw",
   width = 8,
   height = 7
@@ -49,6 +50,13 @@ column draws every row as one block.}
 
 \item{show_labels}{Label rows with \code{seg_name}/\code{seg_id}; rows
 beyond 80 fall back to an unlabelled axis (too dense to read).}
+
+\item{dmr_labels}{Character vector of \code{seg_name}/\code{seg_id} values
+to label explicitly (default NULL = the automatic axis). When given,
+ONLY matching rows are labelled - every other row renders blank - and
+the 80-row label budget is waived, so a handful of regions can be read
+out of a tall table. Entries matching nothing are reported with a
+warning; needs \code{show_labels = TRUE} (the default).}
 
 \item{theme}{Theme name resolved by [resolve_theme_choice()].}
 

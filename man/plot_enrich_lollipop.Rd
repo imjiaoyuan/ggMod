@@ -32,7 +32,10 @@ always win.}
 \item{x_metric}{\code{"fold"} (fold enrichment; falls back to -log10 p
 when the source has none) or \code{"log10p"} (-log10 pvalue).}
 
-\item{color_by}{\code{"pvalue"} or \code{"padj"} for the colour gradient.}
+\item{color_by}{\code{"pvalue"} or \code{"padj"} for the colour gradient.
+The gradient maps on the log10 scale and the colourbar is labelled with
+the actual values in scientific notation (1e-08, 1e-06, ...), matching
+the order-of-magnitude spread of enrichment p-values.}
 
 \item{label_wrap}{Wrap term labels at this many characters.}
 

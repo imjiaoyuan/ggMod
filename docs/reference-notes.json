@@ -322,7 +322,7 @@
  "plot_dmr_heatmap": {
   "example": "plot_dmr_heatmap(dmr)",
   "kind": "local",
-  "notes": "Requires dmr_test() output (group/frac1/frac2). Up block above down block, each sorted by effect size; scale = 'row' (default) z-scores each row across the exper/control columns, scale = 'none' keeps raw fractions on meth_range; meth_colors is the diverging low/mid/high ramp."
+  "notes": "Requires dmr_test() output (group/frac1/frac2). Up block above down block, each sorted by effect size; scale = 'row' (default) z-scores each row across the exper/control columns, scale = 'none' keeps raw fractions on meth_range; meth_colors is the diverging low/mid/high ramp. dmr_labels picks rows by seg_name/seg_id for explicit labelling (only those rows labelled, 80-row budget waived)."
  },
  "plot_dmr_volcano": {
   "example": "plot_dmr_volcano(dmr, label_top = 0)",

@@ -164,6 +164,29 @@
   }, character(1), USE.NAMES = FALSE)
 }
 
+#' p-value colour scale shared by the dot/bar/lollipop figures
+#'
+#' pvalue/padj columns span orders of magnitude (1e-9 ... 1e-2), so the
+#' mapping runs on the log10 scale and the colourbar is labelled with the
+#' actual values in scientific notation. Linear "pretty" breaks over such a
+#' range printed meaningless 0.002/0.004 ticks while every strong term sat
+#' indistinguishably at the gradient's first colour (gxh 26-11-30). The
+#' transform is monotonic, so the direction is unchanged: low p still maps
+#' to the palette's first colour.
+#' @keywords internal
+.enrich_p_scale <- function(pal, color_by, aesthetics = "colour") {
+  fn <- if (identical(aesthetics, "fill"))
+    ggplot2::scale_fill_gradientn else ggplot2::scale_colour_gradientn
+  fn(
+    colours = pal, name = color_by,
+    transform = "log10",
+    breaks = scales::log_breaks(n = 3),
+    labels = scales::label_scientific(),
+    guide = ggplot2::guide_colourbar(title.position = "top",
+      theme = ggplot2::theme(legend.key.width = grid::unit(4.5, "cm"),
+                             legend.key.height = grid::unit(0.6, "cm"))))
+}
+
 #' X-axis metric shared by the dot/bar/lollipop geoms
 #'
 #' "fold" (fold enrichment, NA-free; falls back to -log10 p when the source
@@ -203,6 +226,9 @@
 #' @param x_metric \code{"fold"} (fold enrichment; falls back to -log10 p
 #'   when the source has none) or \code{"log10p"} (-log10 pvalue).
 #' @param color_by \code{"pvalue"} or \code{"padj"} for the colour gradient.
+#'   The gradient maps on the log10 scale and the colourbar is labelled with
+#'   the actual values in scientific notation (1e-08, 1e-06, ...), matching
+#'   the order-of-magnitude spread of enrichment p-values.
 #' @param size_by \code{"count"} (gene count) or \code{"ratio"}
 #'   (gene ratio); features/GREAT tables without counts fall back to
 #'   \code{"ratio"} with a warning.
@@ -253,7 +279,9 @@ plot_enrich_dotplot <- function(x,
   }
   x_vals <- .enrich_x_values(sel, x_metric)
   size_vals <- if (size_by == "count") sel$count else sel$gene_ratio
-  col_vals <- sel[[color_by]]
+  # clamp to the smallest positive double so an exact 0 p stays finite
+  # under the log10 colour transform
+  col_vals <- pmax(sel[[color_by]], .Machine$double.xmin)
 
   # Term labels: wrapped, newest-drawn at top (reverse the draw order)
   labs <- .enrich_wrap_labels(sel$description, label_wrap)
@@ -271,12 +299,7 @@ plot_enrich_dotplot <- function(x,
       ggplot2::aes(x = .data$x, y = .data$y)) +
     ggplot2::geom_point(ggplot2::aes(size = .data$size,
                                      colour = .data$col), alpha = 0.9) +
-    ggplot2::scale_colour_gradientn(
-      colours = pal, name = if (color_by == "pvalue") "pvalue" else "padj",
-      breaks = scales::breaks_pretty(3),
-      guide = ggplot2::guide_colourbar(title.position = "top",
-        theme = ggplot2::theme(legend.key.width = grid::unit(4.5, "cm"),
-                               legend.key.height = grid::unit(0.6, "cm")))) +
+    .enrich_p_scale(pal, if (color_by == "pvalue") "pvalue" else "padj") +
     ggplot2::scale_size_continuous(range = c(2.5, 7.5), name = size_name,
       guide = ggplot2::guide_legend(title.position = "top",
         theme = ggplot2::theme(legend.key.height = grid::unit(0.6, "cm")))) +
@@ -369,16 +392,13 @@ plot_enrich_barplot <- function(x,
   pal <- .enrich_gradient_colors(colors, 10)
 
   p <- ggplot2::ggplot(
-      data.frame(y = y_seq, x = x_vals, col = sel[[color_by]]),
+      data.frame(y = y_seq, x = x_vals,
+                 col = pmax(sel[[color_by]], .Machine$double.xmin)),
       ggplot2::aes(x = .data$x, y = .data$y, fill = .data$col)) +
     ggplot2::geom_col(width = 0.68, colour = "grey25", linewidth = 0.2,
                       orientation = "y") +
-    ggplot2::scale_fill_gradientn(
-      colours = pal, name = if (color_by == "pvalue") "pvalue" else "padj",
-      breaks = scales::breaks_pretty(3),
-      guide = ggplot2::guide_colourbar(title.position = "top",
-        theme = ggplot2::theme(legend.key.width = grid::unit(4.5, "cm"),
-                               legend.key.height = grid::unit(0.6, "cm")))) +
+    .enrich_p_scale(pal, if (color_by == "pvalue") "pvalue" else "padj",
+                    aesthetics = "fill") +
     ggplot2::scale_y_continuous(breaks = y_seq, labels = labs) +
     ggplot2::scale_x_continuous(expand = ggplot2::expansion(mult = c(0, .08))) +
     ggplot2::labs(
@@ -430,19 +450,15 @@ plot_enrich_lollipop <- function(x,
   pal <- .enrich_gradient_colors(colors, 10)
 
   p <- ggplot2::ggplot(
-      data.frame(y = y_seq, x = x_vals, col = sel[[color_by]]),
+      data.frame(y = y_seq, x = x_vals,
+                 col = pmax(sel[[color_by]], .Machine$double.xmin)),
       ggplot2::aes(x = .data$x, y = .data$y)) +
     ggplot2::geom_segment(ggplot2::aes(x = 0, xend = .data$x,
                                        y = .data$y, yend = .data$y),
                           colour = "grey55", linewidth = 0.4) +
     ggplot2::geom_point(ggplot2::aes(colour = .data$col), size = 3,
                         alpha = 0.9) +
-    ggplot2::scale_colour_gradientn(
-      colours = pal, name = if (color_by == "pvalue") "pvalue" else "padj",
-      breaks = scales::breaks_pretty(3),
-      guide = ggplot2::guide_colourbar(title.position = "top",
-        theme = ggplot2::theme(legend.key.width = grid::unit(4.5, "cm"),
-                               legend.key.height = grid::unit(0.6, "cm")))) +
+    .enrich_p_scale(pal, if (color_by == "pvalue") "pvalue" else "padj") +
     ggplot2::scale_y_continuous(breaks = y_seq, labels = labs) +
     ggplot2::scale_x_continuous(expand = ggplot2::expansion(mult = c(0, .08))) +
     ggplot2::labs(

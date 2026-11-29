@@ -193,3 +193,22 @@ test_that("plot_enrichment native styles work end-to-end (offline)", {
     expect_s3_class(p, "ggplot")
   }
 })
+
+test_that("p-value colour scales map on the log10 scale with scientific labels", {
+  p <- plot_enrich_dotplot(mk_cp_table(), color_by = "padj")
+  sc <- p$scales$get_scales("colour")
+  # ggplot2 4.x: transform is a method; its result IS the log10 transform
+  expect_equal(as.numeric(sc$transform(c(1, 0.01, 1e-4))), c(0, -2, -4))
+  # breaks over a 1e-7..0.2 range are powers of ten, not linear pretties
+  brks <- sc$breaks(c(1e-7, 0.2))
+  brks <- brks[is.finite(brks)]
+  expect_true(length(brks) > 0)
+  expect_true(all(abs(log10(brks) - round(log10(brks))) < 1e-9))
+  # barplot maps the same scale on fill, lollipop on colour
+  b <- plot_enrich_barplot(mk_cp_table(), color_by = "pvalue")
+  expect_equal(as.numeric(b$scales$get_scales("fill")$transform(c(1, 0.01))),
+               c(0, -2))
+  l <- plot_enrich_lollipop(mk_cp_table(), color_by = "pvalue")
+  expect_equal(as.numeric(l$scales$get_scales("colour")$transform(c(1, 0.01))),
+               c(0, -2))
+})

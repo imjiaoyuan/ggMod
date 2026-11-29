@@ -92,7 +92,7 @@ Plots the category distribution of a `summarize_region_features()` table (or an
 `annotate_regions()` result, summarised first) as a horizontal bar chart, one facet per
 category column (feature / cpg_context / …).
 
-Source: [R/pl-dmr.R](../../R/pl-dmr.R#L538) · R help: `?plot_annotation_bar` · [Rd source](../../man/plot_annotation_bar.Rd)
+Source: [R/pl-dmr.R](../../R/pl-dmr.R#L570) · R help: `?plot_annotation_bar` · [Rd source](../../man/plot_annotation_bar.Rd)
 
 ```r
 plot_annotation_bar(
@@ -346,7 +346,7 @@ fraction with a diverging red-white-blue ramp. Rows are grouped into an up block
 down block (dmr_test() `group` column), each sorted by effect size so the ramp runs
 top-to-bottom.
 
-Source: [R/pl-dmr.R](../../R/pl-dmr.R#L369) · R help: `?plot_dmr_heatmap` · [Rd source](../../man/plot_dmr_heatmap.Rd)
+Source: [R/pl-dmr.R](../../R/pl-dmr.R#L375) · R help: `?plot_dmr_heatmap` · [Rd source](../../man/plot_dmr_heatmap.Rd)
 
 ```r
 plot_dmr_heatmap(
@@ -360,6 +360,7 @@ plot_dmr_heatmap(
   scale = c("row", "none"),
   group_show = c("up", "down"),
   show_labels = TRUE,
+  dmr_labels = NULL,
   theme = "bw",
   width = 8,
   height = 7
@@ -380,6 +381,7 @@ plot_dmr_heatmap(
 | `scale` | `c("row", "none")` | Row standardisation: `"row"` (default) z-scores each row across the exper/control columns so small-but-consistent contrasts read as loudly as large ones; `"none"` plots the raw modified fractions on `meth_range`. |
 | `group_show` | `c("up", "down")` | Which `group` classes to draw, in display order (default up block above down block). A table without a `group` column draws every row as one block. |
 | `show_labels` | `TRUE` | Label rows with `seg_name`/`seg_id`; rows beyond 80 fall back to an unlabelled axis (too dense to read). |
+| `dmr_labels` | `NULL` | Character vector of `seg_name`/`seg_id` values to label explicitly (default NULL = the automatic axis). When given, ONLY matching rows are labelled - every other row renders blank - and the 80-row label budget is waived, so a handful of regions can be read out of a tall table. Entries matching nothing are reported with a warning; needs `show_labels = TRUE` (the default). |
 | `theme` | `"bw"` | Theme name resolved by [resolve_theme_choice()]. |
 | `width` | `8` | Figure size in inches; `height` is a floor - the figure grows past it when there are many rows. |
 | `height` | `7` | Figure size in inches; `height` is a floor - the figure grows past it when there are many rows. |
@@ -390,7 +392,7 @@ A ggplot object with attributes `width` and `height`.
 
 ### Use and limits
 
-Requires dmr_test() output (group/frac1/frac2). Up block above down block, each sorted by effect size; scale = 'row' (default) z-scores each row across the exper/control columns, scale = 'none' keeps raw fractions on meth_range; meth_colors is the diverging low/mid/high ramp.
+Requires dmr_test() output (group/frac1/frac2). Up block above down block, each sorted by effect size; scale = 'row' (default) z-scores each row across the exper/control columns, scale = 'none' keeps raw fractions on meth_range; meth_colors is the diverging low/mid/high ramp. dmr_labels picks rows by seg_name/seg_id for explicit labelling (only those rows labelled, 80-row budget waived).
 
 Direct checks in this function (literal message parts; values may be appended):
 
@@ -399,6 +401,8 @@ Direct checks in this function (literal message parts; values may be appended):
 - Error: meth_colors must hold exactly three colours (low/mid/high)
 - Error: no rows match mod = ' ... '
 - Error: no rows match group_show =
+- Warning: dmr_labels: ... entr ... match no row ( ... )
+- Warning: dmr_labels: no entry matches seg_name/seg_id - ... keeping the automatic axis
 
 Checks performed by called readers/helpers may produce additional diagnostics.
 
@@ -501,7 +505,7 @@ plot_dmr_volcano(dmr, label_top = 0)
 Horizontal bars ordered by the x metric; bar fill maps the same colour scale as
 `plot_enrich_dotplot`. Same input family and `terms =`/`n_terms =` selection semantics.
 
-Source: [R/pl-enrich.R](../../R/pl-enrich.R#L340) · R help: `?plot_enrich_barplot` · [Rd source](../../man/plot_enrich_barplot.Rd)
+Source: [R/pl-enrich.R](../../R/pl-enrich.R#L365) · R help: `?plot_enrich_barplot` · [Rd source](../../man/plot_enrich_barplot.Rd)
 
 ```r
 plot_enrich_barplot(
@@ -526,7 +530,7 @@ plot_enrich_barplot(
 | `terms` | `NULL` | Character: select entries by term ID or description (both work, case-insensitive; entries are matched exactly first, then by case-insensitive regex). NULL (default) draws the top `n_terms` by pvalue. NOT mutually exclusive with `n_terms`: explicit terms always win. |
 | `n_terms` | `10` | Top-N cutoff by pvalue when `terms` is NULL. |
 | `x_metric` | `c("fold", "log10p")` | `"fold"` (fold enrichment; falls back to -log10 p when the source has none) or `"log10p"` (-log10 pvalue). |
-| `color_by` | `c("pvalue", "padj")` | `"pvalue"` or `"padj"` for the colour gradient. |
+| `color_by` | `c("pvalue", "padj")` | `"pvalue"` or `"padj"` for the colour gradient. The gradient maps on the log10 scale and the colourbar is labelled with the actual values in scientific notation (1e-08, 1e-06, ...), matching the order-of-magnitude spread of enrichment p-values. |
 | `label_wrap` | `38` | Wrap term labels at this many characters. |
 | `show_counts` | `TRUE` | Append "(k/n)" gene counts to the bar labels when the source carries them (clusterProfiler/features shapes). |
 | `title` | `NULL` | Passed to the plot title. |
@@ -560,7 +564,7 @@ fold enrichment (or -log10 p), bubble size = gene count, bubble colour = pvalue 
 Accepts an `enrich_go()` / `enrich_kegg()` result object (or its data.frame), an
 `enrich_great()` stacked table, or an `enrich_features()` table.
 
-Source: [R/pl-enrich.R](../../R/pl-enrich.R#L231) · R help: `?plot_enrich_dotplot` · [Rd source](../../man/plot_enrich_dotplot.Rd)
+Source: [R/pl-enrich.R](../../R/pl-enrich.R#L257) · R help: `?plot_enrich_dotplot` · [Rd source](../../man/plot_enrich_dotplot.Rd)
 
 ```r
 plot_enrich_dotplot(
@@ -586,7 +590,7 @@ plot_enrich_dotplot(
 | `terms` | `NULL` | Character: select entries by term ID or description (both work, case-insensitive; entries are matched exactly first, then by case-insensitive regex). NULL (default) draws the top `n_terms` by pvalue. NOT mutually exclusive with `n_terms`: explicit terms always win. |
 | `n_terms` | `10` | Top-N cutoff by pvalue when `terms` is NULL. |
 | `x_metric` | `c("fold", "log10p")` | `"fold"` (fold enrichment; falls back to -log10 p when the source has none) or `"log10p"` (-log10 pvalue). |
-| `color_by` | `c("pvalue", "padj")` | `"pvalue"` or `"padj"` for the colour gradient. |
+| `color_by` | `c("pvalue", "padj")` | `"pvalue"` or `"padj"` for the colour gradient. The gradient maps on the log10 scale and the colourbar is labelled with the actual values in scientific notation (1e-08, 1e-06, ...), matching the order-of-magnitude spread of enrichment p-values. |
 | `size_by` | `c("count", "ratio")` | `"count"` (gene count) or `"ratio"` (gene ratio); features/GREAT tables without counts fall back to `"ratio"` with a warning. |
 | `label_wrap` | `38` | Wrap term labels at this many characters. |
 | `title` | `NULL` | Passed to the plot title. |
@@ -622,7 +626,7 @@ membership), terms on the y axis, a filled cell where a gene belongs to a term. 
 result object that still carries the geneID column (clusterProfiler shapes) -
 GREAT/features tables have no gene lists and stop with a message.
 
-Source: [R/pl-enrich.R](../../R/pl-enrich.R#L476) · R help: `?plot_enrich_genes` · [Rd source](../../man/plot_enrich_genes.Rd)
+Source: [R/pl-enrich.R](../../R/pl-enrich.R#L494) · R help: `?plot_enrich_genes` · [Rd source](../../man/plot_enrich_genes.Rd)
 
 ```r
 plot_enrich_genes(
@@ -676,7 +680,7 @@ Stem + tip variant of the dotplot (clusterProfiler has no direct equivalent; it 
 better than bubbles when counts are similar). Same input family and selection semantics
 as `plot_enrich_dotplot`.
 
-Source: [R/pl-enrich.R](../../R/pl-enrich.R#L409) · R help: `?plot_enrich_lollipop` · [Rd source](../../man/plot_enrich_lollipop.Rd)
+Source: [R/pl-enrich.R](../../R/pl-enrich.R#L431) · R help: `?plot_enrich_lollipop` · [Rd source](../../man/plot_enrich_lollipop.Rd)
 
 ```r
 plot_enrich_lollipop(
@@ -700,7 +704,7 @@ plot_enrich_lollipop(
 | `terms` | `NULL` | Character: select entries by term ID or description (both work, case-insensitive; entries are matched exactly first, then by case-insensitive regex). NULL (default) draws the top `n_terms` by pvalue. NOT mutually exclusive with `n_terms`: explicit terms always win. |
 | `n_terms` | `10` | Top-N cutoff by pvalue when `terms` is NULL. |
 | `x_metric` | `c("fold", "log10p")` | `"fold"` (fold enrichment; falls back to -log10 p when the source has none) or `"log10p"` (-log10 pvalue). |
-| `color_by` | `c("pvalue", "padj")` | `"pvalue"` or `"padj"` for the colour gradient. |
+| `color_by` | `c("pvalue", "padj")` | `"pvalue"` or `"padj"` for the colour gradient. The gradient maps on the log10 scale and the colourbar is labelled with the actual values in scientific notation (1e-08, 1e-06, ...), matching the order-of-magnitude spread of enrichment p-values. |
 | `label_wrap` | `38` | Wrap term labels at this many characters. |
 | `title` | `NULL` | Passed to the plot title. |
 | `colors` | `"viridis"` | Palette name (viridis/mako/...) or explicit colour vector for the value gradient. |

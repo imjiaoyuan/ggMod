@@ -359,6 +359,12 @@ plot_dmr_volcano <- function(dmr_data,
 #'   column draws every row as one block.
 #' @param show_labels Label rows with \code{seg_name}/\code{seg_id}; rows
 #'   beyond 80 fall back to an unlabelled axis (too dense to read).
+#' @param dmr_labels Character vector of \code{seg_name}/\code{seg_id} values
+#'   to label explicitly (default NULL = the automatic axis). When given,
+#'   ONLY matching rows are labelled - every other row renders blank - and
+#'   the 80-row label budget is waived, so a handful of regions can be read
+#'   out of a tall table. Entries matching nothing are reported with a
+#'   warning; needs \code{show_labels = TRUE} (the default).
 #' @param theme Theme name resolved by [resolve_theme_choice()].
 #' @param width,height Figure size in inches; \code{height} is a floor - the
 #'   figure grows past it when there are many rows.
@@ -376,6 +382,7 @@ plot_dmr_heatmap <- function(dmr_data,
                              scale = c("row", "none"),
                              group_show = c("up", "down"),
                              show_labels = TRUE,
+                             dmr_labels = NULL,
                              theme = "bw",
                              width = 8, height = 7) {
   scale <- match.arg(scale)
@@ -424,6 +431,29 @@ plot_dmr_heatmap <- function(dmr_data,
   } else as.character(df$seg_id)
   label <- substr(label, 1L, 40)
 
+  # Manual label picking (gxh req 26-11-30): dmr_labels selects rows by
+  # seg_name/seg_id; the other rows label blank and the 80-row budget is
+  # waived so a few names can be read out of a tall table.
+  label_pick <- NULL
+  if (!is.null(dmr_labels)) {
+    hit <- !is.na(match(as.character(df$seg_name), dmr_labels)) |
+      !is.na(match(as.character(df$seg_id), dmr_labels))
+    if (any(hit)) {
+      miss <- setdiff(dmr_labels, unique(c(as.character(df$seg_name),
+                                           as.character(df$seg_id))))
+      if (length(miss) > 0L) {
+        warning("dmr_labels: ", length(miss), " entr",
+                if (length(miss) == 1L) "y" else "ies",
+                " match no row (", paste(head(miss, 5), collapse = ", "),
+                ")", call. = FALSE)
+      }
+      label_pick <- ifelse(hit, label, NA_character_)
+    } else {
+      warning("dmr_labels: no entry matches seg_name/seg_id - ",
+              "keeping the automatic axis", call. = FALSE)
+    }
+  }
+
   s1 <- attr(dmr_data, "sample1"); s2 <- attr(dmr_data, "sample2")
   key_labels <- c(
     exper   = if (!is.null(s1) && !anyNA(s1)) s1 else exper_col,
@@ -464,7 +494,8 @@ plot_dmr_heatmap <- function(dmr_data,
     long$group <- factor(df$group[long$row], levels = group_show)
   }
 
-  label_rows <- show_labels && n <= 80L
+  label <- if (!is.null(label_pick)) label_pick else label
+  label_rows <- show_labels && (!is.null(label_pick) || n <= 80L)
   height <- max(height, 1.6 + 0.045 * n)
 
   base_theme <- resolve_theme_choice(theme, base_size = 11)
@@ -480,9 +511,10 @@ plot_dmr_heatmap <- function(dmr_data,
     base_theme <- base_theme +
       ggplot2::theme(axis.text.y = ggplot2::element_blank(),
                      axis.ticks.y = ggplot2::element_blank())
-    if (!show_labels) {
+    if (show_labels && is.null(label_pick)) {
       message("plot_dmr_heatmap: ", n, " rows exceed the 80-row label ",
-              "budget; drawing an unlabelled axis")
+              "budget; drawing an unlabelled axis (use dmr_labels = to ",
+              "pick rows explicitly)")
     }
   }
 
