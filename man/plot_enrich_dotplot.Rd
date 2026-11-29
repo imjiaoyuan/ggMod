@@ -50,8 +50,10 @@ for the value gradient.}
 \item{theme}{Theme name resolved by [resolve_theme_choice()] (default
 `"bw"` = framed panels).}
 
-\item{label_terms}{Label each bubble with its (wrapped) term text at the
-row's left instead of drawing a y axis - the compact variant
+\item{label_terms}{Label each bubble with its (wrapped) term text in a
+left gutter sized to the longest label, right-aligned against the data's
+left edge (no bubble overlap, identical point coordinates to
+`label_terms = FALSE`) instead of drawing a y axis - the compact variant
 figures use; keep FALSE (axis labels) for the familiar look.}
 }
 \value{

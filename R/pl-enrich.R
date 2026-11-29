@@ -212,8 +212,10 @@
 #'   for the value gradient.
 #' @param theme Theme name resolved by [resolve_theme_choice()] (default
 #'   `"bw"` = framed panels).
-#' @param label_terms Label each bubble with its (wrapped) term text at the
-#'   row's left instead of drawing a y axis - the compact variant
+#' @param label_terms Label each bubble with its (wrapped) term text in a
+#'   left gutter sized to the longest label, right-aligned against the data's
+#'   left edge (no bubble overlap, identical point coordinates to
+#'   `label_terms = FALSE`) instead of drawing a y axis - the compact variant
 #'   figures use; keep FALSE (axis labels) for the familiar look.
 #' @return ggplot figure with \code{width}/\code{height} attributes (pass to
 #'   \code{\link{save_plot}}).
@@ -290,11 +292,22 @@ plot_enrich_dotplot <- function(x,
                    panel.grid.major.y = ggplot2::element_line(
                      colour = "grey90", linewidth = 0.3))
   if (label_terms) {
-    p <- p + ggplot2::annotate("text", x = min(x_vals), y = y_seq,
-                               label = labs, hjust = 0, vjust = 0.5,
-                               size = 2.6) +
-      ggplot2::expand_limits(x = min(x_vals) -
-                               diff(range(x_vals)) * 0.02 - 0.5)
+    # Reserve a left label gutter sized from the longest wrapped label
+    # (device-aware: the width attr below is this function's own estimate)
+    # and right-align the labels inside it, ending at the data's left edge -
+    # identical point coordinates as label_terms = FALSE, no bubble overlap.
+    # (Labels drawn AT min(x) crashed into the smallest bubbles and the -0.5
+    # expand_limits shifted the whole x axis, gxh 26-11-29.)
+    L <- max(nchar(labs))
+    width_in <- 4.2 + 0.09 * L
+    panel_pt <- max(width_in * 72 * 0.8, 60)
+    char_pt <- 2.6 * ggplot2::.pt * 0.52
+    band <- diff(range(x_vals)) * (L * char_pt) /
+      max(panel_pt - L * char_pt, 1) * 1.08
+    p <- p +
+      ggplot2::annotate("text", x = min(x_vals) - band * 0.015, y = y_seq,
+                        label = labs, hjust = 1, vjust = 0.5, size = 2.6) +
+      ggplot2::expand_limits(x = min(x_vals) - band)
   }
   attr(p, "width") <- 4.2 + 0.09 * max(nchar(labs))
   attr(p, "height") <- max(3, 1.1 + 0.32 * nrow(sel))

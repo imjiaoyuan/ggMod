@@ -93,7 +93,7 @@ custom_mod_plot(md5, "chr17", 31278000, 31338000)
 
 Coverage track panel
 
-Source: [R/pl-locus.R](../../R/pl-locus.R#L5698) · R help: `?panel_coverage` · [Rd source](../../man/panel_coverage.Rd)
+Source: [R/pl-locus.R](../../R/pl-locus.R#L5699) · R help: `?panel_coverage` · [Rd source](../../man/panel_coverage.Rd)
 
 ```r
 panel_coverage(
@@ -167,7 +167,7 @@ base_plot + panel_coverage(coverage, 31278000, 31338000, 0, 1, coverage_h = 1)
 
 Gene model + BED annotation panel
 
-Source: [R/pl-locus.R](../../R/pl-locus.R#L6133) · R help: `?panel_genes` · [Rd source](../../man/panel_genes.Rd)
+Source: [R/pl-locus.R](../../R/pl-locus.R#L6134) · R help: `?panel_genes` · [Rd source](../../man/panel_genes.Rd)
 
 ```r
 panel_genes(
@@ -282,7 +282,7 @@ One coloured series per mod (per mod within each sample): at every mod-space sit
 fraction of calls classified modified, drawn 0-1. Colours follow the reads panel's mod
 registry (RNA mode uses RNA_MOD_COLORS); the bottom legend maps "Modification".
 
-Source: [R/pl-locus.R](../../R/pl-locus.R#L4600) · R help: `?panel_mod_freq` · [Rd source](../../man/panel_mod_freq.Rd)
+Source: [R/pl-locus.R](../../R/pl-locus.R#L4601) · R help: `?panel_mod_freq` · [Rd source](../../man/panel_mod_freq.Rd)
 
 ```r
 panel_mod_freq(
@@ -379,7 +379,7 @@ and the smoothed-frequency panel (mod-space compressed coordinates, bottom). The
 of the link panel aligns with genomic positions while the bottom edge follows the
 compressed mod-space rank positions, creating the characteristic diagonal "fan" pattern.
 
-Source: [R/pl-locus.R](../../R/pl-locus.R#L5585) · R help: `?panel_mod_link` · [Rd source](../../man/panel_mod_link.Rd)
+Source: [R/pl-locus.R](../../R/pl-locus.R#L5586) · R help: `?panel_mod_link` · [Rd source](../../man/panel_mod_link.Rd)
 
 ```r
 panel_mod_link(
@@ -441,7 +441,7 @@ base_plot + panel_mod_link(link_rows, 31278000, 31338000, 0, 1)
 
 Raw probability / LLR panel
 
-Source: [R/pl-locus.R](../../R/pl-locus.R#L5465) · R help: `?panel_raw_prob` · [Rd source](../../man/panel_raw_prob.Rd)
+Source: [R/pl-locus.R](../../R/pl-locus.R#L5466) · R help: `?panel_raw_prob` · [Rd source](../../man/panel_raw_prob.Rd)
 
 ```r
 panel_raw_prob(
@@ -508,7 +508,7 @@ base_plot + panel_raw_prob(transform(md5, y_rawstat = probability),
 
 Read alignment + modification marks panel
 
-Source: [R/pl-locus.R](../../R/pl-locus.R#L6399) · R help: `?panel_reads` · [Rd source](../../man/panel_reads.Rd)
+Source: [R/pl-locus.R](../../R/pl-locus.R#L6400) · R help: `?panel_reads` · [Rd source](../../man/panel_reads.Rd)
 
 ```r
 panel_reads(
@@ -673,7 +673,7 @@ base_plot + panel_reads(list(sample_data), 1, "sample", "#336699",
 
 Smoothed methylation fraction panel
 
-Source: [R/pl-locus.R](../../R/pl-locus.R#L5274) · R help: `?panel_smooth` · [Rd source](../../man/panel_smooth.Rd)
+Source: [R/pl-locus.R](../../R/pl-locus.R#L5275) · R help: `?panel_smooth` · [Rd source](../../man/panel_smooth.Rd)
 
 ```r
 panel_smooth(
@@ -1231,7 +1231,7 @@ Convenience entry point for the A-to-G conversion chemistry (DNA 6mA), a thin wr
 over [plot_locus()] that already knows the input is an `agbam_files` source. It differs
 from the plain call in three defaults, each overridable:
 
-Source: [R/pl-locus.R](../../R/pl-locus.R#L7380) · R help: `?plot_locus_6ma` · [Rd source](../../man/plot_locus_6ma.Rd)
+Source: [R/pl-locus.R](../../R/pl-locus.R#L7381) · R help: `?plot_locus_6ma` · [Rd source](../../man/plot_locus_6ma.Rd)
 
 ```r
 plot_locus_6ma(agbam_files, region, ...)
@@ -1283,7 +1283,7 @@ instead of a boolean `RNA_mode` flag. Both forward `...` to [plot_locus()] - the
 implementation, CLI flags and webui codegen all stay in the one function, so the wrappers
 can never drift from it.
 
-Source: [R/pl-locus.R](../../R/pl-locus.R#L7321) · R help: `?plot_locus_dna` · [Rd source](../../man/plot_locus_dna.Rd)
+Source: [R/pl-locus.R](../../R/pl-locus.R#L7322) · R help: `?plot_locus_dna` · [Rd source](../../man/plot_locus_dna.Rd)
 
 ```r
 plot_locus_dna(...)
@@ -1357,7 +1357,7 @@ instead of a boolean `RNA_mode` flag. Both forward `...` to [plot_locus()] - the
 implementation, CLI flags and webui codegen all stay in the one function, so the wrappers
 can never drift from it.
 
-Source: [R/pl-locus.R](../../R/pl-locus.R#L7333) · R help: `?plot_locus_rna` · [Rd source](../../man/plot_locus_dna.Rd)
+Source: [R/pl-locus.R](../../R/pl-locus.R#L7334) · R help: `?plot_locus_rna` · [Rd source](../../man/plot_locus_dna.Rd)
 
 ```r
 plot_locus_rna(...)
