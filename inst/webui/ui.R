@@ -63,8 +63,8 @@ ic_script <- function() shiny::tagList(
 
 ui <- shiny::fluidPage(
   shiny::tags$head(
-    shiny::tags$link(rel = "stylesheet", type = "text/css", href = "/style.css?v=13"),
-    shiny::tags$script(src = "/app.js?v=13"),
+    shiny::tags$link(rel = "stylesheet", type = "text/css", href = "style.css?v=14"),
+    shiny::tags$script(src = "app.js?v=14"),
     shiny::tags$link(rel = "icon",
       href = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ctext y='20' font-size='20'%3E%F0%9F%A7%AC%3C/text%3E%3C/svg%3E")
   ),

@@ -34,6 +34,11 @@ Repository Examples require the curated local `test/` directory; it is not
 bundled in an installed package. See [local test data](https://github.com/imjiaoyuan/ggMod/blob/main/docs/test-data.md)
 for paths and windows when working from a checkout.
 
+## Deployment
+
+The shinyapps.io deployment (<https://ggmod.shinyapps.io/ggmod-demo/>) is assembled from this
+directory by `deploy/deploy.R` — see `deploy/README.md`.
+
 ## Layout
 
 ```

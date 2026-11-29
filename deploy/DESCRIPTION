@@ -1,0 +1,17 @@
+Package: ggModWebUI
+Title: Shiny demo front-end for ggMod
+Version: 0.1.0
+Description: Standalone deployment of the ggMod Shiny webui (shinyapps.io).
+Depends: R (>= 4.2, < 4.7)
+Imports:
+    DT,
+    GenomicRanges,
+    ggplot2,
+    IRanges,
+    jsonlite,
+    patchwork,
+    Rsamtools,
+    scales,
+    S4Vectors,
+    shiny
+Encoding: UTF-8

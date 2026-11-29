@@ -2482,6 +2482,10 @@ example_state <- function(m) {
   } else if (m == "enrich") {
     s$enr_gtf <- test_fixture("human", "gtf",
                               "Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz")
+    # demo regions (bundle-only): 20 narrow tiles over the chr17 walkthrough so
+    # the annotate/enrich chain has input on a fresh deploy (no test/ dataset)
+    demo_bed <- file.path(launch_dir(), "demo_enrich_regions.bed")
+    if (file.exists(demo_bed)) s$enr_regions <- demo_bed
   } else if (m == "circos") {
     # mouse chrM coverage, six strand-specific tracks (NC/Treat1/Treat2 x fwd/rev)
     s$genome <- "mm10"
