@@ -151,11 +151,13 @@ test_that("dmr_test reports log2frac, group and sample attributes", {
   expect_identical(res5$group[res5$mod == "5mC"], c("up", "ns", "down"))
   res6 <- dmr_test(.mk_pair_seg(), "A", "B", logfc_cutoff = 10)
   expect_false(any(res6$significant[res6$mod == "5mC"]))
-  # the removed deprecated padj/min_effect names now fall through to the
-  # padj_method partial match and fail loudly on the match.arg gate
+  # the removed deprecated names now fail loudly: min_effect has no formal
+  # left (unused argument), while padj partial-matches padj_method and a
+  # numeric method trips match.arg inside p.adjust - the exact wording
+  # differs by failure path and R version, so match either
   expect_error(
     dmr_test(.mk_pair_seg(), "A", "B", padj = 0, min_effect = 10),
-    "'arg' should be one of")
+    "unused argument|'arg' should be one of")
 })
 
 test_that("run_segmeth pairwise_test appends dmr columns", {
