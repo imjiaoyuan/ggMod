@@ -194,21 +194,28 @@ test_that("plot_enrichment native styles work end-to-end (offline)", {
   }
 })
 
-test_that("p-value colour scales map on the log10 scale with scientific labels", {
-  p <- plot_enrich_dotplot(mk_cp_table(), color_by = "padj")
+test_that("p-value colour scales map on -log10(p) with integer decade ticks", {
+  tab <- mk_cp_table()
+  n_top <- 10  # default n_terms selection
+  p <- plot_enrich_dotplot(tab, color_by = "padj")
   sc <- p$scales$get_scales("colour")
-  # ggplot2 4.x: transform is a method; its result IS the log10 transform
-  expect_equal(as.numeric(sc$transform(c(1, 0.01, 1e-4))), c(0, -2, -4))
-  # breaks over a 1e-7..0.2 range are powers of ten, not linear pretties
-  brks <- sc$breaks(c(1e-7, 0.2))
-  brks <- brks[is.finite(brks)]
+  # the colour aesthetic carries -log10(p): bigger always means more significant
+  expect_equal(p$data$col, head(-log10(tab$p.adjust), n_top))
+  # plain linear scale named for the transform, limits snapped to integers
+  expect_equal(sc$name, "-log10(padj)")
+  lim <- sc$limits
+  expect_equal(lim, c(floor(min(p$data$col)), ceiling(max(p$data$col))))
+  expect_equal(lim, round(lim))
+  # rendered ticks are whole numbers (the 3, 6, 9 style decade labels)
+  brks <- sc$breaks(lim)
+  brks <- brks[is.finite(brks) & brks >= lim[1] & brks <= lim[2]]
   expect_true(length(brks) > 0)
-  expect_true(all(abs(log10(brks) - round(log10(brks))) < 1e-9))
+  expect_equal(brks, round(brks))
   # barplot maps the same scale on fill, lollipop on colour
-  b <- plot_enrich_barplot(mk_cp_table(), color_by = "pvalue")
-  expect_equal(as.numeric(b$scales$get_scales("fill")$transform(c(1, 0.01))),
-               c(0, -2))
-  l <- plot_enrich_lollipop(mk_cp_table(), color_by = "pvalue")
-  expect_equal(as.numeric(l$scales$get_scales("colour")$transform(c(1, 0.01))),
-               c(0, -2))
+  b <- plot_enrich_barplot(tab, color_by = "pvalue")
+  expect_equal(b$data$col, head(-log10(tab$pvalue), n_top))
+  expect_equal(b$scales$get_scales("fill")$name, "-log10(pvalue)")
+  l <- plot_enrich_lollipop(tab, color_by = "pvalue")
+  expect_equal(l$data$col, head(-log10(tab$pvalue), n_top))
+  expect_equal(l$scales$get_scales("colour")$name, "-log10(pvalue)")
 })

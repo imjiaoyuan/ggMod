@@ -4,15 +4,17 @@
 \alias{.enrich_p_scale}
 \title{p-value colour scale shared by the dot/bar/lollipop figures}
 \usage{
-.enrich_p_scale(pal, color_by, aesthetics = "colour")
+.enrich_p_scale(pal, color_by, aesthetics = "colour", vals = NULL)
 }
 \description{
 pvalue/padj columns span orders of magnitude (1e-9 ... 1e-2), so the
-mapping runs on the log10 scale and the colourbar is labelled with the
-actual values in scientific notation. Linear "pretty" breaks over such a
-range printed meaningless 0.002/0.004 ticks while every strong term sat
-indistinguishably at the gradient's first colour (gxh 26-11-30). The
-transform is monotonic, so the direction is unchanged: low p still maps
-to the palette's first colour.
+gradient maps -log10(p): the colourbar reads plain numbers (3, 6, 9)
+where bigger always means more significant, and a term with p = 1e-3
+sits exactly on the tick 3. Raw p on a linear scale printed meaningless
+0.002/0.004 ticks while every strong term sat indistinguishably at the
+gradient's first colour; labelling the raw-p bar 1e-09 ... 1e-03 then
+made the numbers grow toward the weaker terms, reading backwards
+(gxh 26-11-30). Limits snap to enclosing integers so the decade ticks
+always fall inside the window.
 }
 \keyword{internal}

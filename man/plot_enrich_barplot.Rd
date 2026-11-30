@@ -34,9 +34,11 @@ always win.}
 when the source has none) or \code{"log10p"} (-log10 pvalue).}
 
 \item{color_by}{\code{"pvalue"} or \code{"padj"} for the colour gradient.
-The gradient maps on the log10 scale and the colourbar is labelled with
-the actual values in scientific notation (1e-08, 1e-06, ...), matching
-the order-of-magnitude spread of enrichment p-values.}
+The gradient maps -log10(p) (the conventional display): the colourbar
+reads plain numbers (3, 6, 9) where bigger always means more
+significant, a term with p = 1e-3 sits exactly on the tick 3, and the
+limits snap to enclosing integers so decade ticks fall inside the
+window.}
 
 \item{label_wrap}{Wrap term labels at this many characters.}
 

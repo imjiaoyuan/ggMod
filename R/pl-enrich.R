@@ -149,8 +149,8 @@
          paste(utils::head(tab$description, 20), collapse = " | "),
          call. = FALSE)
   }
-  # Rows come back in table (pvalue) order; the y reversal at draw time puts
-  # the best term on top.
+  # Rows come back in table (pvalue) order; drawing re-sorts rows by
+  # x_metric, so this order only drives the top-N cut and tie-breaking.
   tab[idx, , drop = FALSE]
 }
 
@@ -167,21 +167,33 @@
 #' p-value colour scale shared by the dot/bar/lollipop figures
 #'
 #' pvalue/padj columns span orders of magnitude (1e-9 ... 1e-2), so the
-#' mapping runs on the log10 scale and the colourbar is labelled with the
-#' actual values in scientific notation. Linear "pretty" breaks over such a
-#' range printed meaningless 0.002/0.004 ticks while every strong term sat
-#' indistinguishably at the gradient's first colour (gxh 26-11-30). The
-#' transform is monotonic, so the direction is unchanged: low p still maps
-#' to the palette's first colour.
+#' gradient maps -log10(p): the colourbar reads plain numbers (3, 6, 9)
+#' where bigger always means more significant, and a term with p = 1e-3
+#' sits exactly on the tick 3. Raw p on a linear scale printed meaningless
+#' 0.002/0.004 ticks while every strong term sat indistinguishably at the
+#' gradient's first colour; labelling the raw-p bar 1e-09 ... 1e-03 then
+#' made the numbers grow toward the weaker terms, reading backwards
+#' (gxh 26-11-30). Limits snap to enclosing integers so the decade ticks
+#' always fall inside the window.
 #' @keywords internal
-.enrich_p_scale <- function(pal, color_by, aesthetics = "colour") {
+.enrich_p_scale <- function(pal, color_by, aesthetics = "colour", vals = NULL) {
+  limits <- NULL
+  if (!is.null(vals)) {
+    ok <- is.finite(vals)
+    if (any(ok))
+      limits <- c(floor(min(vals[ok])), ceiling(max(vals[ok])))
+  }
   fn <- if (identical(aesthetics, "fill"))
     ggplot2::scale_fill_gradientn else ggplot2::scale_colour_gradientn
+  # integer decade ticks (3, 6, 9 ...); pretty halves like 2.5 read as raw
+  # p again, so only fall back to them for the pathological wide spans an
+  # exact-0 p clamp produces
+  breaks <- if (!is.null(limits) && diff(limits) <= 12)
+    scales::breaks_width(1) else scales::breaks_pretty(n = 3)
   fn(
-    colours = pal, name = color_by,
-    transform = "log10",
-    breaks = scales::log_breaks(n = 3),
-    labels = scales::label_scientific(),
+    colours = pal, name = paste0("-log10(", color_by, ")"),
+    limits = limits,
+    breaks = breaks,
     guide = ggplot2::guide_colourbar(title.position = "top",
       theme = ggplot2::theme(legend.key.width = grid::unit(4.5, "cm"),
                              legend.key.height = grid::unit(0.6, "cm"))))
@@ -226,9 +238,11 @@
 #' @param x_metric \code{"fold"} (fold enrichment; falls back to -log10 p
 #'   when the source has none) or \code{"log10p"} (-log10 pvalue).
 #' @param color_by \code{"pvalue"} or \code{"padj"} for the colour gradient.
-#'   The gradient maps on the log10 scale and the colourbar is labelled with
-#'   the actual values in scientific notation (1e-08, 1e-06, ...), matching
-#'   the order-of-magnitude spread of enrichment p-values.
+#'   The gradient maps -log10(p) (the conventional display): the colourbar
+#'   reads plain numbers (3, 6, 9) where bigger always means more
+#'   significant, a term with p = 1e-3 sits exactly on the tick 3, and the
+#'   limits snap to enclosing integers so decade ticks fall inside the
+#'   window.
 #' @param size_by \code{"count"} (gene count) or \code{"ratio"}
 #'   (gene ratio); features/GREAT tables without counts fall back to
 #'   \code{"ratio"} with a warning.
@@ -279,13 +293,14 @@ plot_enrich_dotplot <- function(x,
   }
   x_vals <- .enrich_x_values(sel, x_metric)
   size_vals <- if (size_by == "count") sel$count else sel$gene_ratio
-  # clamp to the smallest positive double so an exact 0 p stays finite
-  # under the log10 colour transform
-  col_vals <- pmax(sel[[color_by]], .Machine$double.xmin)
+  # colour runs on -log10(p): bigger always means more significant; clamp
+  # an exact 0 p to the smallest positive double so the log stays finite
+  col_vals <- -log10(pmax(sel[[color_by]], .Machine$double.xmin))
 
-  # Term labels: wrapped, newest-drawn at top (reverse the draw order)
+  # Term labels: wrapped
   labs <- .enrich_wrap_labels(sel$description, label_wrap)
-  ord <- order(x_vals)  # ascending x so the leftmost term sits at the bottom
+  # ascending x so the bubble line rises from the bottom-left corner
+  ord <- order(x_vals)
   sel <- sel[ord, , drop = FALSE]
   labs <- labs[ord]; x_vals <- x_vals[ord]
   size_vals <- size_vals[ord]; col_vals <- col_vals[ord]
@@ -299,7 +314,8 @@ plot_enrich_dotplot <- function(x,
       ggplot2::aes(x = .data$x, y = .data$y)) +
     ggplot2::geom_point(ggplot2::aes(size = .data$size,
                                      colour = .data$col), alpha = 0.9) +
-    .enrich_p_scale(pal, if (color_by == "pvalue") "pvalue" else "padj") +
+    .enrich_p_scale(pal, if (color_by == "pvalue") "pvalue" else "padj",
+                    vals = col_vals) +
     ggplot2::scale_size_continuous(range = c(2.5, 7.5), name = size_name,
       guide = ggplot2::guide_legend(title.position = "top",
         theme = ggplot2::theme(legend.key.height = grid::unit(0.6, "cm")))) +
@@ -378,6 +394,7 @@ plot_enrich_barplot <- function(x,
   sel <- .enrich_select_terms(tab, terms, n_terms)
   if (nrow(sel) == 0L) stop("no terms to draw")
   x_vals <- .enrich_x_values(sel, x_metric)
+  # ascending x so the bar line rises from the bottom-left corner
   ord <- order(x_vals)
   sel <- sel[ord, , drop = FALSE]; x_vals <- x_vals[ord]
 
@@ -390,15 +407,15 @@ plot_enrich_barplot <- function(x,
   }
   y_seq <- seq_along(labs)
   pal <- .enrich_gradient_colors(colors, 10)
+  col_vals <- -log10(pmax(sel[[color_by]], .Machine$double.xmin))
 
   p <- ggplot2::ggplot(
-      data.frame(y = y_seq, x = x_vals,
-                 col = pmax(sel[[color_by]], .Machine$double.xmin)),
+      data.frame(y = y_seq, x = x_vals, col = col_vals),
       ggplot2::aes(x = .data$x, y = .data$y, fill = .data$col)) +
     ggplot2::geom_col(width = 0.68, colour = "grey25", linewidth = 0.2,
                       orientation = "y") +
     .enrich_p_scale(pal, if (color_by == "pvalue") "pvalue" else "padj",
-                    aesthetics = "fill") +
+                    aesthetics = "fill", vals = col_vals) +
     ggplot2::scale_y_continuous(breaks = y_seq, labels = labs) +
     ggplot2::scale_x_continuous(expand = ggplot2::expansion(mult = c(0, .08))) +
     ggplot2::labs(
@@ -442,23 +459,25 @@ plot_enrich_lollipop <- function(x,
   src <- attr(tab, "source")
   sel <- .enrich_select_terms(tab, terms, n_terms)
   if (nrow(sel) == 0L) stop("no terms to draw")
+  # ascending x so the lollipop line rises from the bottom-left corner
   x_vals <- .enrich_x_values(sel, x_metric)
   ord <- order(x_vals)
   sel <- sel[ord, , drop = FALSE]; x_vals <- x_vals[ord]
   labs <- .enrich_wrap_labels(sel$description, label_wrap)
   y_seq <- seq_along(labs)
   pal <- .enrich_gradient_colors(colors, 10)
+  col_vals <- -log10(pmax(sel[[color_by]], .Machine$double.xmin))
 
   p <- ggplot2::ggplot(
-      data.frame(y = y_seq, x = x_vals,
-                 col = pmax(sel[[color_by]], .Machine$double.xmin)),
+      data.frame(y = y_seq, x = x_vals, col = col_vals),
       ggplot2::aes(x = .data$x, y = .data$y)) +
     ggplot2::geom_segment(ggplot2::aes(x = 0, xend = .data$x,
                                        y = .data$y, yend = .data$y),
                           colour = "grey55", linewidth = 0.4) +
     ggplot2::geom_point(ggplot2::aes(colour = .data$col), size = 3,
                         alpha = 0.9) +
-    .enrich_p_scale(pal, if (color_by == "pvalue") "pvalue" else "padj") +
+    .enrich_p_scale(pal, if (color_by == "pvalue") "pvalue" else "padj",
+                    vals = col_vals) +
     ggplot2::scale_y_continuous(breaks = y_seq, labels = labs) +
     ggplot2::scale_x_continuous(expand = ggplot2::expansion(mult = c(0, .08))) +
     ggplot2::labs(

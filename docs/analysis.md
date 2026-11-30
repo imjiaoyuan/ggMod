@@ -349,9 +349,10 @@ The features-table figures below come from 20 narrow tiles in the ONT chr17
 window tested against the full window's 1-kb-bin background. Read them as:
 dotplot bubbles positioned by `x_metric`, sized by gene ratio (count when the
 table carries clusterProfiler geneID counts), filled by significance — the
-p-value colour scale maps on the log10 scale, so the colourbar reads the
-actual values in scientific notation (1e-09, 1e-06, …) and strong terms keep
-distinct colours across orders-of-magnitude spreads;
+p-value colour scale maps on -log10(p) (the conventional display), so the
+colourbar reads plain numbers (3, 6, 9) where bigger always means more
+significant — a term with p = 1e-3 sits exactly on the tick 3 — and the
+limits snap to enclosing integers so decade ticks stay inside the window;
 barplot/lollipop length encodes `x_metric`; the membership grid shows which
 genes drive each term.
 
