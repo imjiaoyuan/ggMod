@@ -675,9 +675,6 @@ write_segmeth <- function(segmeth_data, output_path) {
 #'   \code{pval_col < pval_cutoff} and \code{logfc_col >= logfc_cutoff},
 #'   "down" mirrored at \code{-logfc_cutoff}, "ns" for tested intervals that
 #'   pass neither gate.
-#' @param padj,min_effect Deprecated aliases for \code{pval_cutoff} and
-#'   \code{logfc_cutoff}; they redirect with a warning and only apply when
-#'   the new argument was not supplied.
 #' @return Long-format data.frame: seg_* columns plus mod, meth1, total1,
 #'   meth2, total2, frac1, frac2, diff_frac, log2frac, log2or, pvalue, padj,
 #'   significant and group. 1/frac1 always refer to `exper`, 2/frac2 to
@@ -693,22 +690,7 @@ write_segmeth <- function(segmeth_data, output_path) {
 dmr_test <- function(segmeth_data, exper, control, mods = NULL,
                      min_calls = 1L, padj_method = "BH",
                      pval_col = "padj", pval_cutoff = 0.05,
-                     logfc_col = "log2frac", logfc_cutoff = 1,
-                     padj = NULL, min_effect = NULL) {
-  # Deprecated argument names redirect with a warning. padj must be an
-  # explicit formal (not caught via ...): it is a unique prefix of
-  # padj_method, so partial matching would bind it there and corrupt the
-  # correction method.
-  if (!is.null(padj)) {
-    warning("dmr_test(padj = ) is deprecated; use pval_cutoff = ",
-            call. = FALSE)
-    if (missing(pval_cutoff)) pval_cutoff <- padj
-  }
-  if (!is.null(min_effect)) {
-    warning("dmr_test(min_effect = ) is deprecated; use logfc_cutoff = ",
-            call. = FALSE)
-    if (missing(logfc_cutoff)) logfc_cutoff <- min_effect
-  }
+                     logfc_col = "log2frac", logfc_cutoff = 1) {
   pval_col <- match.arg(pval_col, c("padj", "pvalue"))
   logfc_col <- match.arg(logfc_col, c("log2frac", "log2or"))
   parsed <- parse_segmeth_cols(names(segmeth_data))

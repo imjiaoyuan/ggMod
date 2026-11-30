@@ -59,14 +59,7 @@
 #' @param theme Theme name resolved by [resolve_theme_choice()] (default
 #'   \code{"bw"} = framed panels).
 #' @param width,height Figure size in inches.
-#' @param ... Deprecated argument names redirect with a warning:
-#'   \code{effect_col}/\code{x_col} to \code{logfc_col},
-#'   \code{padj_col}/\code{y_col} to \code{pval_col},
-#'   \code{min_effect}/\code{effect_cutoff} to \code{logfc_cutoff},
-#'   \code{alpha}/\code{padj_cutoff} to \code{pval_cutoff},
-#'   \code{max_padj} to \code{bg_padj},
-#'   \code{label_max} to \code{label_width}, \code{palette} to
-#'   \code{colors}.
+#' @param ... Unused; unknown argument names warn and are ignored.
 #' @return A ggplot object with attributes \code{width} and \code{height}.
 #' @seealso [dmr_test()], [plot_dmr_heatmap()] for the up/down methylation
 #'   matrix, [plot_meth_scatter()] for the per-interval frac-vs-frac view.
@@ -85,25 +78,7 @@ plot_dmr_volcano <- function(dmr_data,
                              theme = "bw",
                              width = 7, height = 6,
                              ...) {
-  # Deprecated argument names (pre-rename) redirect with a warning
   dots <- list(...)
-  alias_map <- list(effect_col = "logfc_col", x_col = "logfc_col",
-                    padj_col = "pval_col", y_col = "pval_col",
-                    min_effect = "logfc_cutoff",
-                    effect_cutoff = "logfc_cutoff",
-                    alpha = "pval_cutoff", padj_cutoff = "pval_cutoff",
-                    max_padj = "bg_padj", label_max = "label_width",
-                    palette = "colors")
-  for (old in names(alias_map)) {
-    if (!is.null(dots[[old]])) {
-      warning(sprintf("plot_dmr_volcano(%s = ) is deprecated; use %s = ",
-                      old, alias_map[[old]]), call. = FALSE)
-      if (is.null(get(alias_map[[old]]))) {
-        assign(alias_map[[old]], dots[[old]])
-      }
-      dots[[old]] <- NULL
-    }
-  }
   if (length(dots)) {
     warning("unknown plot_dmr_volcano argument(s) ignored: ",
             paste(names(dots), collapse = ", "), call. = FALSE)

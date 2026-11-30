@@ -151,11 +151,11 @@ test_that("dmr_test reports log2frac, group and sample attributes", {
   expect_identical(res5$group[res5$mod == "5mC"], c("up", "ns", "down"))
   res6 <- dmr_test(.mk_pair_seg(), "A", "B", logfc_cutoff = 10)
   expect_false(any(res6$significant[res6$mod == "5mC"]))
-  # deprecated padj/min_effect names still redirect, with a warning
-  expect_warning(
-    res7 <- dmr_test(.mk_pair_seg(), "A", "B", padj = 0, min_effect = 10),
-    "deprecated")
-  expect_false(any(res7$significant))
+  # the removed deprecated padj/min_effect names now fall through to the
+  # padj_method partial match and fail loudly on the match.arg gate
+  expect_error(
+    dmr_test(.mk_pair_seg(), "A", "B", padj = 0, min_effect = 10),
+    "'arg' should be one of")
 })
 
 test_that("run_segmeth pairwise_test appends dmr columns", {

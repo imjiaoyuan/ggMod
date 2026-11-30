@@ -83,14 +83,7 @@ without disappearing), a number applies the same alpha to every point.}
 
 \item{width, height}{Figure size in inches.}
 
-\item{...}{Deprecated argument names redirect with a warning:
-\code{effect_col}/\code{x_col} to \code{logfc_col},
-\code{padj_col}/\code{y_col} to \code{pval_col},
-\code{min_effect}/\code{effect_cutoff} to \code{logfc_cutoff},
-\code{alpha}/\code{padj_cutoff} to \code{pval_cutoff},
-\code{max_padj} to \code{bg_padj},
-\code{label_max} to \code{label_width}, \code{palette} to
-\code{colors}.}
+\item{...}{Unused; unknown argument names warn and are ignored.}
 }
 \value{
 A ggplot object with attributes \code{width} and \code{height}.

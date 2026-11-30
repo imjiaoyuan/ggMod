@@ -14,9 +14,7 @@ dmr_test(
   pval_col = "padj",
   pval_cutoff = 0.05,
   logfc_col = "log2frac",
-  logfc_cutoff = 1,
-  padj = NULL,
-  min_effect = NULL
+  logfc_cutoff = 1
 )
 }
 \arguments{
@@ -46,10 +44,6 @@ exper/control) or \code{"log2or"} (log2 odds ratio).}
 \code{pval_col < pval_cutoff} and \code{logfc_col >= logfc_cutoff},
 "down" mirrored at \code{-logfc_cutoff}, "ns" for tested intervals that
 pass neither gate.}
-
-\item{padj, min_effect}{Deprecated aliases for \code{pval_cutoff} and
-\code{logfc_cutoff}; they redirect with a warning and only apply when
-the new argument was not supplied.}
 }
 \value{
 Long-format data.frame: seg_* columns plus mod, meth1, total1,

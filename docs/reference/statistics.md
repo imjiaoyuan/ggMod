@@ -15,7 +15,7 @@ Each modification type is tested independently, so 5mC and 5hmC (h vs m) get sep
 statistics. The first sample is the experimental condition, the second the control:
 positive effects mean the experimental sample is more modified.
 
-Source: [R/calc-segmeth.R](../../R/calc-segmeth.R#L693) · R help: `?dmr_test` · [Rd source](../../man/dmr_test.Rd)
+Source: [R/calc-segmeth.R](../../R/calc-segmeth.R#L690) · R help: `?dmr_test` · [Rd source](../../man/dmr_test.Rd)
 
 ```r
 dmr_test(
@@ -28,9 +28,7 @@ dmr_test(
   pval_col = "padj",
   pval_cutoff = 0.05,
   logfc_col = "log2frac",
-  logfc_cutoff = 1,
-  padj = NULL,
-  min_effect = NULL
+  logfc_cutoff = 1
 )
 ```
 
@@ -48,8 +46,6 @@ dmr_test(
 | `pval_cutoff` | `0.05` | Significance cutoff on `pval_col` (default 0.05). |
 | `logfc_col` | `"log2frac"` | Which effect column drives the `group` call: `"log2frac"` (default; log2 ratio of modified fractions, exper/control) or `"log2or"` (log2 odds ratio). |
 | `logfc_cutoff` | `1` | Minimum absolute `logfc_col` for up/down (default 1 = 2-fold change). `group` is "up" when `pval_col < pval_cutoff` and `logfc_col >= logfc_cutoff`, "down" mirrored at `-logfc_cutoff`, "ns" for tested intervals that pass neither gate. |
-| `padj` | `NULL` | Deprecated aliases for `pval_cutoff` and `logfc_cutoff`; they redirect with a warning and only apply when the new argument was not supplied. |
-| `min_effect` | `NULL` | Deprecated aliases for `pval_cutoff` and `logfc_cutoff`; they redirect with a warning and only apply when the new argument was not supplied. |
 
 ### Return value
 
@@ -70,8 +66,6 @@ Direct checks in this function (literal message parts; values may be appended):
 
 - Error: sample ' ... ' not found in segmeth columns; available:
 - Error: no comparable modification columns found for samples ... /
-- Warning: dmr_test(padj = ) is deprecated; use pval_cutoff =
-- Warning: dmr_test(min_effect = ) is deprecated; use logfc_cutoff =
 
 Checks performed by called readers/helpers may produce additional diagnostics.
 

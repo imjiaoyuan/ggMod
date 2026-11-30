@@ -296,14 +296,13 @@ test_that("plot_dmr_volcano ns cloud stays drawn and hex colours bind", {
   expect_identical(unname(rc2), c("#E64B35FF", NA_character_, "#3C5488FF"))
   expect_identical(unname(resolve_colors("Set1", c("a", "b"))),
                    unname(palette_colors("Set1", 2)))
-  # deprecated names redirect with a warning and keep working
+  # the removed deprecated names now warn as unknown arguments and are ignored
   expect_warning(v3 <- plot_dmr_volcano(dt, palette = "Set1", label_max = 12),
-                 "deprecated")
+                 "unknown plot_dmr_volcano argument")
   expect_s3_class(v3, "ggplot")
-  # the new gate-column names redirect too (x_col/padj_cutoff era)
   expect_warning(v4 <- plot_dmr_volcano(dt, x_col = "log2frac",
                                         padj_cutoff = 0.05),
-                 "deprecated")
+                 "unknown plot_dmr_volcano argument")
   expect_s3_class(v4, "ggplot")
   # logfc_col = "log2or" selects the odds-ratio column explicitly
   v5 <- plot_dmr_volcano(dt, logfc_col = "log2or")
