@@ -120,3 +120,21 @@ test_that("multi-mod segmeth keeps every per-mod column self-consistent", {
   expect_equal(dmr$frac1[dmr$mod == "5mC"], res$S1_5mC_methfrac)
   expect_equal(dmr$frac1[dmr$mod == "6mA"], res$S1_6mA_methfrac)
 })
+
+test_that("run_segmeth resolves DNA spellings of RNA mods", {
+  rna_bam <- paste0("../../test/human/rna/",
+    "HG002_barcode01_reads_ACTB_GAPDH_TUBA1A_sort.bam")
+  skip_if_not(file.exists(rna_bam), "ONT direct-RNA BAM not available")
+  bed <- tempfile(fileext = ".bed")
+  writeLines("chr12\t6536684\t6537996\tGAPDH", bed)
+  on.exit(unlink(bed), add = TRUE)
+
+  for (m in c("m6A", "6mA")) {
+    res <- run_segmeth(rna_bam, bed, labels = "S", RNA_mode = TRUE,
+                       mods = m, verbose = FALSE)
+    # both spellings must land on the RNA column names and carry real counts
+    expect_true(all(c("S_m6A_meth_calls", "S_m6A_unmeth_calls") %in% names(res)))
+    expect_gt(res$S_m6A_meth_calls, 0)
+    expect_gt(res$S_m6A_unmeth_calls, 0)
+  }
+})

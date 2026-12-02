@@ -158,3 +158,30 @@ test_that("plot_locus RNA_mode defaults the smooth panel off", {
   expect_true("smooth" %in% bands_of(list(bam = fx$bam, smooth = TRUE)))
   expect_false("freq" %in% bands_of(list(bam = fx$bam, smooth = TRUE)))
 })
+
+test_that("canonical_mod_names resolves DNA spellings and codes to RNA names", {
+  # The readers' `mods` filter compares against RNA display names, so every
+  # accepted spelling must land on the same name.
+  expect_equal(canonical_mod_names(c("6mA", "a", "m6A", "M6A"), rna_mode = TRUE),
+               rep("m6A", 4))
+  expect_equal(canonical_mod_names(c("m", "5mC"), rna_mode = TRUE),
+               c("m5C", "m5C"))
+  expect_equal(canonical_mod_names(c("17596", "Inosine"), rna_mode = TRUE),
+               c("Inosine", "Inosine"))
+  # DNA mode keeps the DNA names
+  expect_equal(canonical_mod_names(c("6mA", "m"), rna_mode = FALSE),
+               c("6mA", "5mC"))
+})
+
+ONT_RNA_BAM <- paste0("../../test/human/rna/",
+  "HG002_barcode01_reads_ACTB_GAPDH_TUBA1A_sort.bam")
+
+test_that("read_rna_bam accepts DNA spellings and raw codes in mods", {
+  skip_if_not(file.exists(ONT_RNA_BAM), "ONT direct-RNA BAM not available")
+  region <- "chr12:6536684-6537996"
+  for (m in c("m6A", "6mA", "a")) {
+    md <- read_rna_bam(ONT_RNA_BAM, region = region, mods = m, verbose = FALSE)
+    expect_gt(nrow(md), 0)
+    expect_equal(unique(md$mod_name), "m6A")
+  }
+})

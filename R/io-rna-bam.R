@@ -58,7 +58,10 @@ read_rna_bam <- function(bam_path, chroms = NULL, region = NULL, max_reads = NUL
                          ...,
                          verbose = TRUE) {
   # Vector dispatch — see read_mod_bam(); the stacked frame carries the same
-  # `sample` column the QC family splits on
+  # `sample` column the QC family splits on.
+  # The filter below compares against the RNA display names the chunk
+  # processor writes, so accept DNA aliases and raw codes too ("6mA", "a").
+  mods <- canonical_mod_names(mods, rna_mode = TRUE)
   if (length(bam_path) > 1L) {
     return(read_bams_stacked(bam_path, read_rna_bam,
       chroms = chroms, region = region, max_reads = max_reads,

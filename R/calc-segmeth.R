@@ -191,6 +191,10 @@ run_segmeth <- function(
     }
     if (verbose) message("Detected mods: ", paste(mod_names, collapse = ", "))
   }
+  # Match the names the readers emit: RNA mode renames the shared letter codes
+  # (m6A/m5C), so a DNA-style spelling or a raw code ("6mA", "a") would
+  # otherwise look up columns that never exist and count zero calls.
+  mod_names <- canonical_mod_names(mod_names, rna_mode = RNA_mode)
 
   # Build result metadata from intervals - vectorised: per-interval 1-row
   # data.frames + rbind is quadratic-ish at genome-scale BED sizes
