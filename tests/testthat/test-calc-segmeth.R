@@ -79,3 +79,44 @@ test_that("segmeth readcount does not exceed distinct reads per interval", {
   expect_true(all(res[[rc]] >= 0))
   unlink(bed)
 })
+
+# The per-mod column block used to be laid out by suffix (`outer()` is
+# column-major) while it was indexed by mod, so any run with 2+ mods wrote each
+# statistic into another mod's column — invisible with the single-mod examples
+# in the docs, and fatal for dmr_test(), which reads `_meth_calls`/
+# `_unmeth_calls` by name.
+ONT_BAM <- paste0("../../test/human/ont_dorado/",
+  "barcode13_dorado_2.1.2_5mC_5hmC_6mA_hg38_chr2_13_17_sort.bam")
+
+test_that("multi-mod segmeth keeps every per-mod column self-consistent", {
+  skip_if_not(file.exists(ONT_BAM), "ONT test BAM not available")
+  bed <- tempfile(fileext = ".bed")
+  writeLines("chr17\t31278000\t31278999\tA", bed)
+  on.exit(unlink(bed), add = TRUE)
+
+  res <- run_segmeth(ONT_BAM, bed, labels = "S1",
+                     mods = c("5mC", "5hmC", "6mA"), verbose = FALSE)
+
+  counts <- list()
+  for (m in c("5mC", "5hmC", "6mA")) {
+    meth <- res[[paste0("S1_", m, "_meth_calls")]]
+    unmeth <- res[[paste0("S1_", m, "_unmeth_calls")]]
+    expect_true(is.integer(meth) || is.numeric(meth))
+    # methfrac must be the fraction of this mod's own calls
+    expect_equal(res[[paste0("S1_", m, "_methfrac")]],
+                 ifelse(meth + unmeth > 0, meth / (meth + unmeth), NA_real_))
+    counts[[m]] <- c(meth = meth, unmeth = unmeth)
+  }
+  # Distinct mods must not collapse onto identical call/uncalled vectors
+  expect_false(identical(unname(counts$`5mC`), unname(counts$`6mA`)))
+  expect_false(identical(unname(counts$`5mC`), unname(counts$`5hmC`)))
+  expect_gt(counts$`5mC`[["meth"]], 0)
+  expect_gt(counts$`6mA`[["meth"]], 0)
+
+  # dmr_test() reads the same columns: it must report the same counts back
+  dmr <- dmr_test(res, "S1", "S1", mods = c("5mC", "6mA"))
+  expect_equal(dmr$meth1[dmr$mod == "5mC"], res$S1_5mC_meth_calls)
+  expect_equal(dmr$meth1[dmr$mod == "6mA"], res$S1_6mA_meth_calls)
+  expect_equal(dmr$frac1[dmr$mod == "5mC"], res$S1_5mC_methfrac)
+  expect_equal(dmr$frac1[dmr$mod == "6mA"], res$S1_6mA_methfrac)
+})

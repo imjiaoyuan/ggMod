@@ -252,8 +252,12 @@ run_segmeth <- function(
     # Initialize per-mod columns - batch create all to avoid repeated COW
     mod_cols <- list()
     suffixes <- c("_meth_calls", "_unmeth_calls", "_no_calls", "_readcount", "_methfrac")
-    mod_col_names <- as.vector(outer(mod_names, suffixes,
-      function(m, s) paste0(sample, "_", m, s)))
+    # Grouped by mod (all five suffixes per mod), so the positional lookup
+    # below is right for any number of mods. outer() was column-major, which
+    # silently shifted every column past the first mod.
+    mod_col_names <- unlist(
+      lapply(mod_names, function(m) paste0(sample, "_", m, suffixes)),
+      use.names = FALSE)
     new_cols <- setNames(
       vector("list", length(mod_col_names)),
       mod_col_names
@@ -286,7 +290,7 @@ run_segmeth <- function(
       md <- read_rna_bam(bam,
         region = bed_regions, meth_thresh = meth_thresh,
         can_thresh = can_thresh, mods = mod_names,
-        gtf_file = gtf_file, exon_filter = !is.null(gtf_file),
+        gtf_file = gtf_file, Exon_filter = !is.null(gtf_file),
         keep_ambiguous = FALSE, verbose = FALSE)
       if (is.null(md) || nrow(md) == 0) {
         for (mod_name in mod_names)
