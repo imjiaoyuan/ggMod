@@ -12,11 +12,9 @@ MCP server `inst/mcp/` (`ggMod::run_mcp_server()`, JSON-RPC 2.0 over stdio). `AG
 tour of every core use case — the recommended entry point), `data-requirements.md`, `input-data.md`
 (readers + `.modcalls`/`.modpos`), `analysis.md` (segmeth/DMR/stats/annotation/enrichment/AI),
 `locus-plots.md`, `bigwig-browser.md`, `multiomics.md` (`plot_multiomics()` composite browser),
-`other-plots.md` (interval/QC/metagene/layer), `formats-semantics.md`, `contracts.md` (data,
-result and execution contracts), `modifications.md` (full mod-registry reference),
-`feature-matrix.md` (R/CLI/WebUI/MCP entry-point boundaries), `test-data.md` (curated local
-dataset walkthrough + `example-data.R` shared setup), `cli-reference.md` (all 10 CLI modes),
-`cli-webui-dev.md` and `mcp-plan.md` (MCP design record; user manual: `inst/mcp/README.md`).
+`other-plots.md` (interval/QC/metagene/layer), `formats-semantics.md`, `modifications.md`
+(full mod-registry reference), `test-data.md` (curated local
+dataset walkthrough + `example-data.R` shared setup), `cli-reference.md` (all 10 CLI modes).
 Every example/parameter table is synced to the final dataset (no MCF7/RNA/extract/modkit
 walkthroughs — those features are documented with generic `sample*.bam` placeholders).
 `docs/reference/` is a GENERATED function reference (one card per export; `modules.md` inside it
@@ -104,8 +102,7 @@ boundary: `mcp_call_tool()` dispatches only to registered names; `mcp-api.R` add
 a reviewed flat allow-list (`mcp_api_names()`, the exported functions) through `ggmod_api_*`
 tools with `ggMod_cli`/`run_webui`/`run_mcp_server` excluded. Every tool returns a uniform
 manifest — table previews plus TSV paths, plot paths — nothing large is inlined. User manual and
-client configs: `inst/mcp/README.md`, `inst/mcp/agent-prompt.md`, `inst/mcp/examples/`;
-design history in `docs/mcp-plan.md`, feature boundaries in `docs/feature-matrix.md`.
+client configs: `inst/mcp/README.md`, `inst/mcp/agent-prompt.md`, `inst/mcp/examples/`.
 
 ## Critical Build Rules
 
@@ -633,7 +630,7 @@ CHRM="test/mouse/chrm/NC_forward.bigwig"
 - **New MCP tools**: handler + schema in `R/mcp-tools.R`, registration in `mcp-registry.R`
   (the registry IS the allow-list — an unregistered tool is invisible); funnel args through
   `mcp-validate.R`, return through the `mcp-artifacts.R` manifest, then update
-  `inst/mcp/README.md` and `docs/feature-matrix.md`.
+  `inst/mcp/README.md`.
 
 ## Commit & PR
 

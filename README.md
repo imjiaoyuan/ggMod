@@ -140,10 +140,7 @@ Read the docs under [`docs/`](docs/):
 * [Output formats and plot semantics](docs/formats-semantics.md): file formats, classification rules, performance notes
 * [Modification types](docs/modifications.md): the mod registry, name spelling, dual-threshold classification, the "marks" counter
 * [Function reference](docs/reference/README.md): every exported function, parameter/default, result, caveat and example
-* [Data and execution contracts](docs/contracts.md): schemas, coordinates, denominators, missingness and side effects
-* [Feature matrix](docs/feature-matrix.md): R/CLI/WebUI/MCP support and workflow boundaries
 * [Source module reference](docs/reference/modules.md): all R modules, internal signatures and dependencies; [native backend](docs/reference/native.md)
 * [CLI reference](docs/cli-reference.md): all 10 CLI modes, flag tables and defaults
-* [CLI, WebUI and development](docs/cli-webui-dev.md): command line, Shiny web interface, development notes
 
 Function-level help lives in R: `?plot_locus`, `?plot_bigwig`, `?run_segmeth`.

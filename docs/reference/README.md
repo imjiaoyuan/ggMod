@@ -3,7 +3,8 @@
 
 This index covers all **131 exported functions**. Each card has the full
 source signature, one row per formal parameter, return contract, usage limits
-and a curated example. Read [shared data/result contracts](../contracts.md) first.
+and a curated example. The *Returns* row of each card is the authoritative
+result contract.
 
 Examples use `source("docs/reference-data.R")` from the repository root.
 `local` uses curated data; `synthetic` demonstrates a small artificial input;

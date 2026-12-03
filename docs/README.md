@@ -19,11 +19,8 @@ ggMod renders base-modification landscapes from long-read sequencing data: one r
 
 * [Function reference](reference/README.md): every exported function, parameter/default, result, caveat and example
 * [Modification types](modifications.md): the mod registry, name spelling, dual-threshold classification and the "marks" counter
-* [Data and execution contracts](contracts.md): schemas, coordinates, denominators, missingness and side effects
-* [Feature matrix](feature-matrix.md): R/CLI/WebUI/MCP support and workflow boundaries
 * [Source module reference](reference/modules.md): all R modules, internal signatures and dependencies; [native backend](reference/native.md)
 * [CLI reference](cli-reference.md): all 10 CLI modes, flag tables and defaults
-* [CLI, WebUI and development](cli-webui-dev.md): command-line usage, the Shiny web interface, and development/contribution notes
-* [MCP design record](mcp-plan.md): the JSON-RPC server design (user manual: [MCP server](../inst/mcp/README.md))
+* [WebUI](../inst/webui/README.md) and [MCP server](../inst/mcp/README.md): interactive browser use and the JSON-RPC agent server
 
 The authoritative developer reference is `AGENTS.md` (repo-local, not shipped). For function-level help in R, see `?plot_locus`, `?plot_bigwig`, `?run_segmeth`, etc.

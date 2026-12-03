@@ -165,7 +165,7 @@ plot_locus(use1_bam, region = pb_region, mods = "5mC",
 - [Locus plots](locus-plots.md) / [bigWig browser](bigwig-browser.md) / [MultiOmics](multiomics.md): the three visual workhorses in depth.
 - [Aggregation and statistics](analysis.md): segmeth, DMR, annotation, enrichment, AI interpretation.
 - [Other plots](other-plots.md): interval figures, QC, metagene, the `layer_*()` API.
-- [Output formats and plot semantics](formats-semantics.md) and [data and execution contracts](contracts.md): what the functions guarantee.
+- [Output formats and plot semantics](formats-semantics.md): what every function writes and how every figure is drawn.
 - [CLI reference](cli-reference.md): every figure above has a CLI mode.
-- [WebUI](cli-webui-dev.md) and the [MCP server](../inst/mcp/README.md): browser-style interactive use and agent-driven use, both driving the same installed library.
+- [WebUI](../inst/webui/README.md) and the [MCP server](../inst/mcp/README.md): browser-style interactive use and agent-driven use, both driving the same installed library.
 - [Function reference](reference/README.md): one card per exported function.

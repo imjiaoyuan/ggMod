@@ -1,9 +1,9 @@
 # Output formats and plot semantics
 
 This page is the quick reference for what the functions write to disk and the
-drawing rules every figure follows. The guarantee-level statements — schemas,
-denominators, missingness and what each function does NOT do — live in [data,
-result and execution contracts](contracts.md); input formats are covered in
+drawing rules every figure follows. Each function's return contract — schema,
+denominators, missingness and what it does NOT do — is documented on its
+[function reference](reference/README.md) card; input formats are covered in
 [input data and readers](input-data.md).
 
 ## Output file formats
@@ -19,8 +19,7 @@ from `n_mod / n_calls` after excluding ambiguous calls; its `mod_fraction`
 column is a cross-modification call share. See [the cache-writing
 example](input-data.md#modcalls--modpos-intermediates). A `region =` scan
 restriction is not an export boundary — calls from spanning reads can extend
-past the window; subset positions explicitly for an exact boundary
-([contracts](contracts.md#interval-and-genome-wide-results)).
+past the window; subset positions explicitly for an exact boundary.
 
 ## Plot semantics
 
@@ -37,7 +36,7 @@ The rules below hold for every figure the package draws.
   [input data](input-data.md#call-classification-thresholds-and-motifs).
 - **Segmeth counts calls, not reads.** Each modification call counts only in
   the interval containing its genomic position; reads overlap-assign to every
-  interval they span ([contracts](contracts.md#interval-and-genome-wide-results)).
+  interval they span.
 - **Mod-space.** Genomic coordinates compress to the dense rank of called
   positions; the link panel maps between the two axes. Mod-space positions
   beyond `max_ticks` are thinned by a constant stride (`auto_mod_space` →
@@ -73,9 +72,9 @@ The rules below hold for every figure the package draws.
 - **Themes** blank `axis.line` so `panel.border` frames every panel
   (`theme_classic` would otherwise draw a conflicting y-axis line).
 
-Denominators and missingness are package-wide contracts — which counts divide
-by what, why an aggregate's denominator can include calls you never filtered
-for, and why `NA` ≠ 0 — see [contracts](contracts.md#frequency-denominators-and-missingness).
+Which counts divide by what, why an aggregate's denominator can include calls
+you never filtered for, and why `NA` ≠ 0 are stated per function — see each
+[reference card](reference/README.md).
 
 ## Performance
 

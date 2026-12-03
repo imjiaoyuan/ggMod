@@ -140,5 +140,4 @@ flags are listed by `Rscript ggMod.R multiomics --help` and summarized in the
 [CLI reference](cli-reference.md#4b-multiomics-mode-integrated-bigwig--locus).
 
 The WebUI MultiOmics tab drives the same composer and shows the generated R
-call. Reinstall the package after changing its sources before testing the tab
-(see [CLI, WebUI and development](cli-webui-dev.md)).
+call. Reinstall the package after changing its sources before testing the tab.
