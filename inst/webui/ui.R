@@ -62,8 +62,9 @@ ic_script <- function() shiny::tagList(
   shiny::tags$path(d = "M14 2v6h6M9 13l-2 2 2 2M15 13l2 2-2 2"))
 
 ui <- shiny::fluidPage(
+  title = "ggMod WebUI",
   shiny::tags$head(
-    shiny::tags$link(rel = "stylesheet", type = "text/css", href = "style.css?v=14"),
+    shiny::tags$link(rel = "stylesheet", type = "text/css", href = "style.css?v=15"),
     shiny::tags$script(src = "app.js?v=14"),
     shiny::tags$link(rel = "icon",
       href = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ctext y='20' font-size='20'%3E%F0%9F%A7%AC%3C/text%3E%3C/svg%3E")
@@ -76,7 +77,7 @@ ui <- shiny::fluidPage(
       shiny::div(class = "brand",
         ic_logo(),
         shiny::div(class = "brand-text",
-          shiny::div(class = "brand-name", "GGMOD"),
+          shiny::div(class = "brand-name", "ggMod"),
           shiny::div(class = "brand-sub",
             shiny::tagList("Genome Visualization for Epigenomics",
               shiny::tags$span(class = "brand-ver",

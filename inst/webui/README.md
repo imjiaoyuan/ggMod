@@ -42,7 +42,7 @@ directory by `deploy/deploy.R` — see `deploy/README.md`.
 ## Layout
 
 ```
-[ GGMOD | Genome Viewer | MultiOmics | BigWig | Circos | QC | Analysis |  Help Examples Session Settings | Export png ]
+[ ggMod | Genome Viewer | MultiOmics | BigWig | Circos | QC | Analysis |  Help Examples Session Settings | Export png ]
 [ View by (R)Region ( )Gene  [chr19:56,172,382-56,187,168] hg38  |< < > >| (+)(-) [50 kb]  Gene [..] Up/Dn [Go] Reset ]
 +----------------+----------------------------------------------------+--------------------------+
 | DATA & TRACKS  |  region · span · mode badge                        | TRACK INSPECTOR          |
