@@ -127,7 +127,7 @@ You are setting up the ggMod MCP server (Model Context Protocol) on this machine
 6. Verify registration: restart the client (or reconnect the MCP session), list tools and confirm at least `ggmod_capabilities`, `ggmod_find_inputs`, `ggmod_resolve_region`, `ggmod_plot_locus` are present. If the client shows the server as failed, re-run step 3 and check the config JSON parses.
 7. Final report: state the ggMod version, the client you configured, the config file path you edited, the roots you allowed, and one suggested first call (`ggmod_inspect_inputs` on one of the user's BAM/bigWig files).
 
-Never send file contents to any AI endpoint through this setup; the server only ever passes file paths, sizes and assay labels when the user later runs an AI tool.
+Raw sequencing files (BAM/bigWig contents) stay on this machine. The server returns bounded previews, derived tables, figures and artifact paths to the client, and its AI tools send result summaries and file metadata - never raw sequence data - to the configured AI endpoint. Note that your MCP client (and its model provider) sees the tool results it receives.
 ```
 
 For Claude Code there is also a one-liner that skips the prompt entirely:

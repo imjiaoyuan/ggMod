@@ -9,9 +9,9 @@ Example labels describe prerequisites, not a claim that optional services were t
 
 ## ai_complete
 
-One non-streaming completion call over either protocol
+One completion call over either protocol
 
-Source: [R/calc-interpret.R](../../R/calc-interpret.R#L88) · R help: `?ai_complete` · [Rd source](../../man/ai_complete.Rd)
+Source: [R/calc-interpret.R](../../R/calc-interpret.R#L261) · R help: `?ai_complete` · [Rd source](../../man/ai_complete.Rd)
 
 ```r
 ai_complete(
@@ -22,7 +22,9 @@ ai_complete(
   base_url = NULL,
   model = NULL,
   max_tokens = 4096L,
-  timeout_sec = 180
+  timeout_sec = 180,
+  max_retries = 3L,
+  stream = FALSE
 )
 ```
 
@@ -32,12 +34,14 @@ ai_complete(
 |---|---|---|
 | `prompt` | `required` | User prompt. |
 | `system_prompt` | `NULL` | Optional system prompt. |
-| `provider` | `NULL` | Overrides; environment variables `GG_MOD_AI_PROVIDER` / `GG_MOD_AI_API_KEY` / `GG_MOD_AI_BASE_URL` / `GG_MOD_AI_MODEL` supply the rest (see `interpret_enrichment` for the full resolution rules and provider examples). |
-| `api_key` | `NULL` | Overrides; environment variables `GG_MOD_AI_PROVIDER` / `GG_MOD_AI_API_KEY` / `GG_MOD_AI_BASE_URL` / `GG_MOD_AI_MODEL` supply the rest (see `interpret_enrichment` for the full resolution rules and provider examples). |
-| `base_url` | `NULL` | Overrides; environment variables `GG_MOD_AI_PROVIDER` / `GG_MOD_AI_API_KEY` / `GG_MOD_AI_BASE_URL` / `GG_MOD_AI_MODEL` supply the rest (see `interpret_enrichment` for the full resolution rules and provider examples). |
-| `model` | `NULL` | Overrides; environment variables `GG_MOD_AI_PROVIDER` / `GG_MOD_AI_API_KEY` / `GG_MOD_AI_BASE_URL` / `GG_MOD_AI_MODEL` supply the rest (see `interpret_enrichment` for the full resolution rules and provider examples). |
-| `max_tokens` | `4096L` | Response token cap (non-streaming, so keep moderate). |
+| `provider` | `NULL` | Overrides; environment variables `GG_MOD_AI_PROVIDER` / `GG_MOD_AI_API_KEY` / `GG_MOD_AI_BASE_URL` / `GG_MOD_AI_MODEL` supply the rest (see `interpret_enrichment` for the full resolution rules and provider examples). A custom `base_url` requires an explicit model. |
+| `api_key` | `NULL` | Overrides; environment variables `GG_MOD_AI_PROVIDER` / `GG_MOD_AI_API_KEY` / `GG_MOD_AI_BASE_URL` / `GG_MOD_AI_MODEL` supply the rest (see `interpret_enrichment` for the full resolution rules and provider examples). A custom `base_url` requires an explicit model. |
+| `base_url` | `NULL` | Overrides; environment variables `GG_MOD_AI_PROVIDER` / `GG_MOD_AI_API_KEY` / `GG_MOD_AI_BASE_URL` / `GG_MOD_AI_MODEL` supply the rest (see `interpret_enrichment` for the full resolution rules and provider examples). A custom `base_url` requires an explicit model. |
+| `model` | `NULL` | Overrides; environment variables `GG_MOD_AI_PROVIDER` / `GG_MOD_AI_API_KEY` / `GG_MOD_AI_BASE_URL` / `GG_MOD_AI_MODEL` supply the rest (see `interpret_enrichment` for the full resolution rules and provider examples). A custom `base_url` requires an explicit model. |
+| `max_tokens` | `4096L` | Response token cap. |
 | `timeout_sec` | `180` | Request timeout. |
+| `max_retries` | `3L` | Retries for transient failures (network errors, HTTP 408/409/429 and 5xx) with exponential backoff (0.5 s, 1 s, 2 s, capped at 8 s; override the base with `options(ggMod.ai_backoff =)`). |
+| `stream` | `FALSE` | Stream the response over SSE (requires the httr2 client); text deltas are accumulated and returned in `content`. |
 
 ### Return value
 
@@ -49,8 +53,10 @@ Sends the supplied prompt to a configured provider. Needs a key/model/base URL; 
 
 Direct checks in this function (literal message parts; values may be appended):
 
-- Error: AI request failed:
-- Error: AI request returned HTTP ... :
+- Error: stream = TRUE requires the httr2 package (installed client: ... )
+- Error: AI request failed after ... attempt(s):
+- Error: AI request returned HTTP
+- Error: AI stream error:
 - Error: AI response carried no text (model ' ... ')
 
 Checks performed by called readers/helpers may produce additional diagnostics.
@@ -428,7 +434,7 @@ Works with the Anthropic Messages API or any OpenAI-compatible endpoint (see
 `ai_config()` for the environment variables). Only summary statistics travel - no raw
 sequence data - and a privacy notice is printed before the call.
 
-Source: [R/calc-interpret.R](../../R/calc-interpret.R#L352) · R help: `?interpret_enrichment` · [Rd source](../../man/interpret_enrichment.Rd)
+Source: [R/calc-interpret.R](../../R/calc-interpret.R#L539) · R help: `?interpret_enrichment` · [Rd source](../../man/interpret_enrichment.Rd)
 
 ```r
 interpret_enrichment(
@@ -447,6 +453,8 @@ interpret_enrichment(
   model = NULL,
   max_tokens = 4096L,
   timeout_sec = 180,
+  max_retries = 3L,
+  stream = FALSE,
   verbose = TRUE
 )
 ```
@@ -470,6 +478,8 @@ interpret_enrichment(
 | `model` | `NULL` | Passed to `ai_complete`. |
 | `max_tokens` | `4096L` | Passed to `ai_complete`. |
 | `timeout_sec` | `180` | Passed to `ai_complete`. |
+| `max_retries` | `3L` | Passed to `ai_complete`. |
+| `stream` | `FALSE` | Passed to `ai_complete`. |
 | `verbose` | `TRUE` | Print the privacy notice and prompt size. |
 
 ### Return value
@@ -500,8 +510,9 @@ explicit argument > environment variable > default. Variables:
   GG_MOD_AI_PROVIDER"anthropic" (default) or "openai".
   GG_MOD_AI_BASE_URLAPI endpoint; defaults to the provider's
     official URL. Point it at a proxy or any OpenAI-compatible service.
-  GG_MOD_AI_MODELModel name; defaults to claude-opus-5
-    (anthropic) or gpt-4o (openai).
+  GG_MOD_AI_MODELModel name; defaults to claude-sonnet-4-5
+    (anthropic) or gpt-4o (openai). A custom base URL requires an
+    explicit model (e.g. deepseek-chat for DeepSeek).
 
 Persist them in ~/.Renviron (one NAME=value per line;
 usethis::edit_r_environ()), then restart R or call
@@ -515,6 +526,7 @@ ai_complete("Reply with exactly the word: ok", max_tokens = 64).
 Direct checks in this function (literal message parts; values may be appended):
 
 - Error: nothing to interpret: pass at least one results table
+- Warning: AI interpretation omitted requested section(s):
 
 Checks performed by called readers/helpers may produce additional diagnostics.
 
@@ -534,7 +546,7 @@ in a runnable R script. With `ai = FALSE` (or `offline = TRUE`) a deterministic 
 skeleton is built locally from the inventory file kinds - no key, no network, fully
 testable.
 
-Source: [R/calc-recommend.R](../../R/calc-recommend.R#L623) · R help: `?plan_analysis` · [Rd source](../../man/plan_analysis.Rd)
+Source: [R/calc-recommend.R](../../R/calc-recommend.R#L825) · R help: `?plan_analysis` · [Rd source](../../man/plan_analysis.Rd)
 
 ```r
 plan_analysis(
@@ -552,6 +564,8 @@ plan_analysis(
   model = NULL,
   max_tokens = 8192L,
   timeout_sec = 180,
+  max_retries = 3L,
+  stream = FALSE,
   verbose = TRUE
 )
 ```
@@ -574,6 +588,8 @@ plan_analysis(
 | `model` | `NULL` | Passed to `ai_complete`. |
 | `max_tokens` | `8192L` | Passed to `ai_complete`. |
 | `timeout_sec` | `180` | Passed to `ai_complete`. |
+| `max_retries` | `3L` | Passed to `ai_complete`. |
+| `stream` | `FALSE` | Passed to `ai_complete`. |
 | `verbose` | `TRUE` | Print the privacy notice and prompt size. |
 
 ### Return value

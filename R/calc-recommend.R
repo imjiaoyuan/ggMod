@@ -320,11 +320,16 @@ build_heuristic_plan <- function(inventory, goal, species = NULL,
   kinds <- vapply(paths, guess_inventory_kind, character(1))
   has <- function(...) any(kinds %in% ...)
   bam   <- paths[kinds == "BAM (needs .bai beside it)"]
-  # Two-sample gating (dmr_test etc.) reads `samples`; derive them from the
-  # BAM names so a plain two-BAM inventory still produces the DMR chain.
-  if (length(samples) < 2L && length(bam) >= 2L) {
-    samples <- tools::file_path_sans_ext(basename(bam))
-  }
+  # One label per BAM; fall back to the BAM basenames when the caller supplied
+  # fewer labels than BAMs. Two-group steps need two BAMs with two distinct
+  # labels, and run_segmeth(pairwise_test = TRUE) only accepts exactly two.
+  bam_labels <- if (length(bam)) {
+    if (length(samples) >= length(bam)) as.character(samples)[seq_along(bam)]
+    else tools::file_path_sans_ext(basename(bam))
+  } else character(0)
+  has_two_labels <- length(bam) >= 2L && length(bam_labels) >= 2L &&
+    bam_labels[1] != bam_labels[2]
+  pair_test <- length(bam) == 2L && has_two_labels
   bw    <- paths[kinds == "bigWig"]
   gtf   <- paths[kinds == "GTF gene models"]
   bed   <- paths[kinds == "BED intervals"]
@@ -364,27 +369,27 @@ build_heuristic_plan <- function(inventory, goal, species = NULL,
              "per-interval methylation enables group statistics",
              paste0("bam_paths = ", qvec(bam), ", ",
                     "intervals_bed = ", qstr(bed[1]),
-                    if (length(samples) > 1L && length(samples) >= length(bam))
-                      paste0(", labels = ", qvec(samples[seq_along(bam)])) else ""))
+                    ", labels = ", qvec(bam_labels)))
     add_step("plot_meth_heatmap", "Sample x interval methylation heatmap",
              "unsupervised structure check on the segmeth matrix",
              "segmeth_data = segmeth, min_calls = 10")
-    add_step("plot_meth_scatter", paste0("Scatter ", samples[1], " vs ", samples[2]),
-             "global methylation shift at a glance",
-             paste0("segmeth_data = segmeth, exper = ", qstr(samples[1]),
-                    ", control = ", qstr(samples[2])))
-    if (length(samples) > 1L) {
+    if (has_two_labels) {
+      add_step("plot_meth_scatter", paste0("Scatter ", bam_labels[1], " vs ",
+                                          bam_labels[2]),
+               "global methylation shift at a glance",
+               paste0("segmeth_data = segmeth, exper = ", qstr(bam_labels[1]),
+                      ", control = ", qstr(bam_labels[2])))
       add_step("dmr_test", "Two-sample DMR test",
-               paste0("compare ", samples[1], " vs ", samples[2]),
-               paste0("segmeth_data = segmeth, exper = ", qstr(samples[1]),
-                      ", control = ", qstr(samples[2])))
+               paste0("compare ", bam_labels[1], " vs ", bam_labels[2]),
+               paste0("segmeth_data = segmeth, exper = ", qstr(bam_labels[1]),
+                      ", control = ", qstr(bam_labels[2])))
       add_step("plot_dmr_volcano", "DMR volcano", "effect vs significance overview",
                "dmr_data = dmrs, label_top = 10")
       add_step("plot_dmr_heatmap", "DMR methylation heatmap",
                "up/down blocks across exper and control",
                "dmr_data = dmrs")
     }
-    if (length(gtf)) {
+    if (length(gtf) && has_two_labels) {
       add_step("annotate_regions", "Annotate DMRs", "genomic feature context",
                paste0("regions = dmrs, gtf_file = ", qstr(gtf[1])))
       add_step("assign_region_genes", "Map DMRs to target genes",
@@ -392,7 +397,7 @@ build_heuristic_plan <- function(inventory, goal, species = NULL,
                paste0("regions = dmrs, gtf_file = ", qstr(gtf[1])))
       add_step("enrich_features", "Feature-category enrichment",
                "which genomic features carry the signal",
-               "annotated = annot, background = bg_annotated")
+               "annotated = annot, background = bg_annot")
     }
   }
   if (length(pileup) && !length(bam)) {
@@ -417,8 +422,7 @@ build_heuristic_plan <- function(inventory, goal, species = NULL,
       "mods <- lapply(", qvec(bam), ", function(b)\n",
       "  read_mod_bam(b, max_reads = 50000))\n",
       "mod_data <- combine_mod_data(mods, samples = ",
-      if (length(samples) >= length(bam)) qvec(samples[seq_along(bam)]) else
-        qvec(tools::file_path_sans_ext(basename(bam))), ")\n\n")
+      qvec(bam_labels), ")\n\n")
     else if (length(bam)) paste0(
       "mod_data <- read_mod_bam(", qstr(bam[1]),
       ", max_reads = 50000)\n\n")
@@ -442,17 +446,17 @@ build_heuristic_plan <- function(inventory, goal, species = NULL,
           "  , region = \"chr1:1000000-1010000\", max_reads = 100)\n",
           "save_plot(p, \"output/locus.pdf\")\n"),
         run_segmeth = paste0(
-          "segmeth <- run_segmeth(bam_paths = ", qvec(bam), "\n",
-          if (length(samples) > 1L && length(samples) >= length(bam))
-            paste0("  , labels = ", qvec(samples[seq_along(bam)]), "\n") else "",
-          if (length(samples) > 1L)
-            "  , predict_dmr = TRUE, pairwise_test = TRUE\n" else "",
-          ",\n  intervals_bed = ", qstr(if (length(bed)) bed[1] else "regions.bed"), ")\n",
+          "segmeth <- run_segmeth(bam_paths = ", qvec(bam),
+          ",\n  intervals_bed = ",
+          qstr(if (length(bed)) bed[1] else "regions.bed"),
+          ",\n  labels = ", qvec(bam_labels),
+          if (pair_test) ",\n  predict_dmr = TRUE, pairwise_test = TRUE" else "",
+          ")\n",
           "write.table(segmeth, \"output/segmeth.tsv\", sep = \"\\t\",\n",
           "  row.names = FALSE, quote = FALSE)\n"),
         dmr_test = paste0(
-          "dmrs <- dmr_test(segmeth, exper = ", qstr(samples[1]), ",\n",
-          "  control = ", qstr(samples[2]), ", min_calls = 10)\n",
+          "dmrs <- dmr_test(segmeth, exper = ", qstr(bam_labels[1]), ",\n",
+          "  control = ", qstr(bam_labels[2]), ", min_calls = 10)\n",
           "dmrs <- dmrs[order(dmrs$padj), ]\n",
           "write.table(dmrs, \"output/dmrs.tsv\", sep = \"\\t\",\n",
           "  row.names = FALSE, quote = FALSE)\n"),
@@ -466,8 +470,8 @@ build_heuristic_plan <- function(inventory, goal, species = NULL,
           "save_plot(plot_meth_heatmap(segmeth, min_calls = 10),\n",
           "  \"output/segmeth_heatmap.pdf\")\n"),
         plot_meth_scatter = paste0(
-          "save_plot(plot_meth_scatter(segmeth, exper = ", qstr(samples[1]),
-          ", control = ", qstr(samples[2]), "),\n",
+          "save_plot(plot_meth_scatter(segmeth, exper = ", qstr(bam_labels[1]),
+          ", control = ", qstr(bam_labels[2]), "),\n",
           "  \"output/segmeth_scatter.pdf\")\n"),
         annotate_regions = paste0(
           "annot <- annotate_regions(dmrs, gtf_file = ",
@@ -476,8 +480,8 @@ build_heuristic_plan <- function(inventory, goal, species = NULL,
           qstr(if (length(bed)) bed[1] else "regions.bed"), ", sep = \"\\t\"),\n",
           "  gtf_file = ", qstr(if (length(gtf)) gtf[1] else "genes.gtf.gz"), ")\n"),
         assign_region_genes = paste0(
-          "ga <- assign_region_genes(dmrs, gtf_file = \"",
-          if (length(gtf)) gtf[1] else "genes.gtf.gz", "\",\n",
+          "ga <- assign_region_genes(dmrs, gtf_file = ",
+          qstr(if (length(gtf)) gtf[1] else "genes.gtf.gz"), ",\n",
           "  upstream_kb = 5, downstream_kb = 1)\n"),
         enrich_features = paste0(
           "fenr <- enrich_features(annot, bg_annot)\n",
@@ -506,6 +510,171 @@ build_heuristic_plan <- function(inventory, goal, species = NULL,
        steps = steps,
        script = script,
        caveats = "Heuristic skeleton: fill regions, sample names and output paths; verify against ?plot_locus / ?run_segmeth.")
+}
+
+# Convert one JSON/R plan argument value into an R source literal.
+plan_arg_literal <- function(v) {
+  if (is.null(v)) return("NULL")
+  if (is.list(v)) v <- unlist(v, recursive = TRUE, use.names = FALSE)
+  if (length(v) == 0L) return(NULL)
+  if (is.numeric(v) || is.logical(v)) {
+    txt <- vapply(v, function(x) {
+      if (is.na(x)) "NA"
+      else if (is.logical(x)) if (isTRUE(x)) "TRUE" else "FALSE"
+      else format(x, scientific = FALSE, trim = TRUE)
+    }, character(1), USE.NAMES = FALSE)
+    return(if (length(txt) == 1L) txt else
+      paste0("c(", paste(txt, collapse = ", "), ")"))
+  }
+  if (length(v) == 1L) return(qstr(as.character(v)))
+  qvec(as.character(v))
+}
+
+# Normalise step args to an R argument string. Models may return either one
+# string ("a = 1, b = 2") or a JSON object ({"a": 1, "b": "x"}), since strict
+# JSON has no code-literal type.
+normalize_plan_args <- function(args) {
+  if (is.null(args)) return("")
+  if (is.character(args))
+    return(trimws(paste(trimws(as.character(args)), collapse = ", ")))
+  if (is.list(args)) {
+    if (!length(args)) return("")
+    nms <- names(args) %||% rep("", length(args))
+    parts <- character(0)
+    for (i in seq_along(args)) {
+      if (!nzchar(nms[i]) || !grepl("^[A-Za-z.][A-Za-z0-9._]*$", nms[i])) {
+        warning("plan step argument #", i, " has no valid name - dropped",
+                call. = FALSE)
+        next
+      }
+      lit <- plan_arg_literal(args[[i]])
+      if (is.null(lit)) next
+      parts <- c(parts, paste0(nms[i], " = ", lit))
+    }
+    return(paste(parts, collapse = ", "))
+  }
+  trimws(paste(as.character(args), collapse = ", "))
+}
+
+# Validate an R argument string against the ggMod function's formals.
+validate_plan_args <- function(fun, args) {
+  if (!nzchar(args)) return(TRUE)
+  call <- tryCatch(parse(text = paste0("f(", args, ")"))[[1]],
+                   error = function(e) NULL)
+  if (is.null(call)) {
+    warning("plan step ", fun, " has unparsable args - dropping the step",
+            call. = FALSE)
+    return(FALSE)
+  }
+  supplied <- names(call)[-1]
+  supplied <- supplied[nzchar(supplied)]
+  # a named argument without a value (f(x =)) parses as a missing symbol
+  call_list <- as.list(call)
+  if (length(call_list) > 1L) {
+    for (i in 2:length(call_list)) {
+      if (tryCatch(identical(call_list[[i]], quote(expr = )),
+                   error = function(e) TRUE)) {
+        warning("plan step ", fun, " has an empty argument value - ",
+                "dropping the step", call. = FALSE)
+        return(FALSE)
+      }
+    }
+  }
+  fml <- formals(get(fun, envir = asNamespace("ggMod"), inherits = FALSE))
+  if (!"..." %in% names(fml)) {
+    unknown <- setdiff(supplied, names(fml))
+    if (length(unknown)) {
+      warning("plan step ", fun, " uses unknown argument(s): ",
+              paste(unknown, collapse = ", "), " - dropping the step",
+              call. = FALSE)
+      return(FALSE)
+    }
+  }
+  TRUE
+}
+
+#' Validate a generated plan script (parses, ggMod calls resolve to exports)
+#' @keywords internal
+validate_plan_script <- function(script) {
+  if (is.null(script) || !nzchar(script)) return(FALSE)
+  parsed <- tryCatch(parse(text = script), error = function(e) e)
+  if (inherits(parsed, "error")) {
+    warning("plan script does not parse: ", conditionMessage(parsed),
+            call. = FALSE)
+    return(FALSE)
+  }
+  exports <- getNamespaceExports("ggMod")
+  # locally assigned names (x <- ..., x = ..., function(x), for (x in ...))
+  assigned <- character(0)
+  collect_assigned <- function(x) {
+    if (is.call(x)) {
+      head <- x[[1]]
+      if (is.symbol(head)) {
+        h <- as.character(head)
+        if (h %in% c("<-", "=", "<<-") && length(x) == 3L && is.symbol(x[[2]]))
+          assigned <<- c(assigned, as.character(x[[2]]))
+        if (h == "function") {
+          fml <- x[[2]]
+          if (is.pairlist(fml)) assigned <<- c(assigned, names(fml))
+        }
+        if (h == "for" && length(x) == 4L && is.symbol(x[[2]]))
+          assigned <<- c(assigned, as.character(x[[2]]))
+      }
+      for (i in seq_along(x)) if (!is.null(x[[i]])) collect_assigned(x[[i]])
+    } else if (is.expression(x) || is.pairlist(x)) {
+      for (i in seq_along(x)) collect_assigned(x[[i]])
+    }
+  }
+  collect_assigned(parsed)
+  known_bare <- unique(c(exports, assigned,
+    ls(baseenv()),
+    ls("package:stats"), ls("package:utils"),
+    ls("package:graphics"), ls("package:grDevices"),
+    ls("package:methods")))
+  bad_ggMod <- character(0)
+  bad_bare <- character(0)
+  walk <- function(x) {
+    if (is.call(x)) {
+      head <- x[[1]]
+      if (is.symbol(head)) {
+        h <- as.character(head)
+        if (h %in% c("::", ":::") && length(x) == 3L) {
+          pkg <- as.character(x[[2]])
+          nm <- as.character(x[[3]])
+          if (identical(pkg, "ggMod") && !nm %in% exports)
+            bad_ggMod <<- c(bad_ggMod, nm)
+        } else if (!h %in% c("(", "{", "[", "[[", "$", "@", "if", "for",
+                             "while", "repeat", "return", "next", "break",
+                             "function", "~", "!") &&
+                   !h %in% known_bare) {
+          bad_bare <<- c(bad_bare, h)
+        }
+      }
+      for (i in seq_along(x)) if (!is.null(x[[i]])) walk(x[[i]])
+    } else if (is.expression(x) || is.pairlist(x)) {
+      for (i in seq_along(x)) walk(x[[i]])
+    }
+  }
+  walk(parsed)
+  if (length(bad_ggMod) || length(bad_bare)) {
+    bad <- c(bad_ggMod, bad_bare)
+    warning("plan script calls unknown function(s): ",
+            paste(unique(bad), collapse = ", "), call. = FALSE)
+    return(FALSE)
+  }
+  TRUE
+}
+
+# Skeleton script built from normalised steps (missing/invalid script fallback).
+synthesize_plan_script <- function(steps) {
+  if (!length(steps)) return("# (no steps)")
+  paste(vapply(steps, function(s) {
+    fun <- s[["function"]] %||% ""
+    args <- normalize_plan_args(s$args)
+    paste0("# ", s$title %||% fun, "\n",
+           if (nzchar(fun)) paste0("ggMod::", fun, "(", args, ")") else "",
+           "\n")
+  }, character(1)), collapse = "\n")
 }
 
 #' Parse the JSON plan returned by the model
@@ -537,6 +706,37 @@ parse_recommendation_json <- function(txt) {
     obj$steps <- Filter(function(s) is.null(s[["function"]]) ||
                           s[["function"]] %in% known, obj$steps)
   }
+  # normalise + validate arguments against the real function formals
+  keep <- vapply(obj$steps, function(s) {
+    if (!is.list(s)) return(FALSE)
+    fun <- s[["function"]] %||% ""
+    args <- normalize_plan_args(s$args)
+    if (nzchar(fun) && !validate_plan_args(fun, args)) return(FALSE)
+    s$args <- args
+    TRUE
+  }, logical(1))
+  if (!all(keep)) {
+    obj$steps <- obj$steps[keep]
+    warning("dropped ", sum(!keep), " plan step(s) with invalid arguments",
+            call. = FALSE)
+  }
+  # normalise args + sequential ids on the surviving steps
+  obj$steps <- lapply(seq_along(obj$steps), function(i) {
+    s <- obj$steps[[i]]
+    s$args <- normalize_plan_args(s$args)
+    s$id <- i
+    s
+  })
+  # validate the script: parseable R and only exported ggMod:: calls; fall
+  # back to a skeleton built from the steps when invalid
+  script <- obj$script %||% ""
+  if (!nzchar(script)) {
+    obj$script <- synthesize_plan_script(obj$steps)
+  } else if (!validate_plan_script(script)) {
+    warning("plan script failed validation - replaced with a skeleton ",
+            "built from the steps", call. = FALSE)
+    obj$script <- synthesize_plan_script(obj$steps)
+  }
   obj
 }
 
@@ -547,11 +747,13 @@ format_recommendation_md <- function(plan) {
   hdr <- c("# ggMod analysis plan", "")
   if (!is.null(plan$strategy) && nzchar(plan$strategy))
     hdr <- c(hdr, plan$strategy, "")
-  body <- vapply(plan$steps, function(s) {
+  body <- vapply(seq_along(plan$steps), function(i) {
+    s <- plan$steps[[i]]
+    args <- normalize_plan_args(s$args)
     paste0(
-      "## Step ", s$id %||% "?", ". ", s$title %||% s[["function"]] %||% "", "\n",
+      "## Step ", s$id %||% i, ". ", s$title %||% s[["function"]] %||% "", "\n",
       if (!is.null(s[["function"]]) && nzchar(s[["function"]]))
-        paste0("- **function**: `ggMod::", s[["function"]], "(", s$args %||% "", ")`\n") else "",
+        paste0("- **function**: `ggMod::", s[["function"]], "(", args, ")`\n") else "",
       if (!is.null(s$why) && nzchar(s$why)) paste0("- **why**: ", s$why, "\n") else "")
   }, character(1))
   out <- c(hdr, body, "", "## Runnable script", "", "```r",
@@ -596,8 +798,8 @@ format_recommendation_md <- function(plan) {
 #'   analyses, chromosome subsets).
 #' @param ai \code{TRUE} (default) call the LLM; \code{FALSE} build the
 #'   heuristic plan locally (no key needed).
-#' @param provider,api_key,base_url,model,max_tokens,timeout_sec Passed to
-#'   \code{\link{ai_complete}}.
+#' @param provider,api_key,base_url,model,max_tokens,timeout_sec,max_retries,stream
+#'   Passed to \code{\link{ai_complete}}.
 #' @param verbose Print the privacy notice and prompt size.
 #' @return A list of class \code{ggMod_plan} with elements \code{strategy},
 #'   \code{steps} (id/title/function/args/why), \code{script}, \code{caveats};
@@ -634,6 +836,8 @@ plan_analysis <- function(inventory    = list(),
                           model        = NULL,
                           max_tokens   = 8192L,
                           timeout_sec  = 180,
+                          max_retries  = 3L,
+                          stream       = FALSE,
                           verbose      = TRUE) {
   if (is.character(inventory)) inventory <- as.list(inventory)
   if (!is.list(inventory)) stop("inventory must be a list or character vector")
@@ -663,14 +867,11 @@ plan_analysis <- function(inventory    = list(),
   res <- ai_complete(prompt, system_prompt = .RECOMMEND_SYSTEM,
                      provider = provider, api_key = api_key,
                      base_url = base_url, model = model,
-                     max_tokens = max_tokens, timeout_sec = timeout_sec)
+                     max_tokens = max_tokens, timeout_sec = timeout_sec,
+                     max_retries = max_retries, stream = stream)
   plan <- parse_recommendation_json(res$content)
-  if (is.null(plan$script) || !nzchar(plan$script)) {
-    # model skipped the script: synthesise one from the steps it did give
-    plan$script <- paste(vapply(plan$steps, function(s)
-      paste0("# ", s$title %||% "", "\nggMod::", s[["function"]] %||% "", "(",
-             s$args %||% "", ")"), character(1)), collapse = "\n\n")
-  }
+  if (is.null(plan$script) || !nzchar(plan$script))
+    plan$script <- synthesize_plan_script(plan$steps)
   attr(plan, "md") <- format_recommendation_md(plan)
   attr(plan, "usage") <- res$usage
   attr(plan, "model") <- res$model

@@ -24,6 +24,15 @@ ai_config <- function(provider = NULL, api_key = NULL, base_url = NULL,
   provider <- tolower(provider %||%
                         Sys.getenv("GG_MOD_AI_PROVIDER", unset = "anthropic"))
   provider <- match.arg(provider, c("anthropic", "openai"))
+  # Official endpoints and known-good default model aliases per provider.
+  # A custom GG_MOD_AI_BASE_URL (proxy / DeepSeek / any OpenAI-compatible
+  # service) has no safe default model, so it requires an explicit
+  # GG_MOD_AI_MODEL instead of sending a foreign model name.
+  spec <- switch(provider,
+    anthropic = list(base_url = "https://api.anthropic.com",
+                     model    = "claude-sonnet-4-5"),
+    openai    = list(base_url = "https://api.openai.com/v1",
+                     model    = "gpt-4o"))
 
   key <- api_key
   if (is.null(key) || !nzchar(key)) {
@@ -42,17 +51,19 @@ ai_config <- function(provider = NULL, api_key = NULL, base_url = NULL,
   base <- base_url
   if (is.null(base) || !nzchar(base)) {
     base <- Sys.getenv("GG_MOD_AI_BASE_URL", unset = "")
-    if (!nzchar(base)) {
-      base <- if (provider == "anthropic") "https://api.anthropic.com"
-              else "https://api.openai.com/v1"
-    }
+    if (!nzchar(base)) base <- spec$base_url
   }
   base <- sub("/+$", "", base)
+
   model <- model
   if (is.null(model) || !nzchar(model)) {
     model <- Sys.getenv("GG_MOD_AI_MODEL", unset = "")
     if (!nzchar(model)) {
-      model <- if (provider == "anthropic") "claude-opus-5" else "gpt-4o"
+      if (!identical(base, spec$base_url)) {
+        stop("custom GG_MOD_AI_BASE_URL (", base, ") needs an explicit model - ",
+             "set GG_MOD_AI_MODEL (e.g. deepseek-chat)", call. = FALSE)
+      }
+      model <- spec$model
     }
   }
   list(provider = provider, api_key = key, base_url = base, model = model)
@@ -61,6 +72,19 @@ ai_config <- function(provider = NULL, api_key = NULL, base_url = NULL,
 #' Detect an available HTTP client (priority: httr2 > httr > curl, + jsonlite)
 #' @keywords internal
 .need_ai_client <- function() {
+  forced <- getOption("ggMod.ai_client", Sys.getenv("GG_MOD_AI_CLIENT", ""))
+  forced <- tolower(as.character(forced)[1] %||% "")
+  if (!is.na(forced) && nzchar(forced)) {
+    if (!forced %in% c("httr2", "httr", "curl"))
+      stop("unknown AI HTTP client '", forced,
+           "' - use httr2, httr or curl", call. = FALSE)
+    ok <- if (forced == "httr2") requireNamespace("httr2", quietly = TRUE)
+          else requireNamespace(forced, quietly = TRUE) &&
+               requireNamespace("jsonlite", quietly = TRUE)
+    if (!ok)
+      stop("AI HTTP client '", forced, "' is not installed", call. = FALSE)
+    return(forced)
+  }
   if (requireNamespace("httr2", quietly = TRUE)) return("httr2")
   if (requireNamespace("httr", quietly = TRUE) &&
       requireNamespace("jsonlite", quietly = TRUE)) return("httr")
@@ -72,7 +96,151 @@ ai_config <- function(provider = NULL, api_key = NULL, base_url = NULL,
        "e.g. install.packages(\"httr2\")", call. = FALSE)
 }
 
-#' One non-streaming completion call over either protocol
+# HTTP request without retries; returns status, raw body text and headers.
+.ai_post_once <- function(client, url, headers, body, timeout_sec) {
+  if (client == "httr2") {
+    req <- httr2::request(url) |>
+      httr2::req_headers(!!!headers) |>
+      httr2::req_body_json(body) |>
+      httr2::req_timeout(timeout_sec) |>
+      httr2::req_error(is_error = function(resp) FALSE)
+    resp <- httr2::req_perform(req)
+    list(status = httr2::resp_status(resp),
+         raw = httr2::resp_body_string(resp),
+         headers = httr2::resp_headers(resp))
+  } else if (client == "httr") {
+    resp <- httr::POST(url, httr::add_headers(.headers = headers),
+                       body = body, encode = "json",
+                       httr::timeout(timeout_sec))
+    list(status = httr::status_code(resp),
+         raw = httr::content(resp, as = "text", encoding = "UTF-8"),
+         headers = httr::headers(resp))
+  } else {
+    h <- curl::new_handle()
+    curl::handle_setheaders(h, .list = as.list(headers))
+    curl::handle_setopt(h, post = TRUE,
+      postfields = jsonlite::toJSON(body, auto_unbox = TRUE))
+    resp <- curl::curl_fetch_memory(url, handle = h)
+    list(status = resp$status_code, raw = rawToChar(resp$content),
+         headers = resp$headers)
+  }
+}
+
+.ai_header <- function(headers, name) {
+  if (is.null(headers)) return(NULL)
+  nms <- tolower(names(headers))
+  i <- match(tolower(name), nms)
+  if (is.na(i)) return(NULL)
+  val <- unlist(headers[[i]], use.names = FALSE)
+  if (length(val)) val[[1]] else NULL
+}
+
+# SSE state for streaming completions (Anthropic Messages + OpenAI chunks).
+.ai_sse_state <- function(provider) {
+  state <- new.env(parent = emptyenv())
+  state$provider <- provider
+  state$rawbuf <- raw(0)
+  state$text <- character(0)
+  state$usage <- NULL
+  state$error <- NULL
+  state$done <- FALSE
+  state
+}
+
+.ai_sse_line <- function(state, line) {
+  line <- sub("\r$", "", line)
+  if (!nzchar(line) || startsWith(line, ":")) return(invisible(NULL))
+  if (!startsWith(line, "data:")) return(invisible(NULL))
+  payload <- trimws(sub("^data:", "", line))
+  if (identical(payload, "[DONE]")) {
+    state$done <- TRUE
+    return(invisible(NULL))
+  }
+  obj <- tryCatch(jsonlite::fromJSON(payload, simplifyVector = FALSE),
+                  error = function(e) NULL)
+  if (is.null(obj)) return(invisible(NULL))
+  if (!is.null(obj$error)) {
+    msg <- obj$error$message %||% paste(unlist(obj$error), collapse = " ")
+    state$error <- as.character(msg)[1]
+    return(invisible(NULL))
+  }
+  if (state$provider == "anthropic") {
+    if (!is.null(obj$delta$text))
+      state$text <- c(state$text, as.character(obj$delta$text))
+    if (!is.null(obj$usage)) state$usage <- obj$usage
+  } else {
+    ch <- obj$choices[[1]]$delta$content
+    if (is.character(ch) && length(ch) && nzchar(ch))
+      state$text <- c(state$text, ch)
+    if (!is.null(obj$usage)) state$usage <- obj$usage
+  }
+  invisible(NULL)
+}
+
+# Feed one raw chunk into the SSE state; lines are split at the byte level so
+# a multi-byte UTF-8 glyph split across chunks is not corrupted.
+.ai_sse_feed <- function(state, chunk) {
+  if (!is.raw(chunk)) chunk <- charToRaw(paste0(chunk, collapse = ""))
+  buf <- c(state$rawbuf, chunk)
+  nl <- which(buf == as.raw(0x0a))
+  if (!length(nl)) {
+    state$rawbuf <- buf
+    return(invisible(NULL))
+  }
+  cut <- max(nl)
+  text <- rawToChar(buf[seq_len(cut)], multiple = FALSE)
+  state$rawbuf <- if (cut < length(buf)) buf[(cut + 1L):length(buf)] else raw(0)
+  lines <- strsplit(text, "\n", fixed = TRUE, useBytes = TRUE)[[1]]
+  for (ln in lines) .ai_sse_line(state, ln)
+  invisible(NULL)
+}
+
+.ai_post_stream <- function(client, cfg, url, headers, body, timeout_sec) {
+  if (!identical(client, "httr2"))
+    stop("stream = TRUE requires the httr2 package (installed client: ",
+         client, ")", call. = FALSE)
+  state <- .ai_sse_state(cfg$provider)
+  req <- httr2::request(url) |>
+    httr2::req_headers(!!!headers) |>
+    httr2::req_body_json(body) |>
+    httr2::req_timeout(timeout_sec) |>
+    httr2::req_error(is_error = function(resp) FALSE)
+  resp <- httr2::req_perform_stream(req, function(chunk) {
+    .ai_sse_feed(state, chunk)
+    TRUE
+  }, buffer_kb = 1)
+  if (length(state$rawbuf))
+    .ai_sse_feed(state, as.raw(0x0a))
+  list(status = httr2::resp_status(resp), raw = "",
+       headers = httr2::resp_headers(resp), state = state)
+}
+
+.ai_request_body <- function(cfg, prompt, system_prompt, max_tokens, stream) {
+  base <- cfg$base_url
+  if (cfg$provider == "anthropic") {
+    url <- paste0(base, "/v1/messages")
+    headers <- c("x-api-key" = cfg$api_key,
+                 "anthropic-version" = "2023-06-01",
+                 "content-type" = "application/json")
+    body <- list(model = cfg$model, max_tokens = as.integer(max_tokens),
+                 messages = list(list(role = "user", content = prompt)))
+    if (!is.null(system_prompt) && nzchar(system_prompt))
+      body$system <- system_prompt
+  } else {
+    url <- paste0(base, "/chat/completions")
+    headers <- c(Authorization = paste("Bearer", cfg$api_key),
+                 "content-type" = "application/json")
+    msgs <- list(list(role = "user", content = prompt))
+    if (!is.null(system_prompt) && nzchar(system_prompt))
+      msgs <- c(list(list(role = "system", content = system_prompt)), msgs)
+    body <- list(model = cfg$model, max_tokens = as.integer(max_tokens),
+                 messages = msgs)
+  }
+  if (isTRUE(stream)) body$stream <- TRUE
+  list(url = url, headers = headers, body = body)
+}
+
+#' One completion call over either protocol
 #'
 #' @param prompt User prompt.
 #' @param system_prompt Optional system prompt.
@@ -80,9 +248,14 @@ ai_config <- function(provider = NULL, api_key = NULL, base_url = NULL,
 #'   \code{GG_MOD_AI_PROVIDER} / \code{GG_MOD_AI_API_KEY} /
 #'   \code{GG_MOD_AI_BASE_URL} / \code{GG_MOD_AI_MODEL} supply the rest (see
 #'   \code{\link{interpret_enrichment}} for the full resolution rules and
-#'   provider examples).
-#' @param max_tokens Response token cap (non-streaming, so keep moderate).
+#'   provider examples). A custom \code{base_url} requires an explicit model.
+#' @param max_tokens Response token cap.
 #' @param timeout_sec Request timeout.
+#' @param max_retries Retries for transient failures (network errors, HTTP
+#'   408/409/429 and 5xx) with exponential backoff (0.5 s, 1 s, 2 s, capped
+#'   at 8 s; override the base with \code{options(ggMod.ai_backoff =)}).
+#' @param stream Stream the response over SSE (requires the httr2 client);
+#'   text deltas are accumulated and returned in \code{content}.
 #' @return list(content, usage, model, provider).
 #' @export
 ai_complete <- function(prompt,
@@ -92,84 +265,77 @@ ai_complete <- function(prompt,
                         base_url      = NULL,
                         model         = NULL,
                         max_tokens    = 4096L,
-                        timeout_sec   = 180) {
+                        timeout_sec   = 180,
+                        max_retries   = 3L,
+                        stream        = FALSE) {
   cfg <- ai_config(provider, api_key, base_url, model)
   client <- .need_ai_client()
-  base <- cfg$base_url
+  max_retries <- suppressWarnings(as.integer(max_retries)[1])
+  if (is.na(max_retries) || max_retries < 0L) max_retries <- 0L
+  if (isTRUE(stream) && client != "httr2")
+    stop("stream = TRUE requires the httr2 package (installed client: ",
+         client, ")", call. = FALSE)
+  request <- .ai_request_body(cfg, prompt, system_prompt, max_tokens, stream)
+  backoff <- suppressWarnings(as.numeric(getOption("ggMod.ai_backoff", 0.5))[1])
+  if (!is.finite(backoff) || backoff < 0) backoff <- 0
 
-  if (cfg$provider == "anthropic") {
-    url <- paste0(base, "/v1/messages")
-    headers <- c("x-api-key" = cfg$api_key,
-                 "anthropic-version" = "2023-06-01",
-                 "content-type" = "application/json")
-    body <- list(model = cfg$model, max_tokens = as.integer(max_tokens),
-                 messages = list(list(role = "user", content = prompt)))
-    if (!is.null(system_prompt) && nzchar(system_prompt)) {
-      body$system <- system_prompt
+  attempt <- 0L
+  repeat {
+    res <- tryCatch({
+      if (isTRUE(stream))
+        .ai_post_stream(client, cfg, request$url, request$headers,
+                        request$body, timeout_sec)
+      else
+        .ai_post_once(client, request$url, request$headers, request$body,
+                      timeout_sec)
+    }, error = function(e) structure(list(error = conditionMessage(e)),
+                                     class = "ai_network_error"))
+    transient <- inherits(res, "ai_network_error") ||
+      res$status %in% c(408L, 409L, 429L) || res$status >= 500L
+    if (!transient || attempt >= max_retries) break
+    wait <- min(backoff * 2^attempt, 8)
+    if (wait > 0) Sys.sleep(wait)
+    attempt <- attempt + 1L
+  }
+
+  if (inherits(res, "ai_network_error")) {
+    stop("AI request failed after ", attempt + 1L, " attempt(s): ", res$error,
+         call. = FALSE)
+  }
+  if (res$status >= 300L) {
+    hint <- if (res$status %in% c(401L, 403L)) " - check the API key / provider"
+            else if (res$status == 404L)
+              paste0(" - check GG_MOD_AI_MODEL (", cfg$model,
+                     ") and GG_MOD_AI_BASE_URL")
+            else if (res$status == 429L) " - rate limited; retry later"
+            else ""
+    detail <- substr(res$raw, 1L, 300L)
+    stop("AI request returned HTTP ", res$status, hint,
+         if (nzchar(detail)) paste0(": ", detail) else "", call. = FALSE)
+  }
+
+  if (isTRUE(stream)) {
+    state <- res$state
+    if (!is.null(state$error))
+      stop("AI stream error: ", state$error, call. = FALSE)
+    content <- paste0(state$text, collapse = "")
+    usage <- state$usage
+  } else {
+    out <- jsonlite::fromJSON(res$raw, simplifyVector = FALSE)
+    content <- if (cfg$provider == "anthropic") {
+      txt <- vapply(out$content, function(b) {
+        if (identical(b$type, "text")) b$text else ""
+      }, character(1))
+      paste(txt, collapse = "")
+    } else {
+      out$choices[[1]]$message$content
     }
-  } else {
-    url <- paste0(base, "/chat/completions")
-    headers <- c(Authorization = paste("Bearer", cfg$api_key),
-                 "content-type" = "application/json")
-    msgs <- list(list(role = "user", content = prompt))
-    if (!is.null(system_prompt) && nzchar(system_prompt)) {
-      msgs <- c(list(list(role = "system", content = system_prompt)), msgs)
-    }
-    body <- list(model = cfg$model, max_tokens = as.integer(max_tokens),
-                 messages = msgs)
-  }
-
-  if (client == "httr2") {
-    req <- httr2::request(url) |>
-      httr2::req_headers(!!!headers) |>
-      httr2::req_body_json(body) |>
-      httr2::req_timeout(timeout_sec) |>
-      httr2::req_error(is_error = function(resp) FALSE)
-    resp <- tryCatch(httr2::req_perform(req),
-                     error = function(e)
-                       stop("AI request failed: ", conditionMessage(e), call. = FALSE))
-    status <- httr2::resp_status(resp)
-    raw <- httr2::resp_body_string(resp)
-  } else if (client == "httr") {
-    resp <- tryCatch(
-      httr::POST(url, httr::add_headers(.headers = headers),
-                 body = body, encode = "json",
-                 httr::timeout(timeout_sec)),
-      error = function(e)
-        stop("AI request failed: ", conditionMessage(e), call. = FALSE))
-    status <- httr::status_code(resp)
-    raw <- httr::content(resp, as = "text", encoding = "UTF-8")
-  } else {
-    h <- curl::new_handle()
-    curl::handle_setheaders(h, .list = as.list(headers))
-    curl::handle_setform(h, NULL)
-    resp <- tryCatch(
-      curl::curl_fetch_memory(url, handle = h,
-        postfields = jsonlite::toJSON(body, auto_unbox = TRUE)),
-      error = function(e)
-        stop("AI request failed: ", conditionMessage(e), call. = FALSE))
-    status <- resp$status_code
-    raw <- rawToChar(resp$content)
-  }
-
-  if (status >= 300L) {
-    stop("AI request returned HTTP ", status, ": ",
-         substr(raw, 1L, 300L), call. = FALSE)
-  }
-  out <- jsonlite::fromJSON(raw, simplifyVector = FALSE)
-
-  content <- if (cfg$provider == "anthropic") {
-    txt <- vapply(out$content, function(b) {
-      if (identical(b$type, "text")) b$text else ""
-    }, character(1))
-    paste(txt, collapse = "")
-  } else {
-    out$choices[[1]]$message$content
+    usage <- out$usage
   }
   if (is.null(content) || !nzchar(content)) {
     stop("AI response carried no text (model '", cfg$model, "')", call. = FALSE)
   }
-  list(content = content, usage = out$usage, model = cfg$model,
+  list(content = content, usage = usage, model = cfg$model,
        provider = cfg$provider)
 }
 
@@ -277,6 +443,26 @@ build_interpretation_prompt <- function(annotated          = NULL,
   paste(lines, collapse = "\n")
 }
 
+# Sections the interpretation prompt asks for; checked after the call so a
+# truncated or off-format answer is surfaced instead of silently accepted.
+.INTERPRET_SECTIONS <- c("Overview", "Genomic-feature distribution",
+  "Pathway findings", "Top candidate genes", "Caveats",
+  "Suggested follow-up analyses")
+
+#' Report requested interpretation sections missing from a markdown answer
+#' @keywords internal
+interpretation_missing_sections <- function(text) {
+  lines <- strsplit(as.character(text)[1], "\n", fixed = TRUE)[[1]]
+  heads <- lines[grepl("^#{1,6}[[:space:]]+", lines)]
+  heads <- trimws(sub("^#{1,6}[[:space:]]*", "", heads))
+  heads <- trimws(sub("^[0-9]+[.)]?[[:space:]]+", "", heads))
+  heads <- tolower(gsub("[[:space:]]+", " ", heads))
+  missing <- character(0)
+  for (sec in .INTERPRET_SECTIONS)
+    if (!any(heads == tolower(sec))) missing <- c(missing, sec)
+  missing
+}
+
 .INTERPRET_SYSTEM <- paste(
   "You are a bioinformatics analyst specialising in epigenetics and",
   "nanopore modification data. Read the summary statistics you are given",
@@ -314,8 +500,9 @@ build_interpretation_prompt <- function(annotated          = NULL,
 #'   \item{GG_MOD_AI_PROVIDER}{\code{"anthropic"} (default) or \code{"openai"}.}
 #'   \item{GG_MOD_AI_BASE_URL}{API endpoint; defaults to the provider's
 #'     official URL. Point it at a proxy or any OpenAI-compatible service.}
-#'   \item{GG_MOD_AI_MODEL}{Model name; defaults to \code{claude-opus-5}
-#'     (anthropic) or \code{gpt-4o} (openai).}
+#'   \item{GG_MOD_AI_MODEL}{Model name; defaults to \code{claude-sonnet-4-5}
+#'     (anthropic) or \code{gpt-4o} (openai). A custom base URL requires an
+#'     explicit model (e.g. \code{deepseek-chat} for DeepSeek).}
 #' }
 #' Persist them in \code{~/.Renviron} (one \code{NAME=value} per line;
 #' \code{usethis::edit_r_environ()}), then restart R or call
@@ -335,8 +522,8 @@ build_interpretation_prompt <- function(annotated          = NULL,
 #'   underlying DMRs.
 #' @param top_n Rows per table in the prompt.
 #' @param extra_context Free-text context the analyst wants the model to use.
-#' @param provider,api_key,base_url,model,max_tokens,timeout_sec Passed to
-#'   \code{\link{ai_complete}}.
+#' @param provider,api_key,base_url,model,max_tokens,timeout_sec,max_retries,stream
+#'   Passed to \code{\link{ai_complete}}.
 #' @param verbose Print the privacy notice and prompt size.
 #' @return A markdown string of class \code{ggMod_interpretation} (printed
 #'   verbatim by its print method), with the API usage as \code{attr "usage"}.
@@ -364,6 +551,8 @@ interpret_enrichment <- function(annotated          = NULL,
                                  model              = NULL,
                                  max_tokens         = 4096L,
                                  timeout_sec        = 180,
+                                 max_retries        = 3L,
+                                 stream             = FALSE,
                                  verbose            = TRUE) {
   inputs <- list(annotated, feature_enrichment, gene_assignment, go_results,
                  kegg_results, great_results, dmr_table)
@@ -383,11 +572,17 @@ interpret_enrichment <- function(annotated          = NULL,
   res <- ai_complete(prompt, system_prompt = .INTERPRET_SYSTEM,
                      provider = provider, api_key = api_key,
                      base_url = base_url, model = model,
-                     max_tokens = max_tokens, timeout_sec = timeout_sec)
+                     max_tokens = max_tokens, timeout_sec = timeout_sec,
+                     max_retries = max_retries, stream = stream)
   out <- res$content
+  missing <- interpretation_missing_sections(out)
+  if (length(missing))
+    warning("AI interpretation omitted requested section(s): ",
+            paste(missing, collapse = ", "), call. = FALSE)
   class(out) <- c("ggMod_interpretation", "character")
   attr(out, "usage") <- res$usage
   attr(out, "model") <- res$model
+  attr(out, "missing_sections") <- missing
   out
 }
 

@@ -20,6 +20,8 @@ plan_analysis(
   model = NULL,
   max_tokens = 8192L,
   timeout_sec = 180,
+  max_retries = 3L,
+  stream = FALSE,
   verbose = TRUE
 )
 }
@@ -48,8 +50,7 @@ analyses, chromosome subsets).}
 \item{ai}{\code{TRUE} (default) call the LLM; \code{FALSE} build the
 heuristic plan locally (no key needed).}
 
-\item{provider, api_key, base_url, model, max_tokens, timeout_sec}{Passed to
-\code{\link{ai_complete}}.}
+\item{provider, api_key, base_url, model, max_tokens, timeout_sec, max_retries, stream}{Passed to \code{\link{ai_complete}}.}
 
 \item{verbose}{Print the privacy notice and prompt size.}
 }

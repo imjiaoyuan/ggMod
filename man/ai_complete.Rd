@@ -2,7 +2,7 @@
 % Please edit documentation in R/calc-interpret.R
 \name{ai_complete}
 \alias{ai_complete}
-\title{One non-streaming completion call over either protocol}
+\title{One completion call over either protocol}
 \usage{
 ai_complete(
   prompt,
@@ -12,7 +12,9 @@ ai_complete(
   base_url = NULL,
   model = NULL,
   max_tokens = 4096L,
-  timeout_sec = 180
+  timeout_sec = 180,
+  max_retries = 3L,
+  stream = FALSE
 )
 }
 \arguments{
@@ -24,15 +26,22 @@ ai_complete(
 \code{GG_MOD_AI_PROVIDER} / \code{GG_MOD_AI_API_KEY} /
 \code{GG_MOD_AI_BASE_URL} / \code{GG_MOD_AI_MODEL} supply the rest (see
 \code{\link{interpret_enrichment}} for the full resolution rules and
-provider examples).}
+provider examples). A custom \code{base_url} requires an explicit model.}
 
-\item{max_tokens}{Response token cap (non-streaming, so keep moderate).}
+\item{max_tokens}{Response token cap.}
 
 \item{timeout_sec}{Request timeout.}
+
+\item{max_retries}{Retries for transient failures (network errors, HTTP
+408/409/429 and 5xx) with exponential backoff (0.5 s, 1 s, 2 s, capped
+at 8 s; override the base with \code{options(ggMod.ai_backoff =)}).}
+
+\item{stream}{Stream the response over SSE (requires the httr2 client);
+text deltas are accumulated and returned in \code{content}.}
 }
 \value{
 list(content, usage, model, provider).
 }
 \description{
-One non-streaming completion call over either protocol
+One completion call over either protocol
 }

@@ -20,6 +20,8 @@ interpret_enrichment(
   model = NULL,
   max_tokens = 4096L,
   timeout_sec = 180,
+  max_retries = 3L,
+  stream = FALSE,
   verbose = TRUE
 )
 }
@@ -40,8 +42,7 @@ underlying DMRs.}
 
 \item{extra_context}{Free-text context the analyst wants the model to use.}
 
-\item{provider, api_key, base_url, model, max_tokens, timeout_sec}{Passed to
-\code{\link{ai_complete}}.}
+\item{provider, api_key, base_url, model, max_tokens, timeout_sec, max_retries, stream}{Passed to \code{\link{ai_complete}}.}
 
 \item{verbose}{Print the privacy notice and prompt size.}
 }
@@ -76,8 +77,9 @@ explicit argument > environment variable > default. Variables:
   \item{GG_MOD_AI_PROVIDER}{\code{"anthropic"} (default) or \code{"openai"}.}
   \item{GG_MOD_AI_BASE_URL}{API endpoint; defaults to the provider's
     official URL. Point it at a proxy or any OpenAI-compatible service.}
-  \item{GG_MOD_AI_MODEL}{Model name; defaults to \code{claude-opus-5}
-    (anthropic) or \code{gpt-4o} (openai).}
+  \item{GG_MOD_AI_MODEL}{Model name; defaults to \code{claude-sonnet-4-5}
+    (anthropic) or \code{gpt-4o} (openai). A custom base URL requires an
+    explicit model (e.g. \code{deepseek-chat} for DeepSeek).}
 }
 Persist them in \code{~/.Renviron} (one \code{NAME=value} per line;
 \code{usethis::edit_r_environ()}), then restart R or call

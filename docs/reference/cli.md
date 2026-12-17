@@ -619,7 +619,7 @@ a listed flag does not bypass those checks.
 | `--topn` | `topn` | `int` | `15` | `c(1, 500)` | Top rows per table (also feeds the AI prompt) |
 | `--ai` | `ai` | `flag` | `FALSE` | `NULL` | AI interpretation of the results (needs an HTTP client installed) |
 | `--ai-provider` | `ai_provider` | `str` | `NULL` | `c("anthropic", "openai")` | anthropic (default) or openai; env GG_MOD_AI_PROVIDER |
-| `--ai-model` | `ai_model` | `str` | `NULL` | `NULL` | Model name; env GG_MOD_AI_MODEL (default claude-opus-5) |
+| `--ai-model` | `ai_model` | `str` | `NULL` | `NULL` | Model name; env GG_MOD_AI_MODEL (default per provider; required for custom base URL) |
 | `--ai-base-url` | `ai_base_url` | `str` | `NULL` | `NULL` | API endpoint; env GG_MOD_AI_BASE_URL (OpenAI-compatible services) |
 | `--output` | `output` | `str` | `NULL` | `NULL` | Output stem (files: <stem>_feature_enrichment.tsv, _gene_targets.tsv, |
 
@@ -635,7 +635,7 @@ a listed flag does not bypass those checks.
 | `--constraints` | `constraints` | `str` | `NULL` | `NULL` | Extra constraints the plan must respect (quoted string) |
 | `--no-ai` | `no_ai` | `flag` | `FALSE` | `NULL` | Skip the AI call: build the local heuristic skeleton instead |
 | `--ai-provider` | `ai_provider` | `str` | `NULL` | `c("anthropic", "openai")` | anthropic (default) or openai; env GG_MOD_AI_PROVIDER |
-| `--ai-model` | `ai_model` | `str` | `NULL` | `NULL` | Model name; env GG_MOD_AI_MODEL (default claude-opus-5) |
+| `--ai-model` | `ai_model` | `str` | `NULL` | `NULL` | Model name; env GG_MOD_AI_MODEL (default per provider; required for custom base URL) |
 | `--ai-base-url` | `ai_base_url` | `str` | `NULL` | `NULL` | API endpoint; env GG_MOD_AI_BASE_URL (OpenAI-compatible services) |
 | `--output` | `output` | `str` | `NULL` | `NULL` | Output stem (files: <stem>_plan.md and <stem>_plan.R) |
 

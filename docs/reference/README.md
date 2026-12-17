@@ -15,7 +15,7 @@ The latter examples are templates and are not run by the local example driver.
 
 | Function | Purpose | Module | Example prerequisites |
 |---|---|---|---|
-| [ai_complete](enrichment.md#ai_complete) | One non-streaming completion call over either protocol | `calc-interpret.R` | network |
+| [ai_complete](enrichment.md#ai_complete) | One completion call over either protocol | `calc-interpret.R` | network |
 | [annotate_regions](enrichment.md#annotate_regions) | Annotate genomic regions by gene feature and CpG context | `calc-annotate.R` | local |
 | [annotation_path](annotations.md#annotation_path) | Resolve a genome id to a cached annotation file | `io-annot.R` | cache |
 | [arrange_plots](summaries.md#arrange_plots) | Arrange ggplots into a composite layout | `pl-qc.R` | local |

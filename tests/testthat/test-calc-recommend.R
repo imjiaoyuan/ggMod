@@ -154,6 +154,86 @@ test_that(".run_recommend_cli writes plan md + script", {
   unlink(paste0(stem, "_plan.md")); unlink(paste0(stem, "_plan.R"))
 })
 
+test_that("heuristic plan does not emit two-group steps for one BAM", {
+  bed <- tempfile(fileext = ".bed"); writeLines("chr1\t1\t2", bed)
+  on.exit(unlink(bed), add = TRUE)
+  plan <- plan_analysis(
+    inventory = list(list(path = "ko.bam"), list(path = bed),
+                     list(path = "genes.gtf")),
+    goal = "QC one sample", samples = c("A", "B"), ai = FALSE, verbose = FALSE)
+  funs <- vapply(plan$steps, function(s) s[["function"]], character(1))
+  expect_false(any(funs %in% c("plot_meth_scatter", "dmr_test",
+                               "plot_dmr_volcano", "plot_dmr_heatmap",
+                               "annotate_regions", "assign_region_genes",
+                               "enrich_features")))
+  expect_true("run_segmeth" %in% funs)
+  expect_error(parse(text = plan$script), NA)
+  expect_false(grepl("pairwise_test", plan$script, fixed = TRUE))
+  expect_false(grepl("predict_dmr", plan$script, fixed = TRUE))
+  expect_match(plan$script, 'labels = c("A")', fixed = TRUE)
+})
+
+test_that("heuristic plan escapes Windows paths through qstr", {
+  plan <- plan_analysis(
+    inventory = list(list(path = "C:\\data\\ko.bam"),
+                     list(path = "C:\\data\\wt.bam"),
+                     list(path = "C:\\data\\regions.bed"),
+                     list(path = "C:\\data\\genes.gtf")),
+    goal = "find DMRs", samples = c("KO", "WT"), ai = FALSE, verbose = FALSE)
+  expect_error(parse(text = plan$script), NA)
+  expect_true(grepl('gtf_file = "C:\\\\data\\\\genes.gtf"', plan$script, fixed = TRUE))
+  expect_true(grepl('intervals_bed = "C:\\\\data\\\\regions.bed"', plan$script, fixed = TRUE))
+})
+
+test_that("every heuristic step validates against the ggMod formals", {
+  bed <- tempfile(fileext = ".bed"); writeLines("chr1\t1\t2", bed)
+  on.exit(unlink(bed), add = TRUE)
+  inv <- list(list(path = "ko.bam"), list(path = "wt.bam"),
+              list(path = "genes.gtf.gz"), list(path = bed),
+              list(path = "sig.bw"), list(path = "mods.bedMethyl"))
+  plan <- plan_analysis(inventory = inv, goal = "full chain",
+                        samples = c("KO", "WT"), ai = FALSE, verbose = FALSE)
+  for (st in plan$steps)
+    expect_true(validate_plan_args(st[["function"]], st$args),
+                info = st[["function"]])
+  expect_error(parse(text = plan$script), NA)
+})
+
+test_that("parse_recommendation_json normalises object args and validates", {
+  obj_txt <- '{"steps": [{"function": "read_mod_bam", "title": "Parse",
+    "args": {"bam_path": ["ko.bam", "wt.bam"], "max_reads": 500},
+    "why": "need calls"}], "script": "x <- 1"}'
+  out <- parse_recommendation_json(obj_txt)
+  expect_identical(out$steps[[1]]$args,
+                   'bam_path = c("ko.bam", "wt.bam"), max_reads = 500')
+  expect_identical(out$steps[[1]]$id, 1L)
+  md <- format_recommendation_md(out)
+  expect_match(md, 'ggMod::read_mod_bam(bam_path = c("ko.bam", "wt.bam"), max_reads = 500)',
+               fixed = TRUE)
+
+  # unknown argument drops the step; bad script falls back to a skeleton
+  bad <- paste0('{"steps": [',
+    '{"function": "read_mod_bam", "title": "Parse", "args": {"no_such_arg": 1}},',
+    '{"function": "plot_locus", "title": "Look", "args": {"region": "chr1:1-9"}}',
+    '], "script": "ggMod::definitely_not_a_function()"}')
+  expect_warning(out2 <- parse_recommendation_json(bad),
+                 "unknown argument")
+  expect_warning(out2 <- parse_recommendation_json(bad),
+                 "unknown function")
+  expect_length(out2$steps, 1L)
+  expect_identical(out2$steps[[1]]$id, 1L)
+  expect_match(out2$script, 'ggMod::plot_locus(region = "chr1:1-9")',
+               fixed = TRUE)
+
+  # unparsable args drop the step
+  expect_warning(
+    out3 <- parse_recommendation_json(paste0('{"steps": [',
+      '{"function": "plot_locus", "args": "region = "}],',
+      ' "script": ""}')),
+    "empty argument value")
+  expect_length(out3$steps, 0L)
+})
+
 # Live network smoke: opt-in only (needs a key AND GG_MOD_AI_TEST=1)
 test_that("plan_analysis live AI call", {
   skip_on_cran()

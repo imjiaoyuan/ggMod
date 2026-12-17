@@ -617,13 +617,13 @@ Rscript ggMod.R enrich <annotated.tsv|regions.bed> --gtf GTF \
 | `--topn` | int | 15 | Top rows per table (also caps the AI prompt) |
 | `--ai` | flag | FALSE | AI interpretation of the results |
 | `--ai-provider` | str | anthropic | `anthropic` or `openai`; env `GG_MOD_AI_PROVIDER` |
-| `--ai-model` | str | claude-opus-5 | Model name; env `GG_MOD_AI_MODEL` |
+| `--ai-model` | str | claude-sonnet-4-5 | Model name; env `GG_MOD_AI_MODEL` |
 | `--ai-base-url` | str | (none) | API endpoint; env `GG_MOD_AI_BASE_URL` (OpenAI-compatible services) |
 | `--output` | str | `enrich_<stem>` | Output stem for the written files |
 
 Outputs, only the requested ones: `<stem>_feature_enrichment.tsv`, `_gene_targets.tsv`, `_go.tsv`, `_kegg.tsv`, `_great.tsv`, `_<plot-style>.pdf` (`--plot`; the figure prefers the GO result, then KEGG, then GREAT), `_interpretation.md`. Feature enrichment needs `--background` (the assayed space, annotated identically); without it the step is skipped with a message. GO/KEGG/GREAT and the AI call are optional extensions: the needed packages must already be installed.
 
-**AI key configuration**, the key is read from environment variables only (never a flag, so it cannot leak into shell history): `GG_MOD_AI_API_KEY` (generic, both providers; falls back to `ANTHROPIC_API_KEY` / `OPENAI_API_KEY`), `GG_MOD_AI_PROVIDER` (`anthropic` default / `openai`), `GG_MOD_AI_BASE_URL` (for proxies and OpenAI-compatible services such as DeepSeek: `https://api.deepseek.com` + `GG_MOD_AI_MODEL=deepseek-chat`), `GG_MOD_AI_MODEL` (default `claude-opus-5` / `gpt-4o`). Persist them in `~/.Renviron` and restart R; verify with `ggMod::ai_complete("Reply with exactly the word: ok", max_tokens = 64)`.
+**AI key configuration**, the key is read from environment variables only (never a flag, so it cannot leak into shell history): `GG_MOD_AI_API_KEY` (generic, both providers; falls back to `ANTHROPIC_API_KEY` / `OPENAI_API_KEY`), `GG_MOD_AI_PROVIDER` (`anthropic` default / `openai`), `GG_MOD_AI_BASE_URL` (for proxies and OpenAI-compatible services such as DeepSeek: `https://api.deepseek.com` + `GG_MOD_AI_MODEL=deepseek-chat`), `GG_MOD_AI_MODEL` (default `claude-sonnet-4-5` / `gpt-4o`). Persist them in `~/.Renviron` and restart R; verify with `ggMod::ai_complete("Reply with exactly the word: ok", max_tokens = 64)`.
 
 ---
 

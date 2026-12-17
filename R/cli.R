@@ -2331,7 +2331,7 @@ enrich_specs <- function() {
       validate = c("anthropic", "openai"), category = "AI"
     ),
     flag_spec("--ai-model", "ai_model", "str", NULL,
-      "Model name; env GG_MOD_AI_MODEL (default claude-opus-5)",
+      "Model name; env GG_MOD_AI_MODEL (default per provider; required for custom base URL)",
       category = "AI"
     ),
     flag_spec("--ai-base-url", "ai_base_url", "str", NULL,
@@ -2679,7 +2679,7 @@ recommend_specs <- function() {
       validate = c("anthropic", "openai"), category = "AI"
     ),
     flag_spec("--ai-model", "ai_model", "str", NULL,
-      "Model name; env GG_MOD_AI_MODEL (default claude-opus-5)",
+      "Model name; env GG_MOD_AI_MODEL (default per provider; required for custom base URL)",
       category = "AI"
     ),
     flag_spec("--ai-base-url", "ai_base_url", "str", NULL,

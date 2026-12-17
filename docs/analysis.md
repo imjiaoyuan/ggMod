@@ -372,11 +372,14 @@ When clusterProfiler IS installed, its own `enrichplot::dotplot()` /
 ### AI interpretation
 
 `interpret_enrichment()` bundles the tables above into one capped prompt and
-returns a markdown interpretation from a single non-streaming LLM call. It
-speaks the Anthropic Messages API or any OpenAI-compatible endpoint, and uses
-whichever HTTP client is already on the system (httr2, httr, or curl +
-jsonlite). Only summary statistics leave the machine, and a privacy notice
-prints before every call.
+returns a markdown interpretation from a single LLM call (non-streaming by
+default; `stream = TRUE` accumulates SSE deltas through httr2). Transient
+failures (network errors, HTTP 408/409/429/5xx) are retried with exponential
+backoff via `max_retries`; the answer is checked against the six requested
+sections and a warning lists any that are missing. It speaks the Anthropic
+Messages API or any OpenAI-compatible endpoint, and uses whichever HTTP client
+is already on the system (httr2, httr, or curl + jsonlite). Only summary
+statistics leave the machine, and a privacy notice prints before every call.
 
 #### Configuring the AI endpoint
 
@@ -390,7 +393,7 @@ default.
 | `GG_MOD_AI_API_KEY` | API key; the generic key, honoured for both providers | none, required |
 | `GG_MOD_AI_PROVIDER` | `anthropic` or `openai` | `anthropic` |
 | `GG_MOD_AI_BASE_URL` | API endpoint (proxies / OpenAI-compatible services) | the provider's official URL |
-| `GG_MOD_AI_MODEL` | Model name | `claude-opus-5` / `gpt-4o` |
+| `GG_MOD_AI_MODEL` | Model name | `claude-sonnet-4-5` / `gpt-4o`; required when `GG_MOD_AI_BASE_URL` is custom (e.g. `deepseek-chat`) |
 
 When `GG_MOD_AI_API_KEY` is unset, the provider-native `ANTHROPIC_API_KEY` or
 `OPENAI_API_KEY` is used as fallback, so an existing official key works

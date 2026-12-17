@@ -195,7 +195,7 @@ is not an operating-system memory or disk quota.
 - The tool registry is an explicit allow-list; arguments are validated against JSON Schemas (types, ranges, enums, mutual exclusion) before any ggMod call.
 - URLs, shell metacharacters and paths outside `GG_MOD_MCP_ROOTS` (when set) are rejected with `ACCESS_DENIED`.
 - Annotation install/remove tools obey the same root policy. Set `GG_MOD_ANNOTATION_DIR` inside an allowed root to use a shared annotation cache.
-- AI tools send only file paths/sizes/assay labels and result summaries - never BAM contents or raw sequence. No API key is ever echoed back.
+- AI tools send result summaries (annotation/enrichment tables, DMR digests) and file metadata (paths/sizes/assay labels) - never BAM/bigWig contents or raw sequence. MCP clients receive bounded table previews, markdown extracts, manifests and small embedded PNGs, so a hosted client's model provider sees those tool results. No API key is ever echoed back.
 
 ## Errors
 

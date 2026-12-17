@@ -1,8 +1,8 @@
 # Source modules and internal functions
 
 
-The package has 65 R source modules and 551 top-level named
-function definitions (131 exported, 420 internal).
+The package has 65 R source modules and 564 top-level named
+function definitions (131 exported, 433 internal).
 Anonymous/nested callbacks are implementation details, not additional public APIs.
 The following inventory records module responsibility, static package call
 dependencies, exported interfaces and every internal signature. Internal names
@@ -77,9 +77,17 @@ Direct package-call dependencies: `calc-annotate.R`, `const.R`.
 | Internal function | Signature | Purpose / documented result |
 |---|---|---|
 | [ai_config](../../R/calc-interpret.R#L22) | `ai_config(provider = NULL, api_key = NULL, base_url = NULL, model = NULL)` | Resolution order: explicit argument > environment variable > default. Environment variables: `GG_MOD_AI_PROVIDER` (`"anthropic"` or `"openai"`), `GG_MOD_AI_API_KEY` (the provider-native `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` work as fallbacks), `GG_MOD_AI_BASE_URL` (for proxies / alternative OpenAI-compatible services), `GG_MOD_AI_MODEL`. |
-| [.need_ai_client](../../R/calc-interpret.R#L63) | `.need_ai_client()` | Detect an available HTTP client (priority: httr2 > httr > curl, + jsonlite) |
-| [build_interpretation_prompt](../../R/calc-interpret.R#L181) | `build_interpretation_prompt(annotated = NULL, feature_enrichment = NULL, gene_assignment = NULL, go_results = NULL, kegg_results = NULL, great_results = NULL, dmr_table = NULL, top_n = 15L, extra_context = NULL, max_chars = 15000L)` | Pure string building (offline-testable). Blocks are capped row-wise and the whole prompt is hard-capped at `max_chars` characters. |
-| [print.ggMod_interpretation](../../R/calc-interpret.R#L395) | `print.ggMod_interpretation(x, ...)` | AI provider/key/base-URL resolution, Anthropic/OpenAI HTTP protocols and enrichment interpretation |
+| [.need_ai_client](../../R/calc-interpret.R#L74) | `.need_ai_client()` | Detect an available HTTP client (priority: httr2 > httr > curl, + jsonlite) |
+| [.ai_post_once](../../R/calc-interpret.R#L100) | `.ai_post_once(client, url, headers, body, timeout_sec)` | AI provider/key/base-URL resolution, Anthropic/OpenAI HTTP protocols and enrichment interpretation |
+| [.ai_header](../../R/calc-interpret.R#L129) | `.ai_header(headers, name)` | AI provider/key/base-URL resolution, Anthropic/OpenAI HTTP protocols and enrichment interpretation |
+| [.ai_sse_state](../../R/calc-interpret.R#L139) | `.ai_sse_state(provider)` | AI provider/key/base-URL resolution, Anthropic/OpenAI HTTP protocols and enrichment interpretation |
+| [.ai_sse_line](../../R/calc-interpret.R#L150) | `.ai_sse_line(state, line)` | AI provider/key/base-URL resolution, Anthropic/OpenAI HTTP protocols and enrichment interpretation |
+| [.ai_sse_feed](../../R/calc-interpret.R#L182) | `.ai_sse_feed(state, chunk)` | AI provider/key/base-URL resolution, Anthropic/OpenAI HTTP protocols and enrichment interpretation |
+| [.ai_post_stream](../../R/calc-interpret.R#L198) | `.ai_post_stream(client, cfg, url, headers, body, timeout_sec)` | AI provider/key/base-URL resolution, Anthropic/OpenAI HTTP protocols and enrichment interpretation |
+| [.ai_request_body](../../R/calc-interpret.R#L218) | `.ai_request_body(cfg, prompt, system_prompt, max_tokens, stream)` | AI provider/key/base-URL resolution, Anthropic/OpenAI HTTP protocols and enrichment interpretation |
+| [build_interpretation_prompt](../../R/calc-interpret.R#L347) | `build_interpretation_prompt(annotated = NULL, feature_enrichment = NULL, gene_assignment = NULL, go_results = NULL, kegg_results = NULL, great_results = NULL, dmr_table = NULL, top_n = 15L, extra_context = NULL, max_chars = 15000L)` | Pure string building (offline-testable). Blocks are capped row-wise and the whole prompt is hard-capped at `max_chars` characters. |
+| [interpretation_missing_sections](../../R/calc-interpret.R#L454) | `interpretation_missing_sections(text)` | Report requested interpretation sections missing from a markdown answer |
+| [print.ggMod_interpretation](../../R/calc-interpret.R#L590) | `print.ggMod_interpretation(x, ...)` | AI provider/key/base-URL resolution, Anthropic/OpenAI HTTP protocols and enrichment interpretation |
 
 ## calc-recommend.R
 
@@ -100,9 +108,14 @@ Direct package-call dependencies: `calc-interpret.R`, `const.R`.
 | [qvec](../../R/calc-recommend.R#L296) | `qvec(x)` | Quote a character vector as R source: c("a", "b") argument text |
 | [qstr](../../R/calc-recommend.R#L307) | `qstr(x)` | Inventory-driven analysis planning, local heuristic fallback, capability allow-list and reproducible script generation |
 | [build_heuristic_plan](../../R/calc-recommend.R#L314) | `build_heuristic_plan(inventory, goal, species = NULL, genome = NULL, mods = NULL, samples = NULL)` | Used when `ai = FALSE` and as the offline-testable core of the recommendation. Builds a deterministic plan from the inventory kinds. |
-| [parse_recommendation_json](../../R/calc-recommend.R#L513) | `parse_recommendation_json(txt)` | Parse the JSON plan returned by the model |
-| [format_recommendation_md](../../R/calc-recommend.R#L545) | `format_recommendation_md(plan)` | Render a plan object to markdown (CLI file + webui view) |
-| [print.ggMod_plan](../../R/calc-recommend.R#L683) | `print.ggMod_plan(x, ...)` | Inventory-driven analysis planning, local heuristic fallback, capability allow-list and reproducible script generation |
+| [plan_arg_literal](../../R/calc-recommend.R#L516) | `plan_arg_literal(v)` | Inventory-driven analysis planning, local heuristic fallback, capability allow-list and reproducible script generation |
+| [normalize_plan_args](../../R/calc-recommend.R#L536) | `normalize_plan_args(args)` | Inventory-driven analysis planning, local heuristic fallback, capability allow-list and reproducible script generation |
+| [validate_plan_args](../../R/calc-recommend.R#L560) | `validate_plan_args(fun, args)` | Inventory-driven analysis planning, local heuristic fallback, capability allow-list and reproducible script generation |
+| [validate_plan_script](../../R/calc-recommend.R#L598) | `validate_plan_script(script)` | Validate a generated plan script (parses, ggMod calls resolve to exports) |
+| [synthesize_plan_script](../../R/calc-recommend.R#L669) | `synthesize_plan_script(steps)` | Inventory-driven analysis planning, local heuristic fallback, capability allow-list and reproducible script generation |
+| [parse_recommendation_json](../../R/calc-recommend.R#L682) | `parse_recommendation_json(txt)` | Parse the JSON plan returned by the model |
+| [format_recommendation_md](../../R/calc-recommend.R#L745) | `format_recommendation_md(plan)` | Render a plan object to markdown (CLI file + webui view) |
+| [print.ggMod_plan](../../R/calc-recommend.R#L884) | `print.ggMod_plan(x, ...)` | Inventory-driven analysis planning, local heuristic fallback, capability allow-list and reproducible script generation |
 
 ## calc-segmeth.R
 
