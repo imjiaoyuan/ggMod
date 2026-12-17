@@ -238,7 +238,7 @@ test_that("annotate -> enrich chain over the pipe with real fixtures", {
   mcp_pipe_skip()
   bed_q <- "../../test/mouse/bed/GSE242515_H3K4me3_RS2_peaks.bed"
   bed_bg <- "../../test/mouse/bed/GSE242515_H3K4me3_RS4_peaks.bed"
-  gtf <- "../../test/mouse/gtf/mm10_ensembl_chr1.gtf.gz"
+  gtf <- "../../test/mouse/gtf/mm10_ensembl_full.gtf.bgz.gz"
   if (!all(file.exists(c(bed_q, bed_bg, gtf)))) skip("test/ fixtures absent")
   # Bound the integration fixture while retaining real peaks and annotation.
   subset_bed <- function(path) {

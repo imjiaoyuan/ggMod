@@ -3,7 +3,7 @@
 # integration test needs test/ data and skips when absent.
 
 NC_BAM <- "../../test/mouse/dna_bam/Mouse_PTFE_NC_dorado_1.0.2_5mC_5hmC_6mA_model_align_mm10_sort_Agrp_gene.bam"
-MOUSE_GTF <- "../../test/mouse/gtf/mm10_ensembl_chr8.gtf.gz"
+MOUSE_GTF <- "../../test/mouse/gtf/mm10_ensembl_full.gtf.bgz.gz"
 has_test_data <- file.exists(NC_BAM) && file.exists(MOUSE_GTF)
 
 # Gene [1000, 2000] on +, upstream = downstream = 500 bp,

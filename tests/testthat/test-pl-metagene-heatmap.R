@@ -147,7 +147,7 @@ test_that("plot_metagene_heatmap accepts gene lists and errors cleanly", {
 # Integration: real Agrp BAM + chr8 GTF (skips without test/)
 test_that("metagene heatmap on the mouse Agrp locus", {
   bam <- "../../test/mouse/dna_bam/Mouse_PTFE_NC_dorado_1.0.2_5mC_5hmC_6mA_model_align_mm10_sort_Agrp_gene.bam"
-  gtf <- "../../test/mouse/gtf/mm10_ensembl_chr8.gtf.gz"
+  gtf <- "../../test/mouse/gtf/mm10_ensembl_full.gtf.bgz.gz"
   skip_if_not(file.exists(bam) && file.exists(gtf), "Test data not available")
 
   md <- read_mod_bam(bam, chroms = "chr8", mods = "5mC", verbose = FALSE)

@@ -126,7 +126,7 @@ test_that("assign_region_genes errors on no gene links", {
 
 # Integration: enrich real annotations over the mouse Agrp locus
 test_that("enrich_features on mouse Agrp annotations", {
-  gtf <- "../../test/mouse/gtf/mm10_ensembl_chr8.gtf.gz"
+  gtf <- "../../test/mouse/gtf/mm10_ensembl_full.gtf.bgz.gz"
   skip_if_not(file.exists(gtf), "Test GTF not available")
 
   win_start <- 105535000L; win_end <- 105650000L

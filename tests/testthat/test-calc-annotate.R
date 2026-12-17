@@ -5,7 +5,7 @@
 # Integration test needs test/ data and skips when absent (paths are relative
 # to tests/testthat/, where test_file() sets the working directory).
 
-MOUSE_GTF <- "../../test/mouse/gtf/mm10_ensembl_chr8.gtf.gz"
+MOUSE_GTF <- "../../test/mouse/gtf/mm10_ensembl_full.gtf.bgz.gz"
 has_annot_fixtures <- file.exists(MOUSE_GTF)
 
 mk_annot_gtf <- function(path) {

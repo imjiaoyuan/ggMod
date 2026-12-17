@@ -533,6 +533,7 @@ test_that("plot_locus_dna / plot_locus_rna forward to plot_locus", {
 })
 
 test_that("ref_fasta + motif keep only calls matching the reference context", {
+  # the dataset ships no reference FASTA; place mm10_chr8.fa here to run this
   fa <- "../../test/mouse/ref/mm10_chr8.fa"
   skip_if_not(has_test_data && file.exists(fa), "Test BAM/FASTA fixtures not available")
   region <- "chr8:105535000-105570000"

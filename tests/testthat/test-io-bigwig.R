@@ -35,7 +35,7 @@ bigwig_fixtures <- function() {
   gtf <- file.path(root, "test/human/gtf/Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz")
   # Mouse Ensembl GTF uses bare "8" (no "chr"); the bigWig uses "chr8" — the
   # naming mismatch that reconcile_chrom / gene-mode must bridge.
-  mouse_gtf <- file.path(root, "test/mouse/gtf/mm10_ensembl_chr8.gtf.gz")
+  mouse_gtf <- file.path(root, "test/mouse/gtf/mm10_ensembl_full.gtf.bgz.gz")
   if (!file.exists(bw) || !file.exists(gtf)) return(NULL)
   list(bw = bw, bw2 = bw2, gtf = gtf, mouse_gtf = mouse_gtf,
        region = "chr17:50277393-50295620",

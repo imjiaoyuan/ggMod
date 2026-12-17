@@ -9,8 +9,9 @@
 #   * mouse chrM strand-specific coverage bigWigs + GATC BED (lab data)
 #   * human ONT dorado 2.1.2 hereditary-cancer control, barcode13/14/15 (chr2/13/17)
 #   * human PacBio HG002 Revio movies Use1/Use2 (chr19) + sawfish small variants
-# plus the support files those figures need: GRCh38.97 / mm10 Ensembl GTFs and
-# the hg38 / mm10 reference FASTA.
+# plus the GRCh38.97 / mm10 Ensembl GTFs those figures need. Reference FASTAs
+# are user-supplied (not part of the dataset), so ref_fasta/motif filtering is
+# not exercised here.
 #
 # Usage: Rscript tests/run_test.R   (writes PDFs/TSVs under output/)
 suppressPackageStartupMessages(library(ggMod))
@@ -18,8 +19,6 @@ suppressPackageStartupMessages(library(ggMod))
 ## ---- test data, grouped by species (mirrors test/human + test/mouse) ----------
 H <- list(
   gtf      = "test/human/gtf/Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz",
-  fa19     = "test/human/ref/hg38_chr19.fa",
-  fa17     = "test/human/ref/hg38_chr17.fa",
   cytoband = "test/human/cytoband/hg38.cytoBand.txt.gz",
   # ONT dorado 2.1.2 hereditary-cancer positive control, chr2/13/17 subset:
   # each read joins three modifications in ONE MM tag (A+a 6mA; C+h 5hmC;
@@ -37,11 +36,8 @@ H <- list(
   vcf_use2 = "test/human/vcf/m84009_250921_121606_s3.120Gb.small_variants.phased.vcf.gz"
 )
 M <- list(
-  gtf      = "test/mouse/gtf/mm10_ensembl_chr8.gtf.gz",
-  gtf1     = "test/mouse/gtf/mm10_ensembl_chr1.gtf.gz",
-  gtf_full = "test/mouse/gtf/mm10_ensembl_full.gtf.gz",
+  gtf      = "test/mouse/gtf/mm10_ensembl_full.gtf.bgz.gz",
   cytoband = "test/mouse/cytoband/mm10.cytoBand.txt.gz",
-  fa       = "test/mouse/ref/mm10_chr8.fa",
   # GSE242515 H3K4me3: three round-spermatid samples (RS2/RS4/RS8)
   bw1  = "test/mouse/bigwig/GSE242515_H3K4me3.RS2.merged.ext150.bigWig",
   bw2  = "test/mouse/bigwig/GSE242515_H3K4me3.RS4.merged.ext150.bigWig",
@@ -75,9 +71,9 @@ BW_PEAK_REGION <- "chr1:4400000-4700000" # GSE242515 H3K4me3 peaks (chr1)
 DAZL_REGION <- "chr17:50277393-50295620" # GSE242515 peaks around the Dazl gene
 
 ## guard: stop (no silent skip) if core data is missing
-need <- c(H$gtf, H$fa19, H$fa17, H$cytoband, H$ont13, H$ont14, H$ont15,
+need <- c(H$gtf, H$cytoband, H$ont13, H$ont14, H$ont15,
           H$pb_use1, H$pb_use2, H$vcf_use1, H$vcf_use2,
-          M$gtf, M$gtf1, M$gtf_full, M$cytoband, M$fa,
+          M$gtf, M$cytoband,
           M$bw1, M$bw2, M$bw3, M$bed1, M$bed2, M$bed3, M$motif,
           M$chrm_nc_f, M$chrm_nc_r, M$chrm_t1_f, M$chrm_t1_r,
           M$chrm_gatc_f, M$chrm_gatc_r, M$chrm_gatc_bed)
@@ -265,16 +261,11 @@ save_plot(plot_locus(c(H$ont13, H$ont14, H$ont15), region = OD_REGION,
 save_plot(plot_locus(H$ont13, region = OD_REGION, mods = c("5mC", "6mA"),
   meth_thresh = c("5mC" = 0.8, "6mA" = 0.3), bam_labels = "barcode13"),
   "output/human/locus_ont_dorado_thresh.pdf")
-# reference-context filter: keep only CpG calls (dorado all-context models call
-# every C) - needs the hg38 chr17 FASTA shipped with the dataset
+# fixed depth window on the coverage band (ref_fasta/motif context filtering
+# needs a user-supplied indexed FASTA, so it is not exercised by this driver)
 save_plot(plot_locus(H$ont13, region = OD_REGION, mods = "5mC",
-  ref_fasta = H$fa17, motif = "CG", bam_labels = "barcode13"),
-  "output/human/locus_ont_dorado_cpg_motif.pdf")
-# IUPAC motif (CHG context) and a fixed depth window on the coverage band
-save_plot(plot_locus(H$ont13, region = OD_REGION, mods = "5mC",
-  ref_fasta = H$fa17, motif = "CHG", motif_size = 3, show_coverage = TRUE,
-  coverage_ylim = c(0, 200), bam_labels = "barcode13"),
-  "output/human/locus_ont_dorado_chg_coverage.pdf")
+  show_coverage = TRUE, coverage_ylim = c(0, 200), bam_labels = "barcode13"),
+  "output/human/locus_ont_dorado_coverage.pdf")
 
 # Read-level data frame reused by the layer API / transform / theme demos
 # below (the same extraction plot_locus() runs internally).
@@ -454,28 +445,28 @@ tgroup("mouse: circos bigwig")
 save_plot(plot_circos_bigwig(c(M$chrm_nc_f, M$chrm_nc_r, M$chrm_t1_f, M$chrm_t1_r),
   region = "chrM:1-16299", labels = c("NC fwd", "NC rev", "Treat1 fwd", "Treat1 rev"),
   colors = c("#3B6FB6", "#D64550", "#3B6FB6", "#D64550"),
-  gtf_file = M$gtf_full, bw_label_pos = "radial"), "output/mouse/circos_bigwig_chrm.pdf")
+  gtf_file = M$gtf, bw_label_pos = "radial"), "output/mouse/circos_bigwig_chrm.pdf")
 # line rings on a shared scale, labels stacked in the centre, wider gaps
 save_plot(plot_circos_bigwig(c(M$chrm_nc_f, M$chrm_nc_r, M$chrm_t1_f, M$chrm_t1_r),
   region = "chrM:1-16299", labels = c("NC fwd", "NC rev", "Treat1 fwd", "Treat1 rev"),
   colors = c("#3B6FB6", "#D64550", "#3B6FB6", "#D64550"),
   track_type = "line", shared_scale = TRUE, ring_gap = 0.8,
-  gtf_file = M$gtf_full, bw_label_pos = "center"), "output/mouse/circos_bigwig_line.pdf")
+  gtf_file = M$gtf, bw_label_pos = "center"), "output/mouse/circos_bigwig_line.pdf")
 # Dam/GATC: signal rings + the GATC motif BED as an innermost tick ring
 save_plot(plot_circos_bigwig(c(M$chrm_gatc_f, M$chrm_gatc_r),
   region = "chrM:1-16299", bw_labels = c("GATC fwd", "GATC rev"),
   bw_colors = c("#D64550", "#3B6FB6"),
-  gtf_file = M$gtf_full, bed_files = M$chrm_gatc_bed, bed_labels = "GATC",
+  gtf_file = M$gtf, bed_files = M$chrm_gatc_bed, bed_labels = "GATC",
   bw_label_pos = "radial"), "output/mouse/circos_bigwig_gatc_bed.pdf")
 
 # motif track: the shipped fake CTCF sites over the Dazl locus (chr17) - a
 # coordinate table, drawn under the signal with directional glyphs
 save_plot(plot_bigwig(M$bw1, region = DAZL_REGION, bw_labels = "RS2",
-  gtf_file = M$gtf_full, motif_files = M$motif,
+  gtf_file = M$gtf, motif_files = M$motif,
   motif_labels = "CTCF (fake)"), "output/mouse/bigwig_motif_dazl.pdf")
 # motif + whole-chromosome ideogram strip in one figure
 save_plot(plot_bigwig(c(M$bw1, M$bw2, M$bw3), region = DAZL_REGION,
-  bw_labels = c("RS2", "RS4", "RS8"), gtf_file = M$gtf_full,
+  bw_labels = c("RS2", "RS4", "RS8"), gtf_file = M$gtf,
   motif_files = M$motif, chr_axis = "ideogram",
   cytoband_file = M$cytoband), "output/mouse/bigwig_motif_dazl_chr_axis.pdf")
 

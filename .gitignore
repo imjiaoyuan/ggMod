@@ -2,24 +2,9 @@ Rplots.pdf
 output/
 test/
 /manuscript/
-.references/
-skills-lock.json
-.vscode/
-.agents/
-.claude/
 src/*.o
 src/*.so
-src/symbols.rds
-..Rcheck/
 *.pdf
-TODO.md
-docs/audit-report.md
-# Added by code-review-graph
-.code-review-graph/
-
-# WebUI runtime artifacts
-inst/webui/output/
-inst/webui/Rplots.pdf
 
 # shinyapps deploy working area
 deploy/bundle/
