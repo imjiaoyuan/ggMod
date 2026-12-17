@@ -2456,7 +2456,7 @@ example_state <- function(m) {
       test_fixture("mouse", "bigwig", "GSE242515_H3K4me3.RS2.merged.ext150.bigWig"),
       test_fixture("mouse", "bigwig", "GSE242515_H3K4me3.RS4.merged.ext150.bigWig"))
     s$bw_labels <- "RS2,RS4"
-    s$gtf_file <- test_fixture("mouse", "gtf", "mm10_ensembl_chr8.gtf.gz")
+    s$gtf_file <- test_fixture("mouse", "gtf", "mm10_ensembl_full.gtf.bgz.gz")
     s$annot_mode <- "custom"
     s$genome <- "mm10"
     s$region <- "chr8:85000000-86000000"
@@ -2496,7 +2496,7 @@ example_state <- function(m) {
       s$cir_labels <- paste(sub("\\.(bw|bigwig)$", "", basename(ws)), collapse = ", ")
       s$region <- "chrM:1-16299"
     }
-    s$gtf_file <- test_fixture("mouse", "gtf", "mm10_ensembl_full.gtf.gz")
+    s$gtf_file <- test_fixture("mouse", "gtf", "mm10_ensembl_full.gtf.bgz.gz")
     s$annot_mode <- "custom"
     bg <- test_fixture("mouse", "bed", "mm10_chrM_GATC_locate.bed")
     if (nzchar(bg)) s$bed_files <- bg
