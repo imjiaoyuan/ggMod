@@ -140,7 +140,7 @@ plot_circos_bigwig(c("test/mouse/chrm/NC_forward.bigwig", "test/mouse/chrm/NC_re
   region = "chrM:1-16299",
   bw_labels = c("NC fwd", "NC rev", "Treat1 fwd", "Treat1 rev"),
   bw_colors = c("#3B6FB6", "#D64550", "#3B6FB6", "#D64550"),
-  gtf_file = "test/mouse/gtf/mm10_ensembl_full.gtf.gz")
+  gtf_file = "test/mouse/gtf/mm10_ensembl_full.gtf.bgz.gz")
 ```
 
 ![Strand-specific mitochondrial coverage rings](assets/circos-chrm.webp)
@@ -207,7 +207,7 @@ under the signal and show where the enzyme could act.
 plot_circos_bigwig(c("test/mouse/chrm/Treat2_GATC_forward.bigwig", "test/mouse/chrm/Treat2_GATC_reverse.bigwig"),
   region = "chrM:1-16299",
   bw_labels = c("GATC fwd", "GATC rev"),
-  gtf_file = "test/mouse/gtf/mm10_ensembl_full.gtf.gz",
+  gtf_file = "test/mouse/gtf/mm10_ensembl_full.gtf.bgz.gz",
   bed_files = "test/mouse/bed/mm10_chrM_GATC_locate.bed", bed_labels = "GATC")
 ```
 

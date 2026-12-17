@@ -31,7 +31,7 @@ Generic `sample*.bam` and other unmatched filenames require your own data.
 p <- plot_bigwig(c("test/mouse/bigwig/GSE242515_H3K4me3.RS2.merged.ext150.bigWig",
                    "test/mouse/bigwig/GSE242515_H3K4me3.RS4.merged.ext150.bigWig"),
                  region = "chr8:85000000-86000000",
-                 gtf_file = "test/mouse/gtf/mm10_ensembl_chr8.gtf.gz",
+                 gtf_file = "test/mouse/gtf/mm10_ensembl_full.gtf.bgz.gz",
                  bw_labels = c("RS2", "RS4"))
 ```
 
@@ -49,7 +49,7 @@ p <- plot_bigwig(mouse_bw, region = "chr8:85000000-86000000",
 Signal is a filled `geom_ribbon` per track; the **only** fill scale is the manual track palette, and per-track background shading (`back_color`) is drawn before the ribbon so it cannot hijack that scale. `ylim` clamps every track to the same window; `y_scale = "fixed"` shares one scale across tracks. `plot_bigwig_grid()` tiles several regions/genes into a grid:
 
 ```r
-p <- plot_bigwig_grid(genes = c("Itfg1"), gtf_file = "test/mouse/gtf/mm10_ensembl_chr8.gtf.gz",
+p <- plot_bigwig_grid(genes = c("Itfg1"), gtf_file = "test/mouse/gtf/mm10_ensembl_full.gtf.bgz.gz",
                       bw_files = mouse_bw, bw_labels = c("RS2", "RS4"),
                       ncol = 1)
 ```
@@ -88,7 +88,7 @@ Directional motif sites (e.g. CTCF) render as one row of chevrons per file, with
 
 ```r
 p <- plot_bigwig(mouse_bw[1], region = "chr17:50277393-50295620",
-                 bw_labels = "RS2", gtf_file = "test/mouse/gtf/mm10_ensembl_full.gtf.gz",
+                 bw_labels = "RS2", gtf_file = "test/mouse/gtf/mm10_ensembl_full.gtf.bgz.gz",
                  motif_files = "test/mouse/motif/DAZL_CTCF_motif.txt",
                  motif_labels = "CTCF (fake)", motif_height = 0.5)
 ```
@@ -99,7 +99,7 @@ When the view widens to a whole chromosome, a chromosome-level axis strip can to
 
 ```r
 p <- plot_bigwig(mouse_bw[1:2], region = "chr8:85000000-86000000",
-                 bw_labels = c("RS2", "RS4"), gtf_file = "test/mouse/gtf/mm10_ensembl_chr8.gtf.gz",
+                 bw_labels = c("RS2", "RS4"), gtf_file = "test/mouse/gtf/mm10_ensembl_full.gtf.bgz.gz",
                  chr_axis = "ideogram", cytoband_file = "test/mouse/cytoband/mm10.cytoBand.txt.gz")
 ```
 

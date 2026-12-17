@@ -653,7 +653,7 @@ Checks performed by called readers/helpers may produce additional diagnostics.
 
 ```r
 plot_circos_bigwig(chrm_bw, region = "chrM:1-16299",
-                   gtf_file = mouse_gtf_full, bw_labels = c("NC+", "NC-", "T1+", "T1-"))
+                   gtf_file = mouse_gtf, bw_labels = c("NC+", "NC-", "T1+", "T1-"))
 ```
 
 ## plot_link

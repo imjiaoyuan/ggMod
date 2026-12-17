@@ -64,8 +64,7 @@ mouse_peak   <- c("test/mouse/bed/GSE242515_H3K4me3_RS2_peaks.bed",
                   "test/mouse/bed/GSE242515_H3K4me3_RS4_peaks.bed",
                   "test/mouse/bed/GSE242515_H3K4me3_RS8_peaks.bed")
 mouse_motif  <- "test/mouse/motif/DAZL_CTCF_motif.txt"
-mouse_gtf    <- "test/mouse/gtf/mm10_ensembl_chr8.gtf.gz"
-mouse_gtf_full <- "test/mouse/gtf/mm10_ensembl_full.gtf.gz"
+mouse_gtf    <- "test/mouse/gtf/mm10_ensembl_full.gtf.bgz.gz"
 mouse_cyto   <- "test/mouse/cytoband/mm10.cytoBand.txt.gz"
 mouse_region <- "chr8:85000000-86000000"        # Itfg1, H3K4me3 signal
 mouse_peak_region <- "chr1:4400000-4700000"     # MACS2 peaks
@@ -89,11 +88,9 @@ pb_use2      <- "test/human/pacbio/pb_hg002_use2_haplotagged_chr19.bam"
 pb_vcf1      <- "test/human/vcf/m84009_250920_065744_s3.120Gb.small_variants.phased.vcf.gz"
 pb_vcf2      <- "test/human/vcf/m84009_250921_121606_s3.120Gb.small_variants.phased.vcf.gz"
 pb_region    <- "chr19:56779437-56871371"
-# support: annotations + reference
+# support: annotations (no reference FASTA ships with the dataset)
 human_gtf    <- "test/human/gtf/Homo_sapiens.GRCh38.97.chr.sorted.gtf.gz"
-human_ref17  <- "test/human/ref/hg38_chr17.fa"
 human_cyto   <- "test/human/cytoband/hg38.cytoBand.txt.gz"
-mouse_ref8   <- "test/mouse/ref/mm10_chr8.fa"
 
 # One read-level table reused by the layer / reader / transform snippets.
 md <- read_mod_bam(ont_bam, region = ont_region, mods = c("5mC", "5hmC", "6mA"),
@@ -134,10 +131,8 @@ render("locus-phased",
              bam_labels = "Use1", gtf_file = human_gtf,
              show_phased = TRUE, show_phasediff = TRUE,
              phase_labels = "1:Father,2:Mother"))
-render("locus-motif",
-  plot_locus(ont_bam, region = ont_region, mods = "5mC",
-             bam_labels = "barcode13", gtf_file = human_gtf,
-             ref_fasta = human_ref17, motif = "CG"))
+# locus-motif.webp is kept but not re-rendered: its ref_fasta/motif context
+# filter needs a reference FASTA, which is not part of the dataset.
 render("variant-strip",
   plot_locus(pb_use1, region = pb_region, mods = "5mC", max_reads = 60,
              vcf_file = pb_vcf1, gtf_file = human_gtf))
@@ -163,7 +158,7 @@ render("bigwig-peaks",
               bed_labels = paste0(mouse_bw_labels, " peaks")))
 render("bigwig-motif",
   plot_bigwig(mouse_bw[1], region = dazl_region, bw_labels = "RS2",
-              gtf_file = mouse_gtf_full, motif_files = mouse_motif,
+              gtf_file = mouse_gtf, motif_files = mouse_motif,
               motif_labels = "CTCF (fake)"))
 
 # ---- circos: locus rings (ONT) + chrM coverage rings ------------------------
@@ -175,7 +170,7 @@ render("circos-chrm",
   plot_circos_bigwig(c(chrm_bw, chrm_gatc), region = "chrM:1-16299",
                      bw_labels = c("NC fwd", "NC rev", "Treat1 fwd", "Treat1 rev",
                                    "GATC fwd", "GATC rev"),
-                     gtf_file = mouse_gtf_full,
+                     gtf_file = mouse_gtf,
                      bed_files = chrm_gatc_bed, bed_labels = "GATC",
                      bw_label_pos = "radial"))
 
@@ -244,11 +239,6 @@ cap("motif", {
   cat("resolve_motif('DRACH'):\n"); print(head(resolve_motif("DRACH")))
   cat("\nfind_motif_sites('ACGCGTTACG', 'CG'):\n")
   print(find_motif_sites("ACGCGTTACG", "CG"))
-  m <- md[md$mod_name == "5mC" & md$call == "modified", ]
-  cat("\ntable(check_motif(hg38_chr17.fa, chr17, positions, 'CG',",
-      "is_reverse = strand == '-')):\n")
-  print(table(check_motif(human_ref17, "chr17", m$pos, "CG",
-                          is_reverse = m$strand == "-")))
 })
 cap("mod-space", {
   pos <- sort(sample(ont_start:ont_end, 400))

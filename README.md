@@ -37,11 +37,25 @@ side inputs: bigWig - GTF/GFF - BED - VCF - cytoband (tracks and annotation)
 From GitHub (R >= 4.1, a C compiler and zlib; the C backend compiles on install):
 
 ```r
-pak::pak("imjiaoyuan/ggMod@*release")   # latest tagged release (recommended)
-pak::pak("imjiaoyuan/ggMod")            # development version (main)
+pak::pak("imjiaoyuan/ggMod@*release")                    # latest tagged release (recommended)
+pak::pak("imjiaoyuan/ggMod")                             # latest source (main)
+pak::pak("imjiaoyuan/ggMod@v0.1.3")                      # a specific release tag
+
+remotes::install_github("imjiaoyuan/ggMod@*release")      # same, without pak
+remotes::install_github("imjiaoyuan/ggMod")               # latest source (main)
+remotes::install_github("imjiaoyuan/ggMod@v0.1.3")        # a specific release tag
 ```
 
-Past releases stay installable from their tags or the archived tarballs on the [releases page](https://github.com/imjiaoyuan/ggMod/releases). BAM files need an index (`.bai`, or `.csi` for large genomes, `samtools index --csi in.bam`). GTF/GFF are auto-bgzipped and tabix-indexed on first use. The install bundles the Shiny web interface (`run_webui()`); install its optional
+From a source checkout (in a local clone, or with your own changes):
+
+```sh
+git clone https://github.com/imjiaoyuan/ggMod.git
+cd ggMod
+rm -f src/*.o src/*.so src/symbols.rds   # clear stale objects after C changes
+R CMD INSTALL --clean .
+```
+
+Past releases stay installable from their tags (any name works in place of `v0.1.3`) or the archived tarballs on the [releases page](https://github.com/imjiaoyuan/ggMod/releases). BAM files need an index (`.bai`, or `.csi` for large genomes, `samtools index --csi in.bam`). GTF/GFF are auto-bgzipped and tabix-indexed on first use. The install bundles the Shiny web interface (`run_webui()`); install its optional
 runtime dependencies with `install.packages(c("shiny", "DT"))`. For the curated
 local dataset, use [the runnable repository walkthrough](docs/test-data.md).
 The `sample.bam` and `genes.gtf.gz` quick-start paths below are user-data placeholders.
@@ -83,7 +97,7 @@ Rscript -e 'ggMod::run_webui()'   # Shiny workbench, port 8790
 
 ## Use with AI agents
 
-ggMod ships an MCP server (`ggMod::run_mcp_server()`, 158 tools: 27 workflow tools, 126 full R API adapters, object composition/inspection and background job management), so Claude, Cursor and other agents can drive the full analysis chain. Let your agent do the setup: copy the prompt below, paste it into the agent, and it will check R, install ggMod, smoke-test the server and register it with your client.
+ggMod ships an MCP server (`ggMod::run_mcp_server()`, 160 tools: 27 workflow tools, 128 full R API adapters, object composition/inspection and background job management), so Claude, Cursor and other agents can drive the full analysis chain. Let your agent do the setup: copy the prompt below, paste it into the agent, and it will check R, install ggMod, smoke-test the server and register it with your client.
 
 ```text
 You are setting up the ggMod MCP server (Model Context Protocol) on this machine so AI agents can run nanopore modification analysis through ggMod. Work through the steps below yourself, in order, and do not ask the user questions you can answer by checking the system. Report a final summary of what you did, or the exact failure and how to fix it.

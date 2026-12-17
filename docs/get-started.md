@@ -20,9 +20,16 @@ ggMod renders base-modification landscapes from long-read sequencing data with g
 R 4.1 or later, a C compiler and zlib; the C backend compiles on install. BAMs need a `.bai`/`.csi` index.
 
 ```r
-pak::pak("imjiaoyuan/ggMod@*release")   # latest tagged release
-pak::pak("imjiaoyuan/ggMod")            # development version
+pak::pak("imjiaoyuan/ggMod@*release")                 # latest tagged release
+pak::pak("imjiaoyuan/ggMod")                          # latest source (main)
+pak::pak("imjiaoyuan/ggMod@v0.1.3")                   # a specific release tag
+
+remotes::install_github("imjiaoyuan/ggMod@*release")   # same, without pak
+remotes::install_github("imjiaoyuan/ggMod")            # latest source (main)
+remotes::install_github("imjiaoyuan/ggMod@v0.1.3")     # a specific release tag
 ```
+
+Or from a source checkout: `git clone https://github.com/imjiaoyuan/ggMod.git && cd ggMod && R CMD INSTALL --clean .`
 
 The Shiny interface needs two optional packages: `install.packages(c("shiny", "DT"))`.
 
@@ -140,7 +147,7 @@ Circular layouts stack one ring per signal track (or one arc per read) around th
 ```r
 plot_circos_bigwig(chrm_bw, region = "chrM:1-16299",
                    bw_labels = c("NC fwd", "NC rev", "Treat1 fwd", "Treat1 rev"),
-                   gtf_file = mouse_gtf_full)
+                   gtf_file = mouse_gtf)
 ```
 
 ![Strand-specific mitochondrial coverage rings](assets/circos-chrm.webp)

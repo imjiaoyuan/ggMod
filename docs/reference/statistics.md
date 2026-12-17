@@ -15,7 +15,7 @@ Each modification type is tested independently, so 5mC and 5hmC (h vs m) get sep
 statistics. The first sample is the experimental condition, the second the control:
 positive effects mean the experimental sample is more modified.
 
-Source: [R/calc-segmeth.R](../../R/calc-segmeth.R#L690) · R help: `?dmr_test` · [Rd source](../../man/dmr_test.Rd)
+Source: [R/calc-segmeth.R](../../R/calc-segmeth.R#L698) · R help: `?dmr_test` · [Rd source](../../man/dmr_test.Rd)
 
 ```r
 dmr_test(
@@ -335,7 +335,7 @@ summarize_read_mods(md5)
 
 Write segmeth results to TSV
 
-Source: [R/calc-segmeth.R](../../R/calc-segmeth.R#L639) · R help: `?write_segmeth` · [Rd source](../../man/write_segmeth.Rd)
+Source: [R/calc-segmeth.R](../../R/calc-segmeth.R#L647) · R help: `?write_segmeth` · [Rd source](../../man/write_segmeth.Rd)
 
 ```r
 write_segmeth(segmeth_data, output_path)

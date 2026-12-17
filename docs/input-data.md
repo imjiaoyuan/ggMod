@@ -469,6 +469,8 @@ bulk `scanFa` call; reverse-strand positions are shifted by
 `motif_size - 1`):
 
 ```r
+# `ref` = path to an indexed FASTA for the assembly (not shipped with test/)
+ref <- "hg38_chr17.fa"
 md <- read_mod_bam(bam, region = region, mods = "5mC", verbose = FALSE)
 table(ggMod:::check_motif(ref, "chr17", md$pos, "CG", is_reverse = md$strand == "-"))
 ```

@@ -84,7 +84,7 @@ returns at most 200 candidates; regions obey the same 50 Mb limit as plotting.
 
 ## Full R API and composable objects
 
-The server exposes 158 tools: the 27 workflow tools above, 126 explicit
+The server exposes 160 tools: the 27 workflow tools above, 128 explicit
 `ggmod_api_<R function>` adapters, `ggmod_compose`, `ggmod_object_info`, and
 three background-job tools. `ggmod_capabilities` returns the complete API coverage
 map, including the three launcher exclusions (`ggMod_cli`, `run_webui`, and

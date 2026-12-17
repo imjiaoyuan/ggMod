@@ -118,11 +118,11 @@ p <- plot_locus(bam, region = region, mods = "5mC", bam_labels = "barcode13", gt
 
 ![locus-coverage](assets/locus-coverage.webp)
 
-`ref_fasta` + `motif` verify each call against the reference before plotting, here a dorado all-context 5mC model filtered to CpG (IUPAC motifs such as `"CHG"` work too, with `motif_size`):
+`ref_fasta` + `motif` verify each call against the reference before plotting, here a dorado all-context 5mC model filtered to CpG (IUPAC motifs such as `"CHG"` work too, with `motif_size`). The indexed reference FASTA is user-supplied — no genome FASTA ships with the test dataset:
 
 ```r
-p <- plot_locus(bam, region = region, mods = "5mC",
-                bam_labels = "barcode13", ref_fasta = "test/human/ref/hg38_chr17.fa", motif = "CG")
+p <- plot_locus(bam, region = region, mods = "5mC", bam_labels = "barcode13",
+                ref_fasta = "hg38_chr17.fa", motif = "CG")
 ```
 
 ![locus-motif](assets/locus-motif.webp)

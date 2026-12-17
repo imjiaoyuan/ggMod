@@ -118,7 +118,7 @@ Direct package-call dependencies: `RcppExports.R`, `const.R`, `io-bam-core.R`, `
 |---|---|---|
 | [mixmodel_gmm](../../R/calc-segmeth.R#L11) | `mixmodel_gmm(fracs, reg_covar = 1e-04, max_iter = 500L, tol = 1e-04)` | Fit 1D Gaussian Mixture Model via EM algorithm |
 | [merge_interval_ranges](../../R/calc-segmeth.R#L26) | `merge_interval_ranges(df, gap = 1000)` | Reduces N individual BAM index lookups to M << N merged region lookups. Reads are later split back to original intervals by start position. |
-| [parse_segmeth_cols](../../R/calc-segmeth.R#L786) | `parse_segmeth_cols(col_names)` | Column format is `{sample}_{mod}_methfrac`. The sample is everything before the last two underscore-separated tokens; the mod is the second-to-last token. |
+| [parse_segmeth_cols](../../R/calc-segmeth.R#L794) | `parse_segmeth_cols(col_names)` | Column format is `{sample}_{mod}_methfrac`. The sample is everything before the last two underscore-separated tokens; the mod is the second-to-last token. |
 
 ## calc-stats.R
 
@@ -454,8 +454,8 @@ Direct package-call dependencies: `RcppExports.R`, `const.R`, `io-bam-core.R`, `
 | Internal function | Signature | Purpose / documented result |
 |---|---|---|
 | [rna_mod_name](../../R/io-rna-bam.R#L21) | `rna_mod_name(code)` | Maps single-letter SAM mod codes to RNA modification names. Naming follows RNA community conventions (e.g. m6A, m5C, pseU). |
-| [load_exon_regions](../../R/io-rna-bam.R#L177) | `load_exon_regions(gtf_file, chroms = NULL)` | Load exon regions from a GTF file using the package's C-based GTF parser |
-| [filter_to_exons](../../R/io-rna-bam.R#L223) | `filter_to_exons(mod_data, exon_regions)` | Filter modification calls to exon regions using GenomicRanges overlap |
+| [load_exon_regions](../../R/io-rna-bam.R#L180) | `load_exon_regions(gtf_file, chroms = NULL)` | Load exon regions from a GTF file using the package's C-based GTF parser |
+| [filter_to_exons](../../R/io-rna-bam.R#L226) | `filter_to_exons(mod_data, exon_regions)` | Filter modification calls to exon regions using GenomicRanges overlap |
 
 ## io-vcf.R
 

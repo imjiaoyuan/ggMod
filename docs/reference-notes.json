@@ -300,7 +300,7 @@
   "notes": "Displays per-read modification arcs. HP/PS must already be present to interpret phasing elsewhere; a circular layout does not infer phase."
  },
  "plot_circos_bigwig": {
-  "example": "plot_circos_bigwig(chrm_bw, region = \"chrM:1-16299\",\n                   gtf_file = mouse_gtf_full, bw_labels = c(\"NC+\", \"NC-\", \"T1+\", \"T1-\"))",
+  "example": "plot_circos_bigwig(chrm_bw, region = \"chrM:1-16299\",\n                   gtf_file = mouse_gtf, bw_labels = c(\"NC+\", \"NC-\", \"T1+\", \"T1-\"))",
   "kind": "local",
   "notes": "Signal grows from each ring's inner edge outward. A length-two ylim is an authoritative display window; ring labels occupy free channels. BED ticks are optional."
  },
