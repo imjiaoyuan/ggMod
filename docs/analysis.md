@@ -383,10 +383,11 @@ statistics leave the machine, and a privacy notice prints before every call.
 
 #### Configuring the AI endpoint
 
-The API key is deliberately read from environment variables only, never from
-a CLI flag or a webui field, so it cannot leak into shell history or logs.
-Resolution order: explicit function argument > environment variable >
-default.
+The key never comes from a CLI flag or a webui field, so it cannot leak into
+shell history or logs: it resolves from an explicit function argument, an
+environment variable, or the user-level config file written by
+`ggmod_ai_setup()` (see below). Resolution order: explicit function argument >
+environment variable > `ai.conf` > default.
 
 | Variable | Purpose | Default |
 |----------|---------|---------|
@@ -394,12 +395,27 @@ default.
 | `GG_MOD_AI_PROVIDER` | `anthropic` or `openai` | `anthropic` |
 | `GG_MOD_AI_BASE_URL` | API endpoint (proxies / OpenAI-compatible services) | the provider's official URL |
 | `GG_MOD_AI_MODEL` | Model name | `claude-sonnet-4-5` / `gpt-4o`; required when `GG_MOD_AI_BASE_URL` is custom (e.g. `deepseek-chat`) |
+| `GG_MOD_AI_CONFIG` | Location of the credential file written by `ggmod_ai_setup()` | `tools::R_user_dir("ggMod", "config")/ai.conf` |
 
 When `GG_MOD_AI_API_KEY` is unset, the provider-native `ANTHROPIC_API_KEY` or
 `OPENAI_API_KEY` is used as fallback, so an existing official key works
 without extra setup.
 
-The persistent place for these is `~/.Renviron` (one `NAME=value` per line;
+The simplest persistent setup is the user-level file written by
+`ggmod_ai_setup()`, which all AI entry points read after the environment
+variables:
+
+```r
+ggmod_ai_setup(api_key = "sk-...", base_url = "https://api.deepseek.com/v1",
+               model = "deepseek-chat")     # provider = "openai" by default
+```
+
+It writes `provider`, `api_key`, `base_url` and `model` to
+`~/.config/R/ggMod/ai.conf` with permissions 0600 (path overridable with
+`GG_MOD_AI_CONFIG`), replacing the file on each call. `ggmod_agent()` uses the
+same resolution — see [agent mode](agent.md#set-up-the-endpoint).
+
+Alternatively keep them in `~/.Renviron` (one `NAME=value` per line;
 `usethis::edit_r_environ()` opens it); restart the R session afterwards, or
 call `readRenviron("~/.Renviron")`. For a single session,
 `Sys.setenv(GG_MOD_AI_API_KEY = "sk-...")` also works, and

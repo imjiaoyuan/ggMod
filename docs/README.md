@@ -12,6 +12,7 @@ ggMod renders base-modification landscapes from long-read sequencing data: one r
 * [bigWig browser](bigwig-browser.md): `plot_bigwig()` signal tracks, heatmap mode, BED/link/motif panels, the ideogram chromosome axis, the full parameter reference
 * [MultiOmics browser](multiomics.md): integrated signal/read plots and per-block settings
 * [Aggregation and statistics](analysis.md): interval aggregation (segmeth), DMR testing, KS tests, per-read summaries, methylation entropy, region annotation and enrichment (GO/KEGG/GREAT, AI interpretation)
+* [Agent mode](agent.md): `ggmod_agent()` — ask for a figure in natural language inside an R session, endpoint setup with `ggmod_ai_setup()`, resuming a run, limits
 * [Other plots](other-plots.md): interval analyses (segplot/scatter/heatmap), QC composites, gene-body metagene, the composable `layer_*()`/`panel_*()` API
 * [Output formats and plot semantics](formats-semantics.md): output file formats, the classification and plotting rules every figure follows, performance notes
 

@@ -427,6 +427,10 @@ ggmod_agent <- function(goal,
   if (is.na(max_steps) || max_steps < 1L) max_steps <- 1L
 
   if (!is.null(resume) && is.null(output_dir)) output_dir <- resume$output_dir
+  if (!is.null(resume) && !is.null(output_dir) &&
+      !identical(mcp_realpath(output_dir), resume$output_dir))
+    stop("output_dir cannot change when resuming (handles belong to the ",
+         "previous output_dir): omit it or pass resume$output_dir", call. = FALSE)
   session <- .agent_new_session(output_dir)
   if (is.null(resume)) {
     inventory <- .agent_inventory(files, session)

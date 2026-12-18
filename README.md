@@ -1,5 +1,10 @@
 # ggMod
 
+[![release](https://img.shields.io/github/v/release/imjiaoyuan/ggMod)](https://github.com/imjiaoyuan/ggMod/releases/latest)
+[![tests](https://img.shields.io/github/actions/workflow/status/imjiaoyuan/ggMod/R-CMD-check.yaml?label=tests)](https://github.com/imjiaoyuan/ggMod/actions/workflows/R-CMD-check.yaml)
+[![license](https://img.shields.io/github/license/imjiaoyuan/ggMod)](LICENSE)
+[![platform](https://img.shields.io/badge/platform-linux%20%7C%20macOS%20%7C%20Windows-0078d7)](#install)
+
 <img src="docs/assets/ggmod-logo.svg" align="right" width="140" alt="ggMod logo">
 
 ggMod renders **base-modification landscapes from nanopore long-read data**: per-read methylation locus plots, interval aggregation (DMR-style), genome-wide bedMethyl/DSS export, a multi-track bigWig browser and a QC suite, all built on ggplot2's layered grammar so every figure stays a normal `ggplot` object. Beyond DNA methylation it supports RNA-modification mode, modkit text inputs, VCF variant highlighting, haplotype/strand splitting and a composable layer API. The heavy loops (MM/ML parsing, CIGAR mapping, interval packing, aggregation, bigWig decoding) run in a C backend linked against R with **no Rcpp and no external C dependencies beyond zlib**.
@@ -97,9 +102,24 @@ Rscript -e 'ggMod::run_webui()'   # Shiny workbench, port 8790
 
 ## Use with AI agents
 
-ggMod ships an MCP server (`ggMod::run_mcp_server()`, 160 tools: 27 workflow tools, 128 full R API adapters, object composition/inspection and background job management), so Claude, Cursor and other agents can drive the full analysis chain. Let your agent do the setup: copy the prompt below, paste it into the agent, and it will check R, install ggMod, smoke-test the server and register it with your client.
+Two ways to drive ggMod from natural language.
 
-```text
+Inside an R session, `ggmod_agent()` runs a minimal agent loop against an OpenAI-compatible endpoint: it reads the request, locates the input files, calls the allow-listed ggMod functions and saves the figures. Store the endpoint once with `ggmod_ai_setup()` (writes `~/.config/R/ggMod/ai.conf`, or use `GG_MOD_AI_*` environment variables), then ask:
+
+```r
+library(ggMod)
+ggmod_ai_setup(api_key = "sk-...", base_url = "https://api.deepseek.com/v1",
+               model = "deepseek-chat")
+res <- ggmod_agent("plot 5mC at chr17:31278000-31338000 for the BAMs under test/human/ont_dorado")
+res$artifacts
+ggmod_agent("export the same figure as PDF", resume = res)
+```
+
+Endpoint setup, arguments, resuming a run and limits: [agent mode](docs/agent.md).
+
+From an external client, ggMod ships an MCP server (`ggMod::run_mcp_server()`, 160 tools: 27 workflow tools, 128 full R API adapters, object composition/inspection and background job management), so Claude, Cursor and other agents can drive the full analysis chain. Let your agent do the setup: copy the prompt below, paste it into the agent, and it will check R, install ggMod, smoke-test the server and register it with your client.
+
+````text
 You are setting up the ggMod MCP server (Model Context Protocol) on this machine so AI agents can run nanopore modification analysis through ggMod. Work through the steps below yourself, in order, and do not ask the user questions you can answer by checking the system. Report a final summary of what you did, or the exact failure and how to fix it.
 
 1. Check that `Rscript` exists and prints R >= 4.1: `Rscript --version` (or `R --version` if Rscript is not on PATH; if neither exists, stop and tell the user to install R from https://cloud.r-project.org first).
@@ -128,7 +148,9 @@ You are setting up the ggMod MCP server (Model Context Protocol) on this machine
 7. Final report: state the ggMod version, the client you configured, the config file path you edited, the roots you allowed, and one suggested first call (`ggmod_inspect_inputs` on one of the user's BAM/bigWig files).
 
 Raw sequencing files (BAM/bigWig contents) stay on this machine. The server returns bounded previews, derived tables, figures and artifact paths to the client, and its AI tools send result summaries and file metadata - never raw sequence data - to the configured AI endpoint. Note that your MCP client (and its model provider) sees the tool results it receives.
-```
+````
+
+### Register the MCP server
 
 For Claude Code there is also a one-liner that skips the prompt entirely:
 
@@ -151,6 +173,7 @@ Read the docs under [`docs/`](docs/):
 * [Locus plots](docs/locus-plots.md): `plot_locus()` in depth, every panel, phasing, RNA mode, the full parameter reference
 * [bigWig browser](docs/bigwig-browser.md): `plot_bigwig()` tracks, heatmaps, BED/link/motif panels, ideogram axis, the full parameter reference
 * [Other plots](docs/other-plots.md): interval analyses, QC composites, metagene, the composable layer API
+* [Agent mode](docs/agent.md): `ggmod_agent()` — natural-language requests inside an R session, endpoint setup, resuming a run
 * [Output formats and plot semantics](docs/formats-semantics.md): file formats, classification rules, performance notes
 * [Modification types](docs/modifications.md): the mod registry, name spelling, dual-threshold classification, the "marks" counter
 * [Function reference](docs/reference/README.md): every exported function, parameter/default, result, caveat and example

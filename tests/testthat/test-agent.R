@@ -271,4 +271,8 @@ test_that("ggmod_agent resumes a run so a follow-up tweak keeps context and hand
   expect_identical(last_msg$content, "export the same figure as PDF")
 
   expect_error(ggmod_agent("x", resume = list()), "resume")
+  expect_error(ggmod_agent("x", resume = res1, output_dir = tempfile("other-"),
+                           api_key = "k", base_url = srv2$url, model = "m",
+                           verbose = FALSE),
+               "output_dir cannot change when resuming")
 })

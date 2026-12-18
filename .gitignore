@@ -1,6 +1,7 @@
 Rplots.pdf
 output/
 test/
+/test
 /manuscript/
 src/*.o
 src/*.so

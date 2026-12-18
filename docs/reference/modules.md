@@ -45,7 +45,7 @@ Direct package-call dependencies: `calc-interpret.R`, `calc-recommend.R`, `const
 | [.agent_new_session](../../R/agent.R#L293) | `.agent_new_session(output_dir = NULL)` | Minimal in-session agent: OpenAI-compatible tool loop over four meta tools that execute allow-listed ggMod functions, plus on-demand schema loading and the user credential file |
 | [.agent_inventory](../../R/agent.R#L306) | `.agent_inventory(files = NULL, session, max_files = 30L)` | Minimal in-session agent: OpenAI-compatible tool loop over four meta tools that execute allow-listed ggMod functions, plus on-demand schema loading and the user credential file |
 | [.agent_system_prompt](../../R/agent.R#L332) | `.agent_system_prompt(inventory, output_dir)` | Minimal in-session agent: OpenAI-compatible tool loop over four meta tools that execute allow-listed ggMod functions, plus on-demand schema loading and the user credential file |
-| [print.ggMod_agent_result](../../R/agent.R#L511) | `print.ggMod_agent_result(x, ...)` | Minimal in-session agent: OpenAI-compatible tool loop over four meta tools that execute allow-listed ggMod functions, plus on-demand schema loading and the user credential file |
+| [print.ggMod_agent_result](../../R/agent.R#L515) | `print.ggMod_agent_result(x, ...)` | Minimal in-session agent: OpenAI-compatible tool loop over four meta tools that execute allow-listed ggMod functions, plus on-demand schema loading and the user credential file |
 
 ## calc-annotate.R
 

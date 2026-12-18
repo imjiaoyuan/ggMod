@@ -66,9 +66,10 @@ parameters (Reference FASTA upload/text + motif/motif size in the locus inspecto
 
 `enrich --ai` (and the webui AI report, same code path) resolves its provider in `ai_config()`
 (`calc-interpret.R`): `GG_MOD_AI_PROVIDER` = `anthropic`|`openai` (default anthropic), key from
-explicit `api_key =` > `GG_MOD_AI_API_KEY` > `ANTHROPIC_API_KEY`/`OPENAI_API_KEY`, plus optional
-`GG_MOD_AI_BASE_URL` (proxies/gateways) and `GG_MOD_AI_MODEL`. Without a key it `stop()`s with
-"no AI API key found". `plan_analysis()` (`calc-recommend.R`, CLI `recommend`, webui enrich
+explicit `api_key =` > `GG_MOD_AI_API_KEY` > `ANTHROPIC_API_KEY`/`OPENAI_API_KEY` > the user
+`ai.conf` written by `ggmod_ai_setup()` (`tools::R_user_dir("ggMod", "config")/ai.conf`, override
+with `GG_MOD_AI_CONFIG`), plus optional `GG_MOD_AI_BASE_URL` (proxies/gateways) and
+`GG_MOD_AI_MODEL`. Without a key it `stop()`s with "no AI API key found". `plan_analysis()` (`calc-recommend.R`, CLI `recommend`, webui enrich
 "AI plan" view) shares the same `ai_config()` resolution; with `ai = FALSE` (CLI `--no-ai`)
 it builds a deterministic heuristic plan locally from the inventory file kinds (no key, no
 network). The model sees only file paths/sizes/assay labels, never file contents, and may
@@ -89,12 +90,26 @@ tools with `ggMod_cli`/`run_webui`/`run_mcp_server` excluded. Every tool returns
 manifest — table previews plus TSV paths, plot paths — nothing large is inlined. User manual and
 client configs: `inst/mcp/README.md`, `inst/mcp/agent-prompt.md`, `inst/mcp/examples/`.
 
+### In-session agent (`R/agent.R`)
+
+`ggmod_agent(goal, ..., resume =)` is the in-package counterpart of the MCP server: an
+OpenAI-compatible `/chat/completions` tool loop for callers already inside R (no CLI mode, no
+webui tab, not an MCP tool — `mcp_api_exclusions()` lists it). It exposes only four meta tools —
+`ggmod_catalog` (grouped `mod_capability_catalogue()`), `ggmod_help` (formals + Rd per function),
+`ggmod_call` (executes through `mcp_api_call()` with a session created by `.agent_new_session()`,
+so validation/handles/artifacts are the shared path; wraps plot calls in `pdf(file = NULL)` so no
+blank graphics device opens) and `ggmod_find` (wraps `mcp_tool_find_inputs`). Schemas load on
+demand, there is no generic file read/write tool, and `resume = <ggMod_agent_result>` continues a
+conversation with its history, output dir and object handles. User docs: `docs/agent.md`;
+tests: `tests/testthat/test-agent.R` (AI tests isolate `GG_MOD_AI_CONFIG` so a real `ai.conf`
+cannot leak in).
+
 ## Build and API Conventions
 
 - Reinstall after R, C or bundled WebUI changes before using the CLI, installed WebUI, MCP server or `tests/run_test.R`: those entry points use the installed package. Use a clean install to avoid testing stale native objects after C/header changes.
 - `devtools::load_all()` plus `testthat::test_file()` tests the checkout and exposes non-exported helpers. `testthat::test_local()` also loads source by default.
 - Adding/renaming an **R file** requires updating the `Collate` field in DESCRIPTION (controls
-  source order, `const.R` first, `mcp-jobs.R` last); R CMD check fails on a mismatch. `load_all()`
+  source order, `const.R` first, `mcp-jobs.R` then `agent.R` last); R CMD check fails on a mismatch. `load_all()`
   only tracks files it already knows.
 - Adding a **C function** touches 3 files: implementation in `src/`, registration in
   `src/init.c` (`extern SEXP` + `CallEntries[]`), R wrapper in `R/RcppExports.R` (or beside its
@@ -102,7 +117,7 @@ client configs: `inst/mcp/README.md`, `inst/mcp/agent-prompt.md`, `inst/mcp/exam
 - **Before build/check**: `rm -f src/*.o src/*.so src/symbols.rds` — leftover compiled objects
   cause a WARNING. They are gitignored but persist after `R CMD INSTALL .`.
 - Build with a roomy `TMPDIR` and check the tarball, not the checkout: `.Rbuildignore` excludes local fixtures and `tests/run_test.R`, which would otherwise run without its data. Keep publication files and other workspace artifacts out of release tarballs; check `.Rbuildignore` before packaging.
-- `NAMESPACE` is hand-maintained (131 exports): new exports need both
+- `NAMESPACE` is hand-maintained (133 exports): new exports need both
   `@export` and an `export()` line; some internals stay exported only because tests use them
   via `library(ggMod)`. Adding/renaming/removing an argument also keeps `R/cli.R`,
   `inst/webui/global.R`, `inst/webui/server.R`, `tests/run_test.R` and `tests/testthat/*` in
@@ -273,7 +288,7 @@ fatal errors.
 
 ## NAMESPACE and mods
 
-- `NAMESPACE` is manually maintained (131 exports). Check tests before removing an export.
+- `NAMESPACE` is manually maintained (133 exports). Check tests before removing an export.
 - **New mod types** must be registered in the unified registry in `R/const.R`
   (`MOD_NAMES`/`MOD_BASE`/`MOD_CHEBI`/`MOD_COLORS`/`MOD_SHAPES`, keyed by the full SAM code token
   — single-letter `m`/`a` OR numeric ChEBI such as `17596`), plus `RNA_NAMES`/`NAME_TO_CODE` for

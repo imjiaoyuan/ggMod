@@ -165,6 +165,28 @@ plot_locus(use1_bam, region = pb_region, mods = "5mC",
 
 ![Phased PacBio locus with haplotype blocks and a variant strip](assets/locus-phased.webp)
 
+## Drive it from natural language
+
+`ggmod_agent()` runs a minimal tool loop inside your R session: give it a
+request, and it finds the input files, calls the allow-listed ggMod functions
+and saves the figures. Store an OpenAI-compatible endpoint once, then ask; the
+returned result object lists the saved files and can be continued with
+`resume =`:
+
+```r
+ggmod_ai_setup(api_key = "sk-...", base_url = "https://api.deepseek.com/v1",
+               model = "deepseek-chat")            # once, writes ~/.config/R/ggMod/ai.conf
+res <- ggmod_agent("plot 5mC at chr17:31278000-31338000 for the ONT barcodes under test/human/ont_dorado")
+res$artifacts                                      # saved PNG paths
+ggmod_agent("export the same figure as PDF", resume = res)
+```
+
+The model only sees four meta tools (`ggmod_catalog`, `ggmod_help`,
+`ggmod_call`, `ggmod_find`) and loads function signatures on demand; execution
+goes through the same allow-list, validation and artifact path as the MCP
+server. Endpoint setup, arguments, limits and troubleshooting:
+[agent mode](agent.md).
+
 ## Where to go next
 
 - [Curated local test data](test-data.md): every file used above, runnable walkthroughs.
@@ -174,5 +196,6 @@ plot_locus(use1_bam, region = pb_region, mods = "5mC",
 - [Other plots](other-plots.md): interval figures, QC, metagene, the `layer_*()` API.
 - [Output formats and plot semantics](formats-semantics.md): what every function writes and how every figure is drawn.
 - [CLI reference](cli-reference.md): every figure above has a CLI mode.
-- [WebUI](../inst/webui/README.md) and the [MCP server](../inst/mcp/README.md): browser-style interactive use and agent-driven use, both driving the same installed library.
+- [Agent mode](agent.md) / [MCP server](../inst/mcp/README.md): natural-language requests inside an R session, and the JSON-RPC server for external AI clients; both drive the same installed library.
+- [WebUI](../inst/webui/README.md): browser-style interactive use.
 - [Function reference](reference/README.md): one card per exported function.

@@ -4,6 +4,8 @@ A Model Context Protocol (MCP) server exposing ggMod's per-read modification ana
 
 ## Start
 
+If you would rather run the agent inside an R session than configure an MCP client, use `ggmod_agent()` instead - see [agent mode](../../docs/agent.md).
+
 The fastest path is to hand the setup to your agent: copy the prompt from [agent-prompt.md](agent-prompt.md) (also on the GitHub README with a one-click copy button) and paste it into Claude Code / Cursor - it checks R, installs ggMod, smoke-tests the server and writes the client config. Manual setup below.
 
 ```json
@@ -179,7 +181,7 @@ Large results are never inlined: tables carry a preview (≤ 200 rows, ≤ 40 co
 | `GG_MOD_MCP_ROOTS` | optional colon-separated (semicolon on Windows) allow-list of directory roots; when set, every input AND output path must canonicalize inside one of them |
 | `GG_MOD_MCP_ARTIFACT_DIR` | override the default per-process artifact directory (`output/mcp/<timestamp>-<pid>` under the server's working directory; uses the first allowed root when roots are configured; without roots, falls back to a temp dir when the working directory is not writable) |
 | `GG_MOD_MCP_API_TOOLS` | trim the flat `ggmod_api_*` tool layer for clients that only need the curated tools: `none` drops every api tool, otherwise a comma-separated name allow-list exposes just those names (unknown names are logged and ignored); unset or `all` keeps the full reviewed list |
-| `GG_MOD_AI_PROVIDER` / `GG_MOD_AI_API_KEY` / `GG_MOD_AI_BASE_URL` / `GG_MOD_AI_MODEL` | AI provider config shared with `interpret_enrichment()` / `plan_analysis(ai = TRUE)` |
+| `GG_MOD_AI_PROVIDER` / `GG_MOD_AI_API_KEY` / `GG_MOD_AI_BASE_URL` / `GG_MOD_AI_MODEL` | AI provider config shared with `interpret_enrichment()` / `plan_analysis(ai = TRUE)`; falls back to the `ai.conf` written by `ggmod_ai_setup()` |
 
 Limits are listed by `ggmod_capabilities`: region span 50 Mb, 20k reads on
 APIs exposing `max_reads` (applied by default), 12 distinct input paths per request,

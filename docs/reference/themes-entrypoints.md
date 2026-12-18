@@ -104,6 +104,7 @@ Direct checks in this function (literal message parts; values may be appended):
 - Error: goal is required: describe what to plot or analyse in one sentence
 - Error: resume must be a ggMod_agent_result from an earlier ggmod_agent() call
 - Error: ggmod_agent() needs an OpenAI-compatible endpoint: set provider "openai" ... (ggmod_ai_setup(..., provider = "openai"))
+- Error: output_dir cannot change when resuming (handles belong to the ... previous output_dir): omit it or pass resume$output_dir
 
 Checks performed by called readers/helpers may produce additional diagnostics.
 
