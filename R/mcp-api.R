@@ -49,7 +49,9 @@ mcp_api_names <- function() {
 mcp_api_exclusions <- function() {
   list(ggMod_cli = "CLI launcher; use the corresponding MCP tools directly",
     run_webui = "interactive Shiny server; launch separately",
-    run_mcp_server = "transport entry point; cannot nest a protocol server in a tool")
+    run_mcp_server = "transport entry point; cannot nest a protocol server in a tool",
+    ggmod_agent = "client-side tool loop; the MCP client is the agent",
+    ggmod_ai_setup = "writes local credential files; not part of the tool surface")
 }
 
 mcp_api_formals <- function(name) {

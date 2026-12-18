@@ -4,18 +4,30 @@
 \alias{ai_config}
 \title{Resolve AI endpoint configuration}
 \usage{
-ai_config(provider = NULL, api_key = NULL, base_url = NULL, model = NULL)
+ai_config(
+  provider = NULL,
+  api_key = NULL,
+  base_url = NULL,
+  model = NULL,
+  provider_default = "anthropic"
+)
+}
+\arguments{
+\item{provider_default}{Provider used when neither argument, environment nor
+config file names one; \code{ggmod_agent()} passes \code{"openai"}.}
 }
 \value{
 list(provider, api_key, base_url, model); stops with the env var
   names when no API key resolves.
 }
 \description{
-Resolution order: explicit argument > environment variable > default.
+Resolution order: explicit argument > environment variable > config file
+(see \code{\link{ggmod_ai_setup}}) > default.
 Environment variables: \code{GG_MOD_AI_PROVIDER} (\code{"anthropic"} or
 \code{"openai"}), \code{GG_MOD_AI_API_KEY} (the provider-native
 \code{ANTHROPIC_API_KEY} / \code{OPENAI_API_KEY} work as fallbacks),
 \code{GG_MOD_AI_BASE_URL} (for proxies / alternative OpenAI-compatible
-services), \code{GG_MOD_AI_MODEL}.
+services), \code{GG_MOD_AI_MODEL}. \code{GG_MOD_AI_CONFIG} overrides the
+config-file location.
 }
 \keyword{internal}

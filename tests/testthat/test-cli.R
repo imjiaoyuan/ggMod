@@ -309,11 +309,10 @@ test_that("ggMod_cli enrich annotates and enriches from a regions BED", {
 
 test_that("ggMod_cli enrich --ai without a key fails cleanly after the tables", {
   fx <- mk_cli_annot_fixture()
-  key <- Sys.getenv("GG_MOD_AI_API_KEY")
-  Sys.setenv(GG_MOD_AI_API_KEY = "")
-  on.exit({
-    if (nzchar(key)) Sys.setenv(GG_MOD_AI_API_KEY = key)
-  }, add = TRUE)
+  # hide both env keys and a real user ai.conf (ggmod_ai_setup)
+  withr::local_envvar(c(GG_MOD_AI_API_KEY = "", ANTHROPIC_API_KEY = "",
+                        OPENAI_API_KEY = "",
+                        GG_MOD_AI_CONFIG = tempfile(fileext = ".conf")))
   stem <- file.path(tempdir(), "cli_enrich_ai")
   expect_error(
     ggMod_cli(c("enrich", fx$bed, "--gtf", fx$gtf, "--ai", "--output", stem)),

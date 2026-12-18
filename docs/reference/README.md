@@ -1,7 +1,7 @@
 # Function reference
 
 
-This index covers all **131 exported functions**. Each card has the full
+This index covers all **133 exported functions**. Each card has the full
 source signature, one row per formal parameter, return contract, usage limits
 and a curated example. The *Returns* row of each card is the authoritative
 result contract.
@@ -40,6 +40,8 @@ The latter examples are templates and are not run by the local example driver.
 | [expand_motif](transforms.md#expand_motif) | Expand an IUPAC motif into literal k-mers | `mod-motif.R` | synthetic |
 | [generate_window](transforms.md#generate_window) | Sliding window and smoothing utilities | `xfm-smooth.R` | synthetic |
 | [ggMod_cli](themes-entrypoints.md#ggmod_cli) | Run the ggMod CLI | `cli.R` | synthetic |
+| [ggmod_agent](themes-entrypoints.md#ggmod_agent) | Run a minimal ggMod agent from one natural-language request | `agent.R` | network |
+| [ggmod_ai_setup](themes-entrypoints.md#ggmod_ai_setup) | Store the AI endpoint credentials in the user config file | `calc-interpret.R` | local |
 | [install_annotation](annotations.md#install_annotation) | Download and index a built-in annotation | `io-annot.R` | network |
 | [interpret_enrichment](enrichment.md#interpret_enrichment) | AI interpretation of annotation and enrichment results | `calc-interpret.R` | network |
 | [ks_test_meth](statistics.md#ks_test_meth) | Kolmogorov-Smirnov test between two methylation distributions | `calc-stats.R` | synthetic |

@@ -358,6 +358,7 @@ test_that("interpret tool fails with a diagnostic error over the pipe without a 
   skip_on_cran()
   mcp_pipe_skip()
   env <- c(GG_MOD_AI_API_KEY = "", ANTHROPIC_API_KEY = "", OPENAI_API_KEY = "",
+           GG_MOD_AI_CONFIG = tempfile(fileext = ".conf"),
            GG_MOD_MCP_ARTIFACT_DIR = tempfile())
   # a real annotated table, so the failure is the missing key and not the
   # argument validation in front of it

@@ -102,5 +102,6 @@ Collate:
     mcp-discovery.R
     mcp-api.R
     mcp-jobs.R
+    agent.R
 Config/roxygen2/version: 8.1.0
 Config/roxygen2/namespace: false

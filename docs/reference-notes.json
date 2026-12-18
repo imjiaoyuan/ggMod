@@ -124,6 +124,16 @@
   "kind": "synthetic",
   "notes": "Programmatic CLI dispatcher. Use args as CLI tokens; direct library calls are clearer when building an R analysis script."
  },
+ "ggmod_agent": {
+  "example": "res <- ggmod_agent(\"plot 5mC at chr17:31278000-31338000 for the BAMs under test/human/ont_dorado\", max_steps = 6)",
+  "kind": "network",
+  "notes": "Runs an OpenAI-compatible tool loop over four meta tools (catalog, help, call, find) that execute allow-listed ggMod functions through the MCP API path. Needs credentials via ggmod_ai_setup() or GG_MOD_AI_* env vars; plots/tables land in output_dir, and plot calls run headless (no blank graphics device). Only the endpoint, API key and paths leave the machine. Pass a previous result as resume = to continue the conversation with its context, object handles and artifacts (handles live for the current R process)."
+ },
+ "ggmod_ai_setup": {
+  "example": "ggmod_ai_setup(api_key = \"sk-...\", base_url = \"https://api.deepseek.com/v1\", model = \"deepseek-chat\", path = tempfile(fileext = \".conf\"))",
+  "kind": "local",
+  "notes": "Writes provider/api_key/base_url/model to the user-level ai.conf (chmod 0600) that ai_config() reads as its lowest-priority source. Explicit arguments and GG_MOD_AI_* environment variables still win. Replaces the file on each call."
+ },
  "install_annotation": {
   "example": "install_annotation(\"hg38\", type = \"gtf\")",
   "kind": "network",

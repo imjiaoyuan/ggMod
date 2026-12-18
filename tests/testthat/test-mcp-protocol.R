@@ -409,11 +409,9 @@ test_that("read_modifications tool reads bedMethyl into a .modpos artifact", {
 test_that("interpret tool without an AI key returns a diagnostic error, not a fake result", {
   skip_on_cran()
   # no key in ANY of the recognised env vars -> must fail loudly in-band
-  old <- Sys.getenv(c("GG_MOD_AI_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY"))
-  Sys.setenv(GG_MOD_AI_API_KEY = "", ANTHROPIC_API_KEY = "", OPENAI_API_KEY = "")
-  on.exit({
-    do.call(Sys.setenv, as.list(old))
-  }, add = TRUE)
+  withr::local_envvar(c(GG_MOD_AI_API_KEY = "", ANTHROPIC_API_KEY = "",
+                        OPENAI_API_KEY = "",
+                        GG_MOD_AI_CONFIG = tempfile(fileext = ".conf")))
   # minimal TSV inputs so validation passes and the failure is the key
   tsv <- tempfile(fileext = ".tsv")
   utils::write.table(data.frame(region = "chr1:100-200", feature = "Promoter",

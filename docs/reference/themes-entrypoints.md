@@ -37,6 +37,135 @@ Programmatic CLI dispatcher. Use args as CLI tokens; direct library calls are cl
 ggMod_cli(c("--help"))
 ```
 
+## ggmod_agent
+
+Fills the gap between `plan_analysis` (which only writes a script) and the MCP server
+(which needs an external client): one call sends the request to an OpenAI-compatible chat
+endpoint and lets the model operate ggMod through four meta tools - `ggmod_catalog`,
+`ggmod_help`, `ggmod_call` and `ggmod_find`. Schemas are loaded on demand, so only the
+functions actually used enter the context; every execution goes through the same
+allow-list, argument validation, object-handle and artifact code the MCP server uses.
+There is no generic file read/write tool: the model sees input paths, types and sizes
+only, and writes only through ggMod functions into `output_dir`.
+
+Source: [R/agent.R](../../R/agent.R#L405) · R help: `?ggmod_agent` · [Rd source](../../man/ggmod_agent.Rd)
+
+```r
+ggmod_agent(
+  goal,
+  files = NULL,
+  output_dir = NULL,
+  api_key = NULL,
+  base_url = NULL,
+  model = NULL,
+  max_steps = 15L,
+  max_tokens = 4096L,
+  timeout_sec = 180,
+  verbose = TRUE,
+  resume = NULL
+)
+```
+
+### Parameters
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `goal` | `required` | Natural-language request, e.g. `"plot 5mC at chr17:31278000-31338000 for the three BAMs under test/human/ont_dorado"`. |
+| `files` | `NULL` | Optional character vector of input paths to place in the prompt inventory. `NULL` (default) scans the working directory (3 levels deep, up to 30 files) with the same discovery rules the MCP tools use. |
+| `output_dir` | `NULL` | Directory for plots, tables and text artifacts (`NULL` creates `output/agent/<timestamp>-<pid>`). |
+| `api_key` | `NULL` | Overrides; environment/config fill the rest. |
+| `base_url` | `NULL` | Overrides; environment/config fill the rest. |
+| `model` | `NULL` | Overrides; environment/config fill the rest. |
+| `max_steps` | `15L` | Maximum model turns (each may carry several tool calls). |
+| `max_tokens` | `4096L` | Completion token cap per turn. |
+| `timeout_sec` | `180` | Per-request timeout. |
+| `verbose` | `TRUE` | Print one line per step. |
+| `resume` | `NULL` | A previous `ggMod_agent_result` to continue from: its chat history, output directory, object handles, transcript and artifacts are kept, `goal` is appended as the next user message. Handles live for the current R process, so resuming in a fresh session can revisit the saved artifacts but not the in-memory objects. |
+
+### Return value
+
+A `ggMod_agent_result` list with `answer` (final model text), `artifacts` (saved
+plot/table/text paths), `transcript` (per tool call: name, arguments, result text,
+artifacts), `output_dir`, `messages` (full chat history), `steps`, `usage` and `ok`.
+
+### Use and limits
+
+Runs an OpenAI-compatible tool loop over four meta tools (catalog, help, call, find) that execute allow-listed ggMod functions through the MCP API path. Needs credentials via ggmod_ai_setup() or GG_MOD_AI_* env vars; plots/tables land in output_dir, and plot calls run headless (no blank graphics device). Only the endpoint, API key and paths leave the machine. Pass a previous result as resume = to continue the conversation with its context, object handles and artifacts (handles live for the current R process).
+
+Additional R help details:
+
+Endpoint and key resolve through `ai_config` (explicit arguments > `GG_MOD_AI_*`
+environment variables > the file written by `ggmod_ai_setup`). Only the OpenAI-compatible
+protocol is supported (OpenAI, DeepSeek, OpenRouter, vLLM, Ollama, ...), which is also
+why the provider defaults to `"openai"` here.
+
+Direct checks in this function (literal message parts; values may be appended):
+
+- Error: goal is required: describe what to plot or analyse in one sentence
+- Error: resume must be a ggMod_agent_result from an earlier ggmod_agent() call
+- Error: ggmod_agent() needs an OpenAI-compatible endpoint: set provider "openai" ... (ggmod_ai_setup(..., provider = "openai"))
+
+Checks performed by called readers/helpers may produce additional diagnostics.
+
+### Example (network)
+
+```r
+res <- ggmod_agent("plot 5mC at chr17:31278000-31338000 for the BAMs under test/human/ont_dorado", max_steps = 6)
+```
+
+## ggmod_ai_setup
+
+Writes `provider` / `api_key` / `base_url` / `model` to `GG_MOD_AI_CONFIG` (default
+`tools::R_user_dir("ggMod", "config")/ai.conf`, permissions 0600), which `ai_config()`
+reads as the lowest-priority source - so every AI entry point (`ggmod_agent`,
+`ai_complete`, `interpret_enrichment`, `plan_analysis`) picks the values up without
+arguments or environment variables. Explicit arguments and environment variables still
+win. Calling it again replaces the file.
+
+Source: [R/calc-interpret.R](../../R/calc-interpret.R#L128) · R help: `?ggmod_ai_setup` · [Rd source](../../man/ggmod_ai_setup.Rd)
+
+```r
+ggmod_ai_setup(
+  api_key,
+  base_url = NULL,
+  model = NULL,
+  provider = "openai",
+  path = ai_config_file()
+)
+```
+
+### Parameters
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `api_key` | `required` | API key (required, non-empty). |
+| `base_url` | `NULL` | OpenAI-compatible endpoint, e.g. `"https://api.deepseek.com/v1"`; `NULL` keeps the provider default. |
+| `model` | `NULL` | Model name, e.g. `"deepseek-chat"`; required for a custom `base_url`. |
+| `provider` | `"openai"` | `"openai"` (default; any OpenAI-compatible endpoint) or `"anthropic"`. |
+| `path` | `ai_config_file()` | Config-file location; defaults to the user config path. |
+
+### Return value
+
+The config-file path, invisibly.
+
+### Use and limits
+
+Writes provider/api_key/base_url/model to the user-level ai.conf (chmod 0600) that ai_config() reads as its lowest-priority source. Explicit arguments and GG_MOD_AI_* environment variables still win. Replaces the file on each call.
+
+Direct checks in this function (literal message parts; values may be appended):
+
+- Error: api_key must be a non-empty string
+- Error: provider must be "openai" or "anthropic"
+- Error: cannot create config directory:
+
+Checks performed by called readers/helpers may produce additional diagnostics.
+
+### Example (local)
+
+```r
+ggmod_ai_setup(api_key = "sk-...", base_url = "https://api.deepseek.com/v1", model = "deepseek-chat", path = tempfile(fileext = ".conf"))
+```
+
 ## run_mcp_server
 
 Starts a Model Context Protocol server speaking JSON-RPC 2.0 with newline-delimited

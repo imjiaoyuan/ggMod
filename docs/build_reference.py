@@ -92,6 +92,7 @@ MODULES = {
  'mcp-discovery': 'Bounded file inventory and exact gene-to-region resolution. Discovery reads metadata/headers, skips hidden entries and directory symlinks, and does not fetch sequence bodies.',
  'mcp-api': 'Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help.',
  'mcp-jobs': 'Background job lifecycle (submit/status/cancel) over the same schema guards, with bounded polling.',
+ 'agent': 'Minimal in-session agent: OpenAI-compatible tool loop over four meta tools that execute allow-listed ggMod functions, plus on-demand schema loading and the user credential file.',
 }
 NATIVE = {
  'aggregate': 'Hash-based grouped call/read/count summaries and interval assignment',
@@ -136,7 +137,8 @@ def cell(text):
 
 def group(name, file):
     stem = Path(file).stem
-    if name in ['save_plot', 'ggMod_cli', 'run_webui', 'run_mcp_server'] or stem == 'pl-themes':
+    if name in ['save_plot', 'ggMod_cli', 'run_webui', 'run_mcp_server',
+                'ggmod_agent', 'ggmod_ai_setup'] or stem in ['pl-themes', 'agent']:
         return 'themes-entrypoints'
     if stem == 'io-annot':
         return 'annotations'

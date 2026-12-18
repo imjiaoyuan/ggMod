@@ -1,8 +1,8 @@
 # Source modules and internal functions
 
 
-The package has 65 R source modules and 564 top-level named
-function definitions (131 exported, 433 internal).
+The package has 66 R source modules and 584 top-level named
+function definitions (133 exported, 451 internal).
 Anonymous/nested callbacks are implementation details, not additional public APIs.
 The following inventory records module responsibility, static package call
 dependencies, exported interfaces and every internal signature. Internal names
@@ -17,6 +17,35 @@ BED + GTF -> region annotation -> gene assignment / enrichment -> optional AI
 bigWig + annotations -> signal browsers / circos / integrated composition
 CLI / WebUI / MCP -> selected installed R APIs -> native .Call hot paths
 ```
+
+## agent.R
+
+Minimal in-session agent: OpenAI-compatible tool loop over four meta tools that execute allow-listed ggMod functions, plus on-demand schema loading and the user credential file.
+
+Source: [R/agent.R](../../R/agent.R)
+
+Public API: [ggmod_agent](themes-entrypoints.md#ggmod_agent).
+
+Direct package-call dependencies: `calc-interpret.R`, `calc-recommend.R`, `const.R`, `mcp-api.R`, `mcp-discovery.R`, `mcp-registry.R`, `mcp-validate.R`.
+
+| Internal function | Signature | Purpose / documented result |
+|---|---|---|
+| [.agent_tool_defs](../../R/agent.R#L12) | `.agent_tool_defs()` | Minimal in-session agent: OpenAI-compatible tool loop over four meta tools that execute allow-listed ggMod functions, plus on-demand schema loading and the user credential file |
+| [.agent_tool_schema](../../R/agent.R#L56) | `.agent_tool_schema(name)` | Minimal in-session agent: OpenAI-compatible tool loop over four meta tools that execute allow-listed ggMod functions, plus on-demand schema loading and the user credential file |
+| [.agent_result](../../R/agent.R#L62) | `.agent_result(text, artifacts = list(), error = FALSE, summary = NULL)` | Minimal in-session agent: OpenAI-compatible tool loop over four meta tools that execute allow-listed ggMod functions, plus on-demand schema loading and the user credential file |
+| [.agent_error_text](../../R/agent.R#L67) | `.agent_error_text(text)` | Minimal in-session agent: OpenAI-compatible tool loop over four meta tools that execute allow-listed ggMod functions, plus on-demand schema loading and the user credential file |
+| [.agent_help_text](../../R/agent.R#L73) | `.agent_help_text(name, max_chars = 14000L)` | Minimal in-session agent: OpenAI-compatible tool loop over four meta tools that execute allow-listed ggMod functions, plus on-demand schema loading and the user credential file |
+| [.agent_tool_catalog](../../R/agent.R#L104) | `.agent_tool_catalog(args, session)` | Minimal in-session agent: OpenAI-compatible tool loop over four meta tools that execute allow-listed ggMod functions, plus on-demand schema loading and the user credential file |
+| [.agent_tool_help](../../R/agent.R#L133) | `.agent_tool_help(args, session)` | Minimal in-session agent: OpenAI-compatible tool loop over four meta tools that execute allow-listed ggMod functions, plus on-demand schema loading and the user credential file |
+| [.agent_format_manifest](../../R/agent.R#L148) | `.agent_format_manifest(manifest)` | Minimal in-session agent: OpenAI-compatible tool loop over four meta tools that execute allow-listed ggMod functions, plus on-demand schema loading and the user credential file |
+| [.agent_tool_call](../../R/agent.R#L183) | `.agent_tool_call(args, session)` | Minimal in-session agent: OpenAI-compatible tool loop over four meta tools that execute allow-listed ggMod functions, plus on-demand schema loading and the user credential file |
+| [.agent_tool_find](../../R/agent.R#L208) | `.agent_tool_find(args, session)` | Minimal in-session agent: OpenAI-compatible tool loop over four meta tools that execute allow-listed ggMod functions, plus on-demand schema loading and the user credential file |
+| [.agent_run_meta_tool](../../R/agent.R#L231) | `.agent_run_meta_tool(name, args, session)` | Minimal in-session agent: OpenAI-compatible tool loop over four meta tools that execute allow-listed ggMod functions, plus on-demand schema loading and the user credential file |
+| [.agent_chat](../../R/agent.R#L249) | `.agent_chat(cfg, messages, tools, max_tokens, timeout_sec, max_retries = 3L)` | Minimal in-session agent: OpenAI-compatible tool loop over four meta tools that execute allow-listed ggMod functions, plus on-demand schema loading and the user credential file |
+| [.agent_new_session](../../R/agent.R#L293) | `.agent_new_session(output_dir = NULL)` | Minimal in-session agent: OpenAI-compatible tool loop over four meta tools that execute allow-listed ggMod functions, plus on-demand schema loading and the user credential file |
+| [.agent_inventory](../../R/agent.R#L306) | `.agent_inventory(files = NULL, session, max_files = 30L)` | Minimal in-session agent: OpenAI-compatible tool loop over four meta tools that execute allow-listed ggMod functions, plus on-demand schema loading and the user credential file |
+| [.agent_system_prompt](../../R/agent.R#L332) | `.agent_system_prompt(inventory, output_dir)` | Minimal in-session agent: OpenAI-compatible tool loop over four meta tools that execute allow-listed ggMod functions, plus on-demand schema loading and the user credential file |
+| [print.ggMod_agent_result](../../R/agent.R#L511) | `print.ggMod_agent_result(x, ...)` | Minimal in-session agent: OpenAI-compatible tool loop over four meta tools that execute allow-listed ggMod functions, plus on-demand schema loading and the user credential file |
 
 ## calc-annotate.R
 
@@ -70,24 +99,26 @@ AI provider/key/base-URL resolution, Anthropic/OpenAI HTTP protocols and enrichm
 
 Source: [R/calc-interpret.R](../../R/calc-interpret.R)
 
-Public API: [ai_complete](enrichment.md#ai_complete), [interpret_enrichment](enrichment.md#interpret_enrichment).
+Public API: [ggmod_ai_setup](themes-entrypoints.md#ggmod_ai_setup), [ai_complete](enrichment.md#ai_complete), [interpret_enrichment](enrichment.md#interpret_enrichment).
 
 Direct package-call dependencies: `calc-annotate.R`, `const.R`.
 
 | Internal function | Signature | Purpose / documented result |
 |---|---|---|
-| [ai_config](../../R/calc-interpret.R#L22) | `ai_config(provider = NULL, api_key = NULL, base_url = NULL, model = NULL)` | Resolution order: explicit argument > environment variable > default. Environment variables: `GG_MOD_AI_PROVIDER` (`"anthropic"` or `"openai"`), `GG_MOD_AI_API_KEY` (the provider-native `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` work as fallbacks), `GG_MOD_AI_BASE_URL` (for proxies / alternative OpenAI-compatible services), `GG_MOD_AI_MODEL`. |
-| [.need_ai_client](../../R/calc-interpret.R#L74) | `.need_ai_client()` | Detect an available HTTP client (priority: httr2 > httr > curl, + jsonlite) |
-| [.ai_post_once](../../R/calc-interpret.R#L100) | `.ai_post_once(client, url, headers, body, timeout_sec)` | AI provider/key/base-URL resolution, Anthropic/OpenAI HTTP protocols and enrichment interpretation |
-| [.ai_header](../../R/calc-interpret.R#L129) | `.ai_header(headers, name)` | AI provider/key/base-URL resolution, Anthropic/OpenAI HTTP protocols and enrichment interpretation |
-| [.ai_sse_state](../../R/calc-interpret.R#L139) | `.ai_sse_state(provider)` | AI provider/key/base-URL resolution, Anthropic/OpenAI HTTP protocols and enrichment interpretation |
-| [.ai_sse_line](../../R/calc-interpret.R#L150) | `.ai_sse_line(state, line)` | AI provider/key/base-URL resolution, Anthropic/OpenAI HTTP protocols and enrichment interpretation |
-| [.ai_sse_feed](../../R/calc-interpret.R#L182) | `.ai_sse_feed(state, chunk)` | AI provider/key/base-URL resolution, Anthropic/OpenAI HTTP protocols and enrichment interpretation |
-| [.ai_post_stream](../../R/calc-interpret.R#L198) | `.ai_post_stream(client, cfg, url, headers, body, timeout_sec)` | AI provider/key/base-URL resolution, Anthropic/OpenAI HTTP protocols and enrichment interpretation |
-| [.ai_request_body](../../R/calc-interpret.R#L218) | `.ai_request_body(cfg, prompt, system_prompt, max_tokens, stream)` | AI provider/key/base-URL resolution, Anthropic/OpenAI HTTP protocols and enrichment interpretation |
-| [build_interpretation_prompt](../../R/calc-interpret.R#L347) | `build_interpretation_prompt(annotated = NULL, feature_enrichment = NULL, gene_assignment = NULL, go_results = NULL, kegg_results = NULL, great_results = NULL, dmr_table = NULL, top_n = 15L, extra_context = NULL, max_chars = 15000L)` | Pure string building (offline-testable). Blocks are capped row-wise and the whole prompt is hard-capped at `max_chars` characters. |
-| [interpretation_missing_sections](../../R/calc-interpret.R#L454) | `interpretation_missing_sections(text)` | Report requested interpretation sections missing from a markdown answer |
-| [print.ggMod_interpretation](../../R/calc-interpret.R#L590) | `print.ggMod_interpretation(x, ...)` | AI provider/key/base-URL resolution, Anthropic/OpenAI HTTP protocols and enrichment interpretation |
+| [ai_config](../../R/calc-interpret.R#L26) | `ai_config(provider = NULL, api_key = NULL, base_url = NULL, model = NULL, provider_default = "anthropic")` | Resolution order: explicit argument > environment variable > config file (see `ggmod_ai_setup`) > default. Environment variables: `GG_MOD_AI_PROVIDER` (`"anthropic"` or `"openai"`), `GG_MOD_AI_API_KEY` (the provider-native `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` work as fallbacks), `GG_MOD_AI_BASE_URL` (for proxies / alternative OpenAI-compatible services), `GG_MOD_AI_MODEL`. `GG_MOD_AI_CONFIG` overrides the config-file location. |
+| [ai_config_file](../../R/calc-interpret.R#L78) | `ai_config_file()` | AI provider/key/base-URL resolution, Anthropic/OpenAI HTTP protocols and enrichment interpretation |
+| [ai_config_read](../../R/calc-interpret.R#L84) | `ai_config_read(path = ai_config_file())` | AI provider/key/base-URL resolution, Anthropic/OpenAI HTTP protocols and enrichment interpretation |
+| [.need_ai_client](../../R/calc-interpret.R#L154) | `.need_ai_client()` | Detect an available HTTP client (priority: httr2 > httr > curl, + jsonlite) |
+| [.ai_post_once](../../R/calc-interpret.R#L180) | `.ai_post_once(client, url, headers, body, timeout_sec)` | AI provider/key/base-URL resolution, Anthropic/OpenAI HTTP protocols and enrichment interpretation |
+| [.ai_header](../../R/calc-interpret.R#L209) | `.ai_header(headers, name)` | AI provider/key/base-URL resolution, Anthropic/OpenAI HTTP protocols and enrichment interpretation |
+| [.ai_sse_state](../../R/calc-interpret.R#L219) | `.ai_sse_state(provider)` | AI provider/key/base-URL resolution, Anthropic/OpenAI HTTP protocols and enrichment interpretation |
+| [.ai_sse_line](../../R/calc-interpret.R#L230) | `.ai_sse_line(state, line)` | AI provider/key/base-URL resolution, Anthropic/OpenAI HTTP protocols and enrichment interpretation |
+| [.ai_sse_feed](../../R/calc-interpret.R#L262) | `.ai_sse_feed(state, chunk)` | AI provider/key/base-URL resolution, Anthropic/OpenAI HTTP protocols and enrichment interpretation |
+| [.ai_post_stream](../../R/calc-interpret.R#L278) | `.ai_post_stream(client, cfg, url, headers, body, timeout_sec)` | AI provider/key/base-URL resolution, Anthropic/OpenAI HTTP protocols and enrichment interpretation |
+| [.ai_request_body](../../R/calc-interpret.R#L298) | `.ai_request_body(cfg, prompt, system_prompt, max_tokens, stream)` | AI provider/key/base-URL resolution, Anthropic/OpenAI HTTP protocols and enrichment interpretation |
+| [build_interpretation_prompt](../../R/calc-interpret.R#L427) | `build_interpretation_prompt(annotated = NULL, feature_enrichment = NULL, gene_assignment = NULL, go_results = NULL, kegg_results = NULL, great_results = NULL, dmr_table = NULL, top_n = 15L, extra_context = NULL, max_chars = 15000L)` | Pure string building (offline-testable). Blocks are capped row-wise and the whole prompt is hard-capped at `max_chars` characters. |
+| [interpretation_missing_sections](../../R/calc-interpret.R#L534) | `interpretation_missing_sections(text)` | Report requested interpretation sections missing from a markdown answer |
+| [print.ggMod_interpretation](../../R/calc-interpret.R#L670) | `print.ggMod_interpretation(x, ...)` | AI provider/key/base-URL resolution, Anthropic/OpenAI HTTP protocols and enrichment interpretation |
 
 ## calc-recommend.R
 
@@ -501,19 +532,19 @@ Direct package-call dependencies: `const.R`, `io-annot.R`, `mcp-artifacts.R`, `m
 |---|---|---|
 | [mcp_api_names](../../R/mcp-api.R#L6) | `mcp_api_names()` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
 | [mcp_api_exclusions](../../R/mcp-api.R#L49) | `mcp_api_exclusions()` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
-| [mcp_api_formals](../../R/mcp-api.R#L55) | `mcp_api_formals(name)` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
-| [mcp_api_help](../../R/mcp-api.R#L90) | `mcp_api_help(name)` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
-| [mcp_api_schema](../../R/mcp-api.R#L132) | `mcp_api_schema(name)` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
-| [mcp_api_tools](../../R/mcp-api.R#L179) | `mcp_api_tools()` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
-| [mcp_object_put](../../R/mcp-api.R#L200) | `mcp_object_put(value, session)` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
-| [mcp_object_entry](../../R/mcp-api.R#L215) | `mcp_object_entry(id, session)` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
-| [mcp_decode_value](../../R/mcp-api.R#L225) | `mcp_decode_value(value, session, depth = 0L)` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
-| [mcp_annotation_policy](../../R/mcp-api.R#L261) | `mcp_annotation_policy()` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
-| [mcp_validate_request_paths](../../R/mcp-api.R#L266) | `mcp_validate_request_paths(args, api = NULL)` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
-| [mcp_api_call](../../R/mcp-api.R#L306) | `mcp_api_call(name, args, session)` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
-| [mcp_api_result](../../R/mcp-api.R#L413) | `mcp_api_result(value, name, session, warnings = character())` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
-| [mcp_tool_compose](../../R/mcp-api.R#L460) | `mcp_tool_compose()` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
-| [mcp_tool_object_info](../../R/mcp-api.R#L481) | `mcp_tool_object_info()` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
+| [mcp_api_formals](../../R/mcp-api.R#L57) | `mcp_api_formals(name)` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
+| [mcp_api_help](../../R/mcp-api.R#L92) | `mcp_api_help(name)` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
+| [mcp_api_schema](../../R/mcp-api.R#L134) | `mcp_api_schema(name)` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
+| [mcp_api_tools](../../R/mcp-api.R#L181) | `mcp_api_tools()` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
+| [mcp_object_put](../../R/mcp-api.R#L202) | `mcp_object_put(value, session)` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
+| [mcp_object_entry](../../R/mcp-api.R#L217) | `mcp_object_entry(id, session)` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
+| [mcp_decode_value](../../R/mcp-api.R#L227) | `mcp_decode_value(value, session, depth = 0L)` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
+| [mcp_annotation_policy](../../R/mcp-api.R#L263) | `mcp_annotation_policy()` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
+| [mcp_validate_request_paths](../../R/mcp-api.R#L268) | `mcp_validate_request_paths(args, api = NULL)` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
+| [mcp_api_call](../../R/mcp-api.R#L308) | `mcp_api_call(name, args, session)` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
+| [mcp_api_result](../../R/mcp-api.R#L415) | `mcp_api_result(value, name, session, warnings = character())` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
+| [mcp_tool_compose](../../R/mcp-api.R#L462) | `mcp_tool_compose()` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
+| [mcp_tool_object_info](../../R/mcp-api.R#L483) | `mcp_tool_object_info()` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
 
 ## mcp-artifacts.R
 

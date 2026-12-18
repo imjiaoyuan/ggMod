@@ -2,6 +2,8 @@
 # offline; the network call only runs behind an explicit opt-in gate.
 
 test_that("ai_config resolves explicit args over env vars and defaults", {
+  # keep a real user ai.conf (ggmod_ai_setup) out of the resolution test
+  withr::local_envvar(GG_MOD_AI_CONFIG = tempfile(fileext = ".conf"))
   cfg <- ai_config(provider = "anthropic", api_key = "k",
                    base_url = "https://example.com/", model = "m1")
   expect_identical(cfg$provider, "anthropic")

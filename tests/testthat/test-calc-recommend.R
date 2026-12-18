@@ -85,9 +85,10 @@ test_that("plan_analysis requires a goal", {
 })
 
 test_that("plan_analysis AI path stops without a key", {
-  Sys.setenv(GG_MOD_AI_API_KEY = "", ANTHROPIC_API_KEY = "", OPENAI_API_KEY = "")
-  on.exit(Sys.unsetenv(c("GG_MOD_AI_API_KEY", "ANTHROPIC_API_KEY",
-                         "OPENAI_API_KEY")), add = TRUE)
+  # also hide a real user ai.conf (ggmod_ai_setup) from the resolution
+  withr::local_envvar(c(GG_MOD_AI_API_KEY = "", ANTHROPIC_API_KEY = "",
+                        OPENAI_API_KEY = "",
+                        GG_MOD_AI_CONFIG = tempfile(fileext = ".conf")))
   expect_error(plan_analysis(inventory = list(list(path = "a.bam")),
                              goal = "g", ai = TRUE),
                "no AI API key found")

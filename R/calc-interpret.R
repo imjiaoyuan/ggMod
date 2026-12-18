@@ -9,20 +9,31 @@
 
 #' Resolve AI endpoint configuration
 #'
-#' Resolution order: explicit argument > environment variable > default.
+#' Resolution order: explicit argument > environment variable > config file
+#' (see \code{\link{ggmod_ai_setup}}) > default.
 #' Environment variables: \code{GG_MOD_AI_PROVIDER} (\code{"anthropic"} or
 #' \code{"openai"}), \code{GG_MOD_AI_API_KEY} (the provider-native
 #' \code{ANTHROPIC_API_KEY} / \code{OPENAI_API_KEY} work as fallbacks),
 #' \code{GG_MOD_AI_BASE_URL} (for proxies / alternative OpenAI-compatible
-#' services), \code{GG_MOD_AI_MODEL}.
+#' services), \code{GG_MOD_AI_MODEL}. \code{GG_MOD_AI_CONFIG} overrides the
+#' config-file location.
 #'
+#' @param provider_default Provider used when neither argument, environment nor
+#'   config file names one; \code{ggmod_agent()} passes \code{"openai"}.
 #' @return list(provider, api_key, base_url, model); stops with the env var
 #'   names when no API key resolves.
 #' @keywords internal
 ai_config <- function(provider = NULL, api_key = NULL, base_url = NULL,
-                      model = NULL) {
-  provider <- tolower(provider %||%
-                        Sys.getenv("GG_MOD_AI_PROVIDER", unset = "anthropic"))
+                      model = NULL, provider_default = "anthropic") {
+  conf <- ai_config_read()
+  first <- function(...) {
+    for (v in list(...)) {
+      if (!is.null(v) && length(v) == 1L && !is.na(v) && nzchar(v)) return(as.character(v))
+    }
+    ""
+  }
+  provider <- tolower(first(provider, Sys.getenv("GG_MOD_AI_PROVIDER", unset = ""),
+                            conf$provider, provider_default))
   provider <- match.arg(provider, c("anthropic", "openai"))
   # Official endpoints and known-good default model aliases per provider.
   # A custom GG_MOD_AI_BASE_URL (proxy / DeepSeek / any OpenAI-compatible
@@ -34,39 +45,108 @@ ai_config <- function(provider = NULL, api_key = NULL, base_url = NULL,
     openai    = list(base_url = "https://api.openai.com/v1",
                      model    = "gpt-4o"))
 
-  key <- api_key
-  if (is.null(key) || !nzchar(key)) {
-    for (e in c("GG_MOD_AI_API_KEY",
-                if (provider == "anthropic") "ANTHROPIC_API_KEY" else "OPENAI_API_KEY")) {
-      v <- Sys.getenv(e, unset = "")
-      if (nzchar(v)) { key <- v; break }
-    }
-  }
-  if (is.null(key) || !nzchar(key)) {
+  key <- first(api_key, Sys.getenv("GG_MOD_AI_API_KEY", unset = ""),
+               Sys.getenv(if (provider == "anthropic") "ANTHROPIC_API_KEY" else "OPENAI_API_KEY",
+                          unset = ""),
+               conf$api_key)
+  if (!nzchar(key)) {
     stop("no AI API key found - set GG_MOD_AI_API_KEY (or ",
          if (provider == "anthropic") "ANTHROPIC_API_KEY" else "OPENAI_API_KEY",
-         "), or pass api_key = directly", call. = FALSE)
+         "), pass api_key = directly, or run ggmod_ai_setup(api_key = ...)",
+         call. = FALSE)
   }
 
-  base <- base_url
-  if (is.null(base) || !nzchar(base)) {
-    base <- Sys.getenv("GG_MOD_AI_BASE_URL", unset = "")
-    if (!nzchar(base)) base <- spec$base_url
-  }
+  base <- first(base_url, Sys.getenv("GG_MOD_AI_BASE_URL", unset = ""),
+                conf$base_url, spec$base_url)
   base <- sub("/+$", "", base)
 
-  model <- model
-  if (is.null(model) || !nzchar(model)) {
-    model <- Sys.getenv("GG_MOD_AI_MODEL", unset = "")
-    if (!nzchar(model)) {
-      if (!identical(base, spec$base_url)) {
-        stop("custom GG_MOD_AI_BASE_URL (", base, ") needs an explicit model - ",
-             "set GG_MOD_AI_MODEL (e.g. deepseek-chat)", call. = FALSE)
-      }
-      model <- spec$model
+  model <- first(model, Sys.getenv("GG_MOD_AI_MODEL", unset = ""), conf$model)
+  if (!nzchar(model)) {
+    if (!identical(base, spec$base_url)) {
+      stop("custom GG_MOD_AI_BASE_URL (", base, ") needs an explicit model - ",
+           "set GG_MOD_AI_MODEL (e.g. deepseek-chat) or run ggmod_ai_setup()",
+           call. = FALSE)
     }
+    model <- spec$model
   }
   list(provider = provider, api_key = key, base_url = base, model = model)
+}
+
+# User-level credential file: key = value lines written by ggmod_ai_setup().
+# Machine-specific settings do not belong in the package or the working
+# directory, and .Rprofile is an arbitrary-code file every R session sources.
+ai_config_file <- function() {
+  env <- Sys.getenv("GG_MOD_AI_CONFIG", unset = "")
+  if (nzchar(env)) return(path.expand(env))
+  file.path(tools::R_user_dir("ggMod", which = "config"), "ai.conf")
+}
+
+ai_config_read <- function(path = ai_config_file()) {
+  if (!file.exists(path)) return(list())
+  lines <- tryCatch(readLines(path, warn = FALSE), error = function(e) character())
+  out <- list()
+  for (ln in lines) {
+    ln <- trimws(ln)
+    if (!nzchar(ln) || startsWith(ln, "#")) next
+    pos <- regexpr("=", ln, fixed = TRUE)
+    if (pos < 1L) next
+    key <- tolower(trimws(substr(ln, 1L, pos - 1L)))
+    val <- gsub("^\"|\"$", "", trimws(substr(ln, pos + 1L, nchar(ln))))
+    if (nzchar(val)) out[[key]] <- val
+  }
+  out
+}
+
+#' Store the AI endpoint credentials in the user config file
+#'
+#' Writes \code{provider} / \code{api_key} / \code{base_url} / \code{model} to
+#' \code{GG_MOD_AI_CONFIG} (default
+#' \code{tools::R_user_dir("ggMod", "config")/ai.conf}, permissions 0600), which
+#' \code{\link{ai_config}()} reads as the lowest-priority source - so every AI
+#' entry point (\code{\link{ggmod_agent}}, \code{\link{ai_complete}},
+#' \code{\link{interpret_enrichment}}, \code{\link{plan_analysis}}) picks the
+#' values up without arguments or environment variables. Explicit arguments and
+#' environment variables still win. Calling it again replaces the file.
+#'
+#' @param api_key API key (required, non-empty).
+#' @param base_url OpenAI-compatible endpoint, e.g.
+#'   \code{"https://api.deepseek.com/v1"}; \code{NULL} keeps the provider
+#'   default.
+#' @param model Model name, e.g. \code{"deepseek-chat"}; required for a custom
+#'   \code{base_url}.
+#' @param provider \code{"openai"} (default; any OpenAI-compatible endpoint) or
+#'   \code{"anthropic"}.
+#' @param path Config-file location; defaults to the user config path.
+#' @return The config-file path, invisibly.
+#' @examples
+#' \dontrun{
+#'   ggmod_ai_setup(api_key = "sk-...", base_url = "https://api.deepseek.com/v1",
+#'                  model = "deepseek-chat")
+#'   ggmod_agent("plot the 5mC locus at chr17:31278000-31338000")
+#' }
+#' @export
+ggmod_ai_setup <- function(api_key,
+                           base_url = NULL,
+                           model    = NULL,
+                           provider = "openai",
+                           path     = ai_config_file()) {
+  if (!is.character(api_key) || length(api_key) != 1L || is.na(api_key) ||
+      !nzchar(trimws(api_key)))
+    stop("api_key must be a non-empty string", call. = FALSE)
+  provider <- tolower(provider)
+  if (!provider %in% c("openai", "anthropic"))
+    stop("provider must be \"openai\" or \"anthropic\"", call. = FALSE)
+  dir <- dirname(path)
+  if (!dir.exists(dir) && !dir.create(dir, recursive = TRUE, showWarnings = FALSE))
+    stop("cannot create config directory: ", dir, call. = FALSE)
+  lines <- c("# ggMod AI credentials (written by ggmod_ai_setup)",
+             paste0("provider=", provider),
+             paste0("api_key=", trimws(api_key)))
+  if (!is.null(base_url) && nzchar(base_url)) lines <- c(lines, paste0("base_url=", trimws(base_url)))
+  if (!is.null(model) && nzchar(model)) lines <- c(lines, paste0("model=", trimws(model)))
+  writeLines(enc2utf8(lines), path, useBytes = TRUE)
+  try(Sys.chmod(path, mode = "0600"), silent = TRUE)
+  invisible(path)
 }
 
 #' Detect an available HTTP client (priority: httr2 > httr > curl, + jsonlite)

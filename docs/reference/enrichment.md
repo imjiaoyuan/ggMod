@@ -11,7 +11,7 @@ Example labels describe prerequisites, not a claim that optional services were t
 
 One completion call over either protocol
 
-Source: [R/calc-interpret.R](../../R/calc-interpret.R#L261) · R help: `?ai_complete` · [Rd source](../../man/ai_complete.Rd)
+Source: [R/calc-interpret.R](../../R/calc-interpret.R#L341) · R help: `?ai_complete` · [Rd source](../../man/ai_complete.Rd)
 
 ```r
 ai_complete(
@@ -434,7 +434,7 @@ Works with the Anthropic Messages API or any OpenAI-compatible endpoint (see
 `ai_config()` for the environment variables). Only summary statistics travel - no raw
 sequence data - and a privacy notice is printed before the call.
 
-Source: [R/calc-interpret.R](../../R/calc-interpret.R#L539) · R help: `?interpret_enrichment` · [Rd source](../../man/interpret_enrichment.Rd)
+Source: [R/calc-interpret.R](../../R/calc-interpret.R#L619) · R help: `?interpret_enrichment` · [Rd source](../../man/interpret_enrichment.Rd)
 
 ```r
 interpret_enrichment(
