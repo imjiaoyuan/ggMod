@@ -8,7 +8,6 @@
 mcp_limits <- function() {
   list(
     max_region_span   = 52428800L,  # 50 Mb plotted window
-    max_reads         = 20000L,     # per-BAM read cap for locus/summaries
     max_files         = 12L,        # per-request input file count
     max_table_rows    = 200L,      # rows inlined into a table preview
     max_cells         = 20000L,     # cells inlined in a table preview

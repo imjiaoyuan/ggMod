@@ -183,9 +183,10 @@ Large results are never inlined: tables carry a preview (≤ 200 rows, ≤ 40 co
 | `GG_MOD_MCP_API_TOOLS` | trim the flat `ggmod_api_*` tool layer for clients that only need the curated tools: `none` drops every api tool, otherwise a comma-separated name allow-list exposes just those names (unknown names are logged and ignored); unset or `all` keeps the full reviewed list |
 | `GG_MOD_AI_PROVIDER` / `GG_MOD_AI_API_KEY` / `GG_MOD_AI_BASE_URL` / `GG_MOD_AI_MODEL` | AI provider config shared with `interpret_enrichment()` / `plan_analysis(ai = TRUE)`; falls back to the `ai.conf` written by `ggmod_ai_setup()` |
 
-Limits are listed by `ggmod_capabilities`: region span 50 Mb, 20k reads on
-APIs exposing `max_reads` (applied by default), 12 distinct input paths per request,
-200 preview rows, 20k preview cells, 512 live handles and two concurrent workers.
+Limits are listed by `ggmod_capabilities`: region span 50 Mb, 12 distinct input
+paths per request, 200 preview rows, 20k preview cells, 512 live handles and two
+concurrent workers. `max_reads` is never applied unless explicitly passed: plots
+and summaries consume every read in the requested window by default.
 Genome-wide writers and APIs without a read-cap parameter may still scan whole
 inputs; a limit on a plotted region does not bound sequencing depth. Use background
 jobs for those operations. Artifact sizes are checked after writing (1 GiB); this

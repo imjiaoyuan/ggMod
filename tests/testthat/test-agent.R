@@ -109,6 +109,28 @@ test_that("agent meta tools expose the allow-list and execute through mcp_api_ca
   expect_match(bad_tool$text, "unknown tool")
 })
 
+test_that("agent defaults leave display caps and optional panels unset", {
+  session <- .agent_new_session(tempfile("agent-out-"))
+  catalogue <- .agent_run_meta_tool("ggmod_catalog", list(role = "plot"), session)
+  locus_line <- grep("^- plot_locus:", strsplit(catalogue$text, "\n")[[1]], value = TRUE)
+  expect_length(locus_line, 1L)
+  expect_false(grepl("max_reads", locus_line, fixed = TRUE))
+  expect_false(grepl("freq", locus_line, ignore.case = TRUE))
+
+  prompt <- .agent_system_prompt(character(), session$dir)
+  expect_match(prompt, "never pass max_reads")
+  expect_match(prompt, "Show_mod_freq")
+
+  # MCP schemas and handlers must not force a read cap or the frequency panel
+  api_props <- mcp_api_schema("plot_locus")$properties
+  expect_null(api_props$max_reads$maximum)
+  expect_null(api_props$Show_mod_freq$default)
+  tool_props <- mcp_tool_plot_locus()$inputSchema$properties
+  expect_null(tool_props$max_reads$maximum)
+  expect_null(tool_props$Show_mod_freq$default)
+  expect_false("max_reads" %in% names(mcp_limits()))
+})
+
 test_that("agent inventory lists given files and finds inputs by type", {
   session <- .agent_new_session(tempfile("agent-out-"))
   bam <- tempfile(fileext = ".bam")

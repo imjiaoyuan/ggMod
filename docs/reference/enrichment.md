@@ -546,7 +546,7 @@ in a runnable R script. With `ai = FALSE` (or `offline = TRUE`) a deterministic 
 skeleton is built locally from the inventory file kinds - no key, no network, fully
 testable.
 
-Source: [R/calc-recommend.R](../../R/calc-recommend.R#L825) · R help: `?plan_analysis` · [Rd source](../../man/plan_analysis.Rd)
+Source: [R/calc-recommend.R](../../R/calc-recommend.R#L824) · R help: `?plan_analysis` · [Rd source](../../man/plan_analysis.Rd)
 
 ```r
 plan_analysis(

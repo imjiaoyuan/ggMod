@@ -160,7 +160,7 @@ mcp_api_schema <- function(name) {
     }
     if (grepl("(^|_)alpha$", n) && n != "sample_alpha")
       return(mcp_schema_num(desc, 0, 1))
-    if (n == "max_reads") return(mcp_schema_int(desc, 1, mcp_limits()$max_reads))
+    if (n == "max_reads") return(mcp_schema_int(desc, 1))
     if (n == "min_mapq") return(mcp_schema_int(desc, 0, 255))
     if (n %in% c("width", "height") && startsWith(name, "plot_"))
       return(mcp_schema_num(desc, 0.1, 100))
@@ -340,13 +340,10 @@ mcp_api_call <- function(name, args, session) {
     }
   }
   f <- mcp_api_formals(name)
-  if ("max_reads" %in% names(f)) {
-    args$max_reads <- mcp_arg_int_opt(args, "max_reads", 1, mcp_limits()$max_reads) %||%
-      mcp_limits()$max_reads
-  }
+  if ("max_reads" %in% names(f))
+    args$max_reads <- mcp_arg_int_opt(args, "max_reads", 1)
   if (name == "plot_scoredist")
-    args$n_sample <- mcp_arg_int_opt(args, "n_sample", 1, mcp_limits()$max_reads) %||%
-      mcp_limits()$max_reads
+    args$n_sample <- mcp_arg_int_opt(args, "n_sample", 1)
   if (name == "run_segmeth") {
     con <- gzfile(args$intervals_bed, "rt")
     count <- tryCatch(length(readLines(con, n = mcp_limits()$max_interval_rows + 1L,
@@ -366,8 +363,8 @@ mcp_api_call <- function(name, args, session) {
   }
   if (name == "plot_multiomics") {
     args$locus_args <- args$locus_args %||% list()
-    args$locus_args$max_reads <- mcp_arg_int_opt(args$locus_args, "max_reads", 1,
-      mcp_limits()$max_reads) %||% args$max_reads %||% mcp_limits()$max_reads
+    args$locus_args$max_reads <- mcp_arg_int_opt(args$locus_args, "max_reads", 1) %||%
+      args$max_reads
     args$max_reads <- NULL
   }
   if (name == "theme_ggmod" && !is.null(args$elements)) {

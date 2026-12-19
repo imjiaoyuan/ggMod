@@ -19,10 +19,10 @@
 mod_capability_catalogue <- function() {
   list(
     list(fun = "read_mod_bam", role = "read",
-         args = "bam_path, chroms, max_reads, meth_thresh, can_thresh, mods",
+         args = "bam_path, chroms, meth_thresh, can_thresh, mods",
          when = "parse per-read MM/ML modification calls from a DNA BAM"),
     list(fun = "read_rna_bam", role = "read",
-         args = "bam_path, chroms, max_reads, gtf_file, exon_filter",
+         args = "bam_path, chroms, gtf_file, exon_filter",
          when = "parse an RNA BAM (m6A/m5C naming, exon-only option)"),
     list(fun = "read_ct_bam", role = "read", args = "bam_path, chrom",
          when = "C/T-converted BAM (EM-seq/TAPS): calls at ref CpGs"),
@@ -65,8 +65,8 @@ mod_capability_catalogue <- function() {
     list(fun = "scan_phased_bam", role = "stats",
          args = "bam_path, chrom, start, end", when = "HP-tagged haplotype scan"),
     list(fun = "plot_locus", role = "plot",
-         args = "bam_files, region, gtf_file, mods, max_reads, highlight_regions",
-         when = "per-read 6-panel locus view (reads/prob/smooth/freq/coverage)"),
+         args = "bam_files, region, gtf_file, mods, highlight_regions",
+         when = "per-read locus view (reads, smoothed methylation, coverage, gene model)"),
     list(fun = "plot_bigwig", role = "plot",
          args = "bw_files, region, gtf_file, bed_files, link_files",
          when = "multi-track genome browser from bigWigs"),
@@ -420,12 +420,11 @@ build_heuristic_plan <- function(inventory, goal, species = NULL,
       "# parse every BAM (per-read MM/ML calls), stack into one mod_data with\n",
       "# a `sample` column so downstream plots/QC split by sample\n",
       "mods <- lapply(", qvec(bam), ", function(b)\n",
-      "  read_mod_bam(b, max_reads = 50000))\n",
+      "  read_mod_bam(b))\n",
       "mod_data <- combine_mod_data(mods, samples = ",
       qvec(bam_labels), ")\n\n")
     else if (length(bam)) paste0(
-      "mod_data <- read_mod_bam(", qstr(bam[1]),
-      ", max_reads = 50000)\n\n")
+      "mod_data <- read_mod_bam(", qstr(bam[1]), ")\n\n")
     else "",
     if (length(pileup) && !length(bam)) paste0(
       "bedmethyl <- read_bedmethyl(", qstr(pileup[1]), ")\n\n") else "")
@@ -443,7 +442,7 @@ build_heuristic_plan <- function(inventory, goal, species = NULL,
           "# per-read locus view: pick a region from the QC landscape / DMRs\n",
           "p <- plot_locus(bam_files = ", qvec(bam),
           if (length(gtf)) paste0(",\n  gtf_file = ", qstr(gtf[1]), "\n") else "\n",
-          "  , region = \"chr1:1000000-1010000\", max_reads = 100)\n",
+          "  , region = \"chr1:1000000-1010000\")\n",
           "save_plot(p, \"output/locus.pdf\")\n"),
         run_segmeth = paste0(
           "segmeth <- run_segmeth(bam_paths = ", qvec(bam),

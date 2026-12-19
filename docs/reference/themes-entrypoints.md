@@ -48,7 +48,7 @@ allow-list, argument validation, object-handle and artifact code the MCP server 
 There is no generic file read/write tool: the model sees input paths, types and sizes
 only, and writes only through ggMod functions into `output_dir`.
 
-Source: [R/agent.R](../../R/agent.R#L405) · R help: `?ggmod_agent` · [Rd source](../../man/ggmod_agent.Rd)
+Source: [R/agent.R](../../R/agent.R#L409) · R help: `?ggmod_agent` · [Rd source](../../man/ggmod_agent.Rd)
 
 ```r
 ggmod_agent(

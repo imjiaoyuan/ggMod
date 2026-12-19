@@ -229,8 +229,9 @@ mcp_tool_plot_locus <- function() {
   list(
     name = "ggmod_plot_locus",
     description = paste0(
-      "Per-read modification locus plot (reads/probability/smooth/frequency/",
-      "coverage panels) over one genomic region. Input is exactly one of ",
+      "Per-read modification locus plot (reads, smoothed methylation and ",
+      "coverage panels; optional probability/frequency panels) over one ",
+      "genomic region. Input is exactly one of ",
       "bams (comma-free array of MM/ML BAMs), modcalls_dir, extract_files ",
       "(modkit extract per-read TSV) - optionally plus bedmethyl_files ",
       "aggregate tracks. Writes a PNG artifact and returns its path."),
@@ -247,7 +248,7 @@ mcp_tool_plot_locus <- function() {
         gtf_file = mcp_schema_str("GTF gene model file"),
         bam_labels = mcp_schema_str_array("sample labels, same order as bams"),
         meth_thresh = mcp_schema_num("modified-call probability threshold [0,1]", 0, 1, 0.8),
-        max_reads = mcp_schema_int("cap on reads drawn per sample", 1, mcp_limits()$max_reads),
+        max_reads = mcp_schema_int("cap on reads drawn per sample (omit for all reads)", 1),
         rna = mcp_schema_bool("RNA mode (m6A/m5C naming, exon-focused)", FALSE),
         show_canonical = mcp_schema_bool("draw hollow canonical marks", TRUE),
         smooth_func = mcp_schema_str("smoothing window", c("hanning", "hamming", "bartlett", "blackman", "flat")),
@@ -267,7 +268,7 @@ mcp_tool_plot_locus <- function() {
         read_flags = mcp_schema_str_array("read flag keep-list",
           c("primary", "duplicate", "secondary", "supplementary")),
         show_coverage = mcp_schema_bool("draw the coverage panel", TRUE),
-        Show_mod_freq = mcp_schema_bool("draw the per-site frequency panel", TRUE),
+        Show_mod_freq = mcp_schema_bool("draw the per-site frequency panel (default off in DNA, on in RNA)"),
         show_meth_smooth = mcp_schema_bool("draw the smoothed methylation curve", NULL),
         show_mod_link = mcp_schema_bool("draw the mod-link fan", TRUE),
         show_mod_prob = mcp_schema_bool("draw the raw probability panel", FALSE),
@@ -293,7 +294,7 @@ mcp_tool_plot_locus <- function() {
       if (nsrc > 1)
         mcp_bad("read-level sources are mutually exclusive: pick one of bams, modcalls_dir, extract_files (extract_files may pair with bedmethyl_files)")
       mods <- mcp_arg_mods(args, "mods", rna = isTRUE(mcp_arg_bool_opt(args, "rna")))
-      max_reads <- mcp_arg_int_opt(args, "max_reads", 1, mcp_limits()$max_reads) %||% mcp_limits()$max_reads
+      max_reads <- mcp_arg_int_opt(args, "max_reads", 1)
       fmt <- mcp_arg_enum_opt(args, "format", c("png", "pdf")) %||% "png"
       motif <- mcp_arg_str_opt(args, "motif")
       ref_fasta <- mcp_opt_path(args, "ref_fasta", "reference FASTA")
@@ -337,7 +338,7 @@ mcp_tool_plot_locus <- function() {
           min_mapq = mcp_arg_int_opt(args, "min_mapq", 0, 255) %||% 0L,
           read_flags = mcp_arg_str_vec(args, "read_flags") %||% "primary",
           show_coverage = mcp_arg_bool_opt(args, "show_coverage") %||% TRUE,
-          Show_mod_freq = mcp_arg_bool_opt(args, "Show_mod_freq") %||% TRUE,
+          Show_mod_freq = mcp_arg_bool_opt(args, "Show_mod_freq"),
           show_meth_smooth = mcp_arg_bool_opt(args, "show_meth_smooth"),
           show_mod_link = mcp_arg_bool_opt(args, "show_mod_link") %||% TRUE,
           show_mod_prob = isTRUE(mcp_arg_bool_opt(args, "show_mod_prob")),
@@ -463,7 +464,7 @@ mcp_tool_read_modifications <- function() {
         mods = mcp_schema_str_array("modification types to keep"),
         meth_thresh = mcp_schema_num("modified-call probability threshold [0,1]", 0, 1, 0.8),
         min_coverage = mcp_schema_int("bedMethyl: minimum coverage per position", 1, 100000, 1),
-        max_reads = mcp_schema_int("cap on reads parsed", 1, mcp_limits()$max_reads),
+        max_reads = mcp_schema_int("cap on reads parsed (omit for all reads)", 1),
         rna = mcp_schema_bool("RNA mode (m6A/m5C naming)", FALSE)),
       list("region")),
     handler = function(args, session) {
@@ -476,7 +477,7 @@ mcp_tool_read_modifications <- function() {
       if (nsrc != 1)
         mcp_bad("provide exactly one of: bam, modcalls_dir, extract_file, bedmethyl_file")
       mods <- mcp_arg_mods(args, "mods", rna = isTRUE(mcp_arg_bool_opt(args, "rna")))
-      max_reads <- mcp_arg_int_opt(args, "max_reads", 1, mcp_limits()$max_reads) %||% mcp_limits()$max_reads
+      max_reads <- mcp_arg_int_opt(args, "max_reads", 1)
       if (!is.null(bmf)) {
         # per-position aggregate: cache as .modpos, summarise per mod
         pw <- mcp_with_captured_warnings(function()
@@ -787,7 +788,7 @@ mcp_tool_run_segmeth <- function() {
         labels = mcp_schema_str_array("sample labels, same order as bams"),
         mods = mcp_schema_str_array("modification types"),
         meth_thresh = mcp_schema_num("modified-call threshold [0,1]", 0, 1, 0.8),
-        max_reads = mcp_schema_int("cap on reads parsed per BAM", 1, mcp_limits()$max_reads),
+        max_reads = mcp_schema_int("cap on reads parsed per BAM (omit for all reads)", 1),
         predict_dmr = mcp_schema_bool("run two-sample DMR prediction", FALSE),
         rna = mcp_schema_bool("RNA mode", FALSE)),
       list("bams", "intervals_bed")),
@@ -806,7 +807,7 @@ mcp_tool_run_segmeth <- function() {
           labels = mcp_arg_str_vec(args, "labels"),
           mods = mcp_arg_mods(args, "mods", rna = isTRUE(mcp_arg_bool_opt(args, "rna"))),
           meth_thresh = mcp_arg_num_opt(args, "meth_thresh", 0, 1) %||% 0.8,
-          max_reads = mcp_arg_int_opt(args, "max_reads", 1, mcp_limits()$max_reads) %||% mcp_limits()$max_reads,
+          max_reads = mcp_arg_int_opt(args, "max_reads", 1),
           predict_dmr = isTRUE(mcp_arg_bool_opt(args, "predict_dmr")),
           RNA_mode = isTRUE(mcp_arg_bool_opt(args, "rna")),
           verbose = FALSE))
@@ -915,7 +916,7 @@ mcp_tool_plot_qc <- function() {
         type = mcp_schema_str("which composite to draw", c("composition", "genomic")),
         mods = mcp_schema_str_array("modification types to keep"),
         meth_thresh = mcp_schema_num("modified-call probability threshold [0,1]", 0, 1, 0.8),
-        max_reads = mcp_schema_int("cap on reads parsed", 1, mcp_limits()$max_reads),
+        max_reads = mcp_schema_int("cap on reads parsed (omit for all reads)", 1),
         chrom = mcp_schema_str("chromosome for the genomic track (default: busiest)"),
         bin_width = mcp_schema_int("landscape bin width in bp", 1000, 10000000, 100000),
         rna = mcp_schema_bool("RNA mode (m6A/m5C naming)", FALSE)),
@@ -935,13 +936,13 @@ mcp_tool_plot_qc <- function() {
             read_rna_bam(bam, region = reg,
               mods = mcp_arg_mods(args, "mods", rna = TRUE),
               meth_thresh = mcp_arg_num_opt(args, "meth_thresh", 0, 1) %||% 0.8,
-              max_reads = mcp_arg_int_opt(args, "max_reads", 1, mcp_limits()$max_reads) %||% mcp_limits()$max_reads,
+              max_reads = mcp_arg_int_opt(args, "max_reads", 1),
               verbose = FALSE)
           else
             read_mod_bam(bam, region = reg,
               mods = mcp_arg_mods(args, "mods"),
               meth_thresh = mcp_arg_num_opt(args, "meth_thresh", 0, 1) %||% 0.8,
-              max_reads = mcp_arg_int_opt(args, "max_reads", 1, mcp_limits()$max_reads) %||% mcp_limits()$max_reads,
+              max_reads = mcp_arg_int_opt(args, "max_reads", 1),
               verbose = FALSE)
         } else {
           if (is.null(mcdir))

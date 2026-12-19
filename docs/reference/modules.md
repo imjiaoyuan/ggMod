@@ -45,7 +45,7 @@ Direct package-call dependencies: `calc-interpret.R`, `calc-recommend.R`, `const
 | [.agent_new_session](../../R/agent.R#L293) | `.agent_new_session(output_dir = NULL)` | Minimal in-session agent: OpenAI-compatible tool loop over four meta tools that execute allow-listed ggMod functions, plus on-demand schema loading and the user credential file |
 | [.agent_inventory](../../R/agent.R#L306) | `.agent_inventory(files = NULL, session, max_files = 30L)` | Minimal in-session agent: OpenAI-compatible tool loop over four meta tools that execute allow-listed ggMod functions, plus on-demand schema loading and the user credential file |
 | [.agent_system_prompt](../../R/agent.R#L332) | `.agent_system_prompt(inventory, output_dir)` | Minimal in-session agent: OpenAI-compatible tool loop over four meta tools that execute allow-listed ggMod functions, plus on-demand schema loading and the user credential file |
-| [print.ggMod_agent_result](../../R/agent.R#L515) | `print.ggMod_agent_result(x, ...)` | Minimal in-session agent: OpenAI-compatible tool loop over four meta tools that execute allow-listed ggMod functions, plus on-demand schema loading and the user credential file |
+| [print.ggMod_agent_result](../../R/agent.R#L519) | `print.ggMod_agent_result(x, ...)` | Minimal in-session agent: OpenAI-compatible tool loop over four meta tools that execute allow-listed ggMod functions, plus on-demand schema loading and the user credential file |
 
 ## calc-annotate.R
 
@@ -139,14 +139,14 @@ Direct package-call dependencies: `calc-interpret.R`, `const.R`.
 | [qvec](../../R/calc-recommend.R#L296) | `qvec(x)` | Quote a character vector as R source: c("a", "b") argument text |
 | [qstr](../../R/calc-recommend.R#L307) | `qstr(x)` | Inventory-driven analysis planning, local heuristic fallback, capability allow-list and reproducible script generation |
 | [build_heuristic_plan](../../R/calc-recommend.R#L314) | `build_heuristic_plan(inventory, goal, species = NULL, genome = NULL, mods = NULL, samples = NULL)` | Used when `ai = FALSE` and as the offline-testable core of the recommendation. Builds a deterministic plan from the inventory kinds. |
-| [plan_arg_literal](../../R/calc-recommend.R#L516) | `plan_arg_literal(v)` | Inventory-driven analysis planning, local heuristic fallback, capability allow-list and reproducible script generation |
-| [normalize_plan_args](../../R/calc-recommend.R#L536) | `normalize_plan_args(args)` | Inventory-driven analysis planning, local heuristic fallback, capability allow-list and reproducible script generation |
-| [validate_plan_args](../../R/calc-recommend.R#L560) | `validate_plan_args(fun, args)` | Inventory-driven analysis planning, local heuristic fallback, capability allow-list and reproducible script generation |
-| [validate_plan_script](../../R/calc-recommend.R#L598) | `validate_plan_script(script)` | Validate a generated plan script (parses, ggMod calls resolve to exports) |
-| [synthesize_plan_script](../../R/calc-recommend.R#L669) | `synthesize_plan_script(steps)` | Inventory-driven analysis planning, local heuristic fallback, capability allow-list and reproducible script generation |
-| [parse_recommendation_json](../../R/calc-recommend.R#L682) | `parse_recommendation_json(txt)` | Parse the JSON plan returned by the model |
-| [format_recommendation_md](../../R/calc-recommend.R#L745) | `format_recommendation_md(plan)` | Render a plan object to markdown (CLI file + webui view) |
-| [print.ggMod_plan](../../R/calc-recommend.R#L884) | `print.ggMod_plan(x, ...)` | Inventory-driven analysis planning, local heuristic fallback, capability allow-list and reproducible script generation |
+| [plan_arg_literal](../../R/calc-recommend.R#L515) | `plan_arg_literal(v)` | Inventory-driven analysis planning, local heuristic fallback, capability allow-list and reproducible script generation |
+| [normalize_plan_args](../../R/calc-recommend.R#L535) | `normalize_plan_args(args)` | Inventory-driven analysis planning, local heuristic fallback, capability allow-list and reproducible script generation |
+| [validate_plan_args](../../R/calc-recommend.R#L559) | `validate_plan_args(fun, args)` | Inventory-driven analysis planning, local heuristic fallback, capability allow-list and reproducible script generation |
+| [validate_plan_script](../../R/calc-recommend.R#L597) | `validate_plan_script(script)` | Validate a generated plan script (parses, ggMod calls resolve to exports) |
+| [synthesize_plan_script](../../R/calc-recommend.R#L668) | `synthesize_plan_script(steps)` | Inventory-driven analysis planning, local heuristic fallback, capability allow-list and reproducible script generation |
+| [parse_recommendation_json](../../R/calc-recommend.R#L681) | `parse_recommendation_json(txt)` | Parse the JSON plan returned by the model |
+| [format_recommendation_md](../../R/calc-recommend.R#L744) | `format_recommendation_md(plan)` | Render a plan object to markdown (CLI file + webui view) |
+| [print.ggMod_plan](../../R/calc-recommend.R#L883) | `print.ggMod_plan(x, ...)` | Inventory-driven analysis planning, local heuristic fallback, capability allow-list and reproducible script generation |
 
 ## calc-segmeth.R
 
@@ -542,9 +542,9 @@ Direct package-call dependencies: `const.R`, `io-annot.R`, `mcp-artifacts.R`, `m
 | [mcp_annotation_policy](../../R/mcp-api.R#L263) | `mcp_annotation_policy()` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
 | [mcp_validate_request_paths](../../R/mcp-api.R#L268) | `mcp_validate_request_paths(args, api = NULL)` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
 | [mcp_api_call](../../R/mcp-api.R#L308) | `mcp_api_call(name, args, session)` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
-| [mcp_api_result](../../R/mcp-api.R#L415) | `mcp_api_result(value, name, session, warnings = character())` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
-| [mcp_tool_compose](../../R/mcp-api.R#L462) | `mcp_tool_compose()` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
-| [mcp_tool_object_info](../../R/mcp-api.R#L483) | `mcp_tool_object_info()` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
+| [mcp_api_result](../../R/mcp-api.R#L412) | `mcp_api_result(value, name, session, warnings = character())` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
+| [mcp_tool_compose](../../R/mcp-api.R#L459) | `mcp_tool_compose()` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
+| [mcp_tool_object_info](../../R/mcp-api.R#L480) | `mcp_tool_object_info()` | Flat function allow-list backing the ggmod_api_* tool family; schemas derive from formals and Rd help |
 
 ## mcp-artifacts.R
 
@@ -686,31 +686,31 @@ Direct package-call dependencies: `calc-annotate.R`, `calc-enrich.R`, `calc-inte
 | [mcp_tool_plan_analysis](../../R/mcp-tools.R#L149) | `mcp_tool_plan_analysis()` | Schema-limited adapters from MCP requests to installed R APIs |
 | [mcp_with_captured_warnings](../../R/mcp-tools.R#L215) | `mcp_with_captured_warnings(expr)` | Schema-limited adapters from MCP requests to installed R APIs |
 | [mcp_tool_plot_locus](../../R/mcp-tools.R#L228) | `mcp_tool_plot_locus()` | Schema-limited adapters from MCP requests to installed R APIs |
-| [mcp_opt_path](../../R/mcp-tools.R#L371) | `mcp_opt_path(args, name, what = name)` | Schema-limited adapters from MCP requests to installed R APIs |
-| [mcp_tool_plot_bigwig](../../R/mcp-tools.R#L379) | `mcp_tool_plot_bigwig()` | Schema-limited adapters from MCP requests to installed R APIs |
-| [mcp_arg_num_array_value](../../R/mcp-tools.R#L435) | `mcp_arg_num_array_value(args, name)` | Schema-limited adapters from MCP requests to installed R APIs |
-| [mcp_tool_read_modifications](../../R/mcp-tools.R#L445) | `mcp_tool_read_modifications()` | Schema-limited adapters from MCP requests to installed R APIs |
-| [mcp_tool_summarize_modifications](../../R/mcp-tools.R#L557) | `mcp_tool_summarize_modifications()` | Schema-limited adapters from MCP requests to installed R APIs |
-| [mcp_tool_annotate_regions](../../R/mcp-tools.R#L622) | `mcp_tool_annotate_regions()` | Schema-limited adapters from MCP requests to installed R APIs |
-| [mcp_tool_enrich_features](../../R/mcp-tools.R#L684) | `mcp_tool_enrich_features()` | Schema-limited adapters from MCP requests to installed R APIs |
-| [mcp_read_artifact_tsv](../../R/mcp-tools.R#L724) | `mcp_read_artifact_tsv(path)` | Schema-limited adapters from MCP requests to installed R APIs |
-| [mcp_tool_interpret_enrichment](../../R/mcp-tools.R#L733) | `mcp_tool_interpret_enrichment()` | Schema-limited adapters from MCP requests to installed R APIs |
-| [mcp_tool_run_segmeth](../../R/mcp-tools.R#L776) | `mcp_tool_run_segmeth()` | Schema-limited adapters from MCP requests to installed R APIs |
-| [mcp_tool_plot_metagene](../../R/mcp-tools.R#L832) | `mcp_tool_plot_metagene()` | Schema-limited adapters from MCP requests to installed R APIs |
-| [mcp_tool_plot_qc](../../R/mcp-tools.R#L901) | `mcp_tool_plot_qc()` | Schema-limited adapters from MCP requests to installed R APIs |
-| [mcp_tool_save_plot](../../R/mcp-tools.R#L990) | `mcp_tool_save_plot()` | Schema-limited adapters from MCP requests to installed R APIs |
-| [mcp_tool_write_wgmeth](../../R/mcp-tools.R#L1034) | `mcp_tool_write_wgmeth()` | Schema-limited adapters from MCP requests to installed R APIs |
-| [mcp_tool_plot_circos](../../R/mcp-tools.R#L1088) | `mcp_tool_plot_circos()` | Schema-limited adapters from MCP requests to installed R APIs |
-| [mcp_tool_plot_bigwig_grid](../../R/mcp-tools.R#L1182) | `mcp_tool_plot_bigwig_grid()` | Schema-limited adapters from MCP requests to installed R APIs |
-| [mcp_tool_plot_track](../../R/mcp-tools.R#L1253) | `mcp_tool_plot_track()` | Schema-limited adapters from MCP requests to installed R APIs |
-| [mcp_read_segmeth_tsv](../../R/mcp-tools.R#L1320) | `mcp_read_segmeth_tsv(path)` | Schema-limited adapters from MCP requests to installed R APIs |
-| [mcp_tool_test_ks](../../R/mcp-tools.R#L1326) | `mcp_tool_test_ks()` | Schema-limited adapters from MCP requests to installed R APIs |
-| [mcp_tool_test_dmr](../../R/mcp-tools.R#L1375) | `mcp_tool_test_dmr()` | Schema-limited adapters from MCP requests to installed R APIs |
-| [mcp_tool_enrich_ontology](../../R/mcp-tools.R#L1444) | `mcp_tool_enrich_ontology()` | Schema-limited adapters from MCP requests to installed R APIs |
-| [mcp_tool_enrich_great](../../R/mcp-tools.R#L1510) | `mcp_tool_enrich_great()` | Schema-limited adapters from MCP requests to installed R APIs |
-| [mcp_tool_plot_enrichment](../../R/mcp-tools.R#L1550) | `mcp_tool_plot_enrichment()` | Schema-limited adapters from MCP requests to installed R APIs |
-| [mcp_tool_list_annotations](../../R/mcp-tools.R#L1617) | `mcp_tool_list_annotations()` | Schema-limited adapters from MCP requests to installed R APIs |
-| [mcp_tool_install_annotation](../../R/mcp-tools.R#L1647) | `mcp_tool_install_annotation()` | Schema-limited adapters from MCP requests to installed R APIs |
+| [mcp_opt_path](../../R/mcp-tools.R#L372) | `mcp_opt_path(args, name, what = name)` | Schema-limited adapters from MCP requests to installed R APIs |
+| [mcp_tool_plot_bigwig](../../R/mcp-tools.R#L380) | `mcp_tool_plot_bigwig()` | Schema-limited adapters from MCP requests to installed R APIs |
+| [mcp_arg_num_array_value](../../R/mcp-tools.R#L436) | `mcp_arg_num_array_value(args, name)` | Schema-limited adapters from MCP requests to installed R APIs |
+| [mcp_tool_read_modifications](../../R/mcp-tools.R#L446) | `mcp_tool_read_modifications()` | Schema-limited adapters from MCP requests to installed R APIs |
+| [mcp_tool_summarize_modifications](../../R/mcp-tools.R#L558) | `mcp_tool_summarize_modifications()` | Schema-limited adapters from MCP requests to installed R APIs |
+| [mcp_tool_annotate_regions](../../R/mcp-tools.R#L623) | `mcp_tool_annotate_regions()` | Schema-limited adapters from MCP requests to installed R APIs |
+| [mcp_tool_enrich_features](../../R/mcp-tools.R#L685) | `mcp_tool_enrich_features()` | Schema-limited adapters from MCP requests to installed R APIs |
+| [mcp_read_artifact_tsv](../../R/mcp-tools.R#L725) | `mcp_read_artifact_tsv(path)` | Schema-limited adapters from MCP requests to installed R APIs |
+| [mcp_tool_interpret_enrichment](../../R/mcp-tools.R#L734) | `mcp_tool_interpret_enrichment()` | Schema-limited adapters from MCP requests to installed R APIs |
+| [mcp_tool_run_segmeth](../../R/mcp-tools.R#L777) | `mcp_tool_run_segmeth()` | Schema-limited adapters from MCP requests to installed R APIs |
+| [mcp_tool_plot_metagene](../../R/mcp-tools.R#L833) | `mcp_tool_plot_metagene()` | Schema-limited adapters from MCP requests to installed R APIs |
+| [mcp_tool_plot_qc](../../R/mcp-tools.R#L902) | `mcp_tool_plot_qc()` | Schema-limited adapters from MCP requests to installed R APIs |
+| [mcp_tool_save_plot](../../R/mcp-tools.R#L991) | `mcp_tool_save_plot()` | Schema-limited adapters from MCP requests to installed R APIs |
+| [mcp_tool_write_wgmeth](../../R/mcp-tools.R#L1035) | `mcp_tool_write_wgmeth()` | Schema-limited adapters from MCP requests to installed R APIs |
+| [mcp_tool_plot_circos](../../R/mcp-tools.R#L1089) | `mcp_tool_plot_circos()` | Schema-limited adapters from MCP requests to installed R APIs |
+| [mcp_tool_plot_bigwig_grid](../../R/mcp-tools.R#L1183) | `mcp_tool_plot_bigwig_grid()` | Schema-limited adapters from MCP requests to installed R APIs |
+| [mcp_tool_plot_track](../../R/mcp-tools.R#L1254) | `mcp_tool_plot_track()` | Schema-limited adapters from MCP requests to installed R APIs |
+| [mcp_read_segmeth_tsv](../../R/mcp-tools.R#L1321) | `mcp_read_segmeth_tsv(path)` | Schema-limited adapters from MCP requests to installed R APIs |
+| [mcp_tool_test_ks](../../R/mcp-tools.R#L1327) | `mcp_tool_test_ks()` | Schema-limited adapters from MCP requests to installed R APIs |
+| [mcp_tool_test_dmr](../../R/mcp-tools.R#L1376) | `mcp_tool_test_dmr()` | Schema-limited adapters from MCP requests to installed R APIs |
+| [mcp_tool_enrich_ontology](../../R/mcp-tools.R#L1445) | `mcp_tool_enrich_ontology()` | Schema-limited adapters from MCP requests to installed R APIs |
+| [mcp_tool_enrich_great](../../R/mcp-tools.R#L1511) | `mcp_tool_enrich_great()` | Schema-limited adapters from MCP requests to installed R APIs |
+| [mcp_tool_plot_enrichment](../../R/mcp-tools.R#L1551) | `mcp_tool_plot_enrichment()` | Schema-limited adapters from MCP requests to installed R APIs |
+| [mcp_tool_list_annotations](../../R/mcp-tools.R#L1618) | `mcp_tool_list_annotations()` | Schema-limited adapters from MCP requests to installed R APIs |
+| [mcp_tool_install_annotation](../../R/mcp-tools.R#L1648) | `mcp_tool_install_annotation()` | Schema-limited adapters from MCP requests to installed R APIs |
 
 ## mcp-validate.R
 
@@ -725,37 +725,37 @@ Direct package-call dependencies: `const.R`, `mcp-protocol.R`.
 | Internal function | Signature | Purpose / documented result |
 |---|---|---|
 | [mcp_limits](../../R/mcp-validate.R#L8) | `mcp_limits()` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_tool_error](../../R/mcp-validate.R#L24) | `mcp_tool_error(code, message, details = NULL)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_tool_error_response](../../R/mcp-validate.R#L31) | `mcp_tool_error_response(e, id = NULL)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_fail](../../R/mcp-validate.R#L38) | `mcp_fail(code, message, details = NULL)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_denied](../../R/mcp-validate.R#L45) | `mcp_denied(message, details = NULL)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_missing](../../R/mcp-validate.R#L46) | `mcp_missing(message, details = NULL)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_bad](../../R/mcp-validate.R#L47) | `mcp_bad(message, details = NULL)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_unsupported](../../R/mcp-validate.R#L48) | `mcp_unsupported(message, details = NULL)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_path_allowed_chars](../../R/mcp-validate.R#L55) | `mcp_path_allowed_chars(p)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_roots](../../R/mcp-validate.R#L59) | `mcp_roots()` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_within_roots](../../R/mcp-validate.R#L67) | `mcp_within_roots(path)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_realpath](../../R/mcp-validate.R#L78) | `mcp_realpath(path)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_check_input_path](../../R/mcp-validate.R#L107) | `mcp_check_input_path(p, what = "input file")` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_check_optional_input](../../R/mcp-validate.R#L131) | `mcp_check_optional_input(p, what = "input file")` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_check_input_paths](../../R/mcp-validate.R#L145) | `mcp_check_input_paths(paths, what = "input file")` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_check_output_path](../../R/mcp-validate.R#L156) | `mcp_check_output_path(p, what = "output", overwrite = FALSE)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_arg_str](../../R/mcp-validate.R#L172) | `mcp_arg_str(args, name)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_arg_str_opt](../../R/mcp-validate.R#L180) | `mcp_arg_str_opt(args, name)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_decode_json_array](../../R/mcp-validate.R#L194) | `mcp_decode_json_array(s, name, strict = TRUE)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_arg_maybe_decode](../../R/mcp-validate.R#L211) | `mcp_arg_maybe_decode(v, name, strict = TRUE)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_arg_str_vec](../../R/mcp-validate.R#L218) | `mcp_arg_str_vec(args, name)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_arg_num_opt_vec](../../R/mcp-validate.R#L227) | `mcp_arg_num_opt_vec(args, name)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_arg_num_opt](../../R/mcp-validate.R#L236) | `mcp_arg_num_opt(args, name, min = -Inf, max = Inf)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_arg_int_opt](../../R/mcp-validate.R#L246) | `mcp_arg_int_opt(args, name, min = -.Machine$integer.max, max = .Machine$integer.max)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_arg_bool_opt](../../R/mcp-validate.R#L257) | `mcp_arg_bool_opt(args, name)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_arg_enum_opt](../../R/mcp-validate.R#L273) | `mcp_arg_enum_opt(args, name, choices)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_arg_region](../../R/mcp-validate.R#L284) | `mcp_arg_region(args, name = "region", allow_whole = FALSE)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_arg_mods](../../R/mcp-validate.R#L311) | `mcp_arg_mods(args, name = "mods", rna = FALSE)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_validate_schema](../../R/mcp-validate.R#L326) | `mcp_validate_schema(value, schema, path = "arguments", wire = FALSE)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_validate_nested_regions](../../R/mcp-validate.R#L376) | `mcp_validate_nested_regions(args)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_request_file_budget](../../R/mcp-validate.R#L394) | `mcp_request_file_budget(args)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
-| [mcp_with_tool_output](../../R/mcp-validate.R#L417) | `mcp_with_tool_output(fn)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_tool_error](../../R/mcp-validate.R#L23) | `mcp_tool_error(code, message, details = NULL)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_tool_error_response](../../R/mcp-validate.R#L30) | `mcp_tool_error_response(e, id = NULL)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_fail](../../R/mcp-validate.R#L37) | `mcp_fail(code, message, details = NULL)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_denied](../../R/mcp-validate.R#L44) | `mcp_denied(message, details = NULL)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_missing](../../R/mcp-validate.R#L45) | `mcp_missing(message, details = NULL)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_bad](../../R/mcp-validate.R#L46) | `mcp_bad(message, details = NULL)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_unsupported](../../R/mcp-validate.R#L47) | `mcp_unsupported(message, details = NULL)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_path_allowed_chars](../../R/mcp-validate.R#L54) | `mcp_path_allowed_chars(p)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_roots](../../R/mcp-validate.R#L58) | `mcp_roots()` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_within_roots](../../R/mcp-validate.R#L66) | `mcp_within_roots(path)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_realpath](../../R/mcp-validate.R#L77) | `mcp_realpath(path)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_check_input_path](../../R/mcp-validate.R#L106) | `mcp_check_input_path(p, what = "input file")` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_check_optional_input](../../R/mcp-validate.R#L130) | `mcp_check_optional_input(p, what = "input file")` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_check_input_paths](../../R/mcp-validate.R#L144) | `mcp_check_input_paths(paths, what = "input file")` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_check_output_path](../../R/mcp-validate.R#L155) | `mcp_check_output_path(p, what = "output", overwrite = FALSE)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_arg_str](../../R/mcp-validate.R#L171) | `mcp_arg_str(args, name)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_arg_str_opt](../../R/mcp-validate.R#L179) | `mcp_arg_str_opt(args, name)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_decode_json_array](../../R/mcp-validate.R#L193) | `mcp_decode_json_array(s, name, strict = TRUE)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_arg_maybe_decode](../../R/mcp-validate.R#L210) | `mcp_arg_maybe_decode(v, name, strict = TRUE)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_arg_str_vec](../../R/mcp-validate.R#L217) | `mcp_arg_str_vec(args, name)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_arg_num_opt_vec](../../R/mcp-validate.R#L226) | `mcp_arg_num_opt_vec(args, name)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_arg_num_opt](../../R/mcp-validate.R#L235) | `mcp_arg_num_opt(args, name, min = -Inf, max = Inf)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_arg_int_opt](../../R/mcp-validate.R#L245) | `mcp_arg_int_opt(args, name, min = -.Machine$integer.max, max = .Machine$integer.max)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_arg_bool_opt](../../R/mcp-validate.R#L256) | `mcp_arg_bool_opt(args, name)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_arg_enum_opt](../../R/mcp-validate.R#L272) | `mcp_arg_enum_opt(args, name, choices)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_arg_region](../../R/mcp-validate.R#L283) | `mcp_arg_region(args, name = "region", allow_whole = FALSE)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_arg_mods](../../R/mcp-validate.R#L310) | `mcp_arg_mods(args, name = "mods", rna = FALSE)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_validate_schema](../../R/mcp-validate.R#L325) | `mcp_validate_schema(value, schema, path = "arguments", wire = FALSE)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_validate_nested_regions](../../R/mcp-validate.R#L375) | `mcp_validate_nested_regions(args)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_request_file_budget](../../R/mcp-validate.R#L393) | `mcp_request_file_budget(args)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
+| [mcp_with_tool_output](../../R/mcp-validate.R#L416) | `mcp_with_tool_output(fn)` | JSON-schema argument checks, typed normalisation, region/file-count caps and canonical local-path root policy |
 
 ## mod-classify.R
 
