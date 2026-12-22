@@ -67,6 +67,8 @@ The `sample.bam` and `genes.gtf.gz` quick-start paths below are user-data placeh
 
 ## Quick start
 
+The example data below is at https://doi.org/10.5281/zenodo.24818781.
+
 ```r
 library(ggMod)
 
